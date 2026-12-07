@@ -11,6 +11,7 @@ file(GLOB SOURCES
     "src/view/*.c"
     "src/controller/*.c"
     "src/net/*.c"
+    "src/shared/*.c"
 )
 
 add_executable(tetorisu ${SOURCES})

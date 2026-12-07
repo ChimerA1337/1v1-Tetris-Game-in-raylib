@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "raylib.h"
-#include "../include/settings.h"
-#include "../include/definitions.h"
+#include "shared/settings.h"
+#include "shared/definitions.h"
 
 typedef struct Settings Settings;
 
