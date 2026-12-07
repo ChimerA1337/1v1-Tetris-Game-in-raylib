@@ -1,0 +1,48 @@
+# SPEC.md — Living Requirements: 1v1 Tetris (raylib)
+
+## AI meta-instructions
+- This file is the source of truth for what the project must do. Read it before changing code.
+- Every requirement has a stable ID (`W-01`, `W-02`, …). Never reuse or delete an ID; mark a replaced requirement as `superseded by W-xx` instead.
+- When a requirement is added, changed, or removed, append an entry to the **End-of-session update log** at the bottom of this file.
+- New code must respect the architecture in `README.md`: networking, data transformation, state management, and UI are distinct layers.
+- Tests must follow the test split in W-03 and cover the categories in W-04.
+- The project must always compile (W-01) and be memory-leak free (W-02); verify before finishing any change.
+
+## Requirements
+
+### Build & quality gates
+- **W-01** — The code compiles on Linux via both `build.bash` (gcc) and CMake, and CI builds it.
+- **W-02** — No memory leaks: every `create*` has a matching `free*`, and a full session (start → play → quit) is valgrind-clean.
+- **W-03** — Built-in tests exist, split by layer: **70% unit tests on model logic, 20% data layer, 10% UI**.
+- **W-04** — Tests cover all of these categories: calculations & rules, parsing & mapping, state changes, edge cases, async & cancellation, UI for a given state, user flows, lifecycle.
+- **W-05** — The code is organized so a colleague can read it without asking questions: concerns are separated (networking / data transformation / state management / UI are distinct layers), naming is deliberate, abstractions earn their place, and the architecture is visible from `README.md` + this SPEC before opening an IDE.
+
+### Model — game rules
+- **W-06** — Standard 10×20 board with the 7 tetrominoes and a 7-bag randomizer.
+- **W-07** — Hold piece, ghost piece, and a 5-piece next queue.
+- **W-08** — Rotation with wall kicks, DAS/ARR auto-shift, soft drop and hard drop.
+- **W-09** — Line clears including 4-line "Tetris", combo counter, and scoring.
+- **W-10** — Game over when a new piece cannot spawn; pause support.
+
+### Model — multiplayer rules
+- **W-11** — 1v1 mode sends garbage lines to the opponent based on clears; opponent board is visible.
+
+### Data layer
+- **W-12** — Settings (resolution, frame rate, key bindings, colors) are persisted to `data/settings.txt` and loaded at startup.
+- **W-13** — Settings parsing falls back to defaults on missing or corrupt files (parsing & mapping edge cases).
+
+### Networking
+- **W-14** — ENet-based host/lobby with one reliable and one unreliable channel; state sync between the two players.
+- **W-15** — Disconnects and timeouts are handled gracefully (async & cancellation cases): the remaining player keeps playing or returns to menu without crashing.
+
+### UI / controller
+- **W-16** — Menus: main, online, lobby, settings, gaming, multiplayer; the UI always reflects the current state.
+- **W-17** — User flows work end to end: start game → play → pause → quit; host → lobby → match → disconnect (user flows & lifecycle).
+
+### Edge cases (explicitly tested)
+- **W-18** — Hold on the very first piece, rotation at board walls/floor, garbage insertion onto a nearly full board, hard drop locking instantly.
+
+## End-of-session update log
+| Date | Session | Changes |
+|---|---|---|
+| (initial) | project setup | SPEC.md created with W-01 … W-18 after MVC restructure (branch `vibe/mvc-restructure-b01a11`, PR #1) |

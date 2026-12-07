@@ -9,3 +9,40 @@ tetris game123
 ### MacOS
 1. run the "tetorisu-macos" file.   
 
+## How to build from source
+### Linux
+```bash
+bash build.bash        # gcc one-liner, needs raylib + enet installed
+# or
+cmake -B build -S . && cmake --build build
+```
+
+## Architecture
+The code is organized as an MVC-style layered architecture. Each layer has its own
+folder under `src/` and `include/`, and includes are layer-qualified
+(e.g. `#include "model/board.h"`), so the dependency direction is visible in the code.
+
+| Layer | Path | Responsibility |
+|---|---|---|
+| Model | `src/model/`, `include/model/` | Pure game rules and state: board grid, tetrominoes (`minos`), rotation, line clears (`tetrisLogic`), 7-bag `randomizer`, garbage `lineSends`, and the aggregate `gameState`. No rendering calls. |
+| View | `src/view/`, `include/view/` | All raylib rendering: `block` (cells), board drawing, `preview` (next queue), `hold`, `menu` screens, and `colors.h` (color constants). Reads model state, never changes rules. |
+| Controller | `src/controller/`, `include/controller/` | Input handling (`input.c`) and the main loop (`main.c`): translates key presses into model calls and drives view drawing each frame. |
+| Net | `src/net/`, `include/net/` | ENet multiplayer: host/lobby, packet send/receive, syncing game state between players. |
+| Shared | `src/shared/`, `include/shared/` | Cross-layer config and constants: `settings` (persisted to `data/settings.txt`) and `definitions.h` (board size, block size, mino IDs). |
+
+### How the layers connect
+1. `main.c` (controller) creates the `GameState` (model), initializes ENet (net) and the window.
+2. Each frame: `pollNetworkEvents` (net) updates the model → `handleInput` (controller) mutates the model → view functions (`drawBoards`, `drawPreviewCol`, `drawHold`, `drawMino`) render the model inside `BeginDrawing`/`EndDrawing`.
+3. Menus (`view/menu.c`) own screen flow; the game screens call back into controller input.
+
+### Key files
+- `src/controller/main.c` — entry point and frame loop
+- `src/model/gameState.c` — `createGameState`/`freeGameState`, the aggregate every layer receives
+- `src/model/tetrisLogic.c` — gravity, locking, line clears, garbage application
+- `src/model/rotation.c` — rotation tables and wall kicks
+- `src/model/randomizer.c` — 7-bag piece randomizer
+- `src/view/menu.c` — menu screens and buttons
+- `src/net/network.c` — ENet setup and event polling
+- `src/shared/settings.c` — load/save settings from `data/settings.txt`
+
+Living requirements live in [SPEC.md](SPEC.md); the AI interaction log lives in [LLM_PROCESS.md](LLM_PROCESS.md).
