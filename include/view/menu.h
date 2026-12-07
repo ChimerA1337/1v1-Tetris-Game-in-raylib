@@ -1,8 +1,8 @@
 #ifndef MENU_H
 #define MENU_H
 
-#include "board.h"
-#include "network.h"
+#include "model/board.h"
+#include "net/network.h"
 #include <enet/enet.h>
 
 typedef struct GameState GameState;

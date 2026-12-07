@@ -1,7 +1,7 @@
 #ifndef TETRISLOGIC_H
 #define TETRISLOGIC_H
 
-#include "gameState.h"
+#include "model/gameState.h"
 #include "raylib.h"
 
 void spawnMinoNoDelete(GameState *gameState);

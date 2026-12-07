@@ -1,8 +1,8 @@
 #include "raylib.h"
-#include "../include/lineSends.h"
-#include "../include/gameState.h"
-#include "../include/settings.h"
-#include "../include/block.h"
+#include "model/lineSends.h"
+#include "model/gameState.h"
+#include "shared/settings.h"
+#include "view/block.h"
 #include <stdlib.h>
 #include <stdio.h>
 

@@ -1,14 +1,15 @@
 #include "raylib.h"
-#include "../include/menu.h"
+#include "view/menu.h"
+#include "view/colors.h"
 #include <stdlib.h>
 #include <time.h>
-#include "../include/definitions.h"
-#include "../include/settings.h"
+#include "shared/definitions.h"
+#include "shared/settings.h"
 //#include <netdb.h>
-#include "../include/network.h"
-#include "../include/gameState.h"
-#include "../include/tetrisLogic.h"
-#include "../include/preview.h"
+#include "net/network.h"
+#include "model/gameState.h"
+#include "model/tetrisLogic.h"
+#include "view/preview.h"
 
 
 MenuState *createMenuState(GameState *gameState) {

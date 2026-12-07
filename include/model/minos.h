@@ -1,11 +1,11 @@
 #ifndef MINOS_H
 #define MINOS_H
 
-#include "board.h"
+#include "model/board.h"
 #include "raylib.h"
-#include "definitions.h"
-#include "rotation.h"
-#include "settings.h"
+#include "shared/definitions.h"
+#include "model/rotation.h"
+#include "shared/settings.h"
 
 typedef struct GameState GameState;
 typedef struct Block Block;

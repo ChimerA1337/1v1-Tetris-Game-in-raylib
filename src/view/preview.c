@@ -1,8 +1,8 @@
-#include "../include/preview.h"
+#include "view/preview.h"
 #include <stdlib.h>
 //#include <stdio.h>
-#include "../include/settings.h"
-#include "../include/randomizer.h"
+#include "shared/settings.h"
+#include "model/randomizer.h"
 
 static int MINO_SHAPES[7][4][2] = {
     [MinoI] = {{-1,0},{0,0},{1,0},{2,0}},

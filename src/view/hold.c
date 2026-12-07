@@ -1,10 +1,10 @@
-#include "../include/gameState.h"
-#include "../include/hold.h"
-#include "../include/minos.h"
+#include "model/gameState.h"
+#include "view/hold.h"
+#include "model/minos.h"
 #include <stdlib.h>
-#include "../include/settings.h"
-#include "../include/tetrisLogic.h"
-#include "../include/preview.h"
+#include "shared/settings.h"
+#include "model/tetrisLogic.h"
+#include "view/preview.h"
 #include <stdio.h>
 
 static int MINO_SHAPES[7][4][2] = {

@@ -1,7 +1,7 @@
 #include <stdlib.h>
-#include "../include/randomizer.h"
+#include "model/randomizer.h"
 #include <stdio.h>
-#include "../include/definitions.h"
+#include "shared/definitions.h"
 
 int *createBag() {
     int *bag = malloc(sizeof(*bag) * BAG_SIZE);

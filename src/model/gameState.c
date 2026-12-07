@@ -1,12 +1,12 @@
-#include "../include/gameState.h"
-#include "../include/randomizer.h"
-#include "../include/board.h"
+#include "model/gameState.h"
+#include "model/randomizer.h"
+#include "model/board.h"
 #include <stdlib.h>
-#include "../include/minos.h"
-#include "../include/settings.h"
-#include "../include/preview.h"
-#include "../include/hold.h"
-#include "../include/menu.h"
+#include "model/minos.h"
+#include "shared/settings.h"
+#include "view/preview.h"
+#include "view/hold.h"
+#include "view/menu.h"
 
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));

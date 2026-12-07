@@ -1,7 +1,7 @@
 #ifndef ROTATION_H
 #define ROTATION_H
 
-#include "gameState.h"
+#include "model/gameState.h"
 
 typedef enum Rotation {
     ROT_0,

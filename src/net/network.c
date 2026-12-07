@@ -3,14 +3,15 @@
 #include <stdlib.h>
 #include <time.h>
 #include <stdint.h>
-#include "../include/network.h"
-#include "../include/gameState.h"
-#include "../include/tetrisLogic.h"
-#include "../include/preview.h"
-#include "../include/definitions.h"
-#include "../include/block.h"
-#include "../include/hold.h"
-#include "../include/lineSends.h"
+#include "net/network.h"
+#include "model/gameState.h"
+#include "view/menu.h"
+#include "model/tetrisLogic.h"
+#include "view/preview.h"
+#include "shared/definitions.h"
+#include "view/block.h"
+#include "view/hold.h"
+#include "model/lineSends.h"
 
 void initializeENet() {
     if (enet_initialize() != 0) {

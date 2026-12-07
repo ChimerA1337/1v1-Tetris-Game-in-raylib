@@ -1,9 +1,9 @@
-#include "../include/rotation.h"
-#include "../include/tetrisLogic.h"
+#include "model/rotation.h"
+#include "model/tetrisLogic.h"
 #include <stdio.h>
-#include "../include/block.h"
-#include "../include/minos.h"
-#include "../include/settings.h"
+#include "view/block.h"
+#include "model/minos.h"
+#include "shared/settings.h"
 
 void rotateLeftMinoJ(Mino *mino) {
     switch(mino->rotation) {

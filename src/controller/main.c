@@ -1,17 +1,17 @@
 
 #include "raylib.h"
-#include "include/board.h"
-#include "include/input.h"
-#include "include/gameState.h"
-#include "include/minos.h"
-#include "include/settings.h"
+#include "model/board.h"
+#include "controller/input.h"
+#include "model/gameState.h"
+#include "model/minos.h"
+#include "shared/settings.h"
 #include <stdio.h>
 #include <enet/enet.h>
-#include "include/block.h"
-#include "include/preview.h"
-#include "include/hold.h"
-#include "include/menu.h"
-#include "include/network.h"
+#include "view/block.h"
+#include "view/preview.h"
+#include "view/hold.h"
+#include "view/menu.h"
+#include "net/network.h"
 
 int main(void) {
     // Initialization

@@ -1,13 +1,13 @@
-#include "../include/input.h"
-#include "../include/raylib.h"
-#include "../include/gameState.h"
-#include "../include/minos.h"
-#include "../include/tetrisLogic.h"
-#include "../include/rotation.h"
-#include "../include/settings.h"
-#include "../include/hold.h"
-#include "../include/network.h"
-#include "../include/lineSends.h"
+#include "controller/input.h"
+#include "raylib.h"
+#include "model/gameState.h"
+#include "model/minos.h"
+#include "model/tetrisLogic.h"
+#include "model/rotation.h"
+#include "shared/settings.h"
+#include "view/hold.h"
+#include "net/network.h"
+#include "model/lineSends.h"
 //#include <stdio.h>
 
 void handleInput(GameState *gameState) {

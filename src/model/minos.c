@@ -1,8 +1,8 @@
 #include "raylib.h"
-#include "../include/block.h"
-#include "../include/minos.h"
+#include "view/block.h"
+#include "model/minos.h"
 #include <stdlib.h>
-#include "../include/gameState.h"
+#include "model/gameState.h"
 
 Mino *spawnI(Board *board) {
     Mino *mino = malloc(sizeof(Mino));

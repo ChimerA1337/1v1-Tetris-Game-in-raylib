@@ -1,14 +1,13 @@
 #ifndef GAMESTATE_H
 #define GAMESTATE_H
 
-#include "board.h"
-#include "randomizer.h"
+#include "model/board.h"
+#include "model/randomizer.h"
 #include <stdbool.h>
-#include "menu.h"
-#include "network.h"
 
 typedef struct Tetrimino Mino;
 typedef struct Settings Settings;
+typedef struct MenuState MenuState;
 typedef struct NetworkState NetworkState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;

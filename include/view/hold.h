@@ -2,7 +2,7 @@
 #define HOLD_H
 
 #include "raylib.h"
-#include "minos.h"
+#include "model/minos.h"
 
 typedef struct Hold {
     Rectangle rect;

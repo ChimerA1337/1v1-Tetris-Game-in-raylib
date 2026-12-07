@@ -1,9 +1,9 @@
 #include "raylib.h"
-#include "../include/block.h"
-#include "../include/board.h"
+#include "view/block.h"
+#include "model/board.h"
 #include <stdlib.h>
 //#include <stdio.h>
-#include "../include/settings.h"
+#include "shared/settings.h"
 
 Board *createBoard(Settings *settings) {
     Block *blocks = malloc(sizeof(Block) * settings->GridWidth * settings->GridHeight);

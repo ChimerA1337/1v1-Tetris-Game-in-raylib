@@ -6,8 +6,12 @@ project(tetorisu C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-file(GLOB SOURCES "source/*.c")
-list(APPEND SOURCES "main.c")
+file(GLOB SOURCES
+    "src/model/*.c"
+    "src/view/*.c"
+    "src/controller/*.c"
+    "src/net/*.c"
+)
 
 add_executable(tetorisu ${SOURCES})
 target_include_directories(tetorisu PRIVATE include)

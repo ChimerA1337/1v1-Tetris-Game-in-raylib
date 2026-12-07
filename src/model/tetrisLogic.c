@@ -1,12 +1,13 @@
-#include "../include/gameState.h"
+#include "model/gameState.h"
 #include <stdio.h>
-#include "../include/tetrisLogic.h"
-#include "../include/block.h"
-#include "../include/minos.h"
-#include "../include/settings.h"
-#include "../include/preview.h"
-#include "../include/definitions.h"
-#include "../include/lineSends.h"
+#include "model/tetrisLogic.h"
+#include "view/block.h"
+#include "model/minos.h"
+#include "shared/settings.h"
+#include "view/preview.h"
+#include "shared/definitions.h"
+#include "model/lineSends.h"
+#include "net/network.h"
 
 void spawnMinoNoDelete(GameState *gameState) {
     switch(getNextMino(gameState->bags->bag1)) {
