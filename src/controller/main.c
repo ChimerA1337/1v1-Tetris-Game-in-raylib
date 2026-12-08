@@ -25,8 +25,12 @@ int main(void) {
     SetTargetFPS(settings->FrameRate);
 
     // Main game loop
+    int appliedFrameRate = 0;
     while (!WindowShouldClose()) {
-        SetTargetFPS(settings->FrameRate);
+        if (settings->FrameRate != appliedFrameRate) {
+            SetTargetFPS(settings->FrameRate);
+            appliedFrameRate = settings->FrameRate;
+        }
         pollNetworkEvents(gameState);
         if(gameState->menuState->running) {
             BeginDrawing();

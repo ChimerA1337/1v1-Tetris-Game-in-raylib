@@ -71,6 +71,7 @@ typedef struct LobbyMenu {
 typedef enum SettingType {
     SETTING_INT,
     SETTING_FLOAT,
+    SETTING_SLIDER,
     SETTING_KEY,
     SETTING_COLOR
 } SettingType;

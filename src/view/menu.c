@@ -114,14 +114,14 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
     addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
     addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
-    addField(menu, i++, "Board", "OutlineThickness", SETTING_FLOAT, &settings->OutlineThickness, 0, 10);
-    addField(menu, i++, "Board", "BoardlineThickness", SETTING_FLOAT, &settings->BoardlineThickness, 0, 10);
+    addField(menu, i++, "Board", "OutlineThickness", SETTING_SLIDER, &settings->OutlineThickness, 0, 10);
+    addField(menu, i++, "Board", "BoardlineThickness", SETTING_SLIDER, &settings->BoardlineThickness, 0, 10);
     addField(menu, i++, "Colors", "BoardColor", SETTING_COLOR, &settings->BoardColor, 0, 0);
     addField(menu, i++, "Colors", "OutlineColor", SETTING_COLOR, &settings->OutlineColor, 0, 0);
     addField(menu, i++, "Colors", "BoardEdgeColor", SETTING_COLOR, &settings->BoardEdgeColor, 0, 0);
     addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0);
-    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_FLOAT, &settings->GhostMinoAlpha, 0, 1);
-    addField(menu, i++, "Gameplay", "Das", SETTING_FLOAT, &settings->Das, 0, 1);
+    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
     addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
     addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
     addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
@@ -345,7 +345,7 @@ void handleLobbyMenu(MenuState *menu) {
     }
 }
 
-#define SETTINGS_LIST_TOP 150.0f
+#define SETTINGS_LIST_TOP 170.0f
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
 #define SETTINGS_HEADER_H 42.0f
@@ -412,7 +412,7 @@ static void drawColorPicker(SettingsMenu *menu) {
 
 void handleSettingsMenu(SettingsMenu *menu) {
     DrawText("Settings", 80, 90, 40, DARKGRAY);
-    DrawText("scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", 80, 125, 15, GRAY);
+    DrawText("scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", 170, 62, 15, GRAY);
 
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
@@ -441,6 +441,18 @@ void handleSettingsMenu(SettingsMenu *menu) {
         DrawText(field->label, field->rect.x + 10, field->rect.y + 8, 18, LIGHTGRAY);
         if (i == menu->editingField) {
             DrawText(menu->editBuffer, field->rect.x + 430, field->rect.y + 8, 18, SKYBLUE);
+        } else if (field->type == SETTING_SLIDER) {
+            float value = *(float *)field->target;
+            float trackX = field->rect.x + 430;
+            float trackW = field->rect.width - 560;
+            Rectangle track = { trackX, field->rect.y + 12, trackW, 12 };
+            float frac = (value - field->minValue) / (field->maxValue - field->minValue);
+            DrawRectangleRec(track, DARKGRAY);
+            DrawRectangleRec((Rectangle){ trackX, track.y, trackW * frac, track.height }, SKYBLUE);
+            DrawRectangleLinesEx(track, 1, WHITE);
+            DrawLineEx((Vector2){ trackX + trackW * frac, track.y - 4 }, (Vector2){ trackX + trackW * frac, track.y + track.height + 4 }, 3, WHITE);
+            snprintf(valueText, sizeof(valueText), "%.4f", value);
+            DrawText(valueText, field->rect.x + field->rect.width - 120, field->rect.y + 8, 18, YELLOW);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
             DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
@@ -513,7 +525,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             float value = (float)atof(sMenu->editBuffer);
             if (value < field->minValue) value = field->minValue;
             if (value > field->maxValue) value = field->maxValue;
-            if (field->type == SETTING_FLOAT) *(float *)field->target = value;
+            if (field->type == SETTING_FLOAT || field->type == SETTING_SLIDER) *(float *)field->target = value;
             else *(int *)field->target = (int)value;
             sMenu->editingField = -1;
         }
@@ -527,8 +539,27 @@ void handleSettingsMenuInput(MenuState *menuState) {
     sMenu->scroll -= GetMouseWheelMove() * 30;
     layoutFields(sMenu);
 
+    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
+
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        for (int i = 0; i < sMenu->fieldCount; i++) {
+            SettingField *field = &sMenu->fields[i];
+            if (field->type != SETTING_SLIDER) continue;
+            if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
+            float trackX = field->rect.x + 430;
+            float trackW = field->rect.width - 560;
+            Rectangle track = { trackX, field->rect.y, trackW, field->rect.height };
+            if (CheckCollisionPointRec(mouse, track)) {
+                float frac = (mouse.x - trackX) / trackW;
+                if (frac < 0) frac = 0;
+                if (frac > 1) frac = 1;
+                *(float *)field->target = field->minValue + frac * (field->maxValue - field->minValue);
+                return;
+            }
+        }
+    }
+
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
@@ -540,7 +571,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                     sMenu->colorPickerOpen = true;
                     sMenu->colorField = i;
                 } else {
-                    if (field->type == SETTING_FLOAT)
+                    if (field->type == SETTING_FLOAT || field->type == SETTING_SLIDER)
                         snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%.4f", *(float *)field->target);
                     else
                         snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%d", *(int *)field->target);
