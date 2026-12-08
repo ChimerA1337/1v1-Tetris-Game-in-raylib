@@ -938,6 +938,18 @@ void extendButton(MenuButtonExtend *extendButton) {
     }
 }
 
+void drawActionText(GameState *gameState) {
+    if (gameState->actionText[0] == '\0') return;
+    float age = gameState->actionTextAge;
+    float alpha = age < 0.15f ? age / 0.15f : (age > 0.9f ? (1.2f - age) / 0.3f : 1.0f);
+    if (alpha <= 0) return;
+    Settings *settings = gameState->settings;
+    Color color = ColorAlpha(YELLOW, alpha);
+    Font font = gameState->menuState->settingsMenu->smallFont;
+    DrawTextEx(font, gameState->actionText,
+        (Vector2){ settings->StartX - 260, settings->StartY + 160 }, 30, 1, color);
+}
+
 void drawDeathPopup(GameState *gameState) {
     Settings *settings = gameState->settings;
     Rectangle panel = { settings->StartX - 40, settings->StartY + 200, 380, 160 };

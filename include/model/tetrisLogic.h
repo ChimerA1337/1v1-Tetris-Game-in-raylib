@@ -33,6 +33,7 @@ void commitMinoToBoard(GameState *gameState);
 
 int clearLines(GameState *gameState);
 void resetGame(GameState *gameState);
+void setActionText(GameState *gameState, const char *text);
 void clearLine(Board *board, int width, int row, Color boardColor);
 bool isLineFull(Board *board, int width, int row);
 

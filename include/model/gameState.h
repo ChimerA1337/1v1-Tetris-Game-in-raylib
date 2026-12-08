@@ -29,6 +29,9 @@ typedef struct GameState {
     int linesToRecieve;
     int combo;
     bool dead;
+    char actionText[48];
+    float actionTextAge;
+    int pendingSpinType;
     bool hasRemoteMino;
     int remoteMinoType;
     int remoteMinoCells[4][2];

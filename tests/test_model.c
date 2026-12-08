@@ -10,6 +10,8 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include <stdlib.h>
+#include <string.h>
+#include "model/rotation.h"
 
 static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
@@ -144,5 +146,34 @@ void test_buffer_tint_not_duplicated_after_clear(void) {
             else CHECK(b->color.r == settings->BoardColor.r);
         }
     }
+    freeGame(gs);
+}
+
+void test_srs_rotation_sets_spin_action_text(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    rotateRight(gs);
+    CHECK(gs->mino->rotation == 1);
+    CHECK(gs->pendingSpinType == MinoT);
+    CHECK(strcmp(gs->actionText, "t-spin") == 0);
+    freeGame(gs);
+}
+
+void test_spin_combines_with_clear_text(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    rotateRight(gs);
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++)
+        for (int y = 20; y < 24; y++)
+            getBlock(board, x, y)->occupied = true;
+    clearLines(gs);
+    CHECK(strcmp(gs->actionText, "t-spin tetorisu") == 0);
+    CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }

@@ -338,423 +338,107 @@ bool isRotationLegal(GameState *gameState) {
     return true;
 }
 
-void rotateLeft(GameState *gameState) {
-    
+
+// SRS wall kick data (guideline). Indexed [from][to][test][x,y], y is UP-positive.
+static const int KICKS_JLSTZ[4][4][5][2] = {
+    [0][1] = {{0,0},{-1,0},{-1,1},{0,-2},{-1,-2}},
+    [0][3] = {{0,0},{1,0},{1,1},{0,-2},{1,-2}},
+    [1][0] = {{0,0},{1,0},{1,-1},{0,2},{1,2}},
+    [1][2] = {{0,0},{1,0},{1,-1},{0,2},{1,2}},
+    [2][1] = {{0,0},{-1,0},{-1,1},{0,-2},{-1,-2}},
+    [2][3] = {{0,0},{1,0},{1,1},{0,-2},{1,-2}},
+    [3][0] = {{0,0},{-1,0},{-1,-1},{0,2},{-1,2}},
+    [3][2] = {{0,0},{-1,0},{-1,-1},{0,2},{-1,2}},
+};
+static const int KICKS_I[4][4][5][2] = {
+    [0][1] = {{0,0},{-2,0},{1,0},{-2,-1},{1,2}},
+    [0][3] = {{0,0},{-1,0},{2,0},{-1,2},{2,-1}},
+    [1][0] = {{0,0},{2,0},{-1,0},{2,1},{-1,-2}},
+    [1][2] = {{0,0},{-1,0},{2,0},{-1,2},{2,-1}},
+    [2][1] = {{0,0},{1,0},{-2,0},{1,-2},{-2,1}},
+    [2][3] = {{0,0},{2,0},{-1,0},{2,1},{-1,-2}},
+    [3][0] = {{0,0},{1,0},{-2,0},{1,-2},{-2,1}},
+    [3][2] = {{0,0},{-2,0},{1,0},{-2,-1},{1,2}},
+};
+
+static void applyBasicRotation(Mino *mino, bool clockwise) {
+    if(!clockwise) {
+        switch(mino->minoType) {
+            case MinoJ: rotateLeftMinoJ(mino); break;
+            case MinoL: rotateLeftMinoL(mino); break;
+            case MinoT: rotateLeftMinoT(mino); break;
+            case MinoS: rotateLeftMinoS(mino); break;
+            case MinoZ: rotateLeftMinoZ(mino); break;
+            case MinoI: rotateLeftMinoI(mino); break;
+            default: break;
+        }
+    } else {
+        switch(mino->minoType) {
+            case MinoJ: rotateRightMinoJ(mino); break;
+            case MinoL: rotateRightMinoL(mino); break;
+            case MinoT: rotateRightMinoT(mino); break;
+            case MinoS: rotateRightMinoS(mino); break;
+            case MinoZ: rotateRightMinoZ(mino); break;
+            case MinoI: rotateRightMinoI(mino); break;
+            default: break;
+        }
+    }
+}
+
+static bool tryRotateSRS(GameState *gameState, bool clockwise) {
     Mino *mino = gameState->mino;
-    Board *board = gameState->boards->leftBoard;
+    if (mino->minoType == MinoO) return false;
 
-    if(mino->minoType == MinoO) return;
-    if(mino->minoType == MinoI) {
-        rotateLeftI(gameState);
+    int from = mino->rotation;
+    int to = clockwise ? (from + 1) % 4 : (from + 3) % 4;
+    const int (*kicks)[2] = (mino->minoType == MinoI) ? KICKS_I[from][to] : KICKS_JLSTZ[from][to];
+
+    Mino *original = copyMino(mino);
+    applyBasicRotation(mino, clockwise);
+    Mino *basic = copyMino(mino);
+
+    for (int test = 0; test < 5; test++) {
+        copyMinoPosition(basic, mino);
+        moveMinoX(mino, kicks[test][0]);
+        moveMinoY(mino, -kicks[test][1]);
+        if (isLocationLegal(gameState)) {
+            mino->rotation = (Rotation)to;
+            freeMino(original);
+            freeMino(basic);
+            return true;
+        }
     }
-    else {
-        rotateLeftJLTSZ(gameState);
-    }
+    freeMino(mino);
+    gameState->mino = original;
+    freeMino(basic);
+    return false;
+}
+
+void rotateLeft(GameState *gameState) {
+    if(!tryRotateSRS(gameState, false)) return;
+    gameState->pendingSpinType = gameState->mino->minoType;
+    char letter = "iotljsz"[gameState->mino->minoType];
+    char text[16];
+    snprintf(text, sizeof(text), "%c-spin", letter);
+    setActionText(gameState, text);
     correctMinoPos(gameState);
-
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);
 }
 
 void rotateRight(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    Board *board = gameState->boards->leftBoard;
-
-    if(mino->minoType == MinoO) return;
-    if(mino->minoType == MinoI) {
-        rotateRightI(gameState);
-    }
-    else {
-        rotateRightJLTSZ(gameState);
-    }
+    if(!tryRotateSRS(gameState, true)) return;
+    gameState->pendingSpinType = gameState->mino->minoType;
+    char letter = "iotljsz"[gameState->mino->minoType];
+    char text[16];
+    snprintf(text, sizeof(text), "%c-spin", letter);
+    setActionText(gameState, text);
     correctMinoPos(gameState);
-
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);
 }
 
 void rotate180(GameState *gameState) {
-
-}
-
-void rotateLeftJLTSZ(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    Mino *revertMino = copyMino(mino);
-
-    switch(mino->minoType) {
-        case MinoJ: rotateLeftMinoJ(mino); break;
-        case MinoL: rotateLeftMinoL(mino); break;
-        case MinoT: rotateLeftMinoT(mino); break;
-        case MinoS: rotateLeftMinoS(mino); break;
-        case MinoZ: rotateLeftMinoZ(mino); break;
-        default:
-            printf("No such mino.");
-    }
-    bool revertRotation = false;
-    switch(mino->rotation) {
-        case ROT_0:
-            revertRotation = leftTestsJLTSZRot0(gameState);
-            break;
-        case ROT_R:
-            revertRotation = leftTestsJLTSZRotR(gameState);
-            break;
-        case ROT_2:
-            revertRotation = leftTestsJLTSZRot2(gameState);
-            break;
-        case ROT_L:
-            revertRotation = leftTestsJLTSZRotL(gameState);
-            break;
-        default:
-            printf("No such rotation?");
-    }
-    if(revertRotation) {
-        freeMino(mino);
-        gameState->mino = revertMino;
-        return;
-    }
-    freeMino(revertMino);
-    mino->rotation--;
-    if(mino->rotation == -1) mino->rotation = ROT_L;
-}
-
-void rotateLeftI(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    Mino *revertMino = copyMino(mino);
-
-    rotateLeftMinoI(mino);
-    bool revertRotation = false;
-    switch(mino->rotation) {
-        case ROT_0:
-            revertRotation = leftTestsIRot0(gameState);
-            break;
-        case ROT_R:
-            revertRotation = leftTestsIRotR(gameState);
-            break;
-        case ROT_2:
-            revertRotation = leftTestsIRot2(gameState);
-            break;
-        case ROT_L:
-            revertRotation = leftTestsIRotL(gameState);
-            break;
-        default:
-            printf("No such rotation?");
-    }
-    if(revertRotation) {
-        freeMino(mino);
-        gameState->mino = revertMino;
-        return;
-    }
-    freeMino(revertMino);
-    mino->rotation--;
-    if(mino->rotation == -1) mino->rotation = ROT_L;
-}
-
-void rotateRightJLTSZ(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    Mino *revertMino = copyMino(mino);
-
-    switch(mino->minoType) {
-        case MinoJ: rotateRightMinoJ(mino); break;
-        case MinoL: rotateRightMinoL(mino); break;
-        case MinoT: rotateRightMinoT(mino); break;
-        case MinoS: rotateRightMinoS(mino); break;
-        case MinoZ: rotateRightMinoZ(mino); break;
-        default:
-            printf("No such mino.");
-    }
-    bool revertRotation = false;
-    switch(mino->rotation) {
-        case ROT_0:
-            revertRotation = rightTestsJLTSZRot0(gameState);
-            break;
-        case ROT_R:
-            revertRotation = rightTestsJLTSZRotR(gameState);
-            break;
-        case ROT_2:
-            revertRotation = rightTestsJLTSZRot2(gameState);
-            break;
-        case ROT_L:
-            revertRotation = rightTestsJLTSZRotL(gameState);
-            break;
-        default:
-            printf("No such rotation?");
-    }
-    if(revertRotation) {
-        freeMino(mino);
-        gameState->mino = revertMino;
-        return;
-    }
-    freeMino(revertMino);
-    mino->rotation = (mino->rotation+1) % 4;
-}
-
-void rotateRightI(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    Mino *revertMino = copyMino(mino);
-
-    rotateRightMinoI(mino);
-    bool revertRotation = false;
-    switch(mino->rotation) {
-        case ROT_0:
-            revertRotation = rightTestsIRot0(gameState);
-            break;
-        case ROT_R:
-            revertRotation = rightTestsIRotR(gameState);
-            break;
-        case ROT_2:
-            revertRotation = rightTestsIRot2(gameState);
-            break;
-        case ROT_L:
-            revertRotation = rightTestsIRotL(gameState);
-            break;
-        default:
-            printf("No such rotation?");
-    }
-    if(revertRotation) {
-        freeMino(mino);
-        gameState->mino = revertMino;
-        return;
-    }
-    freeMino(revertMino);
-    mino->rotation = (mino->rotation+1) % 4;
-}
-
-bool leftTestsJLTSZRot0(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, -1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -1);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool leftTestsJLTSZRotR(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, 1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -1);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool leftTestsJLTSZRot2(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, -1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 1);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool leftTestsJLTSZRotL(GameState *gameState) {
-    Mino *mino = gameState->mino;
-    
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, 1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 1);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool leftTestsIRot0(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -3);
-        moveMinoY(mino, -2);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, 3);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool leftTestsIRotR(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 2); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 3);
-        moveMinoY(mino, -1);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, -3);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool leftTestsIRot2(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 3);
-        moveMinoY(mino, 2);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, -3);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState))return true;
-    return false;
-}
-bool leftTestsIRotL(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -2); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -3);
-        moveMinoY(mino, 1);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, 3);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool rightTestsJLTSZRot0(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, -1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 1);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsJLTSZRotR(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, 1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -1);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsJLTSZRot2(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, -1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -1);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsJLTSZRotL(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoY(mino, 1); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 1);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 5
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-
-bool rightTestsIRot0(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -2); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -3);
-        moveMinoY(mino, 1);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, 3);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsIRotR(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, -3);
-        moveMinoY(mino, -2);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, 3);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsIRot2(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 2); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 3);
-        moveMinoY(mino, -1);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, -3);
-        moveMinoY(mino, 3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
-}
-bool rightTestsIRotL(GameState *gameState) {
-    Mino *mino = gameState->mino;
-
-    if(!isRotationLegal(gameState)) moveMinoX(mino, 1); // test 2
-    if(!isRotationLegal(gameState)) moveMinoX(mino, -3); // test 3
-    if(!isRotationLegal(gameState)) { // test 4
-        moveMinoX(mino, 3);
-        moveMinoY(mino, 2);
-    }
-    if(!isRotationLegal(gameState)) { // test 5
-        moveMinoX(mino, -3);
-        moveMinoY(mino, -3);
-    }
-    if(!isRotationLegal(gameState)) return true;
-    return false;
+    rotateRight(gameState);
+    rotateRight(gameState);
 }

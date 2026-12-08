@@ -34,6 +34,7 @@ int main(void) {
             appliedFrameRate = settings->FrameRate;
         }
         pollNetworkEvents(gameState);
+        gameState->actionTextAge += GetFrameTime();
         if(gameState->menuState->running) {
             BeginDrawing();
             ClearBackground(BLACK);
@@ -52,6 +53,7 @@ int main(void) {
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
                     drawRemoteMino(gameState, settings);
+                    drawActionText(gameState);
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
@@ -68,6 +70,7 @@ int main(void) {
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
                     drawRemoteMino(gameState, settings);
+                    drawActionText(gameState);
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
             EndDrawing();

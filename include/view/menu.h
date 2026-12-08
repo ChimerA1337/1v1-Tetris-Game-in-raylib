@@ -190,6 +190,7 @@ void extendButton(MenuButtonExtend *extendButton);
 
 void promptBindingListen(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
+void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);
 

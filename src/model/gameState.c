@@ -28,6 +28,9 @@ GameState *createGameState() {
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->dead = false;
+    gameState->actionText[0] = '\0';
+    gameState->actionTextAge = 0;
+    gameState->pendingSpinType = -1;
     gameState->hasRemoteMino = false;
     gameState->remoteMinoType = 0;
     memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));

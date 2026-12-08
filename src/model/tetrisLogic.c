@@ -38,9 +38,15 @@ void spawnMinoNoDelete(GameState *gameState) {
     }
 }
 
+void setActionText(GameState *gameState, const char *text) {
+    snprintf(gameState->actionText, sizeof(gameState->actionText), "%s", text);
+    gameState->actionTextAge = 0;
+}
+
 void spawnMino(GameState *gameState) {
     hardDrop(gameState);
     freeMino(gameState->mino);
+    gameState->pendingSpinType = -1;
     switch(getNextMino(gameState->bags->bag1)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
@@ -337,6 +343,17 @@ int clearLines(GameState *gameState) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
         applyBufferTint(board, gameState->settings);
+        const char *clearName = lineCount == 1 ? "single" : lineCount == 2 ? "double" :
+                                lineCount == 3 ? "triple" : "tetorisu";
+        char text[48];
+        if (gameState->pendingSpinType >= 0) {
+            char letter = "iotljsz"[gameState->pendingSpinType];
+            snprintf(text, sizeof(text), "%c-spin %s", letter, clearName);
+        } else {
+            snprintf(text, sizeof(text), "%s", clearName);
+        }
+        setActionText(gameState, text);
+        gameState->pendingSpinType = -1;
     }
     return lineCount;
 }
