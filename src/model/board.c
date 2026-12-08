@@ -4,6 +4,7 @@
 #include <stdlib.h>
 //#include <stdio.h>
 #include "shared/settings.h"
+#include "shared/definitions.h"
 
 Board *createBoard(Settings *settings) {
     Block *blocks = malloc(sizeof(Block) * settings->GridWidth * settings->GridHeight);
@@ -69,6 +70,14 @@ void freeBoards(Boards *boards) {
     free(boards);
 }
 
+void applyBufferTint(Board *board, Settings *settings) {
+    for (int x = 0; x < board->xBlocks; x++) {
+        for (int y = 0; y < BUFFER_ROWS && y < board->yBlocks; y++) {
+            getBlock(board, x, y)->color = settings->TopRowsColor;
+        }
+    }
+}
+
 void drawBoard(Board *board, Settings *settings) {
     for(int i = 0; i < board->xBlocks; i++)
         for (int j = 0; j < board->yBlocks; j++)
@@ -81,6 +90,13 @@ void drawBoard(Board *board, Settings *settings) {
         settings->BlockSize * board->yBlocks + 2*settings->BoardlineThickness
     };
     DrawRectangleLinesEx(boardOutline, settings->BoardlineThickness, settings->BoardEdgeColor);
+
+    float barY = board->startY + BUFFER_ROWS * settings->BlockSize;
+    DrawLineEx(
+        (Vector2){ board->startX, barY },
+        (Vector2){ board->startX + settings->BlockSize * board->xBlocks, barY },
+        settings->BoardlineThickness, settings->BoardEdgeColor
+    );
 }
 
 void drawBoards(Boards *boards, Settings *settings) {

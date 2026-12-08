@@ -1,4 +1,4 @@
-StartX=200
+StartX=350
 StartY=70
 OpponentStartX=800
 ScreenWidth=1600

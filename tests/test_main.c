@@ -1,0 +1,36 @@
+#include "test.h"
+
+int tests_run = 0;
+int tests_failed = 0;
+
+void test_bag_contains_all_seven_minos(void);
+void test_board_has_buffer_rows(void);
+void test_clear_lines_only_below_buffer(void);
+void test_death_on_buffer_lock(void);
+void test_no_death_below_buffer(void);
+void test_reset_game_clears_board(void);
+void test_move_left_blocked_at_wall(void);
+
+void test_settings_round_trip(void);
+void test_missing_file_falls_back_to_defaults(void);
+void test_corrupt_file_falls_back_to_defaults(void);
+
+void test_settings_menu_covers_all_sections(void);
+
+int main(void) {
+    RUN_TEST(test_bag_contains_all_seven_minos);
+    RUN_TEST(test_board_has_buffer_rows);
+    RUN_TEST(test_clear_lines_only_below_buffer);
+    RUN_TEST(test_death_on_buffer_lock);
+    RUN_TEST(test_no_death_below_buffer);
+    RUN_TEST(test_reset_game_clears_board);
+    RUN_TEST(test_move_left_blocked_at_wall);
+
+    RUN_TEST(test_settings_round_trip);
+    RUN_TEST(test_missing_file_falls_back_to_defaults);
+    RUN_TEST(test_corrupt_file_falls_back_to_defaults);
+
+    RUN_TEST(test_settings_menu_covers_all_sections);
+
+    TEST_SUMMARY();
+}

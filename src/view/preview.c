@@ -148,7 +148,7 @@ void drawRightPreview(Settings *settings, Preview *preview) {
 }
 
 void updatePreviewCol(PreviewCol *previewCol, Bags *bags) {
-    for (int i = 0; i < previewCol->size+1; i++) {
+    for (int i = 0; i < previewCol->size; i++) {
         Preview *preview = getPreview(previewCol, i);
         preview->minoType = (MinoType)peekBag(bags, i);
     }

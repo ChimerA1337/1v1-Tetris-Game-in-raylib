@@ -35,6 +35,7 @@ void recieveLine(GameState *gameState, int ignoredColumn) {
             getBlock(board, j, settings->GridHeight-1)->occupied = true;
         }
     }
+    applyBufferTint(board, settings);
 }
 
 int lineSendCalculation(GameState *gameState) {

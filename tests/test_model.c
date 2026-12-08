@@ -1,0 +1,124 @@
+#include "test.h"
+#include "model/gameState.h"
+#include "model/tetrisLogic.h"
+#include "model/minos.h"
+#include "model/randomizer.h"
+#include "model/board.h"
+#include "view/block.h"
+#include "view/preview.h"
+#include "view/hold.h"
+#include "shared/settings.h"
+#include "shared/definitions.h"
+#include <stdlib.h>
+
+static GameState *makeGame(void) {
+    GameState *gs = malloc(sizeof(GameState));
+    gs->settings = createSettingsStruct();
+    loadSettings(gs->settings, "data/settings.txt");
+    gs->boards = createBoards(gs->settings);
+    gs->bags = createBags();
+    gs->previewCol = createPreviewCol(gs->settings);
+    gs->rightPreviewCol = createRightPreviewCol(gs->settings);
+    gs->hold = createHold(gs->settings);
+    gs->rightHold = createHold(gs->settings);
+    gs->mino = NULL;
+    gs->ghostMino = NULL;
+    gs->linesToRecieve = 0;
+    gs->combo = 0;
+    gs->dead = false;
+    return gs;
+}
+
+static void freeGame(GameState *gs) {
+    if (gs->mino) freeMino(gs->mino);
+    if (gs->ghostMino) freeMino(gs->ghostMino);
+    freeBoards(gs->boards);
+    freeBags(gs->bags);
+    freePreviewCol(gs->previewCol);
+    freePreviewCol(gs->rightPreviewCol);
+    free(gs->hold);
+    free(gs->rightHold);
+    freeSettings(gs->settings);
+    free(gs);
+}
+
+void test_bag_contains_all_seven_minos(void) {
+    Bags *bags = createBags();
+    int seen[8] = {0};
+    for (int i = 0; i < BAG_SIZE; i++) seen[peekBag(bags, i)] = 1;
+    for (int m = 0; m < 7; m++) CHECK(seen[m] == 1);
+    freeBags(bags);
+}
+
+void test_board_has_buffer_rows(void) {
+    GameState *gs = makeGame();
+    CHECK(gs->settings->GridHeight == 24);
+    CHECK(gs->boards->leftBoard->yBlocks == 24);
+    CHECK(getBlock(gs->boards->leftBoard, 0, 0)->color.r == gs->settings->TopRowsColor.r);
+    CHECK(getBlock(gs->boards->leftBoard, 0, BUFFER_ROWS)->color.r == gs->settings->BoardColor.r);
+    freeGame(gs);
+}
+
+void test_clear_lines_only_below_buffer(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++) getBlock(board, x, 10)->occupied = true;
+    CHECK(clearLines(gs) == 1);
+    CHECK(isLineFull(board, width, 10) == false);
+    for (int x = 0; x < width; x++) getBlock(board, x, 0)->occupied = true;
+    CHECK(clearLines(gs) == 0);
+    CHECK(isLineFull(board, width, 0) == true);
+    freeGame(gs);
+}
+
+void test_death_on_buffer_lock(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnI(gs->boards->leftBoard);
+    CHECK(gs->mino->anchor->y < BUFFER_ROWS);
+    commitMinoToBoard(gs);
+    CHECK(gs->dead == true);
+    freeGame(gs);
+}
+
+void test_no_death_below_buffer(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnO(gs->boards->leftBoard);
+    gs->mino->anchor->y = 20;
+    gs->mino->block1->y = 20; gs->mino->block1->x = 5;
+    gs->mino->block2->y = 21; gs->mino->block2->x = 4;
+    gs->mino->block3->y = 21; gs->mino->block3->x = 5;
+    commitMinoToBoard(gs);
+    CHECK(gs->dead == false);
+    freeGame(gs);
+}
+
+void test_reset_game_clears_board(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnI(gs->boards->leftBoard);
+    commitMinoToBoard(gs);
+    CHECK(gs->dead == true);
+    resetGame(gs);
+    CHECK(gs->dead == false);
+    Board *board = gs->boards->leftBoard;
+    bool anyOccupied = false;
+    for (int x = 0; x < board->xBlocks; x++)
+        for (int y = 0; y < board->yBlocks; y++)
+            if (getBlock(board, x, y)->occupied) anyOccupied = true;
+    CHECK(anyOccupied == false);
+    CHECK(gs->mino != NULL);
+    freeGame(gs);
+}
+
+void test_move_left_blocked_at_wall(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnO(gs->boards->leftBoard);
+    gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = 1; gs->mino->block1->y = 20;
+    gs->mino->block2->x = 0; gs->mino->block2->y = 21;
+    gs->mino->block3->x = 1; gs->mino->block3->y = 21;
+    gs->ghostMino = copyMino(gs->mino);
+    moveLeft(gs);
+    CHECK(gs->mino->anchor->x == 0);
+    freeGame(gs);
+}

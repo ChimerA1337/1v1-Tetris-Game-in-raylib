@@ -229,10 +229,18 @@ void moveRightDAS(GameState *gameState) {
     moveRightDAS(gameState);
 }
 
+static bool blockInBounds(Board *board, int x, int y) {
+    return x >= 0 && x < board->xBlocks && y >= 0 && y < board->yBlocks;
+}
+
 bool isLocationLegal(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Mino *mino = gameState->mino;
 
+    if(!blockInBounds(board, mino->anchor->x, mino->anchor->y) ||
+       !blockInBounds(board, mino->block1->x, mino->block1->y) ||
+       !blockInBounds(board, mino->block2->x, mino->block2->y) ||
+       !blockInBounds(board, mino->block3->x, mino->block3->y)) return false;
     if(
         getBlock(board, mino->anchor->x, mino->anchor->y)->occupied ||
         getBlock(board, mino->block1->x, mino->block1->y)->occupied ||
@@ -246,6 +254,10 @@ bool isLocationLegalGhost(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Mino *mino = gameState->ghostMino;
 
+    if(!blockInBounds(board, mino->anchor->x, mino->anchor->y) ||
+       !blockInBounds(board, mino->block1->x, mino->block1->y) ||
+       !blockInBounds(board, mino->block2->x, mino->block2->y) ||
+       !blockInBounds(board, mino->block3->x, mino->block3->y)) return false;
     if(
         getBlock(board, mino->anchor->x, mino->anchor->y)->occupied ||
         getBlock(board, mino->block1->x, mino->block1->y)->occupied ||
@@ -324,6 +336,7 @@ int clearLines(GameState *gameState) {
     if(lineCount > 0) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
+        applyBufferTint(board, gameState->settings);
     }
     return lineCount;
 }

@@ -129,7 +129,7 @@ void saveSettings(Settings *settings, const char *filename) {
 }
 
 void setDefaultSettings(Settings *settings) {
-    settings->StartX = 100;
+    settings->StartX = 350;
     settings->StartY = 100;
     settings->OpponentStartX = 1069;
     settings->ScreenWidth = SCREEN_WIDTH;

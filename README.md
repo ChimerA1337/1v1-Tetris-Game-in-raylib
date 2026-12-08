@@ -17,6 +17,14 @@ bash build.bash        # gcc one-liner, needs raylib + enet installed
 cmake -B build -S . && cmake --build build
 ```
 
+## Tests
+```bash
+bash test.bash         # builds and runs tests/run_tests
+# or via CMake
+cmake -B build -S . && cmake --build build && ctest --test-dir build
+```
+Tests live in `tests/` and are split by layer: `test_model.c` (game rules), `test_data.c` (settings load/save/fallback), `test_ui.c` (menu structure smoke test).
+
 ## Architecture
 The code is organized as an MVC-style layered architecture. Each layer has its own
 folder under `src/` and `include/`, and includes are layer-qualified

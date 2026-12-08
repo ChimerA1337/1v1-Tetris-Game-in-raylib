@@ -22,6 +22,8 @@ typedef struct Boards { // Might add more than 2 players in the future
     Board *rightBoard;
 } Boards;
 
+void applyBufferTint(Board *board, Settings *settings);
+
 Board *createBoard(Settings *settings);
 Board *createRightBoard(Settings *settings);
 void freeBoard(Board *board);
