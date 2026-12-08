@@ -90,6 +90,72 @@ static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
     return hash;
 }
 
+static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *state) {
+    state->tick = tick;
+
+    Hold *hold = gameState->hold;
+    state->holdHasMino = hold->hasMino ? 1 : 0;
+    state->holdMinoType = (uint8_t)hold->minoType;
+
+    PreviewCol *previewCol = gameState->previewCol;
+    int previewCount = previewCol->size < 8 ? previewCol->size : 8;
+    state->previewCount = (uint8_t)previewCount;
+    for (int i = 0; i < previewCount; i++) {
+        state->previewTypes[i] = (uint8_t)getPreview(previewCol, i)->minoType;
+    }
+
+    Mino *mino = gameState->mino;
+    Mino *ghost = gameState->ghostMino;
+    state->hasMino = mino != NULL ? 1 : 0;
+    state->minoType = mino != NULL ? (uint8_t)mino->minoType : 0;
+    Block *minoBlocks[4] = { NULL, NULL, NULL, NULL };
+    Block *ghostBlocks[4] = { NULL, NULL, NULL, NULL };
+    if (mino != NULL) {
+        minoBlocks[0] = mino->anchor; minoBlocks[1] = mino->block1;
+        minoBlocks[2] = mino->block2; minoBlocks[3] = mino->block3;
+    }
+    if (ghost != NULL) {
+        ghostBlocks[0] = ghost->anchor; ghostBlocks[1] = ghost->block1;
+        ghostBlocks[2] = ghost->block2; ghostBlocks[3] = ghost->block3;
+    }
+    for (int i = 0; i < 4; i++) {
+        if (minoBlocks[i] != NULL) {
+            state->minoCells[i][0] = (int16_t)minoBlocks[i]->x;
+            state->minoCells[i][1] = (int16_t)minoBlocks[i]->y;
+        } else {
+            state->minoCells[i][0] = -1;
+            state->minoCells[i][1] = -1;
+        }
+        if (ghostBlocks[i] != NULL) {
+            state->ghostCells[i][0] = (int16_t)ghostBlocks[i]->x;
+            state->ghostCells[i][1] = (int16_t)ghostBlocks[i]->y;
+        } else {
+            state->ghostCells[i][0] = -1;
+            state->ghostCells[i][1] = -1;
+        }
+    }
+}
+
+static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
+    gameState->rightHold->hasMino = state->holdHasMino != 0;
+    gameState->rightHold->minoType = (MinoType)state->holdMinoType;
+
+    int previewCount = state->previewCount;
+    if (previewCount > gameState->rightPreviewCol->size) previewCount = gameState->rightPreviewCol->size;
+    for (int i = 0; i < previewCount; i++) {
+        getPreview(gameState->rightPreviewCol, i)->minoType = (MinoType)state->previewTypes[i];
+    }
+
+    gameState->hasRemoteMino = state->hasMino != 0;
+    gameState->remoteMinoType = state->minoType;
+    for (int i = 0; i < 4; i++) {
+        gameState->remoteMinoCells[i][0] = state->minoCells[i][0];
+        gameState->remoteMinoCells[i][1] = state->minoCells[i][1];
+        gameState->remoteGhostCells[i][0] = state->ghostCells[i][0];
+        gameState->remoteGhostCells[i][1] = state->ghostCells[i][1];
+    }
+}
+
 static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const char *payload) {
     Board *rightBoard = gameState->boards->rightBoard;
     int width = gameState->settings->GridWidth;
@@ -99,24 +165,6 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
         memcpy(&block->color, payload + i * CELL_STRIDE + 1, sizeof(Color));
     }
     gameState->linesToRecieve = snapshot->linesToRecieve;
-
-    gameState->rightHold->hasMino = snapshot->holdHasMino != 0;
-    gameState->rightHold->minoType = (MinoType)snapshot->holdMinoType;
-
-    int previewCount = snapshot->previewCount;
-    if (previewCount > gameState->rightPreviewCol->size) previewCount = gameState->rightPreviewCol->size;
-    for (int i = 0; i < previewCount; i++) {
-        getPreview(gameState->rightPreviewCol, i)->minoType = (MinoType)snapshot->previewTypes[i];
-    }
-
-    gameState->hasRemoteMino = snapshot->hasMino != 0;
-    gameState->remoteMinoType = snapshot->minoType;
-    for (int i = 0; i < 4; i++) {
-        gameState->remoteMinoCells[i][0] = snapshot->minoCells[i][0];
-        gameState->remoteMinoCells[i][1] = snapshot->minoCells[i][1];
-        gameState->remoteGhostCells[i][0] = snapshot->ghostCells[i][0];
-        gameState->remoteGhostCells[i][1] = snapshot->ghostCells[i][1];
-    }
 }
 
 static void handleMessage(GameState *gameState, NetMessage *message, char *payload) {
@@ -144,6 +192,10 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             (void)event;
             break;
         }
+        case MSG_STATE: {
+            applyStateUpdate(gameState, (const StateUpdate *)payload);
+            break;
+        }
         case MSG_SNAPSHOT: {
             Snapshot *snapshot = (Snapshot *)payload;
             char *cells = payload + sizeof(Snapshot);
@@ -164,8 +216,11 @@ void pollNetworkEvents(GameState *gameState) {
     if (network->host == NULL) return;
 
     network->tick++;
-    if (network->peer != NULL && network->tick % NET_SNAPSHOT_INTERVAL == 0) {
-        sendSnapshot(gameState);
+    if (network->peer != NULL) {
+        sendState(gameState);
+        if (network->tick % NET_SNAPSHOT_INTERVAL == 0) {
+            sendSnapshot(gameState);
+        }
     }
 
     ENetEvent event;
@@ -246,6 +301,16 @@ void sendInput(GameState *gameState, InputAction action) {
     sendPacket(network, NET_CHANNEL_UNRELIABLE, &header, &event, sizeof(InputEvent));
 }
 
+void sendState(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->peer == NULL) return;
+
+    StateUpdate state;
+    fillStateUpdate(gameState, network->tick, &state);
+    NetMessage header = { MSG_STATE, sizeof(StateUpdate) };
+    sendPacket(network, NET_CHANNEL_UNRELIABLE, &header, &state, sizeof(StateUpdate));
+}
+
 void sendSnapshot(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     Board *board = gameState->boards->leftBoard;
@@ -258,48 +323,6 @@ void sendSnapshot(GameState *gameState) {
     snapshot->tick = network->tick;
     snapshot->linesToRecieve = gameState->linesToRecieve;
     snapshot->cellCount = cellCount;
-
-    Hold *hold = gameState->hold;
-    snapshot->holdHasMino = hold->hasMino ? 1 : 0;
-    snapshot->holdMinoType = (uint8_t)hold->minoType;
-
-    PreviewCol *previewCol = gameState->previewCol;
-    int previewCount = previewCol->size < 8 ? previewCol->size : 8;
-    snapshot->previewCount = (uint8_t)previewCount;
-    for (int i = 0; i < previewCount; i++) {
-        snapshot->previewTypes[i] = (uint8_t)getPreview(previewCol, i)->minoType;
-    }
-
-    Mino *mino = gameState->mino;
-    Mino *ghost = gameState->ghostMino;
-    snapshot->hasMino = mino != NULL ? 1 : 0;
-    snapshot->minoType = mino != NULL ? (uint8_t)mino->minoType : 0;
-    Block *minoBlocks[4] = { NULL, NULL, NULL, NULL };
-    Block *ghostBlocks[4] = { NULL, NULL, NULL, NULL };
-    if (mino != NULL) {
-        minoBlocks[0] = mino->anchor; minoBlocks[1] = mino->block1;
-        minoBlocks[2] = mino->block2; minoBlocks[3] = mino->block3;
-    }
-    if (ghost != NULL) {
-        ghostBlocks[0] = ghost->anchor; ghostBlocks[1] = ghost->block1;
-        ghostBlocks[2] = ghost->block2; ghostBlocks[3] = ghost->block3;
-    }
-    for (int i = 0; i < 4; i++) {
-        if (minoBlocks[i] != NULL) {
-            snapshot->minoCells[i][0] = (int16_t)minoBlocks[i]->x;
-            snapshot->minoCells[i][1] = (int16_t)minoBlocks[i]->y;
-        } else {
-            snapshot->minoCells[i][0] = -1;
-            snapshot->minoCells[i][1] = -1;
-        }
-        if (ghostBlocks[i] != NULL) {
-            snapshot->ghostCells[i][0] = (int16_t)ghostBlocks[i]->x;
-            snapshot->ghostCells[i][1] = (int16_t)ghostBlocks[i]->y;
-        } else {
-            snapshot->ghostCells[i][0] = -1;
-            snapshot->ghostCells[i][1] = -1;
-        }
-    }
 
     char *cells = payload + sizeof(Snapshot);
     for (uint32_t i = 0; i < cellCount; i++) {

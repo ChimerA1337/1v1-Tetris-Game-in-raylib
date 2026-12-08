@@ -10,6 +10,7 @@ typedef struct GameState GameState;
 typedef enum MessageType {
     MSG_START = 1,  // reliable:   payload = uint32 rng seed
     MSG_INPUT,      // unreliable: payload = InputEvent
+    MSG_STATE,      // unreliable: payload = StateUpdate (live mino/ghost/preview/hold, every tick)
     MSG_SNAPSHOT    // reliable:   payload = Snapshot + per-cell (uint8 occupied, Color color)
 } MessageType;
 
@@ -34,19 +35,23 @@ typedef struct InputEvent {
     uint8_t action;
 } InputEvent;
 
+typedef struct StateUpdate {
+    uint32_t tick;
+    uint8_t hasMino;
+    uint8_t minoType;
+    int16_t minoCells[4][2];
+    int16_t ghostCells[4][2];
+    uint8_t previewCount;
+    uint8_t previewTypes[8];
+    uint8_t holdHasMino;
+    uint8_t holdMinoType;
+} StateUpdate;
+
 typedef struct Snapshot {
     uint32_t tick;
     uint32_t checksum;
     int32_t linesToRecieve;
     uint32_t cellCount;
-    uint8_t holdHasMino;
-    uint8_t holdMinoType;
-    uint8_t previewCount;
-    uint8_t previewTypes[8];
-    uint8_t hasMino;
-    uint8_t minoType;
-    int16_t minoCells[4][2];
-    int16_t ghostCells[4][2];
 } Snapshot;
 
 typedef enum Player {
@@ -74,6 +79,7 @@ void freeNetworkState(NetworkState *network);
 
 void sendStart(GameState *gameState);
 void sendInput(GameState *gameState, InputAction action);
+void sendState(GameState *gameState);
 void sendSnapshot(GameState *gameState);
 
 void lobbyChat(GameState *gameState);

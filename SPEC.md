@@ -35,7 +35,7 @@
 - **W-14** — ENet-based host/lobby with one reliable and one unreliable channel; state sync between the two players. *Superseded by W-19/W-20 (lockstep protocol).*
 - **W-15** — Disconnects and timeouts are handled gracefully (async & cancellation cases): on disconnect during a match, the remaining player returns to the online menu without crashing.
 - **W-19** — Host-authoritative lockstep networking: one clear host, all other players are clients. Only discrete input events (`MSG_INPUT`, unreliable channel) are sent per action — never full board copies per action. The host owns the shared RNG seed (`MSG_START`, reliable channel) so both sides simulate deterministically.
-- **W-20** — Authoritative state snapshots: each side sends a compact board snapshot (`MSG_SNAPSHOT`: per-cell occupied flag + color, plus pending garbage lines, plus an FNV-1a checksum) on the reliable channel every ~1s (60 ticks). Receivers apply snapshots to the opponent board and log checksum mismatches for desync detection/resync.
+- **W-20** — Two-tier state sync: (a) `MSG_STATE` on the unreliable channel every tick (~60 Hz) carrying live opponent state (active mino cells, ghost cells, preview types, hold); (b) `MSG_SNAPSHOT` on the reliable channel every ~1s (60 ticks) carrying the compact board (per-cell occupied flag + color), pending garbage lines, and an FNV-1a checksum for desync detection/resync.
 
 ### UI / controller
 - **W-16** — Menus: main, online, lobby, settings, gaming, multiplayer; the UI always reflects the current state.
