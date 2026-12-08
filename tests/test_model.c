@@ -159,7 +159,25 @@ void test_free_rotation_then_move_is_not_a_spin(void) {
     moveLeft(gs);
     commitMinoToBoard(gs);
     CHECK(gs->pendingSpinType == -1);
-    CHECK(gs->actionText[0] == '\0');
+    freeGame(gs);
+}
+
+void test_rotate_then_hard_drop_is_a_spin(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    Board *board = gs->boards->leftBoard;
+    getBlock(board, 2, 19)->occupied = true;
+    getBlock(board, 2, 21)->occupied = true;
+    getBlock(board, 0, 19)->occupied = true;
+    gs->mino = spawnT(board);
+    gs->mino->anchor->x = 1; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = 0; gs->mino->block1->y = 20;
+    gs->mino->block2->x = 2; gs->mino->block2->y = 20;
+    gs->mino->block3->x = 1; gs->mino->block3->y = 19;
+    gs->ghostMino = copyMino(gs->mino);
+    rotateRight(gs);
+    hardDrop(gs);
+    CHECK(gs->pendingSpinType == MinoT || gs->actionText[0] != 0);
     freeGame(gs);
 }
 

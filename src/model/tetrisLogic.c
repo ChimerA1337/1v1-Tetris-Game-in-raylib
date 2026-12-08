@@ -107,7 +107,6 @@ void hardDrop(GameState *gameState) {
 }
 
 void softDrop(GameState *gameState) {
-    gameState->lastActionWasRotation = false;
     dropMino(gameState);
     correctMinoPos(gameState);
 }
