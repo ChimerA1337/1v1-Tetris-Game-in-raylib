@@ -39,6 +39,14 @@ typedef struct Snapshot {
     uint32_t checksum;
     int32_t linesToRecieve;
     uint32_t cellCount;
+    uint8_t holdHasMino;
+    uint8_t holdMinoType;
+    uint8_t previewCount;
+    uint8_t previewTypes[8];
+    uint8_t hasMino;
+    uint8_t minoType;
+    int16_t minoCells[4][2];
+    int16_t ghostCells[4][2];
 } Snapshot;
 
 typedef enum Player {

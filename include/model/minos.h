@@ -47,6 +47,7 @@ void copyMinoPosition(Mino *from, Mino *to);
 void freeMino(Mino *mino);
 
 void drawMino(Mino *mino, Settings *settings);
+void drawRemoteMino(GameState *gameState, Settings *settings);
 void clearMino(Mino *mino, Color boardColor);
 
 void correctMinoPos(GameState *gameState);

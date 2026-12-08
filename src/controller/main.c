@@ -40,6 +40,7 @@ int main(void) {
                     drawRightHold(gameState);
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
+                    drawRemoteMino(gameState, settings);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     handleInput(gameState);
@@ -50,6 +51,7 @@ int main(void) {
                     drawRightHold(gameState);
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
+                    drawRemoteMino(gameState, settings);
                 }
             EndDrawing();
         }

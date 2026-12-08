@@ -28,6 +28,10 @@ typedef struct GameState {
     Settings *settings;
     int linesToRecieve;
     int combo;
+    bool hasRemoteMino;
+    int remoteMinoType;
+    int remoteMinoCells[4][2];
+    int remoteGhostCells[4][2];
 } GameState;
 
 GameState *createGameState();

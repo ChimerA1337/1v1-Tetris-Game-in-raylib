@@ -1,5 +1,6 @@
 #include "model/gameState.h"
 #include "model/randomizer.h"
+#include <string.h>
 #include "model/board.h"
 #include <stdlib.h>
 #include "model/minos.h"
@@ -26,7 +27,11 @@ GameState *createGameState() {
 
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
-    
+    gameState->hasRemoteMino = false;
+    gameState->remoteMinoType = 0;
+    memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));
+    memset(gameState->remoteGhostCells, 0, sizeof(gameState->remoteGhostCells));
+
     return gameState;
 }
 

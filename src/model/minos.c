@@ -121,6 +121,39 @@ void drawMino(Mino *mino, Settings *settings) {
     drawBlock(mino->block3, settings);
 }
 
+void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
+    if (!gameState->hasRemoteMino) return;
+    int blockSize = gameStateSettings->BlockSize;
+    Color color = getMinoColor((MinoType)gameState->remoteMinoType);
+    for (int i = 0; i < 4; i++) {
+        int x = gameState->remoteMinoCells[i][0];
+        int y = gameState->remoteMinoCells[i][1];
+        if (x < 0 || y < 0) continue;
+        Rectangle cell = {
+            gameStateSettings->StartX + 800 + x * blockSize,
+            gameStateSettings->StartY + y * blockSize,
+            blockSize,
+            blockSize
+        };
+        DrawRectangleRec(cell, color);
+        DrawRectangleLinesEx(cell, gameStateSettings->OutlineThickness, gameStateSettings->BoardEdgeColor);
+    }
+    Color ghostColor = ColorAlpha(color, 0.35f);
+    for (int i = 0; i < 4; i++) {
+        int x = gameState->remoteGhostCells[i][0];
+        int y = gameState->remoteGhostCells[i][1];
+        if (x < 0 || y < 0) continue;
+        Rectangle cell = {
+            gameStateSettings->StartX + 800 + x * blockSize,
+            gameStateSettings->StartY + y * blockSize,
+            blockSize,
+            blockSize
+        };
+        DrawRectangleRec(cell, ghostColor);
+        DrawRectangleLinesEx(cell, gameStateSettings->OutlineThickness, gameStateSettings->BoardEdgeColor);
+    }
+}
+
 void clearMino(Mino *mino, Color boardColor) {
     mino->anchor->color = boardColor;
     mino->block1->color = boardColor;
