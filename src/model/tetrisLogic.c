@@ -107,6 +107,7 @@ void hardDrop(GameState *gameState) {
 }
 
 void softDrop(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     dropMino(gameState);
     correctMinoPos(gameState);
 }
@@ -134,6 +135,51 @@ void dropMinoGhost(GameState *gameState) {
     dropMinoGhost(gameState);
 }
 
+static void evaluateSpin(GameState *gameState) {
+    gameState->pendingSpinType = -1;
+    gameState->spinTier = 0;
+    if (!gameState->lastActionWasRotation) return;
+    Mino *mino = gameState->mino;
+    if (mino == NULL || mino->minoType == MinoO) return;
+
+    Board *board = gameState->boards->leftBoard;
+    int ax = mino->anchor->x, ay = mino->anchor->y;
+    int dx[4] = {-1, 1, -1, 1};
+    int dy[4] = {-1, -1, 1, 1};
+    bool cornerOccupied[4];
+    int count = 0;
+    for (int i = 0; i < 4; i++) {
+        int cx = ax + dx[i], cy = ay + dy[i];
+        cornerOccupied[i] = (cx < 0 || cx >= board->xBlocks || cy < 0 || cy >= board->yBlocks) ||
+                            getBlock(board, cx, cy)->occupied;
+        if (cornerOccupied[i]) count++;
+    }
+    if (count < 3) return;
+
+    int frontA, frontB, backA, backB;
+    switch (mino->rotation) {
+        case ROT_0: frontA = 0; frontB = 1; backA = 2; backB = 3; break;
+        case ROT_R: frontA = 1; frontB = 3; backA = 0; backB = 2; break;
+        case ROT_2: frontA = 2; frontB = 3; backA = 0; backB = 1; break;
+        default:    frontA = 0; frontB = 2; backA = 1; backB = 3; break;
+    }
+    int front = cornerOccupied[frontA] + cornerOccupied[frontB];
+    int back = cornerOccupied[backA] + cornerOccupied[backB];
+    int tier;
+    if (gameState->lastKickTest == 4) tier = 2;
+    else if (front == 2 && back >= 1) tier = 2;
+    else if (front == 1 && back == 2) tier = 1;
+    else tier = 2;
+
+    gameState->pendingSpinType = mino->minoType;
+    gameState->spinTier = tier;
+    char letter = "iotljsz"[mino->minoType];
+    char text[24];
+    if (tier == 1) snprintf(text, sizeof(text), "%c-spin mini", letter);
+    else snprintf(text, sizeof(text), "%c-spin", letter);
+    setActionText(gameState, text);
+}
+
 void commitMinoToBoard(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Mino *mino = gameState->mino;
@@ -152,6 +198,8 @@ void commitMinoToBoard(GameState *gameState) {
         mino->block2->y < BUFFER_ROWS || mino->block3->y < BUFFER_ROWS) {
         gameState->dead = true;
     }
+    evaluateSpin(gameState);
+    gameState->lastActionWasRotation = false;
 }
 
 void resetGame(GameState *gameState) {
@@ -192,6 +240,7 @@ void moveMinoX(Mino *mino, int x) {
 }
 
 void moveLeft(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     moveMinoX(gameState->mino, -1);
     if(!isLeftLegal(gameState))
         moveMinoX(gameState->mino, 1);
@@ -202,6 +251,7 @@ void moveLeft(GameState *gameState) {
 }
 
 void moveLeftDAS(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     if(!isLeftLegal(gameState)) {
         moveMinoX(gameState->mino, 1);
         correctMinoPos(gameState);
@@ -214,6 +264,7 @@ void moveLeftDAS(GameState *gameState) {
 }
 
 void moveRight(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     moveMinoX(gameState->mino, 1);
     if(!isRightLegal(gameState)) 
         moveMinoX(gameState->mino, -1);
@@ -224,6 +275,7 @@ void moveRight(GameState *gameState) {
 }
 
 void moveRightDAS(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     if(!isRightLegal(gameState)) {
         moveMinoX(gameState->mino, -1);
         correctMinoPos(gameState);
@@ -348,7 +400,8 @@ int clearLines(GameState *gameState) {
         char text[48];
         if (gameState->pendingSpinType >= 0) {
             char letter = "iotljsz"[gameState->pendingSpinType];
-            snprintf(text, sizeof(text), "%c-spin %s", letter, clearName);
+            if (gameState->spinTier == 1) snprintf(text, sizeof(text), "%c-spin mini %s", letter, clearName);
+            else snprintf(text, sizeof(text), "%c-spin %s", letter, clearName);
         } else {
             snprintf(text, sizeof(text), "%s", clearName);
         }

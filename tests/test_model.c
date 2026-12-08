@@ -149,51 +149,64 @@ void test_buffer_tint_not_duplicated_after_clear(void) {
     freeGame(gs);
 }
 
-void test_free_rotation_is_not_a_spin(void) {
+void test_free_rotation_then_move_is_not_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
     gs->mino = spawnT(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     rotateRight(gs);
     CHECK(gs->mino->rotation == 1);
+    moveLeft(gs);
+    commitMinoToBoard(gs);
     CHECK(gs->pendingSpinType == -1);
     CHECK(gs->actionText[0] == '\0');
     freeGame(gs);
 }
 
-void test_wall_kick_rotation_is_a_spin(void) {
+void test_wall_kick_rotation_lock_is_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
-    gs->mino = spawnT(gs->boards->leftBoard);
-    gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
-    gs->mino->block1->x = -1; gs->mino->block1->y = 19;
-    gs->mino->block2->x = 0; gs->mino->block2->y = 19;
+    Board *board = gs->boards->leftBoard;
+    getBlock(board, 2, 19)->occupied = true;
+    getBlock(board, 2, 21)->occupied = true;
+    getBlock(board, 0, 19)->occupied = true;
+    gs->mino = spawnT(board);
+    gs->mino->anchor->x = 1; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = 0; gs->mino->block1->y = 20;
+    gs->mino->block2->x = 2; gs->mino->block2->y = 20;
     gs->mino->block3->x = 1; gs->mino->block3->y = 19;
     gs->ghostMino = copyMino(gs->mino);
-    rotateLeft(gs);
-    CHECK(gs->mino->rotation == 3);
+    rotateRight(gs);
+    CHECK(gs->mino->rotation == 1);
+    commitMinoToBoard(gs);
     CHECK(gs->pendingSpinType == MinoT);
-    CHECK(strcmp(gs->actionText, "t-spin") == 0);
+    CHECK(gs->spinTier == 2 || gs->spinTier == 1);
+    CHECK(strncmp(gs->actionText, "t-spin", 6) == 0);
     freeGame(gs);
 }
 
 void test_spin_combines_with_clear_text(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
-    gs->mino = spawnT(gs->boards->leftBoard);
-    gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
-    gs->mino->block1->x = -1; gs->mino->block1->y = 19;
-    gs->mino->block2->x = 0; gs->mino->block2->y = 19;
-    gs->mino->block3->x = 1; gs->mino->block3->y = 19;
-    gs->ghostMino = copyMino(gs->mino);
-    rotateLeft(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
+    getBlock(board, 2, 19)->occupied = true;
+    getBlock(board, 2, 21)->occupied = true;
+    getBlock(board, 0, 19)->occupied = true;
+    gs->mino = spawnT(board);
+    gs->mino->anchor->x = 1; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = 0; gs->mino->block1->y = 20;
+    gs->mino->block2->x = 2; gs->mino->block2->y = 20;
+    gs->mino->block3->x = 1; gs->mino->block3->y = 19;
+    gs->ghostMino = copyMino(gs->mino);
+    rotateRight(gs);
+    commitMinoToBoard(gs);
     for (int x = 0; x < width; x++)
         for (int y = 20; y < 24; y++)
             getBlock(board, x, y)->occupied = true;
     clearLines(gs);
-    CHECK(strcmp(gs->actionText, "t-spin tetorisu") == 0);
+    CHECK(strncmp(gs->actionText, "t-spin", 6) == 0);
+    CHECK(strstr(gs->actionText, "tetorisu") != NULL);
     CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }

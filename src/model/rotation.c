@@ -419,13 +419,8 @@ static int tryRotateSRS(GameState *gameState, bool clockwise) {
 static void rotateWithSpinText(GameState *gameState, bool clockwise) {
     int kickUsed = tryRotateSRS(gameState, clockwise);
     if (kickUsed < 0) return;
-    if (kickUsed > 0) {
-        gameState->pendingSpinType = gameState->mino->minoType;
-        char letter = "iotljsz"[gameState->mino->minoType];
-        char text[16];
-        snprintf(text, sizeof(text), "%c-spin", letter);
-        setActionText(gameState, text);
-    }
+    gameState->lastActionWasRotation = true;
+    gameState->lastKickTest = kickUsed;
     correctMinoPos(gameState);
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);

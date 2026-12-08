@@ -91,6 +91,7 @@ void drawRightHold(GameState *gameState) {
 }
 
 void hold(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     Hold *hold = gameState->hold;
     if(!hold->hasMino) {
         holdNoMino(gameState);
@@ -132,6 +133,7 @@ void hold(GameState *gameState) {
 }
 
 void holdNoMino(GameState *gameState) {
+    gameState->lastActionWasRotation = false;
     gameState->hold->minoType = gameState->mino->minoType;
     gameState->hold->hasMino = true;
 

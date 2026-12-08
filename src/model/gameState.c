@@ -31,6 +31,9 @@ GameState *createGameState() {
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
     gameState->pendingSpinType = -1;
+    gameState->lastActionWasRotation = false;
+    gameState->lastKickTest = -1;
+    gameState->spinTier = 0;
     gameState->hasRemoteMino = false;
     gameState->remoteMinoType = 0;
     memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));

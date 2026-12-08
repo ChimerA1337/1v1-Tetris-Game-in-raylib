@@ -32,6 +32,9 @@ typedef struct GameState {
     char actionText[48];
     float actionTextAge;
     int pendingSpinType;
+    bool lastActionWasRotation;
+    int lastKickTest;
+    int spinTier;
     bool hasRemoteMino;
     int remoteMinoType;
     int remoteMinoCells[4][2];
