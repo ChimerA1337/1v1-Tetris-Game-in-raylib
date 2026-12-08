@@ -76,19 +76,14 @@ LobbyMenu *createLobbyMenu() {
     return menu;
 }
 
-static void addField(SettingsMenu *menu, int index, const char *label, SettingType type, void *target, float minValue, float maxValue) {
+static void addField(SettingsMenu *menu, int index, const char *section, const char *label, SettingType type, void *target, float minValue, float maxValue) {
     SettingField *field = &menu->fields[index];
     field->label = label;
+    field->section = section;
     field->type = type;
     field->target = target;
     field->minValue = minValue;
     field->maxValue = maxValue;
-    int column = index / 19;
-    int row = index % 19;
-    field->rect.x = 80 + column * 780;
-    field->rect.y = 140 + row * 38;
-    field->rect.width = 740;
-    field->rect.height = 34;
 }
 
 SettingsMenu *createSettingsMenu(Settings *settings) {
@@ -98,50 +93,43 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->save = createSaveButton();
 
     menu->settings = settings;
-    menu->fieldCount = 38;
+    menu->fieldCount = 25;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
+    menu->scroll = 0;
+    menu->colorPickerOpen = false;
+    menu->colorField = -1;
+    menu->panelRect = (Rectangle){480, 120, 640, 560};
+    menu->planeRect = (Rectangle){510, 190, 300, 300};
+    menu->sliderRect = (Rectangle){510, 520, 300, 24};
 
     int i = 0;
-    addField(menu, i++, "StartX", SETTING_INT, &settings->StartX, 0, 2000);
-    addField(menu, i++, "StartY", SETTING_INT, &settings->StartY, 0, 2000);
-    addField(menu, i++, "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
-    addField(menu, i++, "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
-    addField(menu, i++, "ScreenHeight", SETTING_INT, &settings->ScreenHeight, 240, 4320);
-    addField(menu, i++, "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
-    addField(menu, i++, "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
-    addField(menu, i++, "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
-    addField(menu, i++, "PreviewMinoCount", SETTING_INT, &settings->PreviewMinoCount, 1, 8);
-    addField(menu, i++, "BoardOutlineThickness", SETTING_FLOAT, &settings->OutlineThickness, 0, 10);
-    addField(menu, i++, "BoardlineThickness", SETTING_FLOAT, &settings->BoardlineThickness, 0, 10);
-    addField(menu, i++, "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
-    addField(menu, i++, "BoardColorR", SETTING_INT, &settings->BoardColor.r, 0, 255);
-    addField(menu, i++, "BoardColorG", SETTING_INT, &settings->BoardColor.g, 0, 255);
-    addField(menu, i++, "BoardColorB", SETTING_INT, &settings->BoardColor.b, 0, 255);
-    addField(menu, i++, "BoardColorA", SETTING_INT, &settings->BoardColor.a, 0, 255);
-    addField(menu, i++, "OutlineColorR", SETTING_INT, &settings->OutlineColor.r, 0, 255);
-    addField(menu, i++, "OutlineColorG", SETTING_INT, &settings->OutlineColor.g, 0, 255);
-    addField(menu, i++, "OutlineColorB", SETTING_INT, &settings->OutlineColor.b, 0, 255);
-    addField(menu, i++, "OutlineColorA", SETTING_INT, &settings->OutlineColor.a, 0, 255);
-    addField(menu, i++, "BoardEdgeColorR", SETTING_INT, &settings->BoardEdgeColor.r, 0, 255);
-    addField(menu, i++, "BoardEdgeColorG", SETTING_INT, &settings->BoardEdgeColor.g, 0, 255);
-    addField(menu, i++, "BoardEdgeColorB", SETTING_INT, &settings->BoardEdgeColor.b, 0, 255);
-    addField(menu, i++, "BoardEdgeColorA", SETTING_INT, &settings->BoardEdgeColor.a, 0, 255);
-    addField(menu, i++, "GarbageColorR", SETTING_INT, &settings->GarbageColor.r, 0, 255);
-    addField(menu, i++, "GarbageColorG", SETTING_INT, &settings->GarbageColor.g, 0, 255);
-    addField(menu, i++, "GarbageColorB", SETTING_INT, &settings->GarbageColor.b, 0, 255);
-    addField(menu, i++, "GarbageColorA", SETTING_INT, &settings->GarbageColor.a, 0, 255);
-    addField(menu, i++, "GhostMinoAlpha", SETTING_FLOAT, &settings->GhostMinoAlpha, 0, 1);
-    addField(menu, i++, "Das", SETTING_FLOAT, &settings->Das, 0, 1);
-    addField(menu, i++, "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
-    addField(menu, i++, "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
-    addField(menu, i++, "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
-    addField(menu, i++, "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
-    addField(menu, i++, "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
-    addField(menu, i++, "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
-    addField(menu, i++, "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
-    addField(menu, i++, "Hold", SETTING_KEY, &settings->Hold, 0, 0);
+    addField(menu, i++, "Display", "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
+    addField(menu, i++, "Display", "ScreenHeight", SETTING_INT, &settings->ScreenHeight, 240, 4320);
+    addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "Board", "OutlineThickness", SETTING_FLOAT, &settings->OutlineThickness, 0, 10);
+    addField(menu, i++, "Board", "BoardlineThickness", SETTING_FLOAT, &settings->BoardlineThickness, 0, 10);
+    addField(menu, i++, "Colors", "BoardColor", SETTING_COLOR, &settings->BoardColor, 0, 0);
+    addField(menu, i++, "Colors", "OutlineColor", SETTING_COLOR, &settings->OutlineColor, 0, 0);
+    addField(menu, i++, "Colors", "BoardEdgeColor", SETTING_COLOR, &settings->BoardEdgeColor, 0, 0);
+    addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0);
+    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_FLOAT, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Gameplay", "Das", SETTING_FLOAT, &settings->Das, 0, 1);
+    addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
+    addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
+    addField(menu, i++, "Controls", "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
+    addField(menu, i++, "Controls", "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
+    addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
 
     menu->handle = handleSettingsMenu;
     return menu;
@@ -357,9 +345,74 @@ void handleLobbyMenu(MenuState *menu) {
     }
 }
 
+#define SETTINGS_LIST_TOP 150.0f
+#define SETTINGS_LIST_BOTTOM 680.0f
+#define SETTINGS_ROW_H 34.0f
+#define SETTINGS_HEADER_H 42.0f
+
+static float layoutFields(SettingsMenu *menu) {
+    float y = SETTINGS_LIST_TOP - menu->scroll;
+    const char *lastSection = NULL;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        SettingField *field = &menu->fields[i];
+        if (field->section != lastSection) {
+            y += SETTINGS_HEADER_H;
+            lastSection = field->section;
+        }
+        field->rect.x = 80;
+        field->rect.y = y;
+        field->rect.width = 1460;
+        field->rect.height = SETTINGS_ROW_H;
+        y += SETTINGS_ROW_H;
+    }
+    float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll;
+    float maxScroll = contentHeight - (SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP);
+    if (menu->scroll < 0) menu->scroll = 0;
+    if (menu->scroll > maxScroll && maxScroll > 0) menu->scroll = maxScroll;
+    return contentHeight;
+}
+
+static void drawColorPicker(SettingsMenu *menu) {
+    Color *color = (Color *)menu->fields[menu->colorField].target;
+
+    DrawRectangleRec(menu->panelRect, DARKGRAY_TRANSPARENT);
+    DrawRectangleLinesEx(menu->panelRect, 2, SKYBLUE);
+    DrawText("Color picker (R-G plane, B slider)", 510, 150, 20, SKYBLUE);
+
+    for (int x = 0; x < (int)menu->planeRect.width; x += 2) {
+        for (int y = 0; y < (int)menu->planeRect.height; y += 2) {
+            Color c = {
+                (unsigned char)(255.0f * x / menu->planeRect.width),
+                (unsigned char)(255.0f * y / menu->planeRect.height),
+                color->b, 255
+            };
+            DrawRectangleRec((Rectangle){ menu->planeRect.x + x, menu->planeRect.y + y, 2, 2 }, c);
+        }
+    }
+    DrawRectangleLinesEx(menu->planeRect, 2, WHITE);
+
+    float markerX = menu->planeRect.x + color->r / 255.0f * menu->planeRect.width;
+    float markerY = menu->planeRect.y + color->g / 255.0f * menu->planeRect.height;
+    DrawCircleV((Vector2){ markerX, markerY }, 6, WHITE);
+
+    DrawText("B", 510, 495, 20, LIGHTGRAY);
+    DrawRectangleRec(menu->sliderRect, (Color){ color->b, color->b, color->b, 255 });
+    DrawRectangleGradientH((int)menu->sliderRect.x, (int)menu->sliderRect.y, (int)menu->sliderRect.width, (int)menu->sliderRect.height, BLACK, BLUE);
+    DrawRectangleLinesEx(menu->sliderRect, 2, WHITE);
+    float sliderMarker = menu->sliderRect.x + color->b / 255.0f * menu->sliderRect.width;
+    DrawLineEx((Vector2){ sliderMarker, menu->sliderRect.y - 4 }, (Vector2){ sliderMarker, menu->sliderRect.y + menu->sliderRect.height + 4 }, 3, WHITE);
+
+    DrawRectangleRec((Rectangle){ 850, 190, 120, 120 }, *color);
+    DrawRectangleLinesEx((Rectangle){ 850, 190, 120, 120 }, 2, WHITE);
+    char rgbText[48];
+    snprintf(rgbText, sizeof(rgbText), "R%d G%d B%d A%d", color->r, color->g, color->b, color->a);
+    DrawText(rgbText, 850, 320, 18, LIGHTGRAY);
+    DrawText("Enter/Esc or click outside to close", 510, 570, 18, GRAY);
+}
+
 void handleSettingsMenu(SettingsMenu *menu) {
     DrawText("Settings", 80, 90, 40, DARKGRAY);
-    DrawText("click a value to edit, Enter to confirm, Esc to cancel", 80, 120, 15, GRAY);
+    DrawText("scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", 80, 125, 15, GRAY);
 
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
@@ -368,9 +421,20 @@ void handleSettingsMenu(SettingsMenu *menu) {
     menu->save->button->highlight(menu->save->button);
     menu->save->extend(menu->save);
 
-    char valueText[48];
+    layoutFields(menu);
+
+    char valueText[64];
+    const char *lastSection = NULL;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
+        if (field->section != lastSection) {
+            float headerY = field->rect.y - SETTINGS_HEADER_H;
+            if (headerY + SETTINGS_HEADER_H > SETTINGS_LIST_TOP && headerY < SETTINGS_LIST_BOTTOM) {
+                DrawText(field->section, 80, headerY + 10, 26, SKYBLUE);
+            }
+            lastSection = field->section;
+        }
+        if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
         Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
         DrawRectangleRec(field->rect, rowColor);
         DrawRectangleLinesEx(field->rect, 1, menu->settings->BoardEdgeColor);
@@ -380,15 +444,56 @@ void handleSettingsMenu(SettingsMenu *menu) {
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
             DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+        } else if (field->type == SETTING_KEY) {
+            DrawText(GetKeyName(*(int *)field->target), field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+        } else if (field->type == SETTING_COLOR) {
+            Color *c = (Color *)field->target;
+            DrawRectangleRec((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *c);
+            DrawRectangleLinesEx((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, 1, WHITE);
+            snprintf(valueText, sizeof(valueText), "R%d G%d B%d A%d", c->r, c->g, c->b, c->a);
+            DrawText(valueText, field->rect.x + 470, field->rect.y + 8, 18, YELLOW);
         } else {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
             DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
         }
     }
+
+    if (menu->colorPickerOpen && menu->colorField >= 0) {
+        drawColorPicker(menu);
+    }
+}
+
+static void handleColorPickerInput(SettingsMenu *menu) {
+    SettingField *field = &menu->fields[menu->colorField];
+    Color *color = (Color *)field->target;
+    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
+
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        if (CheckCollisionPointRec(mouse, menu->planeRect)) {
+            color->r = (unsigned char)(255.0f * (mouse.x - menu->planeRect.x) / menu->planeRect.width);
+            color->g = (unsigned char)(255.0f * (mouse.y - menu->planeRect.y) / menu->planeRect.height);
+        } else if (CheckCollisionPointRec(mouse, menu->sliderRect)) {
+            color->b = (unsigned char)(255.0f * (mouse.x - menu->sliderRect.x) / menu->sliderRect.width);
+        }
+    }
+    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE)) {
+        menu->colorPickerOpen = false;
+        menu->colorField = -1;
+        return;
+    }
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, menu->panelRect)) {
+        menu->colorPickerOpen = false;
+        menu->colorField = -1;
+    }
 }
 
 void handleSettingsMenuInput(MenuState *menuState) {
     SettingsMenu *sMenu = menuState->settingsMenu;
+
+    if (sMenu->colorPickerOpen && sMenu->colorField >= 0) {
+        handleColorPickerInput(sMenu);
+        return;
+    }
 
     if (sMenu->editingField >= 0) {
         SettingField *field = &sMenu->fields[sMenu->editingField];
@@ -418,14 +523,22 @@ void handleSettingsMenuInput(MenuState *menuState) {
         return;
     }
 
+    layoutFields(sMenu);
+    sMenu->scroll -= GetMouseWheelMove() * 30;
+    layoutFields(sMenu);
+
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
+            if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
             if (CheckCollisionPointRec(mouse, field->rect)) {
                 if (field->type == SETTING_KEY) {
                     menuState->listeningForBind = true;
                     menuState->bindTarget = (int *)field->target;
+                } else if (field->type == SETTING_COLOR) {
+                    sMenu->colorPickerOpen = true;
+                    sMenu->colorField = i;
                 } else {
                     if (field->type == SETTING_FLOAT)
                         snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%.4f", *(float *)field->target);

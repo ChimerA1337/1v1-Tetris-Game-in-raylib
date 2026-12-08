@@ -37,6 +37,7 @@ NetworkState *createNetworkState() {
     networkState->clientUsername[0] = '\0';
     networkState->player = client; // default to client, can be changed later
     networkState->tick = 0;
+    networkState->lastStateSend = 0;
     return networkState;
 }
 
@@ -217,7 +218,11 @@ void pollNetworkEvents(GameState *gameState) {
 
     network->tick++;
     if (network->peer != NULL) {
-        sendState(gameState);
+        double now = GetTime();
+        if (now - network->lastStateSend >= 1.0 / 60.0) {
+            sendState(gameState);
+            network->lastStateSend = now;
+        }
         if (network->tick % NET_SNAPSHOT_INTERVAL == 0) {
             sendSnapshot(gameState);
         }

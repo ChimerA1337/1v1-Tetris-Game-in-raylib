@@ -71,11 +71,13 @@ typedef struct LobbyMenu {
 typedef enum SettingType {
     SETTING_INT,
     SETTING_FLOAT,
-    SETTING_KEY
+    SETTING_KEY,
+    SETTING_COLOR
 } SettingType;
 
 typedef struct SettingField {
     const char *label;
+    const char *section;
     SettingType type;
     void *target;
     float minValue;
@@ -92,6 +94,13 @@ typedef struct SettingsMenu {
     int fieldCount;
     int editingField;
     char editBuffer[32];
+    float scroll;
+
+    bool colorPickerOpen;
+    int colorField;
+    Rectangle panelRect;
+    Rectangle planeRect;
+    Rectangle sliderRect;
 
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;

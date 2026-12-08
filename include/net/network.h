@@ -66,6 +66,7 @@ struct NetworkState {
     char *clientUsername;
     Player player;            // server or client
     uint32_t tick;            // local frame counter, drives snapshot interval
+    double lastStateSend;     // GetTime() of last MSG_STATE, keeps live updates at 60 Hz regardless of framerate
 };
 
 void initializeENet();

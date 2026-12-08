@@ -29,7 +29,7 @@
 
 ### Data layer
 - **W-12** — Settings (resolution, frame rate, key bindings, colors) are persisted to `data/settings.txt` and loaded at startup.
-- **W-13** — Settings parsing falls back to defaults on missing or corrupt files (parsing & mapping edge cases).
+- **W-13** — Settings parsing falls back to defaults on missing or corrupt files (parsing & mapping edge cases). Implemented: `loadSettings` seeds defaults before parsing; the settings menu can edit every key in `data/settings.txt`.
 
 ### Networking
 - **W-14** — ENet-based host/lobby with one reliable and one unreliable channel; state sync between the two players. *Superseded by W-19/W-20 (lockstep protocol).*
@@ -49,3 +49,4 @@
 |---|---|---|
 | (initial) | project setup | SPEC.md created with W-01 … W-18 after MVC restructure (branch `vibe/mvc-restructure-b01a11`, PR #1) |
 | (session 2) | networking redesign | W-14 superseded by W-19/W-20: lockstep input protocol (MSG_START/MSG_INPUT/MSG_SNAPSHOT, reliable + unreliable channels); `src/net/` refactored to compact throttled snapshots with checksums instead of per-action board/preview/hold copies; W-15 disconnect now returns to online menu |
+| (session 3) | settings menu + net fixes | Settings menu rebuilt as a table-driven editor for all 38 keys in settings.txt (numeric edit inline, key rebind via existing bind listener); fixed saveSettings writing BoardEdgeColor into GarbageColor keys; loadSettings now seeds defaults first (W-13); MSG_STATE added for 60 Hz live opponent state (W-20) |
