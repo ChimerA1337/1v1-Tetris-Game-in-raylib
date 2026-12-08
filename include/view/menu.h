@@ -103,6 +103,9 @@ typedef struct SettingsMenu {
     Rectangle planeRect;
     Rectangle sliderRect;
 
+    Font smallFont;
+    bool customFontLoaded;
+
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
 

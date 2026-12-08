@@ -104,6 +104,23 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->planeRect = (Rectangle){510, 190, 300, 300};
     menu->sliderRect = (Rectangle){510, 520, 300, 24};
 
+    menu->smallFont = GetFontDefault();
+    menu->customFontLoaded = false;
+    const char *fontCandidates[] = {
+        "assets/arial.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+    };
+    for (unsigned int f = 0; f < sizeof(fontCandidates) / sizeof(fontCandidates[0]); f++) {
+        if (FileExists(fontCandidates[f])) {
+            menu->smallFont = LoadFontEx(fontCandidates[f], 24, NULL, 0);
+            menu->customFontLoaded = true;
+            break;
+        }
+    }
+
     int i = 0;
     addField(menu, i++, "Display", "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
     addField(menu, i++, "Display", "ScreenHeight", SETTING_INT, &settings->ScreenHeight, 240, 4320);
@@ -193,6 +210,7 @@ void freeSettingsMenu(SettingsMenu *menu) {
     free(menu->save->button);
     free(menu->save);
     free(menu->fields);
+    if (menu->customFontLoaded) UnloadFont(menu->smallFont);
     free(menu);
 }
 
@@ -375,7 +393,7 @@ static float layoutFields(SettingsMenu *menu) {
 static void drawColorPicker(SettingsMenu *menu) {
     Color *color = (Color *)menu->fields[menu->colorField].target;
 
-    DrawRectangleRec(menu->panelRect, DARKGRAY_TRANSPARENT);
+    DrawRectangleRec(menu->panelRect, (Color){28, 28, 38, 245});
     DrawRectangleLinesEx(menu->panelRect, 2, SKYBLUE);
     DrawText("Color picker (R-G plane, B slider)", 510, 150, 20, SKYBLUE);
 
@@ -411,17 +429,12 @@ static void drawColorPicker(SettingsMenu *menu) {
 }
 
 void handleSettingsMenu(SettingsMenu *menu) {
-    DrawText("Settings", 80, 90, 40, DARKGRAY);
-    DrawText("scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", 170, 62, 15, GRAY);
-
-    menu->exit->draw(menu->exit);
-    menu->exit->highlight(menu->exit);
-
-    menu->save->button->draw(menu->save->button);
-    menu->save->button->highlight(menu->save->button);
-    menu->save->extend(menu->save);
-
     layoutFields(menu);
+
+    DrawRectangleRec((Rectangle){70, SETTINGS_LIST_TOP - 6, 1480, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, (Color){24, 24, 34, 255});
+    DrawRectangleLinesEx((Rectangle){70, SETTINGS_LIST_TOP - 6, 1480, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 2, menu->settings->BoardEdgeColor);
+
+    BeginScissorMode(70, (int)SETTINGS_LIST_TOP, 1480, (int)(SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP));
 
     char valueText[64];
     const char *lastSection = NULL;
@@ -429,18 +442,16 @@ void handleSettingsMenu(SettingsMenu *menu) {
         SettingField *field = &menu->fields[i];
         if (field->section != lastSection) {
             float headerY = field->rect.y - SETTINGS_HEADER_H;
-            if (headerY + SETTINGS_HEADER_H > SETTINGS_LIST_TOP && headerY < SETTINGS_LIST_BOTTOM) {
-                DrawText(field->section, 80, headerY + 10, 26, SKYBLUE);
-            }
+            DrawTextEx(menu->smallFont, field->section, (Vector2){80, headerY + 10}, 26, 1, SKYBLUE);
             lastSection = field->section;
         }
         if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
         Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
         DrawRectangleRec(field->rect, rowColor);
         DrawRectangleLinesEx(field->rect, 1, menu->settings->BoardEdgeColor);
-        DrawText(field->label, field->rect.x + 10, field->rect.y + 8, 18, LIGHTGRAY);
+        DrawTextEx(menu->smallFont, field->label, (Vector2){field->rect.x + 10, field->rect.y + 8}, 18, 1, LIGHTGRAY);
         if (i == menu->editingField) {
-            DrawText(menu->editBuffer, field->rect.x + 430, field->rect.y + 8, 18, SKYBLUE);
+            DrawTextEx(menu->smallFont, menu->editBuffer, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, SKYBLUE);
         } else if (field->type == SETTING_SLIDER) {
             float value = *(float *)field->target;
             float trackX = field->rect.x + 430;
@@ -452,23 +463,35 @@ void handleSettingsMenu(SettingsMenu *menu) {
             DrawRectangleLinesEx(track, 1, WHITE);
             DrawLineEx((Vector2){ trackX + trackW * frac, track.y - 4 }, (Vector2){ trackX + trackW * frac, track.y + track.height + 4 }, 3, WHITE);
             snprintf(valueText, sizeof(valueText), "%.4f", value);
-            DrawText(valueText, field->rect.x + field->rect.width - 120, field->rect.y + 8, 18, YELLOW);
+            DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
-            DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+            DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_KEY) {
-            DrawText(GetKeyName(*(int *)field->target), field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+            DrawTextEx(menu->smallFont, GetKeyName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_COLOR) {
             Color *c = (Color *)field->target;
             DrawRectangleRec((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *c);
             DrawRectangleLinesEx((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, 1, WHITE);
             snprintf(valueText, sizeof(valueText), "R%d G%d B%d A%d", c->r, c->g, c->b, c->a);
-            DrawText(valueText, field->rect.x + 470, field->rect.y + 8, 18, YELLOW);
+            DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 470, field->rect.y + 8}, 18, 1, YELLOW);
         } else {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+            DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         }
     }
+
+    EndScissorMode();
+
+    DrawText("Settings", 80, 90, 40, DARKGRAY);
+    DrawTextEx(menu->smallFont, "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", (Vector2){170, 62}, 15, 1, GRAY);
+
+    menu->exit->draw(menu->exit);
+    menu->exit->highlight(menu->exit);
+
+    menu->save->button->draw(menu->save->button);
+    menu->save->button->highlight(menu->save->button);
+    menu->save->extend(menu->save);
 
     if (menu->colorPickerOpen && menu->colorField >= 0) {
         drawColorPicker(menu);
