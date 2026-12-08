@@ -368,8 +368,9 @@ void loadSettingsMenuFont(SettingsMenu *menu) {
         bool found = FileExists(fontCandidates[f]);
         printf("[font] candidate %s: %s\n", fontCandidates[f], found ? "FOUND" : "missing");
         if (found) {
-            Font loaded = LoadFontEx(fontCandidates[f], 24, NULL, 0);
+            Font loaded = LoadFontEx(fontCandidates[f], 64, NULL, 0);
             if (loaded.glyphCount > 0) {
+                SetTextureFilter(loaded.texture, TEXTURE_FILTER_BILINEAR);
                 menu->smallFont = loaded;
                 menu->customFontLoaded = true;
                 printf("[font] loaded %s (glyphs: %d)\n", fontCandidates[f], loaded.glyphCount);
