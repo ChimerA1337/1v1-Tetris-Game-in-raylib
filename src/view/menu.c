@@ -111,7 +111,11 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
         "C:/Windows/Fonts/arial.ttf",
         "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/System/Library/Fonts/Helvetica.ttc"
     };
     for (unsigned int f = 0; f < sizeof(fontCandidates) / sizeof(fontCandidates[0]); f++) {
         if (FileExists(fontCandidates[f])) {
@@ -363,6 +367,21 @@ void handleLobbyMenu(MenuState *menu) {
     }
 }
 
+static const char *keyDisplayName(int key) {
+    switch (key) {
+        case KEY_UP: return "ArrowUp";
+        case KEY_DOWN: return "ArrowDown";
+        case KEY_LEFT: return "ArrowLeft";
+        case KEY_RIGHT: return "ArrowRight";
+        case KEY_SPACE: return "Space";
+        case KEY_ENTER: return "Enter";
+        case KEY_ESCAPE: return "Esc";
+        case KEY_BACKSPACE: return "Backspace";
+        case KEY_TAB: return "Tab";
+        default: return GetKeyName(key);
+    }
+}
+
 #define SETTINGS_LIST_TOP 170.0f
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
@@ -468,7 +487,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
             DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_KEY) {
-            DrawTextEx(menu->smallFont, GetKeyName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
+            DrawTextEx(menu->smallFont, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_COLOR) {
             Color *c = (Color *)field->target;
             DrawRectangleRec((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *c);
@@ -483,8 +502,11 @@ void handleSettingsMenu(SettingsMenu *menu) {
 
     EndScissorMode();
 
-    DrawText("Settings", 80, 90, 40, DARKGRAY);
-    DrawTextEx(menu->smallFont, "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel", (Vector2){170, 62}, 15, 1, GRAY);
+    const char *title = "Settings";
+    const char *hint = "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel";
+    DrawText(title, 800 - MeasureText(title, 40) / 2, 30, 40, DARKGRAY);
+    Vector2 hintSize = MeasureTextEx(menu->smallFont, hint, 15, 1);
+    DrawTextEx(menu->smallFont, hint, (Vector2){800 - hintSize.x / 2, 82}, 15, 1, GRAY);
 
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
