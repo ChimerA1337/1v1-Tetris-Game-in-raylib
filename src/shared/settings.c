@@ -43,6 +43,10 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "BoardColorG") == 0) settings->BoardColor.g = (int)value;
         else if(strcmp(key, "BoardColorB") == 0) settings->BoardColor.b = (int)value;
         else if(strcmp(key, "BoardColorA") == 0) settings->BoardColor.a = (int)value;
+        else if(strcmp(key, "TopRowsColorR") == 0) settings->TopRowsColor.r = (int)value;
+        else if(strcmp(key, "TopRowsColorG") == 0) settings->TopRowsColor.g = (int)value;
+        else if(strcmp(key, "TopRowsColorB") == 0) settings->TopRowsColor.b = (int)value;
+        else if(strcmp(key, "TopRowsColorA") == 0) settings->TopRowsColor.a = (int)value;
         else if(strcmp(key, "OutlineColorR") == 0) settings->OutlineColor.r = (int)value;
         else if(strcmp(key, "OutlineColorG") == 0) settings->OutlineColor.g = (int)value;
         else if(strcmp(key, "OutlineColorB") == 0) settings->OutlineColor.b = (int)value;
@@ -94,6 +98,10 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "BoardColorG=%d\n", settings->BoardColor.g);
     fprintf(file, "BoardColorB=%d\n", settings->BoardColor.b);
     fprintf(file, "BoardColorA=%d\n", settings->BoardColor.a);
+    fprintf(file, "TopRowsColorR=%d\n", settings->TopRowsColor.r);
+    fprintf(file, "TopRowsColorG=%d\n", settings->TopRowsColor.g);
+    fprintf(file, "TopRowsColorB=%d\n", settings->TopRowsColor.b);
+    fprintf(file, "TopRowsColorA=%d\n", settings->TopRowsColor.a);
     fprintf(file, "OutlineColorR=%d\n", settings->OutlineColor.r);
     fprintf(file, "OutlineColorG=%d\n", settings->OutlineColor.g);
     fprintf(file, "OutlineColorB=%d\n", settings->OutlineColor.b);
@@ -133,8 +141,9 @@ void setDefaultSettings(Settings *settings) {
     settings->OutlineThickness = OUTLINE_THICKNESS;
     settings->BoardlineThickness = BOARD_OUTLINE_THICKNESS;
     settings->BlockSize = BLOCKSIZE;
-    settings->BoardColor = DARKGRAY;
-    settings->OutlineColor = GRAY;
+    settings->BoardColor = (Color){30, 34, 52, 255};
+    settings->TopRowsColor = (Color){48, 56, 88, 255};
+    settings->OutlineColor = (Color){90, 100, 140, 255};
     settings->BoardEdgeColor = WHITE;
     settings->GarbageColor = (Color) {220, 220, 220, 255};
     settings->GhostMinoAlpha = 0.5;

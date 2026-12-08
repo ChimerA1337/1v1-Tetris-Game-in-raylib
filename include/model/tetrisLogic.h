@@ -32,6 +32,7 @@ void dropMinoGhost(GameState *gameState);
 void commitMinoToBoard(GameState *gameState);
 
 int clearLines(GameState *gameState);
+void resetGame(GameState *gameState);
 void clearLine(Board *board, int width, int row, Color boardColor);
 bool isLineFull(Board *board, int width, int row);
 

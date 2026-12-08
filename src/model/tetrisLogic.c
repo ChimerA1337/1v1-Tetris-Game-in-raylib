@@ -1,5 +1,7 @@
 #include "model/gameState.h"
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 #include "model/tetrisLogic.h"
 #include "view/block.h"
 #include "model/minos.h"
@@ -139,6 +141,34 @@ void commitMinoToBoard(GameState *gameState) {
     getBlock(board, mino->block1->x, mino->block1->y)->occupied = true;
     getBlock(board, mino->block2->x, mino->block2->y)->occupied = true;
     getBlock(board, mino->block3->x, mino->block3->y)->occupied = true;
+
+    if (mino->anchor->y < BUFFER_ROWS || mino->block1->y < BUFFER_ROWS ||
+        mino->block2->y < BUFFER_ROWS || mino->block3->y < BUFFER_ROWS) {
+        gameState->dead = true;
+    }
+}
+
+void resetGame(GameState *gameState) {
+    Board *board = gameState->boards->leftBoard;
+    Settings *settings = gameState->settings;
+    for (int x = 0; x < board->xBlocks; x++) {
+        for (int y = 0; y < board->yBlocks; y++) {
+            Block *block = getBlock(board, x, y);
+            block->occupied = false;
+            block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+        }
+    }
+    srand((unsigned int)time(NULL));
+    if (gameState->bags != NULL) freeBags(gameState->bags);
+    gameState->bags = createBags();
+    if (gameState->mino != NULL) freeMino(gameState->mino);
+    if (gameState->ghostMino != NULL) freeMino(gameState->ghostMino);
+    gameState->linesToRecieve = 0;
+    gameState->combo = 0;
+    gameState->dead = false;
+    spawnMinoNoDelete(gameState);
+    spawnGhostMinoNoDelete(gameState);
+    updatePreviewCol(gameState->previewCol, gameState->bags);
 }
 
 void moveMinoY(Mino *mino, int y) {
@@ -285,7 +315,7 @@ int clearLines(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     int width = gameState->settings->GridWidth;
     Color boardColor = gameState->settings->BoardColor;
-    for(int i = 0; i < gameState->settings->GridHeight; i++) {
+    for(int i = BUFFER_ROWS; i < gameState->settings->GridHeight; i++) {
         if(isLineFull(board, width, i)) {
             clearLine(board, width, i, boardColor);
             lineCount++;

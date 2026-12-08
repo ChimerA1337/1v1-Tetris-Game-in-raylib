@@ -15,15 +15,16 @@
 /***************************************************************/
 // Board data
 /***************************************************************/
-// Measured in blocks.
+// Measured in blocks. Top BUFFER_ROWS rows are the hidden spawn buffer.
 #define GRID_WIDTH 10
-#define GRID_HEIGHT 20
+#define GRID_HEIGHT 24
+#define BUFFER_ROWS 4
 
 #define PREVIEW_PIECE_COUNT 5
 
 #define OUTLINE_THICKNESS 1.5
 #define BOARD_OUTLINE_THICKNESS 3
-#define BLOCKSIZE 35 // Can have it relative sometime?
+#define BLOCKSIZE 30 // Can have it relative sometime?
 /***************************************************************/
 
 

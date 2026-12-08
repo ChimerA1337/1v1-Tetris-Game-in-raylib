@@ -27,6 +27,7 @@ GameState *createGameState() {
 
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
+    gameState->dead = false;
     gameState->hasRemoteMino = false;
     gameState->remoteMinoType = 0;
     memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));

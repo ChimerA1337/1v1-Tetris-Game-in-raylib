@@ -2,6 +2,7 @@
 #include "raylib.h"
 #include "model/board.h"
 #include "controller/input.h"
+#include "model/tetrisLogic.h"
 #include "model/gameState.h"
 #include "model/minos.h"
 #include "shared/settings.h"
@@ -38,7 +39,11 @@ int main(void) {
             ClearBackground(BLACK);
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
-                    handleInput(gameState);
+                    if(gameState->dead) {
+                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) resetGame(gameState);
+                    } else {
+                        handleInput(gameState);
+                    }
                     drawBoards(gameState->boards, settings);
                     drawPreviewCol(gameState->previewCol, settings);
                     drawRightPreviewCol(gameState->rightPreviewCol, settings);
@@ -47,9 +52,14 @@ int main(void) {
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
                     drawRemoteMino(gameState, settings);
+                    if(gameState->dead) drawDeathPopup(gameState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
-                    handleInput(gameState);
+                    if(gameState->dead) {
+                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) resetGame(gameState);
+                    } else {
+                        handleInput(gameState);
+                    }
                     drawBoards(gameState->boards, settings);
                     drawPreviewCol(gameState->previewCol, settings);
                     drawRightPreviewCol(gameState->rightPreviewCol, settings);
@@ -58,6 +68,7 @@ int main(void) {
                     drawMino(gameState->mino, settings);
                     drawMino(gameState->ghostMino, settings);
                     drawRemoteMino(gameState, settings);
+                    if(gameState->dead) drawDeathPopup(gameState);
                 }
             EndDrawing();
         }

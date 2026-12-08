@@ -3,6 +3,7 @@
 #include "model/board.h"
 #include <stdlib.h>
 #include "shared/settings.h"
+#include "shared/definitions.h"
 
 
 Block createBlock(Settings *settings, int i, int j) {
@@ -13,7 +14,7 @@ Block createBlock(Settings *settings, int i, int j) {
     block.rect.y = settings->BlockSize * block.y + settings->StartY;
     block.rect.width = settings->BlockSize;
     block.rect.height = settings->BlockSize;
-    block.color = settings->BoardColor;
+    block.color = (j < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
     block.occupied = false;
     return block;
 }
@@ -26,7 +27,7 @@ Block createBlockRight(Settings *settings, int i, int j) {
     block.rect.y = settings->BlockSize * block.y + settings->StartY;
     block.rect.width = settings->BlockSize;
     block.rect.height = settings->BlockSize;
-    block.color = settings->BoardColor;
+    block.color = (j < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
     block.occupied = false;
     return block;
 }

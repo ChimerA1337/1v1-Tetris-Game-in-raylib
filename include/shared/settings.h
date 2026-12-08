@@ -18,6 +18,7 @@ typedef struct Settings {
     float BoardlineThickness;
     int BlockSize;
     Color BoardColor;
+    Color TopRowsColor;
     Color OutlineColor;
     Color BoardEdgeColor;
     Color GarbageColor;

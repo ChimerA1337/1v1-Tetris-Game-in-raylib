@@ -93,7 +93,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->save = createSaveButton();
 
     menu->settings = settings;
-    menu->fieldCount = 24;
+    menu->fieldCount = 25;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -119,6 +119,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     addField(menu, i++, "Board", "OutlineThickness", SETTING_SLIDER, &settings->OutlineThickness, 0, 10);
     addField(menu, i++, "Board", "BoardlineThickness", SETTING_SLIDER, &settings->BoardlineThickness, 0, 10);
     addField(menu, i++, "Colors", "BoardColor", SETTING_COLOR, &settings->BoardColor, 0, 0);
+    addField(menu, i++, "Colors", "TopRowsColor", SETTING_COLOR, &settings->TopRowsColor, 0, 0);
     addField(menu, i++, "Colors", "OutlineColor", SETTING_COLOR, &settings->OutlineColor, 0, 0);
     addField(menu, i++, "Colors", "BoardEdgeColor", SETTING_COLOR, &settings->BoardEdgeColor, 0, 0);
     addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0);
@@ -935,6 +936,15 @@ void extendButton(MenuButtonExtend *extendButton) {
             extendButton->button->textPos.x = maxX+20;
         }
     }
+}
+
+void drawDeathPopup(GameState *gameState) {
+    Settings *settings = gameState->settings;
+    Rectangle panel = { settings->StartX - 40, settings->StartY + 200, 380, 160 };
+    DrawRectangleRec(panel, (Color){20, 20, 30, 245});
+    DrawRectangleLinesEx(panel, 3, RED);
+    DrawText("GAME OVER", panel.x + 60, panel.y + 30, 40, RED);
+    DrawText("click anywhere or press Enter to restart", panel.x + 20, panel.y + 95, 18, LIGHTGRAY);
 }
 
 void promptBindingListen(MenuState *menuState) {
