@@ -23,6 +23,7 @@ int main(void) {
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "silly");
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
+    loadSettingsMenuFont(gameState->menuState->settingsMenu);
 
     // Main game loop
     int appliedFrameRate = 0;

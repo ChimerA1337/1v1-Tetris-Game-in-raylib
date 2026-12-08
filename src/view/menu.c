@@ -106,35 +106,6 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
 
     menu->smallFont = GetFontDefault();
     menu->customFontLoaded = false;
-    const char *fontCandidates[] = {
-        "assets/arial.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-        "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",
-        "/System/Library/Fonts/Helvetica.ttc"
-    };
-    for (unsigned int f = 0; f < sizeof(fontCandidates) / sizeof(fontCandidates[0]); f++) {
-        bool found = FileExists(fontCandidates[f]);
-        printf("[font] candidate %s: %s\n", fontCandidates[f], found ? "FOUND" : "missing");
-        if (found) {
-            Font loaded = LoadFontEx(fontCandidates[f], 24, NULL, 0);
-            if (loaded.glyphCount > 0) {
-                menu->smallFont = loaded;
-                menu->customFontLoaded = true;
-                printf("[font] loaded %s (glyphs: %d)\n", fontCandidates[f], loaded.glyphCount);
-                break;
-            } else {
-                printf("[font] %s loaded but has no glyphs, skipping\n", fontCandidates[f]);
-            }
-        }
-    }
-    if (!menu->customFontLoaded) {
-        printf("[font] no custom font found, using raylib default font\n");
-    }
 
     int i = 0;
     addField(menu, i++, "Display", "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
@@ -378,6 +349,39 @@ void handleLobbyMenu(MenuState *menu) {
     }
 }
 
+void loadSettingsMenuFont(SettingsMenu *menu) {
+    if (menu->customFontLoaded) return;
+    const char *fontCandidates[] = {
+        "assets/arial.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/System/Library/Fonts/Helvetica.ttc"
+    };
+    for (unsigned int f = 0; f < sizeof(fontCandidates) / sizeof(fontCandidates[0]); f++) {
+        bool found = FileExists(fontCandidates[f]);
+        printf("[font] candidate %s: %s\n", fontCandidates[f], found ? "FOUND" : "missing");
+        if (found) {
+            Font loaded = LoadFontEx(fontCandidates[f], 24, NULL, 0);
+            if (loaded.glyphCount > 0) {
+                menu->smallFont = loaded;
+                menu->customFontLoaded = true;
+                printf("[font] loaded %s (glyphs: %d)\n", fontCandidates[f], loaded.glyphCount);
+                return;
+            }
+            printf("[font] %s loaded but has no glyphs, skipping\n", fontCandidates[f]);
+        }
+    }
+    printf("[font] no custom font found, using raylib default font\n");
+}
+
+static const int RESOLUTIONS[3][2] = { {1080, 720}, {1600, 900}, {1920, 1080} };
+static const char *RESOLUTION_LABELS[3] = { "1080x720", "1600x900", "1920x1080" };
+
 static const char *keyDisplayName(int key) {
     switch (key) {
         case KEY_UP: return "ArrowUp";
@@ -423,7 +427,7 @@ static float layoutFields(SettingsMenu *menu) {
 static void drawColorPicker(SettingsMenu *menu) {
     Color *color = (Color *)menu->fields[menu->colorField].target;
 
-    DrawRectangleRec(menu->panelRect, (Color){28, 28, 38, 245});
+    DrawRectangleRec(menu->panelRect, (Color){28, 28, 38, 255});
     DrawRectangleLinesEx(menu->panelRect, 2, SKYBLUE);
     DrawText("Color picker (R-G plane, B slider)", 510, 150, 20, SKYBLUE);
 
@@ -497,6 +501,17 @@ void handleSettingsMenu(SettingsMenu *menu) {
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
             DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
+        } else if (field->type == SETTING_RESOLUTION) {
+            for (int k = 0; k < 3; k++) {
+                Rectangle btn = { field->rect.x + 430 + k * 220, field->rect.y, 200, field->rect.height };
+                bool active = menu->settings->ScreenWidth == RESOLUTIONS[k][0] &&
+                              menu->settings->ScreenHeight == RESOLUTIONS[k][1];
+                DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
+                DrawRectangleLinesEx(btn, 1, WHITE);
+                Vector2 labelSize = MeasureTextEx(menu->smallFont, RESOLUTION_LABELS[k], 18, 1);
+                DrawTextEx(menu->smallFont, RESOLUTION_LABELS[k],
+                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 8 }, 18, 1, active ? BLACK : YELLOW);
+            }
         } else if (field->type == SETTING_KEY) {
             DrawTextEx(menu->smallFont, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_COLOR) {
@@ -621,7 +636,16 @@ void handleSettingsMenuInput(MenuState *menuState) {
             SettingField *field = &sMenu->fields[i];
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
             if (CheckCollisionPointRec(mouse, field->rect)) {
-                if (field->type == SETTING_KEY) {
+                if (field->type == SETTING_RESOLUTION) {
+                    for (int k = 0; k < 3; k++) {
+                        Rectangle btn = { field->rect.x + 430 + k * 220, field->rect.y, 200, field->rect.height };
+                        if (CheckCollisionPointRec(mouse, btn)) {
+                            menuState->settings->ScreenWidth = RESOLUTIONS[k][0];
+                            menuState->settings->ScreenHeight = RESOLUTIONS[k][1];
+                            SetWindowSize(RESOLUTIONS[k][0], RESOLUTIONS[k][1]);
+                        }
+                    }
+                } else if (field->type == SETTING_KEY) {
                     menuState->listeningForBind = true;
                     menuState->bindTarget = (int *)field->target;
                 } else if (field->type == SETTING_COLOR) {
@@ -915,7 +939,7 @@ void promptBindingListen(MenuState *menuState) {
     if(!menuState->listeningForBind) return;
 
     Rectangle rec = {(float)1600/2 - 150, (float)900/2 - 150, 300, 200};
-    DrawRectangleRec(rec, (Color){0, 0, 0, 0});
+    DrawRectangleRec(rec, (Color){0, 60, 140, 255});
     DrawRectangleLinesEx(rec, 1.5, SKYBLUE);
     DrawText("Enter a key...", 1600/2 - 150 + 20, 900/2 - 150 + 10, 40, SKYBLUE);
 

@@ -73,7 +73,8 @@ typedef enum SettingType {
     SETTING_FLOAT,
     SETTING_SLIDER,
     SETTING_KEY,
-    SETTING_COLOR
+    SETTING_COLOR,
+    SETTING_RESOLUTION
 } SettingType;
 
 typedef struct SettingField {
@@ -160,6 +161,7 @@ MenuState *createMenuState(GameState *gameState);
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
     SettingsMenu *createSettingsMenu(Settings *settings);
+        void loadSettingsMenuFont(SettingsMenu *menu);
         MenuButtonExtend *createSaveButton();
     GamingMenu *createGamingMenu();
     MultiplayerMenu *createMultiplayerMenu();
