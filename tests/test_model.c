@@ -228,3 +228,26 @@ void test_spin_combines_with_clear_text(void) {
     CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }
+
+void test_perfect_clear_detected(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    clearLines(gs);
+    CHECK(strcmp(gs->actionText, "perfect clear") == 0);
+    freeGame(gs);
+}
+
+void test_no_perfect_clear_when_blocks_remain(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    getBlock(board, 0, 10)->occupied = true;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    clearLines(gs);
+    CHECK(strcmp(gs->actionText, "single") == 0);
+    freeGame(gs);
+}

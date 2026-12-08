@@ -394,15 +394,24 @@ int clearLines(GameState *gameState) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
         applyBufferTint(board, gameState->settings);
+        bool anyOccupied = false;
+        for (int x = 0; x < board->xBlocks && !anyOccupied; x++)
+            for (int y = BUFFER_ROWS; y < board->yBlocks; y++)
+                if (getBlock(board, x, y)->occupied) { anyOccupied = true; break; }
         const char *clearName = lineCount == 1 ? "single" : lineCount == 2 ? "double" :
                                 lineCount == 3 ? "triple" : "tetorisu";
         char text[48];
         if (gameState->pendingSpinType >= 0) {
             char letter = "iotljsz"[gameState->pendingSpinType];
-            if (gameState->spinTier == 1) snprintf(text, sizeof(text), "%c-spin mini %s", letter, clearName);
-            else snprintf(text, sizeof(text), "%c-spin %s", letter, clearName);
+            if (anyOccupied) {
+                if (gameState->spinTier == 1) snprintf(text, sizeof(text), "%c-spin mini %s", letter, clearName);
+                else snprintf(text, sizeof(text), "%c-spin %s", letter, clearName);
+            } else {
+                if (gameState->spinTier == 1) snprintf(text, sizeof(text), "%c-spin mini perfect clear", letter);
+                else snprintf(text, sizeof(text), "%c-spin perfect clear", letter);
+            }
         } else {
-            snprintf(text, sizeof(text), "%s", clearName);
+            snprintf(text, sizeof(text), "%s", anyOccupied ? clearName : "perfect clear");
         }
         setActionText(gameState, text);
         gameState->pendingSpinType = -1;
