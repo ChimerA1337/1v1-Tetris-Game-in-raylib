@@ -1,0 +1,47 @@
+#include "test.h"
+#include "shared/settings.h"
+#include <stdio.h>
+
+void test_settings_round_trip(void) {
+    Settings *s = createSettingsStruct();
+    loadSettings(s, "data/settings.txt");
+    CHECK(s->GridWidth == 10);
+    CHECK(s->GridHeight == 24);
+    CHECK(s->Hold == 67);
+    s->BlockSize = 42;
+    s->TopRowsColor.g = 99;
+    saveSettings(s, "/tmp/test_settings_out.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_settings_out.txt");
+    CHECK(s2->BlockSize == 42);
+    CHECK(s2->TopRowsColor.g == 99);
+    CHECK(s2->TopRowsColor.r == s->TopRowsColor.r);
+    freeSettings(s);
+    freeSettings(s2);
+}
+
+void test_missing_file_falls_back_to_defaults(void) {
+    Settings *s = createSettingsStruct();
+    loadSettings(s, "/tmp/definitely_missing_settings.txt");
+    Settings *d = createSettingsStruct();
+    setDefaultSettings(d);
+    CHECK(s->BlockSize == d->BlockSize);
+    CHECK(s->Hold == d->Hold);
+    CHECK(s->GridHeight == d->GridHeight);
+    freeSettings(s);
+    freeSettings(d);
+}
+
+void test_corrupt_file_falls_back_to_defaults(void) {
+    FILE *f = fopen("/tmp/corrupt_settings.txt", "w");
+    fprintf(f, "this is not = valid\n@@@\nGridWidth=banana\n");
+    fclose(f);
+    Settings *s = createSettingsStruct();
+    loadSettings(s, "/tmp/corrupt_settings.txt");
+    Settings *d = createSettingsStruct();
+    setDefaultSettings(d);
+    CHECK(s->GridHeight == d->GridHeight);
+    CHECK(s->Hold == d->Hold);
+    freeSettings(s);
+    freeSettings(d);
+}

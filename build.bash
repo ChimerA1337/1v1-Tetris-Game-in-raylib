@@ -1,7 +1,10 @@
 #!/bin/bash
 
-gcc main.c \
-    source/*.c \
+gcc src/model/*.c \
+    src/view/*.c \
+    src/controller/*.c \
+    src/net/*.c \
+    src/shared/*.c \
     -Iinclude \
     -o tetorisu-linux \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11 -lenet
