@@ -122,3 +122,27 @@ void test_move_left_blocked_at_wall(void) {
     CHECK(gs->mino->anchor->x == 0);
     freeGame(gs);
 }
+
+void test_buffer_tint_not_duplicated_after_clear(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    Settings *settings = gs->settings;
+    int width = settings->GridWidth;
+    for (int x = 0; x < width; x++) {
+        getBlock(board, x, 10)->occupied = true;
+        getBlock(board, x, 10)->color = (Color){200, 50, 50, 255};
+    }
+    for (int x = 0; x < width; x++) {
+        getBlock(board, x, 5)->color = settings->TopRowsColor;
+    }
+    clearLines(gs);
+    for (int x = 0; x < width; x++) {
+        for (int y = 0; y < board->yBlocks; y++) {
+            Block *b = getBlock(board, x, y);
+            if (b->occupied) continue;
+            if (y < BUFFER_ROWS) CHECK(b->color.r == settings->TopRowsColor.r);
+            else CHECK(b->color.r == settings->BoardColor.r);
+        }
+    }
+    freeGame(gs);
+}

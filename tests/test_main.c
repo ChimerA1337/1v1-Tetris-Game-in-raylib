@@ -10,6 +10,7 @@ void test_death_on_buffer_lock(void);
 void test_no_death_below_buffer(void);
 void test_reset_game_clears_board(void);
 void test_move_left_blocked_at_wall(void);
+void test_buffer_tint_not_duplicated_after_clear(void);
 
 void test_settings_round_trip(void);
 void test_missing_file_falls_back_to_defaults(void);
@@ -25,6 +26,7 @@ int main(void) {
     RUN_TEST(test_no_death_below_buffer);
     RUN_TEST(test_reset_game_clears_board);
     RUN_TEST(test_move_left_blocked_at_wall);
+    RUN_TEST(test_buffer_tint_not_duplicated_after_clear);
 
     RUN_TEST(test_settings_round_trip);
     RUN_TEST(test_missing_file_falls_back_to_defaults);

@@ -72,8 +72,10 @@ void freeBoards(Boards *boards) {
 
 void applyBufferTint(Board *board, Settings *settings) {
     for (int x = 0; x < board->xBlocks; x++) {
-        for (int y = 0; y < BUFFER_ROWS && y < board->yBlocks; y++) {
-            getBlock(board, x, y)->color = settings->TopRowsColor;
+        for (int y = 0; y < board->yBlocks; y++) {
+            Block *block = getBlock(board, x, y);
+            if (block->occupied) continue;
+            block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
         }
     }
 }
