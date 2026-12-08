@@ -10,7 +10,8 @@ void test_death_on_buffer_lock(void);
 void test_no_death_below_buffer(void);
 void test_reset_game_clears_board(void);
 void test_move_left_blocked_at_wall(void);
-void test_srs_rotation_sets_spin_action_text(void);
+void test_free_rotation_is_not_a_spin(void);
+void test_wall_kick_rotation_is_a_spin(void);
 void test_spin_combines_with_clear_text(void);
 void test_buffer_tint_not_duplicated_after_clear(void);
 
@@ -28,7 +29,8 @@ int main(void) {
     RUN_TEST(test_no_death_below_buffer);
     RUN_TEST(test_reset_game_clears_board);
     RUN_TEST(test_move_left_blocked_at_wall);
-    RUN_TEST(test_srs_rotation_sets_spin_action_text);
+    RUN_TEST(test_free_rotation_is_not_a_spin);
+    RUN_TEST(test_wall_kick_rotation_is_a_spin);
     RUN_TEST(test_spin_combines_with_clear_text);
     RUN_TEST(test_buffer_tint_not_duplicated_after_clear);
 

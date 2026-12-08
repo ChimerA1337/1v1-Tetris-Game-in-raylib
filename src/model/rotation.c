@@ -385,9 +385,11 @@ static void applyBasicRotation(Mino *mino, bool clockwise) {
     }
 }
 
-static bool tryRotateSRS(GameState *gameState, bool clockwise) {
+// Returns -1 if the rotation failed, 0 if basic rotation sufficed,
+// otherwise the kick test index (1-4) that made it possible (a "spin").
+static int tryRotateSRS(GameState *gameState, bool clockwise) {
     Mino *mino = gameState->mino;
-    if (mino->minoType == MinoO) return false;
+    if (mino->minoType == MinoO) return -1;
 
     int from = mino->rotation;
     int to = clockwise ? (from + 1) % 4 : (from + 3) % 4;
@@ -405,37 +407,36 @@ static bool tryRotateSRS(GameState *gameState, bool clockwise) {
             mino->rotation = (Rotation)to;
             freeMino(original);
             freeMino(basic);
-            return true;
+            return test;
         }
     }
     freeMino(mino);
     gameState->mino = original;
     freeMino(basic);
-    return false;
+    return -1;
+}
+
+static void rotateWithSpinText(GameState *gameState, bool clockwise) {
+    int kickUsed = tryRotateSRS(gameState, clockwise);
+    if (kickUsed < 0) return;
+    if (kickUsed > 0) {
+        gameState->pendingSpinType = gameState->mino->minoType;
+        char letter = "iotljsz"[gameState->mino->minoType];
+        char text[16];
+        snprintf(text, sizeof(text), "%c-spin", letter);
+        setActionText(gameState, text);
+    }
+    correctMinoPos(gameState);
+    copyMinoPosition(gameState->mino, gameState->ghostMino);
+    softDropGhost(gameState);
 }
 
 void rotateLeft(GameState *gameState) {
-    if(!tryRotateSRS(gameState, false)) return;
-    gameState->pendingSpinType = gameState->mino->minoType;
-    char letter = "iotljsz"[gameState->mino->minoType];
-    char text[16];
-    snprintf(text, sizeof(text), "%c-spin", letter);
-    setActionText(gameState, text);
-    correctMinoPos(gameState);
-    copyMinoPosition(gameState->mino, gameState->ghostMino);
-    softDropGhost(gameState);
+    rotateWithSpinText(gameState, false);
 }
 
 void rotateRight(GameState *gameState) {
-    if(!tryRotateSRS(gameState, true)) return;
-    gameState->pendingSpinType = gameState->mino->minoType;
-    char letter = "iotljsz"[gameState->mino->minoType];
-    char text[16];
-    snprintf(text, sizeof(text), "%c-spin", letter);
-    setActionText(gameState, text);
-    correctMinoPos(gameState);
-    copyMinoPosition(gameState->mino, gameState->ghostMino);
-    softDropGhost(gameState);
+    rotateWithSpinText(gameState, true);
 }
 
 void rotate180(GameState *gameState) {

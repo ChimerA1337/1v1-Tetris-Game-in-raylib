@@ -20,7 +20,7 @@
 ### Model — game rules
 - **W-06** — 10×24 board (20 playable rows + 4 tinted spawn-buffer rows on top, `BUFFER_ROWS`) with the 7 tetrominoes and a 7-bag randomizer.
 - **W-07** — Hold piece, ghost piece, and a 5-piece next queue.
-- **W-08** — Rotation with wall kicks, DAS/ARR auto-shift, soft drop and hard drop.
+- **W-08** — SRS (Super Rotation System) rotation with the guideline wall-kick tables for JLSTZ and I pieces, DAS auto-shift, soft drop and hard drop. Action text popups left of the board ("t-spin", "double", "triple", "tetorisu", combined "t-spin triple") that fade in/out.
 - **W-09** — Line clears including 4-line "Tetris", combo counter, and scoring.
 - **W-10** — Death when a locked piece has any block in the 4 buffer rows; a game-over popup resets the board with a new random seed on click/Enter. Pause support.
 
@@ -52,4 +52,5 @@
 | (session 3) | settings menu + net fixes | Settings menu rebuilt as a table-driven editor for all 38 keys in settings.txt (numeric edit inline, key rebind via existing bind listener); fixed saveSettings writing BoardEdgeColor into GarbageColor keys; loadSettings now seeds defaults first (W-13); MSG_STATE added for 60 Hz live opponent state (W-20) |
 | (session 4) | settings menu UX | Settings menu now sectioned (Display/Board/Colors/Gameplay/Controls) and scrollable (mouse wheel); PreviewMinoCount removed from the menu (model still supports it); colors edited via RGB R-G plane + B slider picker modal; keybinds shown as key names (GetKeyName); MSG_STATE sending is now time-based (60 Hz regardless of FrameRate) and FrameRate applies live via SetTargetFPS each frame |
 | (session 5) | death + colors | Board is 24 rows with 4 tinted buffer rows (TopRowsColor setting, new in settings.txt); locking a piece into the buffer sets dead and shows a game-over popup that resets with a new seed on click/Enter (W-06/W-10); settings.txt colors reset to a pleasant palette; UI font loads at 64px with bilinear filter after InitWindow |
+| (session 7) | SRS + action text | rotation.c now uses guideline SRS wall-kick tables (JLSTZ + I) instead of ad-hoc offsets; successful rotations set pendingSpinType and show "<piece>-spin"; clearLines combines into "t-spin tetorisu" etc.; action text drawn left of the board with fade in/out; 2 new tests (282 checks, 0 failed) |
 | (session 6) | tests + board layout | Added tests/ suite (37 checks: model 7, data 3, UI 1) wired into CMake (tetorisu_tests + ctest) and test.bash — closes W-03/W-04; ASan caught and fixed two real bugs (ghost bounds read past board, preview off-by-one); board offset +150px (StartX=350), buffer tint re-applied after every line clear/garbage insert, separator bar under the 4 buffer rows |

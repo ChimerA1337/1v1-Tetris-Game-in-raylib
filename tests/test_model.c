@@ -149,13 +149,29 @@ void test_buffer_tint_not_duplicated_after_clear(void) {
     freeGame(gs);
 }
 
-void test_srs_rotation_sets_spin_action_text(void) {
+void test_free_rotation_is_not_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
     gs->mino = spawnT(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     rotateRight(gs);
     CHECK(gs->mino->rotation == 1);
+    CHECK(gs->pendingSpinType == -1);
+    CHECK(gs->actionText[0] == '\0');
+    freeGame(gs);
+}
+
+void test_wall_kick_rotation_is_a_spin(void) {
+    GameState *gs = makeGame();
+    gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = -1; gs->mino->block1->y = 19;
+    gs->mino->block2->x = 0; gs->mino->block2->y = 19;
+    gs->mino->block3->x = 1; gs->mino->block3->y = 19;
+    gs->ghostMino = copyMino(gs->mino);
+    rotateLeft(gs);
+    CHECK(gs->mino->rotation == 3);
     CHECK(gs->pendingSpinType == MinoT);
     CHECK(strcmp(gs->actionText, "t-spin") == 0);
     freeGame(gs);
@@ -165,8 +181,12 @@ void test_spin_combines_with_clear_text(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
     gs->mino = spawnT(gs->boards->leftBoard);
+    gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = -1; gs->mino->block1->y = 19;
+    gs->mino->block2->x = 0; gs->mino->block2->y = 19;
+    gs->mino->block3->x = 1; gs->mino->block3->y = 19;
     gs->ghostMino = copyMino(gs->mino);
-    rotateRight(gs);
+    rotateLeft(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     for (int x = 0; x < width; x++)
