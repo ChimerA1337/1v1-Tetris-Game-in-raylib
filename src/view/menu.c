@@ -118,11 +118,22 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
         "/System/Library/Fonts/Helvetica.ttc"
     };
     for (unsigned int f = 0; f < sizeof(fontCandidates) / sizeof(fontCandidates[0]); f++) {
-        if (FileExists(fontCandidates[f])) {
-            menu->smallFont = LoadFontEx(fontCandidates[f], 24, NULL, 0);
-            menu->customFontLoaded = true;
-            break;
+        bool found = FileExists(fontCandidates[f]);
+        printf("[font] candidate %s: %s\n", fontCandidates[f], found ? "FOUND" : "missing");
+        if (found) {
+            Font loaded = LoadFontEx(fontCandidates[f], 24, NULL, 0);
+            if (loaded.glyphCount > 0) {
+                menu->smallFont = loaded;
+                menu->customFontLoaded = true;
+                printf("[font] loaded %s (glyphs: %d)\n", fontCandidates[f], loaded.glyphCount);
+                break;
+            } else {
+                printf("[font] %s loaded but has no glyphs, skipping\n", fontCandidates[f]);
+            }
         }
+    }
+    if (!menu->customFontLoaded) {
+        printf("[font] no custom font found, using raylib default font\n");
     }
 
     int i = 0;
@@ -504,8 +515,9 @@ void handleSettingsMenu(SettingsMenu *menu) {
 
     const char *title = "Settings";
     const char *hint = "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel";
-    DrawText(title, 800 - MeasureText(title, 40) / 2, 30, 40, DARKGRAY);
+    Vector2 titleSize = MeasureTextEx(menu->smallFont, title, 40, 1);
     Vector2 hintSize = MeasureTextEx(menu->smallFont, hint, 15, 1);
+    DrawTextEx(menu->smallFont, title, (Vector2){800 - titleSize.x / 2, 30}, 40, 1, DARKGRAY);
     DrawTextEx(menu->smallFont, hint, (Vector2){800 - hintSize.x / 2, 82}, 15, 1, GRAY);
 
     menu->exit->draw(menu->exit);
@@ -903,7 +915,7 @@ void promptBindingListen(MenuState *menuState) {
     if(!menuState->listeningForBind) return;
 
     Rectangle rec = {(float)1600/2 - 150, (float)900/2 - 150, 300, 200};
-    DrawRectangleRec(rec, BLUE_TRANSPARENT);
+    DrawRectangleRec(rec, (Color){0, 0, 0, 0});
     DrawRectangleLinesEx(rec, 1.5, SKYBLUE);
     DrawText("Enter a key...", 1600/2 - 150 + 20, 900/2 - 150 + 10, 40, SKYBLUE);
 
