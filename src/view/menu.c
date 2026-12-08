@@ -93,7 +93,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->save = createSaveButton();
 
     menu->settings = settings;
-    menu->fieldCount = 25;
+    menu->fieldCount = 24;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -108,8 +108,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->customFontLoaded = false;
 
     int i = 0;
-    addField(menu, i++, "Display", "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
-    addField(menu, i++, "Display", "ScreenHeight", SETTING_INT, &settings->ScreenHeight, 240, 4320);
+    addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
     addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
     addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
     addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
