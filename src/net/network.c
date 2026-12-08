@@ -76,10 +76,12 @@ void createClient(NetworkState *networkState, const char *ipString) {
     printf("Connecting to %s...\n", ipString);
 }
 
+static const uint32_t CELL_STRIDE = sizeof(uint8_t) + sizeof(Color);
+
 static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
     // FNV-1a over the cell bytes
     uint32_t hash = 2166136261u;
-    for (uint32_t i = 0; i < cellCount; i++) {
+    for (uint32_t i = 0; i < cellCount * CELL_STRIDE; i++) {
         hash ^= cells[i];
         hash *= 16777619u;
     }
@@ -91,8 +93,8 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
     int width = gameState->settings->GridWidth;
     for (uint32_t i = 0; i < snapshot->cellCount && i < (uint32_t)(rightBoard->xBlocks * rightBoard->yBlocks); i++) {
         Block *block = getBlock(rightBoard, i % width, i / width);
-        block->occupied = payload[2 * i] != 0;
-        memcpy(&block->color, payload + 2 * i + 1, sizeof(Color));
+        block->occupied = payload[i * CELL_STRIDE] != 0;
+        memcpy(&block->color, payload + i * CELL_STRIDE + 1, sizeof(Color));
     }
     gameState->linesToRecieve = snapshot->linesToRecieve;
 }
@@ -125,7 +127,7 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
         case MSG_SNAPSHOT: {
             Snapshot *snapshot = (Snapshot *)payload;
             char *cells = payload + sizeof(Snapshot);
-            uint32_t actual = checksumCells((const uint8_t *)cells, snapshot->cellCount * 2);
+            uint32_t actual = checksumCells((const uint8_t *)cells, snapshot->cellCount);
             if (actual != snapshot->checksum) {
                 printf("Snapshot checksum mismatch (got %u, want %u)\n", actual, snapshot->checksum);
             }
@@ -178,8 +180,6 @@ void pollNetworkEvents(GameState *gameState) {
 
 void freeNetworkState(NetworkState *network) {
     if (network->host != NULL) enet_host_destroy(network->host);
-    free(network->hostUsername);
-    free(network->clientUsername);
     free(network);
 }
 
@@ -242,10 +242,10 @@ void sendSnapshot(GameState *gameState) {
     char *cells = payload + sizeof(Snapshot);
     for (uint32_t i = 0; i < cellCount; i++) {
         Block *block = getBlock(board, i % width, i / width);
-        cells[2 * i] = block->occupied ? 1 : 0;
-        memcpy(cells + 2 * i + 1, &block->color, sizeof(Color));
+        cells[i * CELL_STRIDE] = block->occupied ? 1 : 0;
+        memcpy(cells + i * CELL_STRIDE + 1, &block->color, sizeof(Color));
     }
-    snapshot->checksum = checksumCells((const uint8_t *)cells, (uint32_t)cellsSize);
+    snapshot->checksum = checksumCells((const uint8_t *)cells, cellCount);
 
     NetMessage header = { MSG_SNAPSHOT, (uint32_t)(sizeof(Snapshot) + cellsSize) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, payload, sizeof(Snapshot) + cellsSize);
