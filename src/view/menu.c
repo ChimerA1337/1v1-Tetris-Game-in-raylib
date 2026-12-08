@@ -2,6 +2,8 @@
 #include "view/menu.h"
 #include "view/colors.h"
 #include <stdlib.h>
+#include <ctype.h>
+#include <stdio.h>
 #include <time.h>
 #include "shared/definitions.h"
 #include "shared/settings.h"
@@ -30,7 +32,7 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->mainMenu = createMainMenu();
     menuState->onlineMenu = createOnlineMenu();
     menuState->lobbyMenu = createLobbyMenu();
-    menuState->settingsMenu = createSettingsMenu();
+    menuState->settingsMenu = createSettingsMenu(menuState->settings);
     menuState->gamingMenu = createGamingMenu();
     menuState->multiplayerMenu = createMultiplayerMenu();
 
@@ -74,16 +76,72 @@ LobbyMenu *createLobbyMenu() {
     return menu;
 }
 
-SettingsMenu *createSettingsMenu() {
+static void addField(SettingsMenu *menu, int index, const char *label, SettingType type, void *target, float minValue, float maxValue) {
+    SettingField *field = &menu->fields[index];
+    field->label = label;
+    field->type = type;
+    field->target = target;
+    field->minValue = minValue;
+    field->maxValue = maxValue;
+    int column = index / 19;
+    int row = index % 19;
+    field->rect.x = 80 + column * 780;
+    field->rect.y = 140 + row * 38;
+    field->rect.width = 740;
+    field->rect.height = 34;
+}
+
+SettingsMenu *createSettingsMenu(Settings *settings) {
     SettingsMenu *menu = malloc(sizeof(SettingsMenu));
 
     menu->exit = createExitButton();
     menu->save = createSaveButton();
 
-    menu->editHardDrop = createEditHardDrop();
-    menu->editSoftDrop = createEditSoftDrop();
-    menu->editMoveLeft = createEditMoveLeft();
-    menu->editMoveRight = createEditMoveRight();
+    menu->settings = settings;
+    menu->fieldCount = 38;
+    menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
+    menu->editingField = -1;
+    menu->editBuffer[0] = '\0';
+
+    int i = 0;
+    addField(menu, i++, "StartX", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "StartY", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "ScreenWidth", SETTING_INT, &settings->ScreenWidth, 320, 7680);
+    addField(menu, i++, "ScreenHeight", SETTING_INT, &settings->ScreenHeight, 240, 4320);
+    addField(menu, i++, "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "PreviewMinoCount", SETTING_INT, &settings->PreviewMinoCount, 1, 8);
+    addField(menu, i++, "BoardOutlineThickness", SETTING_FLOAT, &settings->OutlineThickness, 0, 10);
+    addField(menu, i++, "BoardlineThickness", SETTING_FLOAT, &settings->BoardlineThickness, 0, 10);
+    addField(menu, i++, "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "BoardColorR", SETTING_INT, &settings->BoardColor.r, 0, 255);
+    addField(menu, i++, "BoardColorG", SETTING_INT, &settings->BoardColor.g, 0, 255);
+    addField(menu, i++, "BoardColorB", SETTING_INT, &settings->BoardColor.b, 0, 255);
+    addField(menu, i++, "BoardColorA", SETTING_INT, &settings->BoardColor.a, 0, 255);
+    addField(menu, i++, "OutlineColorR", SETTING_INT, &settings->OutlineColor.r, 0, 255);
+    addField(menu, i++, "OutlineColorG", SETTING_INT, &settings->OutlineColor.g, 0, 255);
+    addField(menu, i++, "OutlineColorB", SETTING_INT, &settings->OutlineColor.b, 0, 255);
+    addField(menu, i++, "OutlineColorA", SETTING_INT, &settings->OutlineColor.a, 0, 255);
+    addField(menu, i++, "BoardEdgeColorR", SETTING_INT, &settings->BoardEdgeColor.r, 0, 255);
+    addField(menu, i++, "BoardEdgeColorG", SETTING_INT, &settings->BoardEdgeColor.g, 0, 255);
+    addField(menu, i++, "BoardEdgeColorB", SETTING_INT, &settings->BoardEdgeColor.b, 0, 255);
+    addField(menu, i++, "BoardEdgeColorA", SETTING_INT, &settings->BoardEdgeColor.a, 0, 255);
+    addField(menu, i++, "GarbageColorR", SETTING_INT, &settings->GarbageColor.r, 0, 255);
+    addField(menu, i++, "GarbageColorG", SETTING_INT, &settings->GarbageColor.g, 0, 255);
+    addField(menu, i++, "GarbageColorB", SETTING_INT, &settings->GarbageColor.b, 0, 255);
+    addField(menu, i++, "GarbageColorA", SETTING_INT, &settings->GarbageColor.a, 0, 255);
+    addField(menu, i++, "GhostMinoAlpha", SETTING_FLOAT, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Das", SETTING_FLOAT, &settings->Das, 0, 1);
+    addField(menu, i++, "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
+    addField(menu, i++, "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
+    addField(menu, i++, "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
+    addField(menu, i++, "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
+    addField(menu, i++, "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
+    addField(menu, i++, "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Hold", SETTING_KEY, &settings->Hold, 0, 0);
 
     menu->handle = handleSettingsMenu;
     return menu;
@@ -146,14 +204,8 @@ void freeSettingsMenu(SettingsMenu *menu) {
     free(menu->exit);
     free(menu->save->button);
     free(menu->save);
-
-    free(menu->editHardDrop);
-    free(menu->editSoftDrop);
-    free(menu->editMoveLeft);
-    free(menu->editMoveRight);
-
+    free(menu->fields);
     free(menu);
-    
 }
 
 void freeGamingMenu(GamingMenu *menu) {
@@ -234,29 +286,17 @@ void handleMenus(MenuState *menuState) {
             handleSettingsMenu(sMenu);
             promptBindingListen(menuState);
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                if(sMenu->exit->isMouseOnTop(sMenu->exit)) 
+                if(sMenu->exit->isMouseOnTop(sMenu->exit)) {
                     menuState->whichMenu = mainMenu;
-                if(sMenu->editHardDrop->isMouseOnTop(sMenu->editHardDrop)) {
-                    menuState->listeningForBind = true;
-                    menuState->bindTarget = &menuState->settings->HardDrop;
-                }
-                if(sMenu->editHardDrop->isMouseOnTop(sMenu->editSoftDrop)) {
-                    menuState->listeningForBind = true;
-                    menuState->bindTarget = &menuState->settings->SoftDrop;
-                }
-                if(sMenu->editHardDrop->isMouseOnTop(sMenu->editMoveLeft)) {
-                    menuState->listeningForBind = true;
-                    menuState->bindTarget = &menuState->settings->MoveLeft;
-                }
-                if(sMenu->editHardDrop->isMouseOnTop(sMenu->editMoveRight)) {
-                    menuState->listeningForBind = true;
-                    menuState->bindTarget = &menuState->settings->MoveRight;
+                    break;
                 }
                 if(sMenu->save->button->isMouseOnTop(sMenu->save->button)) {
                     saveSettings(menuState->settings, "data/settings.txt");
                     loadSettings(menuState->settings, "data/settings.txt");
+                    break;
                 }
             }
+            handleSettingsMenuInput(menuState);
             break;
         case gamingMenu:
             handleGamingMenu(gMenu);
@@ -318,7 +358,8 @@ void handleLobbyMenu(MenuState *menu) {
 }
 
 void handleSettingsMenu(SettingsMenu *menu) {
-    DrawText("Controls", 100, 200, 40, DARKGRAY);
+    DrawText("Settings", 80, 90, 40, DARKGRAY);
+    DrawText("click a value to edit, Enter to confirm, Esc to cancel", 80, 120, 15, GRAY);
 
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
@@ -327,17 +368,75 @@ void handleSettingsMenu(SettingsMenu *menu) {
     menu->save->button->highlight(menu->save->button);
     menu->save->extend(menu->save);
 
-    menu->editHardDrop->draw(menu->editHardDrop);
-    menu->editHardDrop->highlight(menu->editHardDrop);
+    char valueText[48];
+    for (int i = 0; i < menu->fieldCount; i++) {
+        SettingField *field = &menu->fields[i];
+        Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
+        DrawRectangleRec(field->rect, rowColor);
+        DrawRectangleLinesEx(field->rect, 1, menu->settings->BoardEdgeColor);
+        DrawText(field->label, field->rect.x + 10, field->rect.y + 8, 18, LIGHTGRAY);
+        if (i == menu->editingField) {
+            DrawText(menu->editBuffer, field->rect.x + 430, field->rect.y + 8, 18, SKYBLUE);
+        } else if (field->type == SETTING_FLOAT) {
+            snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
+            DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+        } else {
+            snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
+            DrawText(valueText, field->rect.x + 430, field->rect.y + 8, 18, YELLOW);
+        }
+    }
+}
 
-    menu->editSoftDrop->draw(menu->editSoftDrop);
-    menu->editSoftDrop->highlight(menu->editSoftDrop);
+void handleSettingsMenuInput(MenuState *menuState) {
+    SettingsMenu *sMenu = menuState->settingsMenu;
 
-    menu->editMoveLeft->draw(menu->editMoveLeft);
-    menu->editMoveLeft->highlight(menu->editMoveLeft);
+    if (sMenu->editingField >= 0) {
+        SettingField *field = &sMenu->fields[sMenu->editingField];
+        int len = strlen(sMenu->editBuffer);
+        int c;
+        while ((c = GetCharPressed()) > 0) {
+            if (len < (int)sizeof(sMenu->editBuffer) - 1 &&
+                (isdigit(c) || c == '.' || c == '-')) {
+                sMenu->editBuffer[len++] = (char)c;
+                sMenu->editBuffer[len] = '\0';
+            }
+        }
+        if (IsKeyPressed(KEY_BACKSPACE) && len > 0) {
+            sMenu->editBuffer[--len] = '\0';
+        }
+        if (IsKeyPressed(KEY_ENTER)) {
+            float value = (float)atof(sMenu->editBuffer);
+            if (value < field->minValue) value = field->minValue;
+            if (value > field->maxValue) value = field->maxValue;
+            if (field->type == SETTING_FLOAT) *(float *)field->target = value;
+            else *(int *)field->target = (int)value;
+            sMenu->editingField = -1;
+        }
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            sMenu->editingField = -1;
+        }
+        return;
+    }
 
-    menu->editMoveRight->draw(menu->editMoveRight);
-    menu->editMoveRight->highlight(menu->editMoveRight);
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
+        for (int i = 0; i < sMenu->fieldCount; i++) {
+            SettingField *field = &sMenu->fields[i];
+            if (CheckCollisionPointRec(mouse, field->rect)) {
+                if (field->type == SETTING_KEY) {
+                    menuState->listeningForBind = true;
+                    menuState->bindTarget = (int *)field->target;
+                } else {
+                    if (field->type == SETTING_FLOAT)
+                        snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%.4f", *(float *)field->target);
+                    else
+                        snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%d", *(int *)field->target);
+                    sMenu->editingField = i;
+                }
+                return;
+            }
+        }
+    }
 }
 
 void handleGamingMenu(GamingMenu *menu) {
@@ -479,93 +578,9 @@ MenuButtonExtend *createSaveButton() {
     return menuButtonExtend;
 }
 
-MenuButton *createEditHardDrop() {
-    MenuButton *button = malloc(sizeof(MenuButton));
-    
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 100;
-    button->rect.y = 300;
-    button->rect.width = 300;
-    button->rect.height = 50;
-    button->textPos = (Vector2) {100 + 20, 300 + 15};
-    button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
-    button->fontSize = 20;
-    button->textColor = PURPLE;
-    button->text = "Rebind Hard Drop";
-    button->spacing = 5;
 
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
 
-    return button;
-}
 
-MenuButton *createEditSoftDrop() {
-    MenuButton *button = malloc(sizeof(MenuButton));
-    
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 100;
-    button->rect.y = 375;
-    button->rect.width = 300;
-    button->rect.height = 50;
-    button->textPos = (Vector2) {100 + 20, 375 + 15};
-    button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
-    button->fontSize = 20;
-    button->textColor = PURPLE;
-    button->text = "Rebind Soft Drop";
-    button->spacing = 5;
-
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-
-    return button;
-}
-
-MenuButton *createEditMoveLeft() {
-    MenuButton *button = malloc(sizeof(MenuButton));
-    
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 100;
-    button->rect.y = 450;
-    button->rect.width = 300;
-    button->rect.height = 50;
-    button->textPos = (Vector2) {100 + 20, 450 + 15};
-    button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
-    button->fontSize = 20;
-    button->textColor = PURPLE;
-    button->text = "Rebind Move Left";
-    button->spacing = 5;
-
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-
-    return button;
-}
-
-MenuButton *createEditMoveRight() {
-    MenuButton *button = malloc(sizeof(MenuButton));
-    
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 100;
-    button->rect.y = 525;
-    button->rect.width = 300;
-    button->rect.height = 50;
-    button->textPos = (Vector2) {100 + 20, 525 + 15};
-    button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
-    button->fontSize = 20;
-    button->textColor = PURPLE;
-    button->text = "Rebind Move Right";
-    button->spacing = 5;
-
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-
-    return button;
-}
 
 MenuButtonExtend *createHostButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));

@@ -16,6 +16,7 @@ void freeSettings(Settings *settings) {
 }
 
 void loadSettings(Settings *settings, const char *filename) {
+    setDefaultSettings(settings);
     FILE *file = fopen(filename, "r");
     if (!file) {
         setDefaultSettings(settings);
@@ -101,10 +102,10 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "BoardEdgeColorG=%d\n", settings->BoardEdgeColor.g);
     fprintf(file, "BoardEdgeColorB=%d\n", settings->BoardEdgeColor.b);
     fprintf(file, "BoardEdgeColorA=%d\n", settings->BoardEdgeColor.a);
-    fprintf(file, "GarbageColorR=%d\n", settings->BoardEdgeColor.r);
-    fprintf(file, "GarbageColorG=%d\n", settings->BoardEdgeColor.g);
-    fprintf(file, "GarbageColorB=%d\n", settings->BoardEdgeColor.b);
-    fprintf(file, "GarbageColorA=%d\n", settings->BoardEdgeColor.a);
+    fprintf(file, "GarbageColorR=%d\n", settings->GarbageColor.r);
+    fprintf(file, "GarbageColorG=%d\n", settings->GarbageColor.g);
+    fprintf(file, "GarbageColorB=%d\n", settings->GarbageColor.b);
+    fprintf(file, "GarbageColorA=%d\n", settings->GarbageColor.a);
     fprintf(file, "GhostMinoAlpha=%.2f\n", settings->GhostMinoAlpha);
     fprintf(file, "Das=%.4f\n", settings->Das);
     fprintf(file, "HardDrop=%d\n", settings->HardDrop);

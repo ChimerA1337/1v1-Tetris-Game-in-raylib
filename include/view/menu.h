@@ -68,14 +68,30 @@ typedef struct LobbyMenu {
     void (*handle) (struct MenuState *self);
 } LobbyMenu;
 
+typedef enum SettingType {
+    SETTING_INT,
+    SETTING_FLOAT,
+    SETTING_KEY
+} SettingType;
+
+typedef struct SettingField {
+    const char *label;
+    SettingType type;
+    void *target;
+    float minValue;
+    float maxValue;
+    Rectangle rect;
+} SettingField;
+
 typedef struct SettingsMenu {
     MenuButton *exit;
     MenuButtonExtend *save;
 
-    MenuButton *editHardDrop;
-    MenuButton *editSoftDrop;
-    MenuButton *editMoveLeft;
-    MenuButton *editMoveRight;
+    Settings *settings;
+    SettingField *fields;
+    int fieldCount;
+    int editingField;
+    char editBuffer[32];
 
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
@@ -130,12 +146,8 @@ MenuState *createMenuState(GameState *gameState);
     LobbyMenu *createLobbyMenu();
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
-    SettingsMenu *createSettingsMenu();
+    SettingsMenu *createSettingsMenu(Settings *settings);
         MenuButtonExtend *createSaveButton();
-        MenuButton *createEditHardDrop();
-        MenuButton *createEditSoftDrop();
-        MenuButton *createEditMoveLeft();
-        MenuButton *createEditMoveRight();
     GamingMenu *createGamingMenu();
     MultiplayerMenu *createMultiplayerMenu();
 
@@ -152,6 +164,7 @@ void handleMenus(MenuState *menuState);
     void handleOnlineMenu(OnlineMenu *menu);
     void handleLobbyMenu(MenuState *menu);
     void handleSettingsMenu(SettingsMenu *menu);
+    void handleSettingsMenuInput(MenuState *menuState);
     void handleGamingMenu(GamingMenu *menu);
     void handleMultiplayerMenu(MultiplayerMenu *menu);
 
