@@ -8,22 +8,43 @@ typedef struct NetworkState NetworkState;
 typedef struct GameState GameState;
 
 typedef enum MessageType {
-    startGame,
-    sendBoard,
-    sendPreview,
-    sendHoldMino,
-    sendLines
+    MSG_START = 1,  // reliable:   payload = uint32 rng seed
+    MSG_INPUT,      // unreliable: payload = InputEvent
+    MSG_SNAPSHOT    // reliable:   payload = Snapshot + per-cell (uint8 occupied, Color color)
 } MessageType;
 
-typedef enum Player {
-    server,
-    client
-} Player;
+typedef enum InputAction {
+    INPUT_NONE = 0,
+    INPUT_MOVE_LEFT,
+    INPUT_MOVE_RIGHT,
+    INPUT_ROTATE_LEFT,
+    INPUT_ROTATE_RIGHT,
+    INPUT_SOFT_DROP,
+    INPUT_HARD_DROP,
+    INPUT_HOLD
+} InputAction;
 
 typedef struct NetMessage {
     uint8_t type;
     uint32_t dataSize;
 } NetMessage;
+
+typedef struct InputEvent {
+    uint32_t tick;
+    uint8_t action;
+} InputEvent;
+
+typedef struct Snapshot {
+    uint32_t tick;
+    uint32_t checksum;
+    int32_t linesToRecieve;
+    uint32_t cellCount;
+} Snapshot;
+
+typedef enum Player {
+    server,
+    client
+} Player;
 
 struct NetworkState {
     ENetHost *host;           // your local endpoint
@@ -31,6 +52,7 @@ struct NetworkState {
     char *hostUsername;
     char *clientUsername;
     Player player;            // server or client
+    uint32_t tick;            // local frame counter, drives snapshot interval
 };
 
 void initializeENet();
@@ -43,10 +65,8 @@ void pollNetworkEvents(GameState *gameState);
 void freeNetworkState(NetworkState *network);
 
 void sendStart(GameState *gameState);
-void sendBoardState(GameState *gameState);
-void sendPreviewCol(GameState *gameState);
-void sendHold(GameState *gameState);
-void sendLinesNet(GameState *gameState, int lineCount);
+void sendInput(GameState *gameState, InputAction action);
+void sendSnapshot(GameState *gameState);
 
 void lobbyChat(GameState *gameState);
 

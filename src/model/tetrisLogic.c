@@ -7,7 +7,6 @@
 #include "view/preview.h"
 #include "shared/definitions.h"
 #include "model/lineSends.h"
-#include "net/network.h"
 
 void spawnMinoNoDelete(GameState *gameState) {
     switch(getNextMino(gameState->bags->bag1)) {
@@ -296,7 +295,6 @@ int clearLines(GameState *gameState) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
     }
-    sendLinesNet(gameState, lineCount);
     return lineCount;
 }
 

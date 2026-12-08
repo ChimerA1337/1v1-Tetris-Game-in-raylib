@@ -32,8 +32,10 @@
 - **W-13** — Settings parsing falls back to defaults on missing or corrupt files (parsing & mapping edge cases).
 
 ### Networking
-- **W-14** — ENet-based host/lobby with one reliable and one unreliable channel; state sync between the two players.
-- **W-15** — Disconnects and timeouts are handled gracefully (async & cancellation cases): the remaining player keeps playing or returns to menu without crashing.
+- **W-14** — ENet-based host/lobby with one reliable and one unreliable channel; state sync between the two players. *Superseded by W-19/W-20 (lockstep protocol).*
+- **W-15** — Disconnects and timeouts are handled gracefully (async & cancellation cases): on disconnect during a match, the remaining player returns to the online menu without crashing.
+- **W-19** — Host-authoritative lockstep networking: one clear host, all other players are clients. Only discrete input events (`MSG_INPUT`, unreliable channel) are sent per action — never full board copies per action. The host owns the shared RNG seed (`MSG_START`, reliable channel) so both sides simulate deterministically.
+- **W-20** — Authoritative state snapshots: each side sends a compact board snapshot (`MSG_SNAPSHOT`: per-cell occupied flag + color, plus pending garbage lines, plus an FNV-1a checksum) on the reliable channel every ~1s (60 ticks). Receivers apply snapshots to the opponent board and log checksum mismatches for desync detection/resync.
 
 ### UI / controller
 - **W-16** — Menus: main, online, lobby, settings, gaming, multiplayer; the UI always reflects the current state.
@@ -46,3 +48,4 @@
 | Date | Session | Changes |
 |---|---|---|
 | (initial) | project setup | SPEC.md created with W-01 … W-18 after MVC restructure (branch `vibe/mvc-restructure-b01a11`, PR #1) |
+| (session 2) | networking redesign | W-14 superseded by W-19/W-20: lockstep input protocol (MSG_START/MSG_INPUT/MSG_SNAPSHOT, reliable + unreliable channels); `src/net/` refactored to compact throttled snapshots with checksums instead of per-action board/preview/hold copies; W-15 disconnect now returns to online menu |

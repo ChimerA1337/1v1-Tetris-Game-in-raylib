@@ -27,7 +27,7 @@ folder under `src/` and `include/`, and includes are layer-qualified
 | Model | `src/model/`, `include/model/` | Pure game rules and state: board grid, tetrominoes (`minos`), rotation, line clears (`tetrisLogic`), 7-bag `randomizer`, garbage `lineSends`, and the aggregate `gameState`. No rendering calls. |
 | View | `src/view/`, `include/view/` | All raylib rendering: `block` (cells), board drawing, `preview` (next queue), `hold`, `menu` screens, and `colors.h` (color constants). Reads model state, never changes rules. |
 | Controller | `src/controller/`, `include/controller/` | Input handling (`input.c`) and the main loop (`main.c`): translates key presses into model calls and drives view drawing each frame. |
-| Net | `src/net/`, `include/net/` | ENet multiplayer: host/lobby, packet send/receive, syncing game state between players. |
+| Net | `src/net/`, `include/net/` | ENet multiplayer (host-authoritative lockstep): `MSG_START` (shared seed) and `MSG_SNAPSHOT` (compact board + checksum) on a reliable channel, `MSG_INPUT` events on an unreliable channel. See SPEC.md W-19/W-20. |
 | Shared | `src/shared/`, `include/shared/` | Cross-layer config and constants: `settings` (persisted to `data/settings.txt`) and `definitions.h` (board size, block size, mino IDs). |
 
 ### How the layers connect
