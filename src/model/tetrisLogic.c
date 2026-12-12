@@ -399,7 +399,8 @@ int clearLines(GameState *gameState) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
         gameState->linesCleared += lineCount;
-        gameState->linesSent += lineCount;
+        // T-spin clears send twice as many garbage lines.
+        gameState->linesSent += (gameState->pendingSpinType >= 0) ? 2 * lineCount : lineCount;
         applyBufferTint(board, gameState->settings);
         bool anyOccupied = false;
         for (int x = 0; x < board->xBlocks && !anyOccupied; x++)

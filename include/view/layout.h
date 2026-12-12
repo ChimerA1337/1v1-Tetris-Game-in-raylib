@@ -16,7 +16,4 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
 // Logs every overlapping pair to stdout; returns the number of overlaps found.
 int checkLayoutOverlaps(GameState *gameState);
 
-// Draws an outline around every element (debug overlay).
-void drawLayoutOutlines(GameState *gameState);
-
 #endif

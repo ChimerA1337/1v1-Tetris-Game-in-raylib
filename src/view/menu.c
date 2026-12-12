@@ -34,6 +34,7 @@ MenuState *createMenuState(GameState *gameState) {
 
     menuState->mainMenu = createMainMenu();
     menuState->soloMenu = createSoloMenu();
+    menuState->botMenu = createBotMenu(gameState);
     menuState->onlineMenu = createOnlineMenu();
     menuState->lobbyMenu = createLobbyMenu();
     menuState->settingsMenu = createSettingsMenu(menuState->settings);
@@ -61,7 +62,6 @@ SoloMenu *createSoloMenu() {
 
     menu->exit = createExitButton();
     menu->justMe = createJustMeButton();
-    menu->vsAi = createVsAiButton();
     menu->vsBot = createVsBotButton();
 
     menu->handle = handleSoloMenu;
@@ -176,6 +176,7 @@ MultiplayerMenu *createMultiplayerMenu() {
 void freeMenuState(MenuState *menuState) {
     freeMainMenu(menuState->mainMenu);
     freeSoloMenu(menuState->soloMenu);
+    freeBotMenu(menuState->botMenu);
     freeOnlineMenu(menuState->onlineMenu);
     freeSettingsMenu(menuState->settingsMenu);
     freeGamingMenu(menuState->gamingMenu);
@@ -198,10 +199,15 @@ void freeSoloMenu(SoloMenu *menu) {
     free(menu->exit);
     free(menu->justMe->button);
     free(menu->justMe);
-    free(menu->vsAi->button);
-    free(menu->vsAi);
     free(menu->vsBot->button);
     free(menu->vsBot);
+    free(menu);
+}
+
+void freeBotMenu(BotMenu *menu) {
+    free(menu->exit);
+    free(menu->start);
+    free(menu->fields);
     free(menu);
 }
 
@@ -292,12 +298,24 @@ void handleMenus(MenuState *menuState) {
                     menuState->whichMenu = mainMenu;
                 if(sSoloMenu->justMe->button->isMouseOnTop(sSoloMenu->justMe->button))
                     startSoloGame(menuState, 0);
-                if(sSoloMenu->vsAi->button->isMouseOnTop(sSoloMenu->vsAi->button))
-                    startSoloGame(menuState, 1);
                 if(sSoloMenu->vsBot->button->isMouseOnTop(sSoloMenu->vsBot->button))
-                    startSoloGame(menuState, 2);
+                    menuState->whichMenu = botMenu;
             }
             break;
+        case botMenu: {
+            BotMenu *bMenu = menuState->botMenu;
+            handleBotMenu(bMenu);
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                if(bMenu->exit->isMouseOnTop(bMenu->exit)) {
+                    menuState->whichMenu = soloMenu;
+                    break;
+                }
+                if(bMenu->start->isMouseOnTop(bMenu->start))
+                    startSoloGame(menuState, 2);
+            }
+            handleBotMenuInput(menuState);
+            break;
+        }
         case onlineMenu:
             handleOnlineMenu(oMenu);
             promptJoin(menuState);
@@ -394,10 +412,6 @@ void handleSoloMenu(SoloMenu *menu) {
     menu->justMe->button->highlight(menu->justMe->button);
     menu->justMe->extend(menu->justMe);
 
-    menu->vsAi->button->draw(menu->vsAi->button);
-    menu->vsAi->button->highlight(menu->vsAi->button);
-    menu->vsAi->extend(menu->vsAi);
-
     menu->vsBot->button->draw(menu->vsBot->button);
     menu->vsBot->button->highlight(menu->vsBot->button);
     menu->vsBot->extend(menu->vsBot);
@@ -461,8 +475,8 @@ void loadSettingsMenuFont(SettingsMenu *menu) {
     printf("[font] no custom font found, using raylib default font\n");
 }
 
-static const int RESOLUTIONS[3][2] = { {1080, 720}, {1600, 900}, {1920, 1080} };
-static const char *RESOLUTION_LABELS[3] = { "1080x720", "1600x900", "1920x1080" };
+static const int RESOLUTIONS[4][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
+static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080", "2560x1440" };
 
 static const char *keyDisplayName(int key) {
     switch (key) {
@@ -484,7 +498,7 @@ static const char *keyDisplayName(int key) {
 #define SETTINGS_ROW_H 34.0f
 #define SETTINGS_HEADER_H 42.0f
 
-static float layoutFields(SettingsMenu *menu) {
+float layoutFields(SettingsMenu *menu) {
     float y = SETTINGS_LIST_TOP - menu->scroll;
     const char *lastSection = NULL;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -584,7 +598,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
             snprintf(valueText, sizeof(valueText), "%.4f", *(float *)field->target);
             DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_RESOLUTION) {
-            for (int k = 0; k < 3; k++) {
+            for (int k = 0; k < 4; k++) {
                 Rectangle btn = { field->rect.x + 430 + k * 220, field->rect.y, 200, field->rect.height };
                 bool active = menu->settings->ScreenWidth == RESOLUTIONS[k][0] &&
                               menu->settings->ScreenHeight == RESOLUTIONS[k][1];
@@ -719,7 +733,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
             if (CheckCollisionPointRec(mouse, field->rect)) {
                 if (field->type == SETTING_RESOLUTION) {
-                    for (int k = 0; k < 3; k++) {
+                    for (int k = 0; k < 4; k++) {
                         Rectangle btn = { field->rect.x + 430 + k * 220, field->rect.y, 200, field->rect.height };
                         if (CheckCollisionPointRec(mouse, btn)) {
                             menuState->settings->ScreenWidth = RESOLUTIONS[k][0];
@@ -830,32 +844,6 @@ MenuButtonExtend *createJustMeButton() {
     return menuButtonExtend;
 }
 
-MenuButtonExtend *createVsAiButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = malloc(sizeof(MenuButton));
-
-    button->color = ORANGE_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 450;
-    button->rect.width = 1300;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 450 + 20};
-    button->font = GetFontDefault();
-    button->fontSize = 50;
-    button->textColor = YELLOW;
-    button->text = "Vs AI";
-    button->spacing = 5;
-
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-
-    return menuButtonExtend;
-}
-
 MenuButtonExtend *createVsBotButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = malloc(sizeof(MenuButton));
@@ -880,6 +868,196 @@ MenuButtonExtend *createVsBotButton() {
     menuButtonExtend->extend = extendButton;
 
     return menuButtonExtend;
+}
+
+static void addBotField(BotMenu *menu, int index, const char *label, void *target,
+                        BotFieldKind kind, double minValue, double maxValue, bool enabled) {
+    BotField *field = &menu->fields[index];
+    field->label = label;
+    field->target = target;
+    field->kind = kind;
+    field->minValue = minValue;
+    field->maxValue = maxValue;
+    field->enabled = enabled;
+}
+
+BotMenu *createBotMenu(GameState *gameState) {
+    BotMenu *menu = malloc(sizeof(BotMenu));
+    BotWeights *w = &gameState->botWeights;
+
+    menu->exit = createExitButton();
+    menu->start = createStartButton();
+    menu->start->rect = (Rectangle){ 1000, 715, 180, 55 };
+    menu->start->textPos = (Vector2){ 1035, 730 };
+    menu->start->fontSize = 24;
+    menu->fieldCount = 13;
+    menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
+    menu->editingField = -1;
+    menu->editBuffer[0] = '\0';
+
+    int i = 0;
+    addBotField(menu, i++, "Landing height", &w->landingHeight, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Lines cleared", &w->linesCleared, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Row transitions", &w->rowTransitions, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Column transitions", &w->colTransitions, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Holes", &w->holes, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Well sums", &w->wellSums, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Bumpiness", &w->bumpiness, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "T-spin bonus", &w->tSpin, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Tetris bonus", &w->tetris, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Combo focus (locked)", &w->combo, BOTFIELD_DOUBLE, 0, 0, false);
+    addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 10, true);
+    addBotField(menu, i++, "Bot speed (PPS)", &w->pps, BOTFIELD_PPS_SLIDER, 0.1, 10, true);
+
+    menu->handle = handleBotMenu;
+    return menu;
+}
+
+#define BOTMENU_TOP 190.0f
+#define BOTMENU_ROW_H 40.0f
+
+void layoutBotFields(BotMenu *menu) {
+    float y = BOTMENU_TOP;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        BotField *f = &menu->fields[i];
+        f->rect = (Rectangle){ 400, y, 800, BOTMENU_ROW_H };
+        f->minusRect = (Rectangle){ 730, y + 5, 34, BOTMENU_ROW_H - 10 };
+        f->plusRect = (Rectangle){ 774, y + 5, 34, BOTMENU_ROW_H - 10 };
+        y += BOTMENU_ROW_H;
+    }
+}
+
+void handleBotMenu(BotMenu *menu) {
+    layoutBotFields(menu);
+    Font font = menu->start->font;
+
+    DrawRectangleRec((Rectangle){ 380, 100, 840, 700 }, (Color){24, 24, 34, 255});
+    DrawRectangleLinesEx((Rectangle){ 380, 100, 840, 700 }, 2, SKYBLUE);
+    DrawTextEx(font, "Bot settings", (Vector2){ 600, 112 }, 30, 1, SKYBLUE);
+    DrawTextEx(font, "drag a slider or click a value to type it, Enter confirms",
+               (Vector2){ 400, 158 }, 15, 1, GRAY);
+
+    char valueText[64];
+    for (int i = 0; i < menu->fieldCount; i++) {
+        BotField *field = &menu->fields[i];
+        Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
+        if (!field->enabled) rowColor = (Color){40, 40, 48, 255};
+        DrawRectangleRec(field->rect, rowColor);
+        DrawRectangleLinesEx(field->rect, 1, GRAY);
+        DrawTextEx(font, field->label, (Vector2){ field->rect.x + 10, field->rect.y + 8 }, 18, 1,
+                   field->enabled ? LIGHTGRAY : GRAY);
+
+        if (i == menu->editingField) {
+            DrawTextEx(font, menu->editBuffer, (Vector2){ field->rect.x + 330, field->rect.y + 10 }, 18, 1, SKYBLUE);
+        } else if (field->kind == BOTFIELD_INT) {
+            snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
+            DrawTextEx(font, valueText, (Vector2){ field->rect.x + 690, field->rect.y + 10 }, 20, 1, YELLOW);
+            DrawRectangleRec(field->minusRect, (Color){120, 30, 30, 255});
+            DrawRectangleLinesEx(field->minusRect, 1, RED);
+            DrawTextEx(font, "-", (Vector2){ field->minusRect.x + 12, field->minusRect.y + 8 }, 20, 1, RED);
+            DrawRectangleRec(field->plusRect, (Color){30, 120, 30, 255});
+            DrawRectangleLinesEx(field->plusRect, 1, GREEN);
+            DrawTextEx(font, "+", (Vector2){ field->plusRect.x + 11, field->plusRect.y + 8 }, 20, 1, GREEN);
+        } else {
+            double value = field->kind == BOTFIELD_PPS_SLIDER ? *(float *)field->target : *(double *)field->target;
+            float trackX = field->rect.x + 330;
+            float trackW = field->rect.width - 330 - 120;
+            Rectangle track = { trackX, field->rect.y + 14, trackW, 12 };
+            float frac = (float)((value - field->minValue) / (field->maxValue - field->minValue));
+            if (frac < 0) frac = 0;
+            if (frac > 1) frac = 1;
+            DrawRectangleRec(track, DARKGRAY);
+            DrawRectangleRec((Rectangle){ trackX, track.y, trackW * frac, track.height }, SKYBLUE);
+            DrawRectangleLinesEx(track, 1, WHITE);
+            DrawLineEx((Vector2){ trackX + trackW * frac, track.y - 4 },
+                       (Vector2){ trackX + trackW * frac, track.y + track.height + 4 }, 3, WHITE);
+            snprintf(valueText, sizeof(valueText), "%.2f", value);
+            DrawTextEx(font, valueText, (Vector2){ field->rect.x + field->rect.width - 110, field->rect.y + 10 }, 18, 1, YELLOW);
+        }
+    }
+
+    menu->exit->draw(menu->exit);
+    menu->exit->highlight(menu->exit);
+    menu->start->draw(menu->start);
+    menu->start->highlight(menu->start);
+}
+
+void handleBotMenuInput(MenuState *menuState) {
+    BotMenu *menu = menuState->botMenu;
+
+    if (menu->editingField >= 0) {
+        BotField *field = &menu->fields[menu->editingField];
+        int len = strlen(menu->editBuffer);
+        int c;
+        while ((c = GetCharPressed()) > 0) {
+            if (len < (int)sizeof(menu->editBuffer) - 1 && (isdigit(c) || c == '.' || c == '-')) {
+                menu->editBuffer[len++] = (char)c;
+                menu->editBuffer[len] = '\0';
+            }
+        }
+        if (IsKeyPressed(KEY_BACKSPACE) && len > 0) menu->editBuffer[--len] = '\0';
+        if (IsKeyPressed(KEY_ENTER)) {
+            double value = atof(menu->editBuffer);
+            if (value < field->minValue) value = field->minValue;
+            if (value > field->maxValue) value = field->maxValue;
+            if (field->kind == BOTFIELD_INT) *(int *)field->target = (int)value;
+            else if (field->kind == BOTFIELD_PPS_SLIDER) *(float *)field->target = (float)value;
+            else *(double *)field->target = value;
+            menu->editingField = -1;
+        }
+        if (IsKeyPressed(KEY_ESCAPE)) menu->editingField = -1;
+        return;
+    }
+
+    layoutBotFields(menu);
+    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
+
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        for (int i = 0; i < menu->fieldCount; i++) {
+            BotField *field = &menu->fields[i];
+            if (field->kind == BOTFIELD_INT || !field->enabled) continue;
+            float trackX = field->rect.x + 330;
+            float trackW = field->rect.width - 330 - 120;
+            Rectangle track = { trackX, field->rect.y, trackW, field->rect.height };
+            if (CheckCollisionPointRec(mouse, track)) {
+                float frac = (mouse.x - trackX) / trackW;
+                if (frac < 0) frac = 0;
+                if (frac > 1) frac = 1;
+                double value = field->minValue + frac * (field->maxValue - field->minValue);
+                if (field->kind == BOTFIELD_PPS_SLIDER) *(float *)field->target = (float)value;
+                else *(double *)field->target = value;
+                return;
+            }
+        }
+    }
+
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        for (int i = 0; i < menu->fieldCount; i++) {
+            BotField *field = &menu->fields[i];
+            if (!field->enabled) continue;
+            if (CheckCollisionPointRec(mouse, field->rect)) {
+                if (field->kind == BOTFIELD_INT) {
+                    int *target = (int *)field->target;
+                    if (CheckCollisionPointRec(mouse, field->plusRect)) {
+                        if (*target < (int)field->maxValue) (*target)++;
+                        return;
+                    }
+                    if (CheckCollisionPointRec(mouse, field->minusRect)) {
+                        if (*target > (int)field->minValue) (*target)--;
+                        return;
+                    }
+                    snprintf(menu->editBuffer, sizeof(menu->editBuffer), "%d", *target);
+                } else if (field->kind == BOTFIELD_PPS_SLIDER) {
+                    snprintf(menu->editBuffer, sizeof(menu->editBuffer), "%.2f", *(float *)field->target);
+                } else {
+                    snprintf(menu->editBuffer, sizeof(menu->editBuffer), "%.2f", *(double *)field->target);
+                }
+                menu->editingField = i;
+                return;
+            }
+        }
+    }
 }
 
 MenuButtonExtend *createOnlineButton() {
@@ -941,13 +1119,13 @@ MenuButtonExtend *createSaveButton() {
     MenuButton *button = malloc(sizeof(MenuButton));
 
     button->color = BLUE_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 700;
-    button->rect.width = 1300;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 700 + 20};
+    button->rect.x = 160;
+    button->rect.y = 50;
+    button->rect.width = 150;
+    button->rect.height = 50;
+    button->textPos = (Vector2) {160 + 20, 50 + 15};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
-    button->fontSize = 50;
+    button->fontSize = 20;
     button->textColor = SKYBLUE;
     button->text = "Save";
     button->spacing = 5;

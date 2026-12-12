@@ -5,6 +5,8 @@
 #include "model/randomizer.h"
 #include "model/board.h"
 #include "view/block.h"
+#include "view/preview.h"
+#include "view/hold.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include <stdio.h>
@@ -92,11 +94,13 @@ static void pieceCells(GameState *gameState, MinoType type, int rotation, int ce
     freeBoard(scratch);
 }
 
-// Dellacherie-style board evaluation (the classic feature-based bot design,
-// as used by zztoj/zetris-style bots; Cold Clear extends this with search):
-// landing height, lines cleared, row/column transitions, holes, well sums.
+// Cold-Clear-inspired weighted board evaluation. The classic Dellacherie
+// features (landing height, lines, row/col transitions, holes, well sums)
+// plus bumpiness and event bonuses (t-spin / tetris / perfect clear),
+// all user-adjustable via the bot menu.
 static double evaluateGrid(bool occ[10][24], int width, int height,
-                           int linesCleared, int landingHeight) {
+                           int linesCleared, int landingHeight, bool tSpin,
+                           const BotWeights *wt) {
     int holes = 0, rowTransitions = 0, colTransitions = 0, wellSums = 0;
     int heights[10] = {0};
     for (int x = 0; x < width; x++) {
@@ -106,6 +110,11 @@ static double evaluateGrid(bool occ[10][24], int width, int height,
                 if (!seen) { heights[x] = height - y; seen = true; }
             } else if (seen) holes++;
         }
+    }
+    int bumpiness = 0;
+    for (int x = 1; x < width; x++) {
+        int d = heights[x] - heights[x - 1];
+        bumpiness += d < 0 ? -d : d;
     }
     for (int y = 0; y < height; y++) {
         bool prev = true; // walls count as occupied
@@ -132,20 +141,31 @@ static double evaluateGrid(bool occ[10][24], int width, int height,
             for (int d = 1; d <= depth; d++) wellSums += d;
         }
     }
-    return -4.500158825 * landingHeight
-           + 3.418126810 * linesCleared
-           - 3.217888286 * rowTransitions
-           - 9.348695305 * colTransitions
-           - 7.898265927 * holes
-           - 3.385597224 * wellSums;
+    bool perfectClear = linesCleared > 0;
+    if (perfectClear)
+        for (int x = 0; x < width && perfectClear; x++)
+            for (int y = 0; y < height; y++)
+                if (occ[x][y]) { perfectClear = false; break; }
+
+    return wt->landingHeight * landingHeight
+           + wt->linesCleared * linesCleared
+           + wt->rowTransitions * rowTransitions
+           + wt->colTransitions * colTransitions
+           + wt->holes * holes
+           + wt->wellSums * wellSums
+           + wt->bumpiness * bumpiness
+           + (tSpin ? wt->tSpin * (1 + linesCleared) : 0.0)
+           + (linesCleared == 4 ? wt->tetris : 0.0)
+           + (perfectClear ? wt->perfectClear : 0.0)
+           + wt->combo * 0; // combo focus locked to 0
 }
 
 // Simulate hard-dropping the piece at (rotation, anchor column) onto occ.
-// Returns false if the placement is out of bounds; fills linesCleared and
-// landingHeight (rows from the floor to the piece's lowest cell).
+// Returns false if the placement is out of bounds; fills linesCleared,
+// landingHeight, and tSpin (3-corner rule around the anchor for T pieces).
 static bool simulatePlacement(bool occ[10][24], int width, int height,
-                              const int cells[4][2], int anchorX,
-                              int *linesCleared, int *landingHeight) {
+                              const int cells[4][2], int anchorX, bool isT,
+                              int *linesCleared, int *landingHeight, bool *tSpin) {
     int minY = 0, maxY = 0;
     for (int i = 0; i < 4; i++) {
         if (cells[i][1] < minY) minY = cells[i][1];
@@ -172,6 +192,16 @@ static bool simulatePlacement(bool occ[10][24], int width, int height,
         occ[x][ny] = true;
     }
     *landingHeight = height - (y + maxY);
+    *tSpin = false;
+    if (isT) {
+        int dx[4] = {-1, 1, -1, 1}, dy[4] = {-1, -1, 1, 1};
+        int corners = 0;
+        for (int i = 0; i < 4; i++) {
+            int cx = anchorX + dx[i], cy = y + dy[i];
+            if (cx < 0 || cx >= width || cy < 0 || cy >= height || occ[cx][cy]) corners++;
+        }
+        *tSpin = corners >= 3;
+    }
     *linesCleared = 0;
     for (int row = BUFFER_ROWS; row < height; row++) {
         bool full = true;
@@ -184,6 +214,94 @@ static bool simulatePlacement(bool occ[10][24], int width, int height,
         }
     }
     return true;
+}
+
+typedef struct {
+    double score;
+    int rot, col;
+} Placement;
+
+#define BEAM_WIDTH 2
+
+typedef struct {
+    double score;
+    bool sim[10][24];
+} BeamNode;
+
+// Beam search over the next (lookahead - depth) pieces: expand every
+// rotation x column of the queued piece, keep the best BEAM_WIDTH boards,
+// recurse. Beam width 2 keeps even lookahead 10 fast (~40 * 2^10 sims).
+static double beamSearch(GameState *gameState, bool occ[10][24],
+                         int width, int height, int depth, const BotWeights *wt) {
+    if (depth >= wt->lookahead) return 0.0;
+    int type = peekBag(gameState->bags, depth);
+    if (type < MinoI || type > MinoZ) type = MinoI;
+    BeamNode nodes[40];
+    int n = 0;
+    for (int r = 0; r < 4; r++) {
+        int cells[4][2];
+        pieceCells(gameState, (MinoType)type, r, cells);
+        for (int c = 0; c < width; c++) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            int lines = 0, landing = 0;
+            bool tSpin = false;
+            if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
+                                   &lines, &landing, &tSpin)) continue;
+            nodes[n].score = evaluateGrid(sim, width, height, lines, landing, tSpin, wt);
+            memcpy(nodes[n].sim, sim, sizeof(sim));
+            n++;
+        }
+    }
+    if (n == 0) return -1e18;
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++)
+            if (nodes[j].score > nodes[i].score) { BeamNode t = nodes[i]; nodes[i] = nodes[j]; nodes[j] = t; }
+    int keep = n < BEAM_WIDTH ? n : BEAM_WIDTH;
+    double bestTotal = -1e18;
+    for (int i = 0; i < keep; i++) {
+        double total = nodes[i].score + beamSearch(gameState, nodes[i].sim, width, height, depth + 1, wt);
+        if (total > bestTotal) bestTotal = total;
+    }
+    return bestTotal;
+}
+
+// Best placement of one piece on occ: every rotation x column is simulated
+// and scored with wt; deeper pieces are scored via beam search when
+// wt->lookahead > 1.
+static Placement searchBestPlacement(GameState *gameState, bool occ[10][24],
+                                     int width, int height, MinoType type,
+                                     const BotWeights *wt) {
+    Placement best = { -1e18, 0, width / 2 };
+    for (int r = 0; r < 4; r++) {
+        int cells[4][2];
+        pieceCells(gameState, type, r, cells);
+        for (int c = 0; c < width; c++) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            int lines = 0, landing = 0;
+            bool tSpin = false;
+            if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
+                                   &lines, &landing, &tSpin)) continue;
+            double score = evaluateGrid(sim, width, height, lines, landing, tSpin, wt);
+            if (wt->lookahead > 1)
+                score += beamSearch(gameState, sim, width, height, 1, wt);
+            if (score > best.score) { best.score = score; best.rot = r; best.col = c; }
+        }
+    }
+    return best;
+}
+
+static void applyPlacement(GameState *gameState, Placement p) {
+    // rotateRight may free/replace gameState->mino, so re-read it afterwards.
+    int targetRot = ((p.rot - gameState->mino->rotation) % 4 + 4) % 4;
+    int guard = 0;
+    while (gameState->mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
+    guard = 0;
+    while (gameState->mino->anchor->x < p.col && guard++ < 12) moveRight(gameState);
+    guard = 0;
+    while (gameState->mino->anchor->x > p.col && guard++ < 12) moveLeft(gameState);
+    spawnMino(gameState);
 }
 
 void heuristicBotTick(GameState *gameState) {
@@ -199,31 +317,22 @@ void heuristicBotTick(GameState *gameState) {
         for (int y = 0; y < height; y++)
             occ[x][y] = getBlock(board, x, y)->occupied;
 
-    MinoType type = gameState->mino->minoType;
-    int bestRot = 0, bestCol = width / 2;
-    double bestScore = -1e18;
-    for (int r = 0; r < 4; r++) {
-        int cells[4][2];
-        pieceCells(gameState, type, r, cells);
-        for (int c = 0; c < width; c++) {
-            bool sim[10][24];
-            memcpy(sim, occ, sizeof(sim));
-            int lines = 0, landing = 0;
-            if (!simulatePlacement(sim, width, height, cells, c, &lines, &landing)) continue;
-            double score = evaluateGrid(sim, width, height, lines, landing);
-            if (score > bestScore) { bestScore = score; bestRot = r; bestCol = c; }
+    const BotWeights *wt = &gameState->botWeights;
+    Placement best = searchBestPlacement(gameState, occ, width, height,
+                                         gameState->mino->minoType, wt);
+
+    // Consider holding: if the held piece scores better, swap first.
+    Hold *holdBox = gameState->hold;
+    if (holdBox->hasMino) {
+        Placement held = searchBestPlacement(gameState, occ, width, height,
+                                             holdBox->minoType, wt);
+        if (held.score > best.score) {
+            hold(gameState);
+            best = held;
         }
     }
 
-    // rotateRight may free/replace gameState->mino, so re-read it afterwards.
-    int targetRot = ((bestRot - gameState->mino->rotation) % 4 + 4) % 4;
-    int guard = 0;
-    while (gameState->mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
-    guard = 0;
-    while (gameState->mino->anchor->x < bestCol && guard++ < 12) moveRight(gameState);
-    guard = 0;
-    while (gameState->mino->anchor->x > bestCol && guard++ < 12) moveLeft(gameState);
-    spawnMino(gameState);
+    applyPlacement(gameState, best);
 }
 
 void botTickAuto(GameState *gameState) {
@@ -293,6 +402,8 @@ void startVsAiGame(GameState *gameState) {
 
     settings->StartX = playerX;
     setBoardStartX(gameState->boards->leftBoard, playerX, settings->BlockSize);
+    layoutPreviewCol(gameState->previewCol, settings);
+    layoutHold(gameState->hold, settings);
     resetGame(gameState);
 
     if (gameState->botState != NULL) freeGameState(gameState->botState);
@@ -301,6 +412,10 @@ void startVsAiGame(GameState *gameState) {
     botSettings->StartX = botX;
     freeBoards(gameState->botState->boards);
     gameState->botState->boards = createBoards(botSettings);
+    layoutHold(gameState->botState->hold, botSettings);
+    // Bot preview column goes to the right of the bot (right) board.
+    layoutPreviewColAt(gameState->botState->previewCol, botSettings,
+                       botX + boardW + (int)(2 * settings->OutlineThickness), settings->StartY);
     resetGame(gameState->botState);
 }
 
@@ -312,5 +427,7 @@ void stopVsAiGame(GameState *gameState) {
     Settings *settings = gameState->settings;
     settings->StartX = gameState->baseStartX;
     setBoardStartX(gameState->boards->leftBoard, gameState->baseStartX, settings->BlockSize);
+    layoutPreviewCol(gameState->previewCol, settings);
+    layoutHold(gameState->hold, settings);
     resetGame(gameState);
 }

@@ -18,6 +18,19 @@ static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
     gs->botState = NULL;
     gs->botMode = 0;
+    gs->botWeights.landingHeight = -4.500158825;
+    gs->botWeights.linesCleared = 3.418126810;
+    gs->botWeights.rowTransitions = -3.217888286;
+    gs->botWeights.colTransitions = -9.348695305;
+    gs->botWeights.holes = -7.898265927;
+    gs->botWeights.wellSums = -3.385597224;
+    gs->botWeights.bumpiness = -0.36;
+    gs->botWeights.tSpin = 2.0;
+    gs->botWeights.tetris = 3.0;
+    gs->botWeights.perfectClear = 5.0;
+    gs->botWeights.combo = 0.0;
+    gs->botWeights.lookahead = 1;
+    gs->botWeights.pps = 1.0f;
     gs->settings = createSettingsStruct();
     loadSettings(gs->settings, "data/settings.txt");
     gs->baseStartX = gs->settings->StartX;
@@ -359,6 +372,69 @@ void test_heuristic_bot_places_a_piece(void) {
     heuristicBotTick(gs);
     CHECK(gs->piecesPlaced == before + 1);
     CHECK(gs->mino != NULL);
+    freeGame(gs);
+}
+
+void test_tspin_clear_sends_double_lines(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    gs->pendingSpinType = MinoT;
+    clearLines(gs);
+    CHECK(gs->linesCleared == 1);
+    CHECK(gs->linesSent == 2);
+    freeGame(gs);
+}
+
+void test_normal_clear_sends_single_lines(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    gs->pendingSpinType = -1;
+    clearLines(gs);
+    CHECK(gs->linesSent == 1);
+    freeGame(gs);
+}
+
+void test_bot_weights_defaults(void) {
+    GameState *gs = makeGame();
+    CHECK(gs->botWeights.combo == 0.0);
+    CHECK(gs->botWeights.pps == 1.0f);
+    CHECK(gs->botWeights.lookahead == 1);
+    freeGame(gs);
+}
+
+void test_heuristic_bot_with_lookahead_two(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    gs->botWeights.lookahead = 2;
+    resetGame(gs);
+    freeMino(gs->mino);
+    gs->mino = spawnT(board);
+    freeMino(gs->ghostMino);
+    gs->ghostMino = copyMino(gs->mino);
+    int before = gs->piecesPlaced;
+    heuristicBotTick(gs);
+    CHECK(gs->piecesPlaced == before + 1);
+    freeGame(gs);
+}
+
+void test_heuristic_bot_lookahead_bounds(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    for (int la = 0; la <= 10; la += 5) {
+        gs->botWeights.lookahead = la;
+        resetGame(gs);
+        freeMino(gs->mino);
+        gs->mino = spawnT(board);
+        freeMino(gs->ghostMino);
+        gs->ghostMino = copyMino(gs->mino);
+        int before = gs->piecesPlaced;
+        heuristicBotTick(gs);
+        CHECK(gs->piecesPlaced == before + 1);
+    }
     freeGame(gs);
 }
 

@@ -54,7 +54,7 @@ Preview createPreview(Settings *settings, int i) {
     float outline = settings->OutlineThickness;
 
     preview.rect.x = settings->StartX + settings->GridWidth * blockSize + outline;
-    preview.rect.y = settings->StartY - 2*outline + (3*blockSize - outline) * i;
+    preview.rect.y = settings->StartY - 2*outline + (3*blockSize + outline) * i;
     preview.rect.width = 3*blockSize;
     preview.rect.height = 3*blockSize;
 
@@ -67,7 +67,7 @@ Preview createRightPreview(Settings *settings, int i) {
     float outline = settings->OutlineThickness;
 
     preview.rect.x = settings->StartX + settings->GridWidth * blockSize + outline + 800;
-    preview.rect.y = settings->StartY - 2*outline + (3*blockSize - outline) * i;
+    preview.rect.y = settings->StartY - 2*outline + (3*blockSize + outline) * i;
     preview.rect.width = 3*blockSize;
     preview.rect.height = 3*blockSize;
 
@@ -151,6 +151,16 @@ void layoutPreviewCol(PreviewCol *previewCol, Settings *settings) {
     for (int i = 0; i < previewCol->size; i++) {
         Preview preview = createPreview(settings, i);
         getPreview(previewCol, i)->rect = preview.rect;
+    }
+}
+
+void layoutPreviewColAt(PreviewCol *previewCol, Settings *settings, float x, float topY) {
+    for (int i = 0; i < previewCol->size; i++) {
+        Preview *p = getPreview(previewCol, i);
+        p->rect.x = x;
+        p->rect.y = topY + (3 * settings->BlockSize + settings->OutlineThickness) * i;
+        p->rect.width = 3 * settings->BlockSize;
+        p->rect.height = 3 * settings->BlockSize;
     }
 }
 

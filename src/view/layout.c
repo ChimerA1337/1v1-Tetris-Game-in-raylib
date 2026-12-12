@@ -16,6 +16,14 @@ static int addElement(LayoutElement *out, int count, int max, Rectangle rect, co
     return count + 1;
 }
 
+static int addButton(LayoutElement *out, int count, int max, MenuButton *button, const char *name) {
+    return addElement(out, count, max, button->rect, name);
+}
+
+static int addExtendButton(LayoutElement *out, int count, int max, MenuButtonExtend *button, const char *name) {
+    return addElement(out, count, max, button->button->rect, name);
+}
+
 int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxElements) {
     Settings *settings = gameState->settings;
     MenuState *menu = gameState->menuState;
@@ -25,6 +33,65 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
 
     bool vsMode = gameState->botState != NULL;
     bool multiplayer = menu->whichMenu == multiplayerMenu;
+
+    switch (menu->whichMenu) {
+        case mainMenu:
+            count = addButton(out, count, maxElements, menu->mainMenu->exit, "main: back");
+            count = addExtendButton(out, count, maxElements, menu->mainMenu->solo, "main: solo");
+            count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
+            count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
+            return count;
+        case soloMenu:
+            count = addButton(out, count, maxElements, menu->soloMenu->exit, "solo: back");
+            count = addExtendButton(out, count, maxElements, menu->soloMenu->justMe, "solo: just me");
+            count = addExtendButton(out, count, maxElements, menu->soloMenu->vsBot, "solo: vs bot");
+            return count;
+        case botMenu:
+            count = addButton(out, count, maxElements, menu->botMenu->exit, "bot: back");
+            count = addButton(out, count, maxElements, menu->botMenu->start, "bot: start");
+            layoutBotFields(menu->botMenu);
+            for (int i = 0; i < menu->botMenu->fieldCount; i++)
+                count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
+            return count;
+        case onlineMenu:
+            count = addButton(out, count, maxElements, menu->onlineMenu->exit, "online: back");
+            count = addExtendButton(out, count, maxElements, menu->onlineMenu->host, "online: host");
+            count = addExtendButton(out, count, maxElements, menu->onlineMenu->join, "online: join");
+            if (menu->getUser)
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "online: username prompt");
+            if (menu->promptJoin)
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "online: join prompt");
+            return count;
+        case lobbyMenu:
+            count = addButton(out, count, maxElements, menu->lobbyMenu->exit, "lobby: back");
+            if (menu->isHosting)
+                count = addButton(out, count, maxElements, menu->lobbyMenu->start, "lobby: start");
+            count = addElement(out, count, maxElements, (Rectangle){ 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: host panel");
+            count = addElement(out, count, maxElements, (Rectangle){ 1600/2.0f + 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: client panel");
+            count = addElement(out, count, maxElements, (Rectangle){ 100, 900/2.0f + 150, 1600.0f - 100, 900/2.0f - 200 }, "lobby: chat");
+            if (menu->promptHost)
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "lobby: host prompt");
+            return count;
+        case settingsMenu: {
+            count = addButton(out, count, maxElements, menu->settingsMenu->exit, "settings: back");
+            count = addExtendButton(out, count, maxElements, menu->settingsMenu->save, "settings: save");
+            layoutFields(menu->settingsMenu);
+            for (int i = 0; i < menu->settingsMenu->fieldCount; i++)
+                count = addElement(out, count, maxElements, menu->settingsMenu->fields[i].rect, menu->settingsMenu->fields[i].label);
+            if (menu->settingsMenu->colorPickerOpen)
+                count = addElement(out, count, maxElements, menu->settingsMenu->panelRect, "settings: color picker");
+            if (menu->listeningForBind)
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1600/2.0f - 150, 900/2.0f - 150, 300, 200 }, "settings: bind prompt");
+            return count;
+        }
+        case gamingMenu:
+        case multiplayerMenu:
+            break;
+    }
 
     Rectangle back = multiplayer ? menu->multiplayerMenu->exit->rect
                                  : menu->gamingMenu->exit->rect;
@@ -48,12 +115,20 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements,
             (Rectangle){ botStartX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
             "bot stats");
+        count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
+        for (int i = 0; i < bot->previewCol->size; i++)
+            count = addElement(out, count, maxElements, bot->previewCol->previews[i].rect, "bot preview");
     }
     if (multiplayer) {
         int rightX = gameState->boards->rightBoard->startX;
-        count = addElement(out, count, maxElements, gameState->rightHold->rect, "right hold");
-        for (int i = 0; i < gameState->rightPreviewCol->size; i++)
-            count = addElement(out, count, maxElements, gameState->rightPreviewCol->previews[i].rect, "right preview");
+        Rectangle rightHoldRect = gameState->rightHold->rect;
+        rightHoldRect.x += 800; // drawRightHold draws at +800
+        count = addElement(out, count, maxElements, rightHoldRect, "right hold");
+        for (int i = 0; i < gameState->rightPreviewCol->size; i++) {
+            Rectangle r = gameState->rightPreviewCol->previews[i].rect;
+            r.x += 800; // drawRightPreview draws at +800
+            count = addElement(out, count, maxElements, r, "right preview");
+        }
         count = addElement(out, count, maxElements,
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");
         count = addElement(out, count, maxElements,
@@ -77,11 +152,4 @@ int checkLayoutOverlaps(GameState *gameState) {
     }
     if (overlaps == 0) printf("[layout] no overlaps among %d elements\n", count);
     return overlaps;
-}
-
-void drawLayoutOutlines(GameState *gameState) {
-    LayoutElement elements[32];
-    int count = collectLayoutElements(gameState, elements, 32);
-    for (int i = 0; i < count; i++)
-        DrawRectangleLinesEx(elements[i].rect, 2, (Color){ 255, 0, 255, 180 });
 }

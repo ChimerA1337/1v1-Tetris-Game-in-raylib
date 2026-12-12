@@ -27,7 +27,9 @@ CMakeFiles/tetorisu_core.dir/src/model/bot.c.o: \
  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \
  /usr/include/strings.h \
  /home/chimera/Desktop/LLMTetris/include/view/block.h \
- /usr/include/stdio.h /usr/include/x86_64-linux-gnu/bits/types.h \
+ /home/chimera/Desktop/LLMTetris/include/view/preview.h \
+ /home/chimera/Desktop/LLMTetris/include/view/hold.h /usr/include/stdio.h \
+ /usr/include/x86_64-linux-gnu/bits/types.h \
  /usr/include/x86_64-linux-gnu/bits/typesizes.h \
  /usr/include/x86_64-linux-gnu/bits/time64.h \
  /usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h \

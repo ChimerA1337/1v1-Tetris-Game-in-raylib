@@ -12,9 +12,27 @@ typedef struct NetworkState NetworkState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
 
+// Cold-Clear-style configurable evaluation weights for the heuristic bot.
+typedef struct BotWeights {
+    double landingHeight;
+    double linesCleared;
+    double rowTransitions;
+    double colTransitions;
+    double holes;
+    double wellSums;
+    double bumpiness;
+    double tSpin;
+    double tetris;
+    double perfectClear;
+    double combo;       // locked to 0 for now
+    int lookahead;      // 1 or 2 pieces
+    float pps;          // bot pieces per second
+} BotWeights;
+
 typedef struct GameState {
     struct GameState *botState;
     int botMode;
+    BotWeights botWeights;
     int baseStartX;
     Boards *boards;
     Bags *bags;

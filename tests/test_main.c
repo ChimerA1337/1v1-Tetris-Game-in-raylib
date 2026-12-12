@@ -24,6 +24,11 @@ void test_heuristic_bot_places_a_piece(void);
 void test_heuristic_bot_takes_line_clear(void);
 void test_heuristic_bot_creates_no_holes_on_empty_board(void);
 void test_heuristic_bot_plays_every_piece_type(void);
+void test_tspin_clear_sends_double_lines(void);
+void test_normal_clear_sends_single_lines(void);
+void test_bot_weights_defaults(void);
+void test_heuristic_bot_with_lookahead_two(void);
+void test_heuristic_bot_lookahead_bounds(void);
 
 void test_settings_round_trip(void);
 void test_missing_file_falls_back_to_defaults(void);
@@ -53,6 +58,11 @@ int main(void) {
     RUN_TEST(test_heuristic_bot_takes_line_clear);
     RUN_TEST(test_heuristic_bot_creates_no_holes_on_empty_board);
     RUN_TEST(test_heuristic_bot_plays_every_piece_type);
+    RUN_TEST(test_tspin_clear_sends_double_lines);
+    RUN_TEST(test_normal_clear_sends_single_lines);
+    RUN_TEST(test_bot_weights_defaults);
+    RUN_TEST(test_heuristic_bot_with_lookahead_two);
+    RUN_TEST(test_heuristic_bot_lookahead_bounds);
 
     RUN_TEST(test_settings_round_trip);
     RUN_TEST(test_missing_file_falls_back_to_defaults);

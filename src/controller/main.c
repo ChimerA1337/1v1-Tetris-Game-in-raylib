@@ -33,7 +33,6 @@ int main(void) {
     // Main game loop
     int appliedFrameRate = 0;
     WhichMenu prevMenu = mainMenu;
-    float layoutDebugTimer = 0;
     while (!WindowShouldClose()) {
         if (settings->FrameRate != appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
@@ -45,12 +44,8 @@ int main(void) {
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead) {
             gameState->elapsedTime += GetFrameTime();
         }
-        if ((gameState->menuState->whichMenu == gamingMenu ||
-             gameState->menuState->whichMenu == multiplayerMenu) &&
-            (prevMenu != gamingMenu && prevMenu != multiplayerMenu)) {
+        if (gameState->menuState->whichMenu != prevMenu)
             checkLayoutOverlaps(gameState);
-            layoutDebugTimer = 3.0f;
-        }
         prevMenu = gameState->menuState->whichMenu;
         if(gameState->menuState->running) {
             BeginDrawing();
@@ -61,7 +56,8 @@ int main(void) {
                     static float botTimer = 0;
                     static int lastPlayerCleared = 0, lastBotCleared = 0;
                     botTimer += GetFrameTime();
-                    if(bot != NULL && settings->BotEnabled && botTimer >= 1.0f && !bot->dead && !gameState->dead) {
+                    float botInterval = bot != NULL ? 1.0f / bot->botWeights.pps : 1.0f;
+                    if(bot != NULL && settings->BotEnabled && botTimer >= botInterval && !bot->dead && !gameState->dead) {
                         botTimer = 0;
                         botTickAuto(bot);
                     }
@@ -94,6 +90,8 @@ int main(void) {
                     if(bot != NULL) {
                         drawMino(bot->mino, bot->settings);
                         drawMino(bot->ghostMino, bot->settings);
+                        drawHold(bot);
+                        drawPreviewCol(bot->previewCol, bot->settings);
                     }
                     drawActionText(gameState);
                     Font uiFont = gameState->menuState->settingsMenu->smallFont;
@@ -104,10 +102,6 @@ int main(void) {
                         DrawTextEx(uiFont, "BOT DIED - YOU WIN! Click or Enter to restart",
                             (Vector2){ bot->settings->StartX - 40, settings->StartY + 300 }, 24, 1, GREEN);
                     if(gameState->dead) drawDeathPopup(gameState);
-                    if(layoutDebugTimer > 0) {
-                        drawLayoutOutlines(gameState);
-                        layoutDebugTimer -= GetFrameTime();
-                    }
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     if(gameState->dead) {
@@ -129,10 +123,6 @@ int main(void) {
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false, uiFont);
                     drawGameTimer(gameState);
                     if(gameState->dead) drawDeathPopup(gameState);
-                    if(layoutDebugTimer > 0) {
-                        drawLayoutOutlines(gameState);
-                        layoutDebugTimer -= GetFrameTime();
-                    }
                 }
             EndDrawing();
         }

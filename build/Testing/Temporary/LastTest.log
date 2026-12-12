@@ -1,10 +1,10 @@
-Start testing: Dec 12 16:18 CET
+Start testing: Dec 12 16:57 CET
 ----------------------------------------------------------
 1/1 Testing: tetorisu_tests
 1/1 Test: tetorisu_tests
 Command: "/home/chimera/Desktop/LLMTetris/build/tetorisu_tests"
 Directory: /home/chimera/Desktop/LLMTetris
-"tetorisu_tests" start time: Dec 12 16:18 CET
+"tetorisu_tests" start time: Dec 12 16:57 CET
 Output:
 ----------------------------------------------------------
 running test_bag_contains_all_seven_minos...
@@ -75,6 +75,23 @@ Settings loaded from data/settings.txt
 running test_heuristic_bot_plays_every_piece_type...
 
 Settings loaded from data/settings.txt
+running test_tspin_clear_sends_double_lines...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_normal_clear_sends_single_lines...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_bot_weights_defaults...
+
+Settings loaded from data/settings.txt
+running test_heuristic_bot_with_lookahead_two...
+
+Settings loaded from data/settings.txt
+running test_heuristic_bot_lookahead_bounds...
+
+Settings loaded from data/settings.txt
 running test_settings_round_trip...
 
 Settings loaded from data/settings.txt
@@ -87,13 +104,13 @@ Settings loaded from /tmp/corrupt_settings.txt
 running test_settings_menu_covers_all_sections...
 
 Settings loaded from data/settings.txt
-330 checks, 0 failed
+340 checks, 0 failed
 <end of output>
-Test time =   0.01 sec
+Test time =   1.57 sec
 ----------------------------------------------------------
 Test Passed.
-"tetorisu_tests" end time: Dec 12 16:18 CET
-"tetorisu_tests" time elapsed: 00:00:00
+"tetorisu_tests" end time: Dec 12 16:57 CET
+"tetorisu_tests" time elapsed: 00:00:01
 ----------------------------------------------------------
 
-End testing: Dec 12 16:18 CET
+End testing: Dec 12 16:57 CET
