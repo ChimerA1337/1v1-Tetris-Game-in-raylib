@@ -11,6 +11,7 @@ typedef struct MenuState MenuState;
 
 typedef enum WhichMenu {
     mainMenu,
+    soloMenu,
     onlineMenu,
     lobbyMenu,
     settingsMenu,
@@ -48,6 +49,15 @@ typedef struct MainMenu {
 
     void (*handle) (struct MainMenu *self);
 } MainMenu;
+
+typedef struct SoloMenu {
+    MenuButton *exit;
+    MenuButtonExtend *justMe;
+    MenuButtonExtend *vsAi;
+    MenuButtonExtend *vsBot;
+
+    void (*handle) (struct SoloMenu *self);
+} SoloMenu;
 
 typedef struct OnlineMenu {
     MenuButton *exit;
@@ -138,6 +148,7 @@ typedef struct MenuState {
     int joinIpLength;
 
     MainMenu *mainMenu;
+    SoloMenu *soloMenu;
     OnlineMenu *onlineMenu;
     LobbyMenu *lobbyMenu;
     SettingsMenu *settingsMenu;
@@ -153,6 +164,10 @@ MenuState *createMenuState(GameState *gameState);
         MenuButtonExtend *createSoloButton();
         MenuButtonExtend *createOnlineButton();
         MenuButtonExtend *createSettingsButton();
+    SoloMenu *createSoloMenu();
+        MenuButtonExtend *createJustMeButton();
+        MenuButtonExtend *createVsAiButton();
+        MenuButtonExtend *createVsBotButton();
     OnlineMenu *createOnlineMenu();
         MenuButtonExtend *createHostButton();
         MenuButtonExtend *createJoinButton();
@@ -168,6 +183,7 @@ MenuState *createMenuState(GameState *gameState);
 
 void freeMenuState(MenuState *menuState);
     void freeMainMenu(MainMenu *menu);
+    void freeSoloMenu(SoloMenu *menu);
     void freeOnlineMenu(OnlineMenu *menu);
     void freeLobbyMenu(LobbyMenu *menu);
     void freeSettingsMenu(SettingsMenu *menu);
@@ -176,6 +192,7 @@ void freeMenuState(MenuState *menuState);
 
 void handleMenus(MenuState *menuState);
     void handleMainMenu(MainMenu *menu);
+    void handleSoloMenu(SoloMenu *menu);
     void handleOnlineMenu(OnlineMenu *menu);
     void handleLobbyMenu(MenuState *menu);
     void handleSettingsMenu(SettingsMenu *menu);

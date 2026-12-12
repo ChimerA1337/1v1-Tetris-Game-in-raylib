@@ -147,6 +147,13 @@ void drawRightPreview(Settings *settings, Preview *preview) {
     }
 }
 
+void layoutPreviewCol(PreviewCol *previewCol, Settings *settings) {
+    for (int i = 0; i < previewCol->size; i++) {
+        Preview preview = createPreview(settings, i);
+        getPreview(previewCol, i)->rect = preview.rect;
+    }
+}
+
 void updatePreviewCol(PreviewCol *previewCol, Bags *bags) {
     for (int i = 0; i < previewCol->size; i++) {
         Preview *preview = getPreview(previewCol, i);

@@ -16,8 +16,11 @@
 
 static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
+    gs->botState = NULL;
+    gs->botMode = 0;
     gs->settings = createSettingsStruct();
     loadSettings(gs->settings, "data/settings.txt");
+    gs->baseStartX = gs->settings->StartX;
     gs->boards = createBoards(gs->settings);
     gs->bags = createBags();
     gs->previewCol = createPreviewCol(gs->settings);
@@ -29,10 +32,15 @@ static GameState *makeGame(void) {
     gs->linesToRecieve = 0;
     gs->combo = 0;
     gs->dead = false;
+    gs->elapsedTime = 0;
+    gs->piecesPlaced = 0;
+    gs->linesCleared = 0;
+    gs->linesSent = 0;
     return gs;
 }
 
 static void freeGame(GameState *gs) {
+    if (gs->botState) freeGameState(gs->botState);
     if (gs->mino) freeMino(gs->mino);
     if (gs->ghostMino) freeMino(gs->ghostMino);
     freeBoards(gs->boards);
@@ -250,6 +258,107 @@ void test_no_perfect_clear_when_blocks_remain(void) {
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(strcmp(gs->actionText, "single") == 0);
+    freeGame(gs);
+}
+
+void test_stats_tracking(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnO(gs->boards->leftBoard);
+    commitMinoToBoard(gs);
+    CHECK(gs->piecesPlaced == 1);
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    CHECK(clearLines(gs) == 1);
+    CHECK(gs->linesCleared == 1);
+    CHECK(gs->linesSent == 1);
+    resetGame(gs);
+    CHECK(gs->piecesPlaced == 0);
+    CHECK(gs->linesCleared == 0);
+    CHECK(gs->linesSent == 0);
+    CHECK(gs->elapsedTime == 0);
+    freeGame(gs);
+}
+
+void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void) {
+    GameState *gs = makeGame();
+    startVsAiGame(gs);
+    int boardW = gs->settings->GridWidth * gs->settings->BlockSize;
+    int playerX = gs->boards->leftBoard->startX;
+    int botX = gs->botState->boards->leftBoard->startX;
+    CHECK(gs->botState != NULL);
+    CHECK(playerX < (gs->settings->ScreenWidth - boardW) / 2); // shifted left, not centered
+    CHECK(botX > playerX + boardW);
+    CHECK(botX - 260 > playerX + boardW); // bot stats panel clear of player board
+    CHECK(botX + boardW <= gs->settings->ScreenWidth);
+    CHECK(gs->mino != NULL);
+    CHECK(gs->botState->mino != NULL);
+    CHECK(gs->piecesPlaced == 0);
+    stopVsAiGame(gs);
+    CHECK(gs->botState == NULL);
+    CHECK(gs->boards->leftBoard->startX == gs->baseStartX);
+    freeGame(gs);
+}
+
+void test_heuristic_bot_takes_line_clear(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    for (int x = 4; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    gs->mino = spawnI(board);
+    gs->ghostMino = copyMino(gs->mino);
+    heuristicBotTick(gs);
+    CHECK(gs->linesCleared == 1);
+    freeGame(gs);
+}
+
+void test_heuristic_bot_creates_no_holes_on_empty_board(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    resetGame(gs);
+    freeMino(gs->mino);
+    gs->mino = spawnT(board);
+    freeMino(gs->ghostMino);
+    gs->ghostMino = copyMino(gs->mino);
+    heuristicBotTick(gs);
+    int holes = 0;
+    for (int x = 0; x < board->xBlocks; x++) {
+        bool seen = false;
+        for (int y = 0; y < board->yBlocks; y++) {
+            if (getBlock(board, x, y)->occupied) seen = true;
+            else if (seen) holes++;
+        }
+    }
+    CHECK(holes == 0);
+    freeGame(gs);
+}
+
+void test_heuristic_bot_plays_every_piece_type(void) {
+    GameState *gs = makeGame();
+    Board *board = gs->boards->leftBoard;
+    Mino *(*spawns[7])(Board *) = { spawnI, spawnO, spawnT, spawnL, spawnJ, spawnS, spawnZ };
+    for (int t = 0; t < 7; t++) {
+        resetGame(gs);
+        freeMino(gs->mino);
+        gs->mino = spawns[t](board);
+        freeMino(gs->ghostMino);
+        gs->ghostMino = copyMino(gs->mino);
+        int before = gs->piecesPlaced;
+        heuristicBotTick(gs);
+        CHECK(gs->piecesPlaced == before + 1);
+        CHECK(gs->mino != NULL);
+    }
+    freeGame(gs);
+}
+
+void test_heuristic_bot_places_a_piece(void) {
+    GameState *gs = makeGame();
+    resetGame(gs);
+    CHECK(gs->mino != NULL);
+    int before = gs->piecesPlaced;
+    heuristicBotTick(gs);
+    CHECK(gs->piecesPlaced == before + 1);
+    CHECK(gs->mino != NULL);
     freeGame(gs);
 }
 

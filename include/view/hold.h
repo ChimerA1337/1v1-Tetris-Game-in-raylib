@@ -11,6 +11,7 @@ typedef struct Hold {
 } Hold;
 
 Hold *createHold(Settings *settings);
+void layoutHold(Hold *hold, Settings *settings);
 void drawHold(GameState *gameState);
 void drawRightHold(GameState *gameState);
 

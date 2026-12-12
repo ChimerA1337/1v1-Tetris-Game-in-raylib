@@ -13,6 +13,9 @@ typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
 
 typedef struct GameState {
+    struct GameState *botState;
+    int botMode;
+    int baseStartX;
     Boards *boards;
     Bags *bags;
     Mino *mino;
@@ -29,6 +32,10 @@ typedef struct GameState {
     int linesToRecieve;
     int combo;
     bool dead;
+    float elapsedTime;
+    int piecesPlaced;
+    int linesCleared;
+    int linesSent;
     char actionText[48];
     float actionTextAge;
     int pendingSpinType;

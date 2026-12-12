@@ -18,11 +18,10 @@ cmake -B build -S . && cmake --build build
 ```
 
 ## LLM bot (single player)
-Set `BotEnabled=1` in `data/settings.txt` (or toggle "LLM Bot" in Settings > Gameplay) and export your key:
+Clicking **Play Solo** opens a submenu: **Just me** (plain single player, one centered board), **Vs AI** (LLM bot), or **Vs Bot** (built-in heuristic bot, no API key needed — it searches all rotations × columns and scores boards with Dellacherie's classic features: landing height, lines cleared, row/column transitions, holes, well sums). Vs AI / Vs Bot shift your board left of center and run the bot on its own board to the right; clears on either side send garbage to the other, and when the bot dies, click or Enter to restart. On entering a game screen the layout is checked for overlapping UI elements (`src/view/layout.c`, outlines drawn for 3 s, overlaps logged to the terminal). With `MISTRAL_API_KEY` exported the LLM bot plays one piece per second via the Mistral API (mistral-small-latest, using curl); without a key it falls back to the heuristic:
 ```bash
 export MISTRAL_API_KEY=sk-...   # from https://console.mistral.ai
 ```
-The bot then plays one piece per second via the Mistral API (mistral-small-latest), using curl.
 
 ## Tests
 ```bash
@@ -57,6 +56,7 @@ folder under `src/` and `include/`, and includes are layer-qualified
 - `src/model/rotation.c` — rotation tables and wall kicks
 - `src/model/randomizer.c` — 7-bag piece randomizer
 - `src/view/menu.c` — menu screens and buttons
+- `src/view/stats.c` — TETR.IO-style stats panel left of each board (time, PPS, pieces, lines, sent, combo) and the top-center game timer
 - `src/net/network.c` — ENet setup and event polling
 - `src/shared/settings.c` — load/save settings from `data/settings.txt`
 

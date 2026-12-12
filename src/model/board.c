@@ -105,3 +105,9 @@ void drawBoards(Boards *boards, Settings *settings) {
     drawBoard(boards->leftBoard, settings);
     drawBoard(boards->rightBoard, settings);
 }
+
+void setBoardStartX(Board *board, int startX, int blockSize) {
+    board->startX = startX;
+    for (int i = 0; i < board->xBlocks * board->yBlocks; i++)
+        correctBlockPos(board, &board->blocks[i], blockSize);
+}

@@ -193,6 +193,7 @@ void commitMinoToBoard(GameState *gameState) {
     getBlock(board, mino->block2->x, mino->block2->y)->occupied = true;
     getBlock(board, mino->block3->x, mino->block3->y)->occupied = true;
 
+    gameState->piecesPlaced++;
     if (mino->anchor->y < BUFFER_ROWS || mino->block1->y < BUFFER_ROWS ||
         mino->block2->y < BUFFER_ROWS || mino->block3->y < BUFFER_ROWS) {
         gameState->dead = true;
@@ -219,6 +220,10 @@ void resetGame(GameState *gameState) {
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->dead = false;
+    gameState->elapsedTime = 0;
+    gameState->piecesPlaced = 0;
+    gameState->linesCleared = 0;
+    gameState->linesSent = 0;
     spawnMinoNoDelete(gameState);
     spawnGhostMinoNoDelete(gameState);
     updatePreviewCol(gameState->previewCol, gameState->bags);
@@ -393,6 +398,8 @@ int clearLines(GameState *gameState) {
     if(lineCount > 0) {
         printf("\ncleared %d lines.", lineCount);
         gameState->combo++;
+        gameState->linesCleared += lineCount;
+        gameState->linesSent += lineCount;
         applyBufferTint(board, gameState->settings);
         bool anyOccupied = false;
         for (int x = 0; x < board->xBlocks && !anyOccupied; x++)

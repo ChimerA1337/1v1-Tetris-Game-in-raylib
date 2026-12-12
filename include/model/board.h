@@ -34,5 +34,6 @@ void freeBoards(Boards *boards);
 
 void drawBoard(Board *board, Settings *settings);
 void drawBoards(Boards *boards, Settings *settings);
+void setBoardStartX(Board *board, int startX, int blockSize);
 
 #endif

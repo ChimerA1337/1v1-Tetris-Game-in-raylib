@@ -1,0 +1,99 @@
+Start testing: Dec 12 16:18 CET
+----------------------------------------------------------
+1/1 Testing: tetorisu_tests
+1/1 Test: tetorisu_tests
+Command: "/home/chimera/Desktop/LLMTetris/build/tetorisu_tests"
+Directory: /home/chimera/Desktop/LLMTetris
+"tetorisu_tests" start time: Dec 12 16:18 CET
+Output:
+----------------------------------------------------------
+running test_bag_contains_all_seven_minos...
+running test_board_has_buffer_rows...
+
+Settings loaded from data/settings.txt
+running test_clear_lines_only_below_buffer...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_death_on_buffer_lock...
+
+Settings loaded from data/settings.txt
+running test_no_death_below_buffer...
+
+Settings loaded from data/settings.txt
+running test_reset_game_clears_board...
+
+Settings loaded from data/settings.txt
+running test_move_left_blocked_at_wall...
+
+Settings loaded from data/settings.txt
+running test_free_rotation_then_move_is_not_a_spin...
+
+Settings loaded from data/settings.txt
+running test_wall_kick_rotation_lock_is_a_spin...
+
+Settings loaded from data/settings.txt
+running test_rotate_then_hard_drop_is_a_spin...
+
+Settings loaded from data/settings.txt
+running test_spin_combines_with_clear_text...
+
+Settings loaded from data/settings.txt
+
+cleared 4 lines.running test_perfect_clear_detected...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_no_perfect_clear_when_blocks_remain...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_parse_bot_response...
+running test_buffer_tint_not_duplicated_after_clear...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_stats_tracking...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats...
+
+Settings loaded from data/settings.txt
+
+Settings loaded from data/settings.txt
+running test_heuristic_bot_places_a_piece...
+
+Settings loaded from data/settings.txt
+running test_heuristic_bot_takes_line_clear...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_heuristic_bot_creates_no_holes_on_empty_board...
+
+Settings loaded from data/settings.txt
+running test_heuristic_bot_plays_every_piece_type...
+
+Settings loaded from data/settings.txt
+running test_settings_round_trip...
+
+Settings loaded from data/settings.txt
+
+Settings loaded from /tmp/test_settings_out.txt
+running test_missing_file_falls_back_to_defaults...
+running test_corrupt_file_falls_back_to_defaults...
+
+Settings loaded from /tmp/corrupt_settings.txt
+running test_settings_menu_covers_all_sections...
+
+Settings loaded from data/settings.txt
+330 checks, 0 failed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"tetorisu_tests" end time: Dec 12 16:18 CET
+"tetorisu_tests" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 12 16:18 CET

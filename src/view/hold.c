@@ -31,6 +31,15 @@ Hold *createHold(Settings *settings) {
     return hold;
 }
 
+void layoutHold(Hold *hold, Settings *settings) {
+    int blockSize = settings->BlockSize;
+    float outline = settings->OutlineThickness;
+    hold->rect.x = settings->StartX - 3*blockSize - 2*outline;
+    hold->rect.y = settings->StartY - 2*outline;
+    hold->rect.width = 3*blockSize;
+    hold->rect.height = 3*blockSize;
+}
+
 void drawHold(GameState *gameState) {
     Settings *settings = gameState->settings;
     Hold *hold = gameState->hold;

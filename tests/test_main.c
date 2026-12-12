@@ -18,6 +18,12 @@ void test_perfect_clear_detected(void);
 void test_no_perfect_clear_when_blocks_remain(void);
 void test_parse_bot_response(void);
 void test_buffer_tint_not_duplicated_after_clear(void);
+void test_stats_tracking(void);
+void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void);
+void test_heuristic_bot_places_a_piece(void);
+void test_heuristic_bot_takes_line_clear(void);
+void test_heuristic_bot_creates_no_holes_on_empty_board(void);
+void test_heuristic_bot_plays_every_piece_type(void);
 
 void test_settings_round_trip(void);
 void test_missing_file_falls_back_to_defaults(void);
@@ -41,6 +47,12 @@ int main(void) {
     RUN_TEST(test_no_perfect_clear_when_blocks_remain);
     RUN_TEST(test_parse_bot_response);
     RUN_TEST(test_buffer_tint_not_duplicated_after_clear);
+    RUN_TEST(test_stats_tracking);
+    RUN_TEST(test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats);
+    RUN_TEST(test_heuristic_bot_places_a_piece);
+    RUN_TEST(test_heuristic_bot_takes_line_clear);
+    RUN_TEST(test_heuristic_bot_creates_no_holes_on_empty_board);
+    RUN_TEST(test_heuristic_bot_plays_every_piece_type);
 
     RUN_TEST(test_settings_round_trip);
     RUN_TEST(test_missing_file_falls_back_to_defaults);

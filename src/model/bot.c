@@ -56,8 +56,187 @@ bool parseBotResponse(const char *json, int *column, int *rotations) {
     return *column >= 0 && *column < 10 && *rotations >= 0 && *rotations < 4;
 }
 
+// Cells of a piece relative to its anchor, for a given rotation, derived from
+// the game's own spawn shapes + rotation math so the simulation matches play.
+static void pieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
+    Board *scratch = createBoard(gameState->settings);
+    Mino *m;
+    switch (type) {
+        case MinoI: m = spawnI(scratch); break;
+        case MinoO: m = spawnO(scratch); break;
+        case MinoT: m = spawnT(scratch); break;
+        case MinoL: m = spawnL(scratch); break;
+        case MinoJ: m = spawnJ(scratch); break;
+        case MinoS: m = spawnS(scratch); break;
+        default:    m = spawnZ(scratch); break;
+    }
+    for (int i = 0; i < rotation; i++) {
+        // The rotate* functions switch on mino->rotation, so advance it manually.
+        switch (type) {
+            case MinoJ: rotateRightMinoJ(m); break;
+            case MinoL: rotateRightMinoL(m); break;
+            case MinoT: rotateRightMinoT(m); break;
+            case MinoS: rotateRightMinoS(m); break;
+            case MinoZ: rotateRightMinoZ(m); break;
+            case MinoI: rotateRightMinoI(m); break;
+            default: break;
+        }
+        m->rotation = (Rotation)((m->rotation + 1) % 4);
+    }
+    Block *blocks[4] = { m->anchor, m->block1, m->block2, m->block3 };
+    for (int i = 0; i < 4; i++) {
+        cells[i][0] = blocks[i]->x - m->anchor->x;
+        cells[i][1] = blocks[i]->y - m->anchor->y;
+    }
+    freeMino(m);
+    freeBoard(scratch);
+}
+
+// Dellacherie-style board evaluation (the classic feature-based bot design,
+// as used by zztoj/zetris-style bots; Cold Clear extends this with search):
+// landing height, lines cleared, row/column transitions, holes, well sums.
+static double evaluateGrid(bool occ[10][24], int width, int height,
+                           int linesCleared, int landingHeight) {
+    int holes = 0, rowTransitions = 0, colTransitions = 0, wellSums = 0;
+    int heights[10] = {0};
+    for (int x = 0; x < width; x++) {
+        bool seen = false;
+        for (int y = 0; y < height; y++) {
+            if (occ[x][y]) {
+                if (!seen) { heights[x] = height - y; seen = true; }
+            } else if (seen) holes++;
+        }
+    }
+    for (int y = 0; y < height; y++) {
+        bool prev = true; // walls count as occupied
+        for (int x = 0; x < width; x++) {
+            if (occ[x][y] != prev) rowTransitions++;
+            prev = occ[x][y];
+        }
+        if (!occ[width - 1][y]) rowTransitions++;
+    }
+    for (int x = 0; x < width; x++) {
+        bool prev = true;
+        for (int y = 0; y < height; y++) {
+            if (occ[x][y] != prev) colTransitions++;
+            prev = occ[x][y];
+        }
+        if (!occ[x][height - 1]) colTransitions++;
+    }
+    for (int x = 0; x < width; x++) {
+        int leftH = x > 0 ? heights[x - 1] : 0;
+        int rightH = x < width - 1 ? heights[x + 1] : 0;
+        int well = heights[x];
+        int depth = (leftH > well ? leftH : well) - well;
+        if (x > 0 && x < width - 1 && leftH > well && rightH > well) {
+            for (int d = 1; d <= depth; d++) wellSums += d;
+        }
+    }
+    return -4.500158825 * landingHeight
+           + 3.418126810 * linesCleared
+           - 3.217888286 * rowTransitions
+           - 9.348695305 * colTransitions
+           - 7.898265927 * holes
+           - 3.385597224 * wellSums;
+}
+
+// Simulate hard-dropping the piece at (rotation, anchor column) onto occ.
+// Returns false if the placement is out of bounds; fills linesCleared and
+// landingHeight (rows from the floor to the piece's lowest cell).
+static bool simulatePlacement(bool occ[10][24], int width, int height,
+                              const int cells[4][2], int anchorX,
+                              int *linesCleared, int *landingHeight) {
+    int minY = 0, maxY = 0;
+    for (int i = 0; i < 4; i++) {
+        if (cells[i][1] < minY) minY = cells[i][1];
+        if (cells[i][1] > maxY) maxY = cells[i][1];
+    }
+    int y = -minY;
+    for (int i = 0; i < 4; i++) {
+        int x = anchorX + cells[i][0];
+        if (x < 0 || x >= width) return false;
+    }
+    bool canDrop = true;
+    while (canDrop) {
+        for (int i = 0; i < 4; i++) {
+            int x = anchorX + cells[i][0];
+            int ny = y + 1 + cells[i][1];
+            if (ny >= height || occ[x][ny]) { canDrop = false; break; }
+        }
+        if (canDrop) y++;
+    }
+    for (int i = 0; i < 4; i++) {
+        int x = anchorX + cells[i][0];
+        int ny = y + cells[i][1];
+        if (ny < 0 || ny >= height) return false;
+        occ[x][ny] = true;
+    }
+    *landingHeight = height - (y + maxY);
+    *linesCleared = 0;
+    for (int row = BUFFER_ROWS; row < height; row++) {
+        bool full = true;
+        for (int x = 0; x < width; x++) if (!occ[x][row]) { full = false; break; }
+        if (full) {
+            (*linesCleared)++;
+            for (int r = row; r > 0; r--)
+                for (int x = 0; x < width; x++) occ[x][r] = occ[x][r - 1];
+            for (int x = 0; x < width; x++) occ[x][0] = false;
+        }
+    }
+    return true;
+}
+
+void heuristicBotTick(GameState *gameState) {
+    if (gameState->mino == NULL || gameState->dead) return;
+    Board *board = gameState->boards->leftBoard;
+    int width = gameState->settings->GridWidth;
+    int height = gameState->settings->GridHeight;
+    if (width > 10) width = 10;
+    if (height > 24) height = 24;
+
+    bool occ[10][24] = {{false}};
+    for (int x = 0; x < width; x++)
+        for (int y = 0; y < height; y++)
+            occ[x][y] = getBlock(board, x, y)->occupied;
+
+    MinoType type = gameState->mino->minoType;
+    int bestRot = 0, bestCol = width / 2;
+    double bestScore = -1e18;
+    for (int r = 0; r < 4; r++) {
+        int cells[4][2];
+        pieceCells(gameState, type, r, cells);
+        for (int c = 0; c < width; c++) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            int lines = 0, landing = 0;
+            if (!simulatePlacement(sim, width, height, cells, c, &lines, &landing)) continue;
+            double score = evaluateGrid(sim, width, height, lines, landing);
+            if (score > bestScore) { bestScore = score; bestRot = r; bestCol = c; }
+        }
+    }
+
+    // rotateRight may free/replace gameState->mino, so re-read it afterwards.
+    int targetRot = ((bestRot - gameState->mino->rotation) % 4 + 4) % 4;
+    int guard = 0;
+    while (gameState->mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
+    guard = 0;
+    while (gameState->mino->anchor->x < bestCol && guard++ < 12) moveRight(gameState);
+    guard = 0;
+    while (gameState->mino->anchor->x > bestCol && guard++ < 12) moveLeft(gameState);
+    spawnMino(gameState);
+}
+
+void botTickAuto(GameState *gameState) {
+    if (gameState->botMode == 2) heuristicBotTick(gameState);
+    else botTick(gameState);
+}
+
 void botTick(GameState *gameState) {
-    if (getenv("MISTRAL_API_KEY") == NULL || gameState->mino == NULL || gameState->dead) return;
+    if (gameState->mino == NULL || gameState->dead) return;
+    if (getenv("MISTRAL_API_KEY") == NULL) {
+        heuristicBotTick(gameState);
+        return;
+    }
 
     char prompt[2048];
     buildBotPrompt(gameState, prompt, sizeof(prompt));
@@ -87,13 +266,51 @@ void botTick(GameState *gameState) {
     int column = -1, rotations = 0;
     if (!parseBotResponse(response, &column, &rotations)) return;
 
-    Mino *mino = gameState->mino;
-    int targetRot = ((mino->rotation + rotations) % 4 + 4) % 4;
+    // rotateRight may free/replace gameState->mino, so re-read it afterwards.
+    int targetRot = ((gameState->mino->rotation + rotations) % 4 + 4) % 4;
     int guard = 0;
-    while (mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
+    while (gameState->mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
     guard = 0;
-    while (mino->anchor->x < column && guard++ < 12) moveRight(gameState);
+    while (gameState->mino->anchor->x < column && guard++ < 12) moveRight(gameState);
     guard = 0;
-    while (mino->anchor->x > column && guard++ < 12) moveLeft(gameState);
+    while (gameState->mino->anchor->x > column && guard++ < 12) moveLeft(gameState);
     spawnMino(gameState);
+}
+
+void startVsAiGame(GameState *gameState) {
+    Settings *settings = gameState->settings;
+    int boardW = settings->GridWidth * settings->BlockSize;
+    // Horizontal budget: [stats panel][player board][preview][gap][stats panel][bot board].
+    // Shift the player board left of center so the bot's stats panel and the
+    // preview column never overlap the player's board.
+    int statsW = 260;
+    int previewW = 3 * settings->BlockSize + (int)(2 * settings->OutlineThickness);
+    int gap = 140;
+    int playerX = (settings->ScreenWidth - (2 * boardW + 2 * statsW + previewW + gap)) / 2 + statsW;
+    if (playerX < statsW + 10) playerX = statsW + 10;
+    int botX = playerX + boardW + previewW + gap + statsW;
+    if (botX + boardW > settings->ScreenWidth) botX = settings->ScreenWidth - boardW - 10;
+
+    settings->StartX = playerX;
+    setBoardStartX(gameState->boards->leftBoard, playerX, settings->BlockSize);
+    resetGame(gameState);
+
+    if (gameState->botState != NULL) freeGameState(gameState->botState);
+    gameState->botState = createGameState();
+    Settings *botSettings = gameState->botState->settings;
+    botSettings->StartX = botX;
+    freeBoards(gameState->botState->boards);
+    gameState->botState->boards = createBoards(botSettings);
+    resetGame(gameState->botState);
+}
+
+void stopVsAiGame(GameState *gameState) {
+    if (gameState->botState != NULL) {
+        freeGameState(gameState->botState);
+        gameState->botState = NULL;
+    }
+    Settings *settings = gameState->settings;
+    settings->StartX = gameState->baseStartX;
+    setBoardStartX(gameState->boards->leftBoard, gameState->baseStartX, settings->BlockSize);
+    resetGame(gameState);
 }

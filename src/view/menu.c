@@ -11,7 +11,10 @@
 #include "net/network.h"
 #include "model/gameState.h"
 #include "model/tetrisLogic.h"
+#include "model/minos.h"
+#include "model/bot.h"
 #include "view/preview.h"
+#include "view/hold.h"
 
 
 MenuState *createMenuState(GameState *gameState) {
@@ -30,6 +33,7 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->isHosting = false;
 
     menuState->mainMenu = createMainMenu();
+    menuState->soloMenu = createSoloMenu();
     menuState->onlineMenu = createOnlineMenu();
     menuState->lobbyMenu = createLobbyMenu();
     menuState->settingsMenu = createSettingsMenu(menuState->settings);
@@ -49,6 +53,18 @@ MainMenu *createMainMenu() {
     menu->settings = createSettingsButton();
 
     menu->handle = handleMainMenu;
+    return menu;
+}
+
+SoloMenu *createSoloMenu() {
+    SoloMenu *menu = malloc(sizeof(SoloMenu));
+
+    menu->exit = createExitButton();
+    menu->justMe = createJustMeButton();
+    menu->vsAi = createVsAiButton();
+    menu->vsBot = createVsBotButton();
+
+    menu->handle = handleSoloMenu;
     return menu;
 }
 
@@ -159,6 +175,7 @@ MultiplayerMenu *createMultiplayerMenu() {
 
 void freeMenuState(MenuState *menuState) {
     freeMainMenu(menuState->mainMenu);
+    freeSoloMenu(menuState->soloMenu);
     freeOnlineMenu(menuState->onlineMenu);
     freeSettingsMenu(menuState->settingsMenu);
     freeGamingMenu(menuState->gamingMenu);
@@ -174,6 +191,17 @@ void freeMainMenu(MainMenu *menu) {
     free(menu->online);
     free(menu->settings->button);
     free(menu->settings);
+    free(menu);
+}
+
+void freeSoloMenu(SoloMenu *menu) {
+    free(menu->exit);
+    free(menu->justMe->button);
+    free(menu->justMe);
+    free(menu->vsAi->button);
+    free(menu->vsAi);
+    free(menu->vsBot->button);
+    free(menu->vsBot);
     free(menu);
 }
 
@@ -211,8 +239,28 @@ void freeMultiplayerMenu(MultiplayerMenu *menu) {
     free(menu);
 }
 
+static void startSoloGame(MenuState *menuState, int botMode) {
+    GameState *gs = menuState->gameState;
+    menuState->whichMenu = gamingMenu;
+    gs->settings->BotEnabled = botMode != 0 ? 1 : 0;
+    gs->botMode = botMode;
+    if (botMode != 0) {
+        startVsAiGame(gs);
+    } else {
+        stopVsAiGame(gs);
+        int boardW = gs->settings->GridWidth * gs->settings->BlockSize;
+        gs->settings->StartX = (gs->settings->ScreenWidth - boardW) / 2;
+        setBoardStartX(gs->boards->leftBoard, gs->settings->StartX, gs->settings->BlockSize);
+        correctMinoPos(gs);
+        correctMinoPosGhost(gs);
+    }
+    layoutPreviewCol(gs->previewCol, gs->settings);
+    layoutHold(gs->hold, gs->settings);
+}
+
 void handleMenus(MenuState *menuState) {
     MainMenu *mMenu = menuState->mainMenu;
+    SoloMenu *sSoloMenu = menuState->soloMenu;
     OnlineMenu *oMenu = menuState->onlineMenu;
     LobbyMenu *lMenu = menuState->lobbyMenu;
     SettingsMenu *sMenu = menuState->settingsMenu;
@@ -226,21 +274,28 @@ void handleMenus(MenuState *menuState) {
                 if(mMenu->exit->isMouseOnTop(mMenu->exit)) 
                     menuState->running = false;
                 if(mMenu->solo->button->isMouseOnTop(mMenu->solo->button)) {
-                    menuState->whichMenu = gamingMenu;
-                    srand(time(NULL));
-                    menuState->gameState->bags = createBags();
-                    spawnMinoNoDelete(menuState->gameState);
-                    spawnGhostMinoNoDelete(menuState->gameState);
-                    updatePreviewCol(menuState->gameState->previewCol, menuState->gameState->bags);
-                    updatePreviewCol(menuState->gameState->rightPreviewCol, menuState->gameState->bags);
+                    menuState->whichMenu = soloMenu;
                 }
-                    
+
                 if(mMenu->online->button->isMouseOnTop(mMenu->online->button)) {
                     menuState->whichMenu = onlineMenu;
                     menuState->getUser = true;
                 }
                 if(mMenu->settings->button->isMouseOnTop(mMenu->settings->button)) 
                     menuState->whichMenu = settingsMenu;
+            }
+            break;
+        case soloMenu:
+            handleSoloMenu(sSoloMenu);
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                if(sSoloMenu->exit->isMouseOnTop(sSoloMenu->exit))
+                    menuState->whichMenu = mainMenu;
+                if(sSoloMenu->justMe->button->isMouseOnTop(sSoloMenu->justMe->button))
+                    startSoloGame(menuState, 0);
+                if(sSoloMenu->vsAi->button->isMouseOnTop(sSoloMenu->vsAi->button))
+                    startSoloGame(menuState, 1);
+                if(sSoloMenu->vsBot->button->isMouseOnTop(sSoloMenu->vsBot->button))
+                    startSoloGame(menuState, 2);
             }
             break;
         case onlineMenu:
@@ -294,8 +349,14 @@ void handleMenus(MenuState *menuState) {
         case gamingMenu:
             handleGamingMenu(gMenu);
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                if(gMenu->exit->isMouseOnTop(gMenu->exit)) 
+                if(gMenu->exit->isMouseOnTop(gMenu->exit)) {
                     menuState->whichMenu = mainMenu;
+                    menuState->gameState->settings->BotEnabled = 0;
+                    menuState->gameState->botMode = 0;
+                    if (menuState->gameState->botState != NULL) stopVsAiGame(menuState->gameState);
+                    layoutPreviewCol(menuState->gameState->previewCol, menuState->gameState->settings);
+                    layoutHold(menuState->gameState->hold, menuState->gameState->settings);
+                }
             }
             break;
         case multiplayerMenu:
@@ -323,6 +384,23 @@ void handleMainMenu(MainMenu *menu) {
     menu->settings->button->draw(menu->settings->button);
     menu->settings->button->highlight(menu->settings->button);
     menu->settings->extend(menu->settings);
+}
+
+void handleSoloMenu(SoloMenu *menu) {
+    menu->exit->draw(menu->exit);
+    menu->exit->highlight(menu->exit);
+
+    menu->justMe->button->draw(menu->justMe->button);
+    menu->justMe->button->highlight(menu->justMe->button);
+    menu->justMe->extend(menu->justMe);
+
+    menu->vsAi->button->draw(menu->vsAi->button);
+    menu->vsAi->button->highlight(menu->vsAi->button);
+    menu->vsAi->extend(menu->vsAi);
+
+    menu->vsBot->button->draw(menu->vsBot->button);
+    menu->vsBot->button->highlight(menu->vsBot->button);
+    menu->vsBot->extend(menu->vsBot);
 }
 
 void handleOnlineMenu(OnlineMenu *menu) {
@@ -721,6 +799,84 @@ MenuButtonExtend *createSoloButton() {
     
     menuButtonExtend->button = button;
     
+    menuButtonExtend->extend = extendButton;
+
+    return menuButtonExtend;
+}
+
+MenuButtonExtend *createJustMeButton() {
+    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
+    MenuButton *button = malloc(sizeof(MenuButton));
+
+    button->color = DARKPURPLE_TRANSPARENT;
+    button->rect.x = 600;
+    button->rect.y = 300;
+    button->rect.width = 1300;
+    button->rect.height = 100;
+    button->textPos = (Vector2) {600 + 20, 300 + 20};
+    button->font = GetFontDefault();
+    button->fontSize = 50;
+    button->textColor = PURPLE;
+    button->text = "Just me";
+    button->spacing = 5;
+
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+
+    menuButtonExtend->button = button;
+    menuButtonExtend->extend = extendButton;
+
+    return menuButtonExtend;
+}
+
+MenuButtonExtend *createVsAiButton() {
+    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
+    MenuButton *button = malloc(sizeof(MenuButton));
+
+    button->color = ORANGE_TRANSPARENT;
+    button->rect.x = 600;
+    button->rect.y = 450;
+    button->rect.width = 1300;
+    button->rect.height = 100;
+    button->textPos = (Vector2) {600 + 20, 450 + 20};
+    button->font = GetFontDefault();
+    button->fontSize = 50;
+    button->textColor = YELLOW;
+    button->text = "Vs AI";
+    button->spacing = 5;
+
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+
+    menuButtonExtend->button = button;
+    menuButtonExtend->extend = extendButton;
+
+    return menuButtonExtend;
+}
+
+MenuButtonExtend *createVsBotButton() {
+    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
+    MenuButton *button = malloc(sizeof(MenuButton));
+
+    button->color = DARKGRAY_TRANSPARENT;
+    button->rect.x = 600;
+    button->rect.y = 600;
+    button->rect.width = 1300;
+    button->rect.height = 100;
+    button->textPos = (Vector2) {600 + 20, 600 + 20};
+    button->font = GetFontDefault();
+    button->fontSize = 50;
+    button->textColor = LIGHTGRAY;
+    button->text = "Vs Bot";
+    button->spacing = 5;
+
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+
+    menuButtonExtend->button = button;
     menuButtonExtend->extend = extendButton;
 
     return menuButtonExtend;

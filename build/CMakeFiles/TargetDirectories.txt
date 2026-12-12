@@ -1,0 +1,6 @@
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/tetorisu_core.dir
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/tetorisu.dir
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/tetorisu_tests.dir
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/test.dir
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/edit_cache.dir
+/home/chimera/Desktop/LLMTetris/build/CMakeFiles/rebuild_cache.dir

@@ -30,6 +30,7 @@ void drawRightPreviewCol(PreviewCol *previewCol, Settings *settings);
 void drawRightPreview(Settings *settings, Preview *preview);
 
 void updatePreviewCol(PreviewCol *previewCol, Bags *bags);
+void layoutPreviewCol(PreviewCol *previewCol, Settings *settings);
 PreviewCol *copyPreviewCol(PreviewCol *previewCol);
 
 #endif
