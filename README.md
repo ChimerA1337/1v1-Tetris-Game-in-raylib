@@ -17,6 +17,13 @@ bash build.bash        # gcc one-liner, needs raylib + enet installed
 cmake -B build -S . && cmake --build build
 ```
 
+## LLM bot (single player)
+Set `BotEnabled=1` in `data/settings.txt` (or toggle "LLM Bot" in Settings > Gameplay) and export your key:
+```bash
+export MISTRAL_API_KEY=sk-...   # from https://console.mistral.ai
+```
+The bot then plays one piece per second via the Mistral API (mistral-small-latest), using curl.
+
 ## Tests
 ```bash
 bash test.bash         # builds and runs tests/run_tests

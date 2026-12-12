@@ -93,7 +93,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     menu->save = createSaveButton();
 
     menu->settings = settings;
-    menu->fieldCount = 25;
+    menu->fieldCount = 26;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -125,6 +125,7 @@ SettingsMenu *createSettingsMenu(Settings *settings) {
     addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0);
     addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
     addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
+    addField(menu, i++, "Gameplay", "LLM Bot", SETTING_INT, &settings->BotEnabled, 0, 1);
     addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
     addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
     addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);

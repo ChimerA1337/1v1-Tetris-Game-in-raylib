@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "model/rotation.h"
+#include "model/bot.h"
 
 static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
@@ -250,4 +251,12 @@ void test_no_perfect_clear_when_blocks_remain(void) {
     clearLines(gs);
     CHECK(strcmp(gs->actionText, "single") == 0);
     freeGame(gs);
+}
+
+void test_parse_bot_response(void) {
+    int col = -1, rot = -1;
+    CHECK(parseBotResponse("{\"choices\":[{\"message\":{\"content\":\"{\\\"column\\\": 4, \\\"rotations\\\": 2}\"}}]}", &col, &rot));
+    CHECK(col == 4 && rot == 2);
+    CHECK(!parseBotResponse("garbage", &col, &rot));
+    CHECK(!parseBotResponse("{\"column\": 99, \"rotations\": 0}", &col, &rot));
 }

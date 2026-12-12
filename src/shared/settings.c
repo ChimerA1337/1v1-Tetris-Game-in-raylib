@@ -61,6 +61,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "GarbageColorA") == 0) settings->GarbageColor.a = (int)value;
         else if(strcmp(key, "GhostMinoAlpha") == 0) settings->GhostMinoAlpha = value;
         else if(strcmp(key, "Das") == 0) settings->Das = value;
+        else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
         else if(strcmp(key, "SoftDrop") == 0) settings->SoftDrop = (int)value;
         else if(strcmp(key, "MoveLeft") == 0) settings->MoveLeft = (int)value;
@@ -148,6 +149,7 @@ void setDefaultSettings(Settings *settings) {
     settings->GarbageColor = (Color) {220, 220, 220, 255};
     settings->GhostMinoAlpha = 0.5;
     settings->Das = 0.16;
+    settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;
     settings->MoveLeft = KEY_LEFT;

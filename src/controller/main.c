@@ -3,6 +3,7 @@
 #include "model/board.h"
 #include "controller/input.h"
 #include "model/tetrisLogic.h"
+#include "model/bot.h"
 #include "model/gameState.h"
 #include "model/minos.h"
 #include "shared/settings.h"
@@ -40,6 +41,12 @@ int main(void) {
             ClearBackground(BLACK);
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
+                    static float botTimer = 0;
+                    botTimer += GetFrameTime();
+                    if(settings->BotEnabled && botTimer >= 1.0f && !gameState->dead) {
+                        botTimer = 0;
+                        botTick(gameState);
+                    }
                     if(gameState->dead) {
                         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) resetGame(gameState);
                     } else {

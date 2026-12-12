@@ -24,6 +24,7 @@ typedef struct Settings {
     Color GarbageColor;
     float GhostMinoAlpha;
     float Das;
+    int BotEnabled;
     int HardDrop;
     int SoftDrop;
     int MoveLeft;

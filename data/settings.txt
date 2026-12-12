@@ -32,6 +32,7 @@ GarbageColorB=130
 GarbageColorA=255
 GhostMinoAlpha=0.30
 Das=0.1600
+BotEnabled=0
 HardDrop=265
 SoftDrop=264
 MoveLeft=263

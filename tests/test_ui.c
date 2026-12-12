@@ -6,7 +6,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s);
-    CHECK(menu->fieldCount == 25);
+    CHECK(menu->fieldCount == 26);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false;
     for (int i = 0; i < menu->fieldCount; i++) {
