@@ -35,6 +35,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/tetorisu_core.dir/src/view/layout.c.o.d"
   "CMakeFiles/tetorisu_core.dir/src/view/menu.c.o"
   "CMakeFiles/tetorisu_core.dir/src/view/menu.c.o.d"
+  "CMakeFiles/tetorisu_core.dir/src/view/particles.c.o"
+  "CMakeFiles/tetorisu_core.dir/src/view/particles.c.o.d"
   "CMakeFiles/tetorisu_core.dir/src/view/preview.c.o"
   "CMakeFiles/tetorisu_core.dir/src/view/preview.c.o.d"
   "CMakeFiles/tetorisu_core.dir/src/view/stats.c.o"

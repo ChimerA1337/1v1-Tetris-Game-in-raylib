@@ -54,10 +54,18 @@ GameState *createGameState() {
 
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
+    gameState->comboSent = 0;
     gameState->dead = false;
     gameState->countdown = 0;
     gameState->countdownStage = 0;
     gameState->garbageTimer = GARBAGE_INTERVAL;
+    gameState->lockFxActive = false;
+    gameState->lockFxTimer = 0;
+    memset(gameState->lockFxCells, 0, sizeof(gameState->lockFxCells));
+    gameState->clearFxCount = 0;
+    gameState->clearFxTimer = 0;
+    memset(gameState->clearFxRows, 0, sizeof(gameState->clearFxRows));
+    gameState->holdFxTimer = 0;
     gameState->garbageAlarmStage = 0;
     gameState->stamina = STAMINA_MAX;
     gameState->staminaMax = STAMINA_MAX;
@@ -77,6 +85,13 @@ GameState *createGameState() {
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;
     gameState->spinTier = 0;
+    gameState->doubleTBag = false;
+    gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    gameState->spikeTimer = 0;
+    gameState->tSwapActive = false;
+    gameState->tSwapStoredType = -1;
+    gameState->pendingStoredType = -1;
+    gameState->lastTSpinAnchorX = -1;
     gameState->hasRemoteMino = false;
     gameState->remoteMinoType = 0;
     memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));

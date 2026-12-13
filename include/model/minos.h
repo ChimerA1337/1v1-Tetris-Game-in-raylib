@@ -47,6 +47,8 @@ void copyMinoPosition(Mino *from, Mino *to);
 void freeMino(Mino *mino);
 
 void drawMino(Mino *mino, Settings *settings);
+void drawGhostMinoPulsing(GameState *gameState); // ghost with a breathing alpha
+void drawActiveMinoFx(GameState *gameState);     // moving shimmer on the active mino
 void drawRemoteMino(GameState *gameState, Settings *settings);
 void clearMino(Mino *mino, Color boardColor);
 

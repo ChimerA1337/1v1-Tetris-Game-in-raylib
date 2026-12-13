@@ -1,7 +1,9 @@
 #include "model/gameState.h"
 #include "view/hold.h"
+#include "view/block.h"
 #include "model/minos.h"
 #include <stdlib.h>
+#include <math.h>
 #include "shared/settings.h"
 #include "model/tetrisLogic.h"
 #include "shared/audio.h"
@@ -45,7 +47,16 @@ void layoutHold(Hold *hold, Settings *settings) {
 void drawHold(GameState *gameState) {
     Settings *settings = gameState->settings;
     Hold *hold = gameState->hold;
-    DrawRectangleLinesEx(hold->rect, settings->OutlineThickness, settings->BoardEdgeColor);
+    float pop = 1.0f;
+    if (gameState->holdFxTimer > 0) { // scale pop after a swap (0.2 s)
+        float p = gameState->holdFxTimer / 0.2f;
+        pop = 1.0f + 0.15f * sinf(p * 3.14159f);
+    }
+    Rectangle box = hold->rect;
+    Vector2 c = { box.x + box.width / 2, box.y + box.height / 2 };
+    Rectangle pr = { c.x - box.width * pop / 2, c.y - box.height * pop / 2,
+                     box.width * pop, box.height * pop };
+    DrawRectangleLinesEx(pr, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int holdBlockSize = settings->BlockSize / 2;
     Color color = getMinoColor(settings, hold->minoType);
@@ -64,8 +75,7 @@ void drawHold(GameState *gameState) {
             holdBlockSize,
             holdBlockSize
         };
-        DrawRectangleRec(cell, color);
-        DrawRectangleLinesEx(cell, settings->OutlineThickness, settings->BoardEdgeColor);
+        drawCellFx(cell, color, settings);
         }
     }
 }
@@ -95,8 +105,7 @@ void drawRightHold(GameState *gameState) {
             holdBlockSize,
             holdBlockSize
         };
-        DrawRectangleRec(cell, color);
-        DrawRectangleLinesEx(cell, settings->OutlineThickness, settings->BoardEdgeColor);
+        drawCellFx(cell, color, settings);
         }
     }
 }
@@ -105,6 +114,8 @@ void hold(GameState *gameState) {
     gameState->lastActionWasRotation = false;
     Hold *hold = gameState->hold;
     if (gameState->mino == NULL || gameState->bags == NULL) return;
+    if (gameState->tSwapActive) return; // Lisa cannot hold the swapped-in T
+    gameState->holdFxTimer = 0.2f; // hold box pop animation
     if(!hold->hasMino) {
         holdNoMino(gameState);
         return;
@@ -155,7 +166,7 @@ void holdNoMino(GameState *gameState) {
     gameState->hold->hasMino = true;
 
     freeMino(gameState->mino);
-    switch(getNextMino(gameState->bags->bag1)) {
+    switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
             break;

@@ -90,7 +90,8 @@ void handleInput(GameState *gameState) {
     // character abilities (predefined characters only): A = basic 1, S = basic 2
     // (passive for Jiawei, nothing to trigger), D = ultimate
     if (gameState->characterId != 0 && gameState->countdown <= 0 && !gameState->dead) {
-        if (IsKeyPressed(KEY_A)) tryUndo(gameState);
-        if (IsKeyPressed(KEY_D)) tryZen(gameState);
+        if (IsKeyPressed(KEY_A)) tryAbility(gameState, 0);
+        if (IsKeyPressed(KEY_S)) tryAbility(gameState, 1);
+        if (IsKeyPressed(KEY_D)) tryAbility(gameState, 2);
     }
 }

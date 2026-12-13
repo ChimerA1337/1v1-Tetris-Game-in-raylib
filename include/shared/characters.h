@@ -25,6 +25,7 @@ typedef struct CharacterDef {
 
 // Predefined characters with abilities (players cannot create custom ones).
 #define CHARACTER_JIAWEI 1
+#define CHARACTER_LISA 2
 int predefinedCharacterCount(void);
 void getPredefinedCharacter(int id, CharacterDef *out); // id must be 1..predefinedCharacterCount()
 

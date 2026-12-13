@@ -621,6 +621,30 @@ src/view/menu.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/view/menu.c.s
 .PHONY : src/view/menu.c.s
 
+src/view/particles.o: src/view/particles.c.o
+.PHONY : src/view/particles.o
+
+# target to build an object file
+src/view/particles.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/view/particles.c.o
+.PHONY : src/view/particles.c.o
+
+src/view/particles.i: src/view/particles.c.i
+.PHONY : src/view/particles.i
+
+# target to preprocess a source file
+src/view/particles.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/view/particles.c.i
+.PHONY : src/view/particles.c.i
+
+src/view/particles.s: src/view/particles.c.s
+.PHONY : src/view/particles.s
+
+# target to generate assembly for a file
+src/view/particles.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/view/particles.c.s
+.PHONY : src/view/particles.c.s
+
 src/view/preview.o: src/view/preview.c.o
 .PHONY : src/view/preview.o
 
@@ -858,6 +882,9 @@ help:
 	@echo "... src/view/menu.o"
 	@echo "... src/view/menu.i"
 	@echo "... src/view/menu.s"
+	@echo "... src/view/particles.o"
+	@echo "... src/view/particles.i"
+	@echo "... src/view/particles.s"
 	@echo "... src/view/preview.o"
 	@echo "... src/view/preview.i"
 	@echo "... src/view/preview.s"

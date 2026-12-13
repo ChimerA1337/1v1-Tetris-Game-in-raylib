@@ -89,6 +89,8 @@ CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: \
  /usr/include/strings.h \
  /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
  /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
+ /home/chimera/Desktop/LLMTetris/include/model/minos.h \
+ /home/chimera/Desktop/LLMTetris/include/model/rotation.h \
  /usr/include/stdio.h /usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h \
  /usr/include/x86_64-linux-gnu/bits/types/__mbstate_t.h \
  /usr/include/x86_64-linux-gnu/bits/types/__fpos64_t.h \

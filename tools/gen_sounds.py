@@ -140,6 +140,28 @@ def main():
     write_wav(f"{d}/undo.wav", concat(
         tone(1400, 0.28, 0.35, slide_to=320, attack=0.008, decay_tau=0.12),
         tone(2100, 0.22, 0.18, slide_to=480, attack=0.01, decay_tau=0.10)))
+    # combo notes: C major scale ascending from C4, one per combo step
+    # (combo x2 = C4, x3 = D4, ... wrapping up octaves), soft bell-like tone
+    scale = [0, 2, 4, 5, 7, 9, 11]  # C D E F G A B
+    for i in range(16):
+        semi = scale[i % 7] + 12 * (i // 7)
+        freq = 261.63 * (2 ** (semi / 12.0))  # C4 = 261.63 Hz
+        write_wav(f"{d}/combo{i}.wav", concat(
+            tone(freq, 0.20, 0.40, decay_tau=0.10),
+            tone(freq * 2, 0.20, 0.12, decay_tau=0.08)))
+    # thunder: low rumble when a big combo breaks — crude-lowpassed noise plus
+    # a sine that pitch-drops, long swell
+    rng = random.Random(99)
+    n = int(SR * 0.9)
+    rumble = []
+    lp = 0.0
+    for i in range(n):
+        t = i / SR
+        lp += 0.08 * (rng.uniform(-1, 1) - lp)
+        env = min(1.0, t / 0.04) * math.exp(-t / 0.32)
+        s = 2.4 * lp + 0.8 * math.sin(2 * math.pi * (110 - 55 * (i / n)) * t)
+        rumble.append(0.6 * env * s)
+    write_wav(f"{d}/thunder.wav", rumble)
     print("wrote", len(os.listdir(d)), "wav files to", d)
 
 

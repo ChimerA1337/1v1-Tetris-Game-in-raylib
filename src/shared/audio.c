@@ -23,6 +23,13 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/zenshatter.wav",
     "data/sounds/hold.wav",
     "data/sounds/undo.wav",
+    "data/sounds/combo0.wav", "data/sounds/combo1.wav", "data/sounds/combo2.wav",
+    "data/sounds/combo3.wav", "data/sounds/combo4.wav", "data/sounds/combo5.wav",
+    "data/sounds/combo6.wav", "data/sounds/combo7.wav", "data/sounds/combo8.wav",
+    "data/sounds/combo9.wav", "data/sounds/combo10.wav", "data/sounds/combo11.wav",
+    "data/sounds/combo12.wav", "data/sounds/combo13.wav", "data/sounds/combo14.wav",
+    "data/sounds/combo15.wav",
+    "data/sounds/thunder.wav",
 };
 
 void initAudio(void) {
@@ -49,4 +56,12 @@ void freeAudio(void) {
 void playSfx(SfxId id) {
     if (!audioReady || id < 0 || id >= SFX_NUM) return;
     if (IsSoundValid(sounds[id])) PlaySound(sounds[id]);
+}
+
+// Combo x2 -> C4, x3 -> D4, ... ascending the C major scale (clamped at the top).
+void playComboSfx(int combo) {
+    int idx = combo - 2;
+    if (idx < 0) idx = 0;
+    if (idx > SFX_COMBO15 - SFX_COMBO0) idx = SFX_COMBO15 - SFX_COMBO0;
+    playSfx(SFX_COMBO0 + idx);
 }

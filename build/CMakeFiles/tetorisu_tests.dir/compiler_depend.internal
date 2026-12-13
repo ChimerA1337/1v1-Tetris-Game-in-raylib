@@ -121,6 +121,7 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o
  /home/chimera/Desktop/LLMTetris/include/model/board.h
  /home/chimera/Desktop/LLMTetris/include/model/bot.h
  /home/chimera/Desktop/LLMTetris/include/model/gameState.h
+ /home/chimera/Desktop/LLMTetris/include/model/lineSends.h
  /home/chimera/Desktop/LLMTetris/include/model/minos.h
  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h
  /home/chimera/Desktop/LLMTetris/include/model/rotation.h
@@ -131,6 +132,7 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o
  /home/chimera/Desktop/LLMTetris/include/shared/settings.h
  /home/chimera/Desktop/LLMTetris/include/view/block.h
  /home/chimera/Desktop/LLMTetris/include/view/hold.h
+ /home/chimera/Desktop/LLMTetris/include/view/particles.h
  /home/chimera/Desktop/LLMTetris/include/view/preview.h
  /home/chimera/Desktop/LLMTetris/tests/test.h
  /usr/include/alloca.h

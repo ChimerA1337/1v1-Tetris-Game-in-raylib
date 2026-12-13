@@ -21,7 +21,7 @@ void defaultCharacter(CharacterDef *c, const char *name) {
 }
 
 int predefinedCharacterCount(void) {
-    return 1;
+    return 2;
 }
 
 // Roster of predefined characters. Jiawei: artist type — one passive
@@ -31,15 +31,27 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
     defaultCharacter(out, "?");
     if (id == CHARACTER_JIAWEI) {
         snprintf(out->name, sizeof(out->name), "Jiawei");
-        out->lookahead = 2;
+        out->lookahead = 5;
         out->allowHold = 1;
         out->defenceMultiplier = 1.2f;
         out->damageMultiplier = 0.8f;
         out->staminaMax = 60.0f;
         out->staminaRegen = 60.0f;
-        out->garbageInterval = 10.0f;
+        out->garbageInterval = 5.0f;
         out->garbageDrainInterval = 2.5f;
         out->characterId = CHARACTER_JIAWEI;
+    }
+    if (id == CHARACTER_LISA) {
+        snprintf(out->name, sizeof(out->name), "Lisa");
+        out->lookahead = 6;
+        out->allowHold = 1;
+        out->defenceMultiplier = 0.5f;
+        out->damageMultiplier = 1.0f;
+        out->staminaMax = 100.0f;
+        out->staminaRegen = 40.0f;
+        out->garbageInterval = 7.0f;
+        out->garbageDrainInterval = 5.0f;
+        out->characterId = CHARACTER_LISA;
     }
 }
 
@@ -110,6 +122,13 @@ bool saveCharacters(const CharacterDef *chars, int count) {
 
 void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->characterId = c->characterId;
+    gameState->doubleTBag = (c->characterId == CHARACTER_LISA);
+    gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    gameState->spikeTimer = 0;
+    gameState->tSwapActive = false;
+    gameState->tSwapStoredType = -1;
+    gameState->pendingStoredType = -1;
+    gameState->lastTSpinAnchorX = -1;
     gameState->abilityCharge = 0;
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
@@ -119,6 +138,8 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->zoneRestRowCount = 0;
     gameState->zenFlashTimer = 0;
     gameState->zenTimer = 0;
+    gameState->theoryFxActive = false;
+    gameState->theoryFxCount = 0;
     gameState->hasLastPlaced = false;
     gameState->staminaMax = c->staminaMax;
     gameState->staminaRegen = c->staminaRegen;

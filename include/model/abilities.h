@@ -17,6 +17,9 @@ bool tryUndo(GameState *gameState);
 // otherwise start it if enough charge (ZEN_COST). Returns true if anything happened.
 bool tryZen(GameState *gameState);
 
+// Ability dispatch by slot (0 = A, 1 = S, 2 = D/ultimate), per character.
+bool tryAbility(GameState *gameState, int slot);
+
 // Detonate the zen zone: all stored lines are sent at once with fanfare.
 void detonateZone(GameState *gameState);
 

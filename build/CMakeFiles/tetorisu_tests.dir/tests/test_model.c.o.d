@@ -44,6 +44,8 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: \
  /home/chimera/Desktop/LLMTetris/include/view/hold.h \
  /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
  /home/chimera/Desktop/LLMTetris/include/model/abilities.h \
+ /home/chimera/Desktop/LLMTetris/include/model/lineSends.h \
+ /home/chimera/Desktop/LLMTetris/include/view/particles.h \
  /usr/include/math.h /usr/include/x86_64-linux-gnu/bits/math-vector.h \
  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
  /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \

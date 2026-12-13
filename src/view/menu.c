@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+#include <math.h>
 #include "view/colors.h"
 #include <stdlib.h>
 #include <ctype.h>
@@ -117,7 +118,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
 
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 35;
+    menu->fieldCount = 42;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -134,6 +135,13 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     int i = 0;
     addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
     addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2);
+    addField(menu, i++, "Graphics", "Vignette", SETTING_SLIDER, &settings->VignetteStrength, 0, 1);
+    addField(menu, i++, "Graphics", "Screen shake", SETTING_BOOL, &settings->ShakeEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2);
+    addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
     addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
     addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
     addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
@@ -1789,8 +1797,10 @@ void drawActionText(GameState *gameState) {
     Settings *settings = gameState->settings;
     Color color = ColorAlpha(YELLOW, alpha);
     Font font = gameState->menuState->settingsMenu->smallFont;
+    float scale = 1.0f + 0.6f * expf(-age * 8.0f); // pop-in on appear
     DrawTextEx(font, gameState->actionText,
-        (Vector2){ settings->StartX - 260, settings->StartY + 160 }, 30, 1, color);
+        (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
+        30 * scale, 1, color);
 }
 
 void drawDeathPopup(GameState *gameState) {

@@ -429,8 +429,10 @@ CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o: /home/chimera/Desktop/LLMT
   /home/chimera/Desktop/LLMTetris/include/model/lineSends.h \
   /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
   /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
+  /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
   /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
   /home/chimera/Desktop/LLMTetris/include/view/block.h \
+  /home/chimera/Desktop/LLMTetris/include/view/particles.h \
   /usr/include/alloca.h \
   /usr/include/endian.h \
   /usr/include/features-time64.h \
@@ -513,6 +515,7 @@ CMakeFiles/tetorisu_core.dir/src/model/minos.c.o: /home/chimera/Desktop/LLMTetri
   /usr/include/endian.h \
   /usr/include/features-time64.h \
   /usr/include/features.h \
+  /usr/include/math.h \
   /usr/include/stdc-predef.h \
   /usr/include/stdlib.h \
   /usr/include/string.h \
@@ -523,8 +526,15 @@ CMakeFiles/tetorisu_core.dir/src/model/minos.c.o: /home/chimera/Desktop/LLMTetri
   /usr/include/x86_64-linux-gnu/bits/endianness.h \
   /usr/include/x86_64-linux-gnu/bits/floatn-common.h \
   /usr/include/x86_64-linux-gnu/bits/floatn.h \
+  /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
   /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
+  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
   /usr/include/x86_64-linux-gnu/bits/long-double.h \
+  /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes.h \
   /usr/include/x86_64-linux-gnu/bits/select.h \
@@ -617,6 +627,7 @@ CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o: /home/chimera/Desktop/LLM
   /usr/include/x86_64-linux-gnu/sys/select.h \
   /usr/include/x86_64-linux-gnu/sys/types.h \
   /usr/lib/gcc/x86_64-linux-gnu/13/include/stdarg.h \
+  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdbool.h \
   /usr/lib/gcc/x86_64-linux-gnu/13/include/stddef.h
 
 CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o: /home/chimera/Desktop/LLMTetris/src/model/rotation.c \
@@ -672,10 +683,12 @@ CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o: /home/chimera/Desktop/LL
   /home/chimera/Desktop/LLMTetris/include/model/rotation.h \
   /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
   /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
+  /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
   /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
   /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
   /home/chimera/Desktop/LLMTetris/include/view/block.h \
   /home/chimera/Desktop/LLMTetris/include/view/hold.h \
+  /home/chimera/Desktop/LLMTetris/include/view/particles.h \
   /home/chimera/Desktop/LLMTetris/include/view/preview.h \
   /usr/include/alloca.h \
   /usr/include/endian.h \
@@ -1091,6 +1104,7 @@ CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: /home/chimera/Desktop/LLMTetris/
   /usr/include/endian.h \
   /usr/include/features-time64.h \
   /usr/include/features.h \
+  /usr/include/math.h \
   /usr/include/stdc-predef.h \
   /usr/include/stdio.h \
   /usr/include/stdlib.h \
@@ -1102,8 +1116,15 @@ CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: /home/chimera/Desktop/LLMTetris/
   /usr/include/x86_64-linux-gnu/bits/endianness.h \
   /usr/include/x86_64-linux-gnu/bits/floatn-common.h \
   /usr/include/x86_64-linux-gnu/bits/floatn.h \
+  /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
   /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
+  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
   /usr/include/x86_64-linux-gnu/bits/long-double.h \
+  /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes.h \
   /usr/include/x86_64-linux-gnu/bits/select.h \
@@ -1293,6 +1314,7 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: /home/chimera/Desktop/LLMTetris/
   /usr/include/features.h \
   /usr/include/linux/posix_types.h \
   /usr/include/linux/stddef.h \
+  /usr/include/math.h \
   /usr/include/netinet/in.h \
   /usr/include/stdc-predef.h \
   /usr/include/stdint.h \
@@ -1315,11 +1337,18 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: /home/chimera/Desktop/LLMTetris/
   /usr/include/x86_64-linux-gnu/bits/environments.h \
   /usr/include/x86_64-linux-gnu/bits/floatn-common.h \
   /usr/include/x86_64-linux-gnu/bits/floatn.h \
+  /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
   /usr/include/x86_64-linux-gnu/bits/getopt_core.h \
   /usr/include/x86_64-linux-gnu/bits/getopt_posix.h \
   /usr/include/x86_64-linux-gnu/bits/in.h \
   /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
+  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
   /usr/include/x86_64-linux-gnu/bits/long-double.h \
+  /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls.h \
   /usr/include/x86_64-linux-gnu/bits/posix_opt.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h \
   /usr/include/x86_64-linux-gnu/bits/pthreadtypes.h \
@@ -1386,6 +1415,74 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: /home/chimera/Desktop/LLMTetris/
   /usr/local/include/enet/unix.h \
   /usr/local/include/raylib.h
 
+CMakeFiles/tetorisu_core.dir/src/view/particles.c.o: /home/chimera/Desktop/LLMTetris/src/view/particles.c \
+  /home/chimera/Desktop/LLMTetris/include/model/board.h \
+  /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
+  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
+  /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
+  /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
+  /home/chimera/Desktop/LLMTetris/include/view/block.h \
+  /home/chimera/Desktop/LLMTetris/include/view/particles.h \
+  /usr/include/alloca.h \
+  /usr/include/endian.h \
+  /usr/include/features-time64.h \
+  /usr/include/features.h \
+  /usr/include/math.h \
+  /usr/include/stdc-predef.h \
+  /usr/include/stdlib.h \
+  /usr/include/string.h \
+  /usr/include/strings.h \
+  /usr/include/x86_64-linux-gnu/bits/atomic_wide_counter.h \
+  /usr/include/x86_64-linux-gnu/bits/byteswap.h \
+  /usr/include/x86_64-linux-gnu/bits/endian.h \
+  /usr/include/x86_64-linux-gnu/bits/endianness.h \
+  /usr/include/x86_64-linux-gnu/bits/floatn-common.h \
+  /usr/include/x86_64-linux-gnu/bits/floatn.h \
+  /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+  /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
+  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \
+  /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
+  /usr/include/x86_64-linux-gnu/bits/long-double.h \
+  /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+  /usr/include/x86_64-linux-gnu/bits/mathcalls.h \
+  /usr/include/x86_64-linux-gnu/bits/pthreadtypes-arch.h \
+  /usr/include/x86_64-linux-gnu/bits/pthreadtypes.h \
+  /usr/include/x86_64-linux-gnu/bits/select.h \
+  /usr/include/x86_64-linux-gnu/bits/stdint-intn.h \
+  /usr/include/x86_64-linux-gnu/bits/stdlib-float.h \
+  /usr/include/x86_64-linux-gnu/bits/struct_mutex.h \
+  /usr/include/x86_64-linux-gnu/bits/struct_rwlock.h \
+  /usr/include/x86_64-linux-gnu/bits/thread-shared-types.h \
+  /usr/include/x86_64-linux-gnu/bits/time64.h \
+  /usr/include/x86_64-linux-gnu/bits/timesize.h \
+  /usr/include/x86_64-linux-gnu/bits/types.h \
+  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/__sigset_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/clock_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/clockid_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/sigset_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/struct_timespec.h \
+  /usr/include/x86_64-linux-gnu/bits/types/struct_timeval.h \
+  /usr/include/x86_64-linux-gnu/bits/types/time_t.h \
+  /usr/include/x86_64-linux-gnu/bits/types/timer_t.h \
+  /usr/include/x86_64-linux-gnu/bits/typesizes.h \
+  /usr/include/x86_64-linux-gnu/bits/uintn-identity.h \
+  /usr/include/x86_64-linux-gnu/bits/waitflags.h \
+  /usr/include/x86_64-linux-gnu/bits/waitstatus.h \
+  /usr/include/x86_64-linux-gnu/bits/wordsize.h \
+  /usr/include/x86_64-linux-gnu/gnu/stubs-64.h \
+  /usr/include/x86_64-linux-gnu/gnu/stubs.h \
+  /usr/include/x86_64-linux-gnu/sys/cdefs.h \
+  /usr/include/x86_64-linux-gnu/sys/select.h \
+  /usr/include/x86_64-linux-gnu/sys/types.h \
+  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdarg.h \
+  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdbool.h \
+  /usr/lib/gcc/x86_64-linux-gnu/13/include/stddef.h \
+  /usr/local/include/raylib.h
+
 CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: /home/chimera/Desktop/LLMTetris/src/view/preview.c \
   /home/chimera/Desktop/LLMTetris/include/model/board.h \
   /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
@@ -1450,7 +1547,9 @@ CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: /home/chimera/Desktop/LLMTetr
 CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: /home/chimera/Desktop/LLMTetris/src/view/stats.c \
   /home/chimera/Desktop/LLMTetris/include/model/board.h \
   /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
+  /home/chimera/Desktop/LLMTetris/include/model/minos.h \
   /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
+  /home/chimera/Desktop/LLMTetris/include/model/rotation.h \
   /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
   /home/chimera/Desktop/LLMTetris/include/net/network.h \
   /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
@@ -1571,6 +1670,8 @@ CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: /home/chimera/Desktop/LLMTetris
 /home/chimera/Desktop/LLMTetris/src/view/stats.c:
 
 /home/chimera/Desktop/LLMTetris/src/view/preview.c:
+
+/home/chimera/Desktop/LLMTetris/src/view/particles.c:
 
 /usr/include/ctype.h:
 
@@ -1719,6 +1820,8 @@ CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: /home/chimera/Desktop/LLMTetris
 /usr/include/x86_64-linux-gnu/bits/typesizes.h:
 
 /usr/local/include/enet/unix.h:
+
+/home/chimera/Desktop/LLMTetris/include/view/particles.h:
 
 /usr/include/x86_64-linux-gnu/bits/libc-header-start.h:
 

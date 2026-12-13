@@ -1,5 +1,7 @@
 #include "raylib.h"
 #include "model/lineSends.h"
+#include "view/particles.h"
+#include "shared/definitions.h"
 #include "model/gameState.h"
 #include "shared/settings.h"
 #include "view/block.h"
@@ -20,7 +22,13 @@ void recieveLines(GameState *gameState) {
     }
     printf("The ignored col: %d\n", ignoredColumn);
     playSfx(SFX_GARBAGE);
+    spawnGarbagePuff(gameState); // dust where the garbage rose
     gameState->linesToRecieve = 0;
+    // autolose if the garbage pushed anything into the top BUFFER_ROWS lines
+    Board *board = gameState->boards->leftBoard;
+    for (int x = 0; x < board->xBlocks && !gameState->dead; x++)
+        for (int y = 0; y < BUFFER_ROWS; y++)
+            if (getBlock(board, x, y)->occupied) { gameState->dead = true; break; }
 }
 
 void recieveLine(GameState *gameState, int ignoredColumn) {

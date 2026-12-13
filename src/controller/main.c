@@ -19,6 +19,7 @@
 #include "view/layout.h"
 #include "net/network.h"
 #include "shared/audio.h"
+#include "view/particles.h"
 #include "shared/definitions.h"
 #include <math.h>
 
@@ -35,9 +36,21 @@ int main(void) {
     loadSettingsMenuFont(gameState->menuState->settingsMenu);
     initAudio();
 
+    // post-process: glow/vignette/shake shader + scene render target
+    Shader postShader = LoadShader(NULL, "data/shaders/bloom.fs");
+    int locRes = GetShaderLocation(postShader, "resolution");
+    int locTime = GetShaderLocation(postShader, "time");
+    int locShake = GetShaderLocation(postShader, "shake");
+    int locVignette = GetShaderLocation(postShader, "vignette");
+    Shader blurShader = LoadShader(NULL, "data/shaders/blur.fs");
+    int locTexel = GetShaderLocation(blurShader, "texel");
+    RenderTexture2D target = LoadRenderTexture(settings->ScreenWidth, settings->ScreenHeight);
+    RenderTexture2D bloomTex = LoadRenderTexture(settings->ScreenWidth / 2, settings->ScreenHeight / 2);
+
     // Main game loop
     int appliedFrameRate = 0;
     WhichMenu prevMenu = mainMenu;
+    float menuFade = 0.0f; // black fade overlay on menu transitions
     while (!WindowShouldClose()) {
         if (settings->FrameRate != appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
@@ -74,6 +87,7 @@ int main(void) {
             // garbage timer: full speed countdown while garbage is queued,
             // slow drain when the bar should empty out (e.g. after a cancel)
             tickCharacterAbilities(gameState, GetFrameTime());
+            if (gameState->botState != NULL) tickCharacterAbilities(gameState->botState, GetFrameTime());
             bool garbagePending = gameState->linesToRecieve > 0;
             tickGarbageTimer(gameState, GetFrameTime());
             if (garbagePending && gameState->garbageTimer <= 0) {
@@ -87,12 +101,32 @@ int main(void) {
                 }
             }
         }
-        if (gameState->menuState->whichMenu != prevMenu)
+        if (gameState->menuState->whichMenu != prevMenu) {
             checkLayoutOverlaps(gameState);
+            menuFade = 0.3f;
+        }
         prevMenu = gameState->menuState->whichMenu;
+        if (menuFade > 0) {
+            menuFade -= GetFrameTime();
+            if (menuFade < 0) menuFade = 0;
+        }
+        updateParticles(GetFrameTime());
         if(gameState->menuState->running) {
-            BeginDrawing();
-            ClearBackground(BLACK);
+            if (target.texture.width != GetScreenWidth() || target.texture.height != GetScreenHeight()) {
+                UnloadRenderTexture(target);
+                UnloadRenderTexture(bloomTex);
+                target = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
+                bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
+            }
+            BeginTextureMode(target);
+            // animated background gradient (subtle, drifts with time)
+            {
+                float bt = (float)GetTime();
+                Color bgTop = { (unsigned char)fmaxf(0, 16 + 5 * sinf(bt * 0.23f)),
+                                (unsigned char)fmaxf(0, 20 + 5 * sinf(bt * 0.31f + 1.0f)),
+                                (unsigned char)fmaxf(0, 38 + 8 * sinf(bt * 0.17f + 2.0f)), 255 };
+                DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), bgTop, (Color){ 8, 10, 20, 255 });
+            }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
                     GameState *bot = gameState->botState;
@@ -151,7 +185,13 @@ int main(void) {
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
+                        drawTheoryFx(gameState);
+                        drawClearFx(gameState);
+                        drawLockFx(gameState);
+                        if (bot != NULL) drawTheoryFx(bot);
                         drawBoard(bot->boards->leftBoard, bot->settings);
+                        drawClearFx(bot);
+                        drawLockFx(bot);
                         drawGarbageWarning(bot);
                         drawStaminaBar(bot);
                         drawGarbageTimerBar(bot);
@@ -163,14 +203,20 @@ int main(void) {
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
+                        drawTheoryFx(gameState);
+                        drawClearFx(gameState);
+                        drawLockFx(gameState);
+                        if (bot != NULL) drawTheoryFx(bot);
                     }
                     drawPreviewCol(gameState->previewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
                     drawMino(gameState->mino, settings);
-                    drawMino(gameState->ghostMino, settings);
+                    drawActiveMinoFx(gameState);
+                    drawGhostMinoPulsing(gameState);
                     if(bot != NULL) {
                         drawMino(bot->mino, bot->settings);
-                        drawMino(bot->ghostMino, bot->settings);
+                        drawActiveMinoFx(bot);
+                        drawGhostMinoPulsing(bot);
                         if (bot->botWeights.allowHold) drawHold(bot);
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
@@ -208,12 +254,16 @@ int main(void) {
                     drawAbilityBar(gameState);
                     drawUndoFx(gameState);
                     drawZenFlash(gameState);
+                    drawTheoryFx(gameState);
+                    drawClearFx(gameState);
+                    drawLockFx(gameState);
                     drawPreviewCol(gameState->previewCol, settings);
                     drawRightPreviewCol(gameState->rightPreviewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
                     drawRightHold(gameState);
                     drawMino(gameState->mino, settings);
-                    drawMino(gameState->ghostMino, settings);
+                    drawActiveMinoFx(gameState);
+                    drawGhostMinoPulsing(gameState);
                     drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
                     Font uiFont = gameState->menuState->settingsMenu->smallFont;
@@ -229,9 +279,52 @@ int main(void) {
                     }
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
+            drawParticles();
+            if (menuFade > 0) // menu transition fade
+                DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
+                              (Color){ 0, 0, 0, (unsigned char)(menuFade / 0.3f * 255) });
+            EndTextureMode();
+            Rectangle srcRec = { 0, 0, (float)target.texture.width, -(float)target.texture.height };
+            if (settings->GlowEnabled) {
+                // pass 1: blur the scene into the half-res bloom target
+                BeginTextureMode(bloomTex);
+                ClearBackground(BLACK);
+                BeginShaderMode(blurShader);
+                SetShaderValue(blurShader, locTexel, (float[2]){ 1.0f / target.texture.width, 1.0f / target.texture.height }, SHADER_UNIFORM_VEC2);
+                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                EndShaderMode();
+                EndTextureMode();
+                // pass 2: add the blurred bloom back into the scene, scaled by BloomScale
+                BeginTextureMode(target);
+                BeginBlendMode(BLEND_ADDITIVE);
+                DrawTextureRec(bloomTex.texture,
+                               (Rectangle){ 0, 0, (float)bloomTex.texture.width, -(float)bloomTex.texture.height },
+                               (Vector2){ 0, 0 }, ColorAlpha(WHITE, fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f)));
+                EndBlendMode();
+                EndTextureMode();
+            }
+            // final grade pass: flash + saturation + vignette + screen shake
+            BeginDrawing();
+            ClearBackground(BLACK);
+            float shake = settings->ShakeEnabled ? currentShake() * settings->ShakeScale : 0.0f;
+            if (settings->GlowEnabled) {
+                SetShaderValue(postShader, locRes, (float[2]){ (float)target.texture.width, (float)target.texture.height }, SHADER_UNIFORM_VEC2);
+                SetShaderValue(postShader, locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(postShader, locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(postShader, locVignette, (float[1]){ settings->VignetteStrength }, SHADER_UNIFORM_FLOAT);
+                BeginShaderMode(postShader);
+                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                EndShaderMode();
+            } else {
+                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+            }
             EndDrawing();
         }
         else {
+            UnloadRenderTexture(target);
+            UnloadRenderTexture(bloomTex);
+            UnloadShader(postShader);
+            UnloadShader(blurShader);
             freeGameState(gameState);
             freeAudio();
             CloseWindow();
@@ -239,6 +332,10 @@ int main(void) {
         }
     }
     //de-initialization
+    UnloadRenderTexture(target);
+    UnloadRenderTexture(bloomTex);
+    UnloadShader(postShader);
+    UnloadShader(blurShader);
     freeGameState(gameState);
     freeAudio();
     CloseWindow();

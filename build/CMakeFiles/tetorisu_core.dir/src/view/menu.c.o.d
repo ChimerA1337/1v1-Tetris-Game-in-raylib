@@ -80,6 +80,13 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: \
  /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
  /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
+ /usr/include/math.h /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+ /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
+ /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls.h \
  /home/chimera/Desktop/LLMTetris/include/view/colors.h \
  /usr/include/ctype.h /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \
  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \

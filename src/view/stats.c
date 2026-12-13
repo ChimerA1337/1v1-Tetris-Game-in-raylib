@@ -5,6 +5,8 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "model/tetrisLogic.h"
+#include "model/minos.h"
+#include "shared/characters.h"
 #include <stdio.h>
 #include <math.h>
 
@@ -51,10 +53,9 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     }
 }
 
-// Ability bar: three boxes under the board (A, S, D) with little art for each
-// ability. Cooldowns/charge show as a grey pie that shrinks as the ability
-// becomes ready (undo cooldown runs off over UNDO_COOLDOWN seconds; the zen
-// ultimate fills up as charge approaches ZEN_COST).
+// Ability bar: three boxes under the player board (A, S, D) with little art
+// per ability, per character. Grey fills the whole box while the ability is
+// on cooldown / not enough charge, shrinking as it becomes ready.
 void drawAbilityBar(GameState *gameState) {
     if (gameState->characterId == 0) return;
     Settings *settings = gameState->settings;
@@ -67,52 +68,155 @@ void drawAbilityBar(GameState *gameState) {
     float y0 = board->startY + board->yBlocks * settings->BlockSize + 10;
 
     const char *keys[3] = { "A", "S", "D" };
+    float fracs[3] = { 0, 0, 0 };
+    if (gameState->characterId == CHARACTER_JIAWEI) {
+        if (gameState->undoCooldown > 0) fracs[0] = gameState->undoCooldown / UNDO_COOLDOWN;
+        float ready = gameState->abilityCharge / ZEN_COST;
+        if (ready > 1) ready = 1;
+        fracs[2] = 1.0f - ready;
+    } else if (gameState->characterId == CHARACTER_LISA) {
+        if (gameState->cooldownA > 0) fracs[0] = gameState->cooldownA / TPIECE_COOLDOWN;
+        else { float r = gameState->abilityCharge / TPIECE_COST; if (r > 1) r = 1; fracs[0] = 1.0f - r; }
+        if (gameState->cooldownS > 0) fracs[1] = gameState->cooldownS / SPIKE_COOLDOWN;
+        else { float r = gameState->abilityCharge / SPIKE_COST; if (r > 1) r = 1; fracs[1] = 1.0f - r; }
+        if (gameState->cooldownD > 0) fracs[2] = gameState->cooldownD / CLEANSTACK_COOLDOWN;
+        else { float r = gameState->abilityCharge / CLEANSTACK_COST; if (r > 1) r = 1; fracs[2] = 1.0f - r; }
+    }
+
+    float t = (float)GetTime();
     for (int i = 0; i < 3; i++) {
-        Rectangle r = { x0 + i * (box + gap), y0, box, box };
+        float bob = (fracs[i] <= 0.0f) ? sinf(t * 2.5f + (float)i * 1.7f) * 2.0f : 0.0f; // idle bob when ready
+        Rectangle r = { x0 + i * (box + gap), y0 + bob, box, box };
         DrawRectangleRec(r, (Color){ 24, 24, 34, 255 });
         DrawRectangleLinesEx(r, 2, SKYBLUE);
+        if (fracs[i] <= 0.0f) { // ready glow, additive pulse
+            unsigned char ga = (unsigned char)(28 + 18 * sinf(t * 3.0f + (float)i));
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawRectangleRec(r, (Color){ 120, 190, 255, ga });
+            EndBlendMode();
+        }
         DrawTextEx(font, keys[i], (Vector2){ r.x + 4, r.y + 2 }, 16, 1, LIGHTGRAY);
         Vector2 c = { r.x + box / 2, r.y + box / 2 + 4 };
         float rad = box * 0.30f;
-        if (i == 0) {
-            // Undo: circular arrow (ring + arrowhead)
-            DrawRing(c, rad - 3, rad, 40, 300, 24, (Color){ 150, 220, 255, 255 });
-            DrawTriangle((Vector2){ c.x + rad * 0.87f, c.y - rad * 0.5f },
-                         (Vector2){ c.x + rad * 0.45f, c.y - rad * 0.95f },
-                         (Vector2){ c.x + rad * 1.05f, c.y - rad * 0.95f },
-                         (Color){ 150, 220, 255, 255 });
-        } else if (i == 1) {
-            // Forget the Theory (passive): a "?" glyph
-            const char *q = "?";
-            Vector2 qs = MeasureTextEx(font, q, 30, 1);
-            DrawTextEx(font, q, (Vector2){ c.x - qs.x / 2, c.y - qs.y / 2 }, 30, 1,
-                       (Color){ 255, 220, 120, 255 });
-        } else {
-            // Zen: lotus — center dot + petal ring
-            DrawCircleV(c, 4, (Color){ 200, 160, 255, 255 });
-            for (int p = 0; p < 6; p++) {
-                float a = p * 60.0f * DEG2RAD;
-                DrawCircleV((Vector2){ c.x + cosf(a) * rad * 0.8f, c.y + sinf(a) * rad * 0.8f },
-                            5, (Color){ 200, 160, 255, 200 });
+        if (gameState->characterId == CHARACTER_JIAWEI) {
+            if (i == 0) {
+                // Undo: circular arrow (ring + arrowhead)
+                DrawRing(c, rad - 3, rad, 40, 300, 24, (Color){ 150, 220, 255, 255 });
+                DrawTriangle((Vector2){ c.x + rad * 0.87f, c.y - rad * 0.5f },
+                             (Vector2){ c.x + rad * 0.45f, c.y - rad * 0.95f },
+                             (Vector2){ c.x + rad * 1.05f, c.y - rad * 0.95f },
+                             (Color){ 150, 220, 255, 255 });
+            } else if (i == 1) {
+                // Forget the Theory (passive): a "?" glyph
+                const char *q = "?";
+                Vector2 qs = MeasureTextEx(font, q, 30, 1);
+                DrawTextEx(font, q, (Vector2){ c.x - qs.x / 2, c.y - qs.y / 2 }, 30, 1,
+                           (Color){ 255, 220, 120, 255 });
+            } else {
+                // Zen: lotus — center dot + petal ring
+                DrawCircleV(c, 4, (Color){ 200, 160, 255, 255 });
+                for (int p = 0; p < 6; p++) {
+                    float a = p * 60.0f * DEG2RAD;
+                    DrawCircleV((Vector2){ c.x + cosf(a) * rad * 0.8f, c.y + sinf(a) * rad * 0.8f },
+                                5, (Color){ 200, 160, 255, 200 });
+                }
+            }
+        } else if (gameState->characterId == CHARACTER_LISA) {
+            int mini = 9;
+            if (i == 0) {
+                // T-Piece: little T of four squares
+                Color col = (Color){ 200, 130, 255, 255 };
+                int ox[4] = { -1, 0, 1, 0 }, oy[4] = { 0, 0, 0, 1 };
+                for (int k = 0; k < 4; k++)
+                    DrawRectangleRec((Rectangle){ c.x + ox[k] * mini - mini / 2, c.y + oy[k] * mini - mini / 2, mini, mini }, col);
+            } else if (i == 1) {
+                // Spike: sharp triangle
+                DrawTriangle((Vector2){ c.x, c.y - rad }, (Vector2){ c.x - rad, c.y + rad * 0.7f },
+                             (Vector2){ c.x + rad, c.y + rad * 0.7f }, (Color){ 255, 120, 90, 255 });
+            } else {
+                // Clean stacking: three neat stacked bars
+                for (int k = 0; k < 3; k++)
+                    DrawRectangleRec((Rectangle){ c.x - rad, c.y - rad * 0.6f + k * 9, rad * 2, 6 },
+                                     (Color){ 140, 230, 160, 255 });
             }
         }
-        // grey pie overlay: fraction of the box still greyed out
-        float frac = 0.0f;
-        if (i == 0 && gameState->undoCooldown > 0)
-            frac = gameState->undoCooldown / UNDO_COOLDOWN;
-        if (i == 2) {
-            float ready = gameState->abilityCharge / ZEN_COST;
-            if (ready > 1) ready = 1;
-            frac = 1.0f - ready;
-        }
-        if (frac > 0.0f) // grey fills the whole box, shrinking as it becomes ready
-            DrawRectangleRec((Rectangle){ r.x, r.y, box, box * frac },
+        if (fracs[i] > 0.0f) // grey fills the whole box, shrinking as it becomes ready
+            DrawRectangleRec((Rectangle){ r.x, r.y, box, box * fracs[i] },
                              (Color){ 60, 60, 70, 200 });
     }
 }
 
-// Undo fanfare: the removed cells blink white and ease out (alpha fades with
-// a quadratic ease over UNDO_FX_DURATION seconds).
+// Cleared rows flash white and shrink away over 0.25 s (render-side only;
+// the model already removed the rows in clearLines).
+void drawClearFx(GameState *gameState) {
+    if (gameState->clearFxTimer <= 0 || gameState->clearFxCount == 0) return;
+    Settings *settings = gameState->settings;
+    Board *board = gameState->boards->leftBoard;
+    float p = 1.0f - gameState->clearFxTimer / 0.25f; // 0 -> 1
+    if (p < 0) p = 0;
+    if (p > 1) p = 1;
+    float bs = settings->BlockSize;
+    for (int r = 0; r < gameState->clearFxCount; r++) {
+        int y = gameState->clearFxRows[r];
+        float h = bs * (1.0f - p * 0.85f);
+        Rectangle rect = { board->startX, board->startY + y * bs + (bs - h) / 2,
+                           board->xBlocks * bs, h };
+        DrawRectangleRec(rect, (Color){ 255, 255, 255, (unsigned char)((1.0f - p) * 220) });
+    }
+}
+
+// The last locked mino briefly squashes (grows then settles) with a white flash.
+void drawLockFx(GameState *gameState) {
+    if (!gameState->lockFxActive) return;
+    Settings *settings = gameState->settings;
+    Board *board = gameState->boards->leftBoard;
+    float p = gameState->lockFxTimer / 0.15f; // 1 -> 0
+    if (p < 0) p = 0;
+    if (p > 1) p = 1;
+    float grow = 1.0f + 0.14f * sinf(p * 3.14159f);
+    float bs = settings->BlockSize;
+    for (int c = 0; c < 4; c++) {
+        float cx = board->startX + (gameState->lockFxCells[c][0] + 0.5f) * bs;
+        float cy = board->startY + (gameState->lockFxCells[c][1] + 0.5f) * bs;
+        float sz = bs * grow;
+        DrawRectangleRec((Rectangle){ cx - sz / 2, cy - sz / 2, sz, sz },
+                         (Color){ 255, 255, 255, (unsigned char)(p * 140) });
+    }
+}
+
+// Forget the Theory fanfare: the random pieces drop in from the top over
+// THEORY_FX_DURATION seconds with a white light column above each block.
+void drawTheoryFx(GameState *gameState) {
+    if (!gameState->theoryFxActive) return;
+    Settings *settings = gameState->settings;
+    float progress = 1.0f - gameState->theoryFxTimer / THEORY_FX_DURATION; // 0 -> 1
+    if (progress < 0) progress = 0;
+    if (progress > 1) progress = 1;
+    for (int i = 0; i < gameState->theoryFxCount; i++) {
+        Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
+                                                         : gameState->boards->rightBoard;
+        float anchorY = -2.0f + (gameState->theoryFxRestY[i] + 2.0f) * progress;
+        Color color = getMinoColor(settings, gameState->theoryFxType[i]);
+        int bs = settings->BlockSize;
+        for (int c = 0; c < 4; c++) {
+            int bx = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
+            int by = (int)(anchorY + gameState->theoryFxOffs[i][c][1]);
+            if (by < 0) continue;
+            if (by >= board->yBlocks) by = board->yBlocks - 1;
+            Rectangle r = { board->startX + bx * bs, board->startY + by * bs, bs, bs };
+            // white light above the falling block
+            float topY = board->startY;
+            if (r.y > topY)
+                DrawRectangleRec((Rectangle){ r.x, topY, bs, r.y - topY },
+                                 (Color){ 255, 255, 255, 90 });
+            DrawRectangleRec(r, color);
+            DrawRectangleLinesEx(r, 2, WHITE);
+        }
+    }
+}
+
+// Undo fanfare: the removed cells quickly fade to white, then quickly fade
+// away (two-phase alpha over UNDO_FX_DURATION seconds, no blinking).
 void drawUndoFx(GameState *gameState) {
     if (!gameState->undoFxActive) return;
     Settings *settings = gameState->settings;
@@ -190,8 +294,8 @@ void drawGarbageTimerBar(GameState *gameState) {
     DrawRectangleLinesEx((Rectangle){ x, y, w, 10 }, 1, GRAY);
 }
 
-// While garbage is queued, draw a line across the whole board through the row
-// where the topmost block of the stack will end up after the garbage lands.
+// While garbage is queued, draw a red line across the whole board through the
+// row where the bottom of the stack will end up after the garbage lands.
 // If the "Garbage blink" setting is on, additionally tint the empty cells
 // above each column's surface red with a soft pulsing white ease-in/out.
 void drawGarbageWarning(GameState *gameState) {
@@ -208,16 +312,6 @@ void drawGarbageWarning(GameState *gameState) {
                 if (y > bottom) bottom = y;
             }
     float boardRight = board->startX + board->xBlocks * settings->BlockSize;
-    if (top >= 0) {
-        // light blue line on top of the row the stack top will land on
-        int row = top - gameState->linesToRecieve;
-        if (row < 0) row = 0;
-        if (row < board->yBlocks) {
-            float ly = board->startY + row * settings->BlockSize;
-            DrawLineEx((Vector2){ board->startX, ly }, (Vector2){ boardRight, ly },
-                       2.5f, (Color){ 135, 206, 250, 160 });
-        }
-    }
     if (bottom >= 0) {
         // red line on top of the row the bottom of the stack will land on
         int row = bottom - gameState->linesToRecieve;
@@ -228,6 +322,18 @@ void drawGarbageWarning(GameState *gameState) {
                        2.5f, (Color){ 255, 60, 60, 140 });
         }
     }
+
+    // faint 0.1-opacity red tint on the empty blocks under the red warning line
+    for (int x = 0; x < board->xBlocks; x++)
+        for (int y = 0; y < board->yBlocks; y++) {
+            Block *b = getBlock(board, x, y);
+            if (b->occupied) continue;
+            if (bottom >= 0) {
+                int row = bottom - gameState->linesToRecieve;
+                if (row < 0) row = 0;
+                if (y > row) DrawRectangleRec(b->rect, (Color){ 255, 60, 60, 26 }); // ~0.1 red
+            }
+        }
 
     if (!settings->GarbageWarning) return;
     float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 4.0f);

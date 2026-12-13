@@ -27,6 +27,8 @@ Block *copyBlockFromBlock(Block *block);
 void freeBlock(Block *block);
 Block createBlock(Settings *settings, int i, int j);
 void drawBlock(Block *block, Settings *settings);
+void drawCellFx(Rectangle r, Color color, Settings *settings); // rounded + beveled cell, shared by board/preview/hold
+
 void drawZoneOverlay(Board *board, Settings *settings);
 void correctBlockPos(Board *board, Block *block, int blockSize);
 

@@ -21,6 +21,7 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
   /home/chimera/Desktop/LLMTetris/include/view/hold.h \
   /home/chimera/Desktop/LLMTetris/include/view/layout.h \
   /home/chimera/Desktop/LLMTetris/include/view/menu.h \
+  /home/chimera/Desktop/LLMTetris/include/view/particles.h \
   /home/chimera/Desktop/LLMTetris/include/view/preview.h \
   /home/chimera/Desktop/LLMTetris/include/view/stats.h \
   /usr/include/alloca.h \
@@ -136,6 +137,8 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 
 /usr/local/include/enet/unix.h:
 
+/usr/local/include/enet/types.h:
+
 /usr/include/x86_64-linux-gnu/bits/floatn.h:
 
 /usr/include/string.h:
@@ -145,10 +148,6 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 /usr/include/x86_64-linux-gnu/bits/types/__sigset_t.h:
 
 /usr/include/x86_64-linux-gnu/bits/atomic_wide_counter.h:
-
-/usr/include/x86_64-linux-gnu/bits/getopt_core.h:
-
-/usr/include/x86_64-linux-gnu/bits/timesize.h:
 
 /usr/include/x86_64-linux-gnu/asm/sockios.h:
 
@@ -163,10 +162,6 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h:
 
 /usr/include/x86_64-linux-gnu/bits/floatn-common.h:
-
-/usr/include/x86_64-linux-gnu/asm/socket.h:
-
-/usr/include/stdlib.h:
 
 /usr/include/x86_64-linux-gnu/bits/fp-logb.h:
 
@@ -184,7 +179,23 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 
 /home/chimera/Desktop/LLMTetris/include/shared/settings.h:
 
+/usr/include/x86_64-linux-gnu/bits/endianness.h:
+
+/usr/include/math.h:
+
+/usr/include/endian.h:
+
+/usr/include/x86_64-linux-gnu/bits/types/timer_t.h:
+
 /home/chimera/Desktop/LLMTetris/include/model/gameState.h:
+
+/usr/include/stdlib.h:
+
+/usr/include/x86_64-linux-gnu/asm/socket.h:
+
+/usr/include/x86_64-linux-gnu/bits/getopt_core.h:
+
+/usr/include/x86_64-linux-gnu/bits/timesize.h:
 
 /home/chimera/Desktop/LLMTetris/include/model/rotation.h:
 
@@ -254,6 +265,8 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 
 /home/chimera/Desktop/LLMTetris/include/view/block.h:
 
+/usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h:
+
 /usr/include/features.h:
 
 /home/chimera/Desktop/LLMTetris/include/view/hold.h:
@@ -278,15 +291,9 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 
 /usr/local/include/enet/callbacks.h:
 
-/usr/include/x86_64-linux-gnu/bits/endianness.h:
-
-/usr/include/math.h:
-
-/usr/include/endian.h:
-
-/usr/include/x86_64-linux-gnu/bits/types/timer_t.h:
-
 /usr/include/x86_64-linux-gnu/bits/in.h:
+
+/home/chimera/Desktop/LLMTetris/include/view/particles.h:
 
 /usr/include/x86_64-linux-gnu/bits/libc-header-start.h:
 
@@ -330,8 +337,6 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 
 /usr/lib/gcc/x86_64-linux-gnu/13/include/stdarg.h:
 
-/usr/local/include/enet/types.h:
-
 /usr/include/x86_64-linux-gnu/bits/thread-shared-types.h:
 
 /usr/include/x86_64-linux-gnu/bits/stdio_lim.h:
@@ -343,8 +348,6 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: /home/chimera/Desktop/LLMTetris
 /usr/include/x86_64-linux-gnu/bits/types/__fpos64_t.h:
 
 /usr/include/x86_64-linux-gnu/bits/types/struct_timespec.h:
-
-/usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h:
 
 /usr/include/x86_64-linux-gnu/bits/types/__mbstate_t.h:
 

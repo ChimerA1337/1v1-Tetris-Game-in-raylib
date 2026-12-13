@@ -2,6 +2,7 @@
 #include <stdlib.h>
 //#include <stdio.h>
 #include "shared/settings.h"
+#include "view/block.h"
 #include "model/randomizer.h"
 
 static int MINO_SHAPES[7][4][2] = {
@@ -125,8 +126,7 @@ void drawPreview(Settings *settings, Preview *preview) {
             previewBlockSize,
             previewBlockSize
         };
-        DrawRectangleRec(cell, color);
-        DrawRectangleLinesEx(cell, settings->OutlineThickness, settings->BoardEdgeColor);
+        drawCellFx(cell, color, settings);
     }
 }
 
@@ -158,8 +158,7 @@ void drawRightPreview(Settings *settings, Preview *preview) {
             previewBlockSize,
             previewBlockSize
         };
-        DrawRectangleRec(cell, color);
-        DrawRectangleLinesEx(cell, settings->OutlineThickness, settings->BoardEdgeColor);
+        drawCellFx(cell, color, settings);
     }
 }
 

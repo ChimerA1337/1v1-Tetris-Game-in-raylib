@@ -82,9 +82,22 @@ void drawZoneOverlay(Board *board, Settings *settings) {
     (void)settings;
 }
 
+void drawCellFx(Rectangle r, Color color, Settings *settings) {
+    float t = settings->OutlineThickness;
+    DrawRectangleRounded(r, 0.15f, 4, color);
+    DrawRectangleRoundedLinesEx(r, 0.15f, 4, t, settings->OutlineColor);
+    // bevel: light top/left edges, dark bottom/right edges
+    Color hi = { 255, 255, 255, 45 };
+    Color lo = { 0, 0, 0, 70 };
+    float i = t + 1.0f;
+    DrawLineEx((Vector2){ r.x + i, r.y + i }, (Vector2){ r.x + r.width - i, r.y + i }, 1.5f, hi);
+    DrawLineEx((Vector2){ r.x + i, r.y + i }, (Vector2){ r.x + i, r.y + r.height - i }, 1.5f, hi);
+    DrawLineEx((Vector2){ r.x + i, r.y + r.height - i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
+    DrawLineEx((Vector2){ r.x + r.width - i, r.y + i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
+}
+
 void drawBlock(Block *block, Settings *settings) {
-    DrawRectangleRec(block->rect, block->color);
-    DrawRectangleLinesEx(block->rect, settings->OutlineThickness, settings->OutlineColor);
+    drawCellFx(block->rect, block->color, settings);
 }
 
 void setBlockColor(Block *block, Color color) {

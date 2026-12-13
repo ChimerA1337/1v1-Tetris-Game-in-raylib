@@ -75,6 +75,7 @@ typedef struct GameState {
     int piecesPlaced;
     int linesCleared;
     int linesSent;
+    float comboSent;      // attack sent during the current combo streak (thunder warning at >10)
     int finesseErrors;   // sub-optimal inputs, evaluated per placed mino (four.lol finesse)
     // per-piece input log: every move/rotate input while a mino is active is
     // recorded here and judged only when the mino is placed (commitMinoToBoard)
@@ -102,9 +103,34 @@ typedef struct GameState {
     int zoneRestRows[64];    // rows currently resting on the board during the zone
     int zoneRestRowCount;
     float zenFlashTimer;     // all-pieces-flash-white timer on zone activation
+    // Lisa
+    bool doubleTBag;          // 8-bag randomizer with a second T (Double Efficiency)
+    float cooldownA, cooldownS, cooldownD; // ability cooldowns (s)
+    float spikeTimer;         // 1.5x attack on t-spin clears while > 0
+    bool tSwapActive;         // active mino is the swapped-in T (cannot be held)
+    int tSwapStoredType;      // the piece that comes back after the T is placed
+    int pendingStoredType;    // spawn this instead of the bag next (-1 = none)
+    int lastTSpinAnchorX;     // clean-stacking passive streak (-1 = none)
+    // Forget the Theory animation: random pieces dropping in from the top
+    bool theoryFxActive;
+    float theoryFxTimer;
+    int theoryFxCount;
+    int theoryFxBoard[6];        // 0 = left board, 1 = right board
+    int theoryFxType[6];
+    int theoryFxAnchorX[6];
+    int theoryFxRestY[6];        // rest anchor row
+    int theoryFxOffs[6][4][2];   // cell offsets relative to the anchor
     float zenTimer;          // Jiawei passive: attack/defence grow every 30 s
     char actionText[48];
     float actionTextAge;
+    // render-side graphics fx (timers ticked in tickCharacterAbilities)
+    bool lockFxActive;         // squash pulse on the last locked mino
+    float lockFxTimer;
+    int lockFxCells[4][2];
+    int clearFxRows[10];       // rows that just cleared (flash-and-shrink fx)
+    int clearFxCount;
+    float clearFxTimer;
+    float holdFxTimer;         // pop animation on the hold box after a swap
     int pendingSpinType;
     bool lastActionWasRotation;
     int lastKickTest;

@@ -11,11 +11,27 @@
 #include "shared/definitions.h"
 #include "model/lineSends.h"
 #include "model/abilities.h"
+#include "shared/characters.h"
 #include "shared/audio.h"
+#include "view/particles.h"
 #include <math.h>
 
 void spawnMinoNoDelete(GameState *gameState) {
-    switch(getNextMino(gameState->bags->bag1)) {
+    if (gameState->pendingStoredType >= 0) {
+        // Lisa's T-swap: the switched-out piece comes back
+        int stored = gameState->pendingStoredType;
+        gameState->pendingStoredType = -1;
+        switch (stored) {
+            case MinoI: gameState->mino = spawnI(gameState->boards->leftBoard); break;
+            case MinoO: gameState->mino = spawnO(gameState->boards->leftBoard); break;
+            case MinoT: gameState->mino = spawnT(gameState->boards->leftBoard); break;
+            case MinoL: gameState->mino = spawnL(gameState->boards->leftBoard); break;
+            case MinoJ: gameState->mino = spawnJ(gameState->boards->leftBoard); break;
+            case MinoS: gameState->mino = spawnS(gameState->boards->leftBoard); break;
+            case MinoZ: gameState->mino = spawnZ(gameState->boards->leftBoard); break;
+            default: gameState->mino = spawnT(gameState->boards->leftBoard); break;
+        }
+    } else switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
             break;
@@ -54,7 +70,7 @@ void spawnMino(GameState *gameState) {
     hardDrop(gameState);
     freeMino(gameState->mino);
     gameState->pendingSpinType = -1;
-    switch(getNextMino(gameState->bags->bag1)) {
+    switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
             break;
@@ -118,8 +134,14 @@ void hardDrop(GameState *gameState) {
     softDrop(gameState);
     commitMinoToBoard(gameState);
     clearLines(gameState);
-    // combo resets when a piece locks without clearing (tetr.io style)
-    if (gameState->linesCleared == clearedBefore) gameState->combo = 0;
+    shakeScreen(6.0f); // hard drop: short, stronger shake
+    // combo resets when a piece locks without clearing (tetr.io style);
+    // if the broken combo sent more than 10 attack, thunder warns of the danger
+    if (gameState->linesCleared == clearedBefore) {
+        if (gameState->combo >= 2 && gameState->comboSent > 10) playSfx(SFX_THUNDER);
+        gameState->combo = 0;
+        gameState->comboSent = 0;
+    }
 }
 
 void softDrop(GameState *gameState) {
@@ -223,6 +245,11 @@ void commitMinoToBoard(GameState *gameState) {
     getBlock(board, mino->block3->x, mino->block3->y)->occupied = true;
 
     gameState->piecesPlaced++;
+    // Lisa T-swap: placing the swapped-in T brings the stored piece back
+    if (gameState->tSwapActive && mino->minoType == MinoT) {
+        gameState->pendingStoredType = gameState->tSwapStoredType;
+        gameState->tSwapActive = false;
+    }
     // remember the placed mino so Undo (Jiawei ability) can revert it
     gameState->hasLastPlaced = true;
     gameState->lastPlacedType = mino->minoType;
@@ -230,6 +257,13 @@ void commitMinoToBoard(GameState *gameState) {
     gameState->lastPlacedCells[1][0] = mino->block1->x;  gameState->lastPlacedCells[1][1] = mino->block1->y;
     gameState->lastPlacedCells[2][0] = mino->block2->x;  gameState->lastPlacedCells[2][1] = mino->block2->y;
     gameState->lastPlacedCells[3][0] = mino->block3->x;  gameState->lastPlacedCells[3][1] = mino->block3->y;
+    // lock squash fx on the placed mino
+    gameState->lockFxActive = true;
+    gameState->lockFxTimer = 0.15f;
+    for (int c = 0; c < 4; c++) {
+        gameState->lockFxCells[c][0] = gameState->lastPlacedCells[c][0];
+        gameState->lockFxCells[c][1] = gameState->lastPlacedCells[c][1];
+    }
     evaluateFinesse(gameState); // judge this mino's inputs now that it is placed
     gameState->stamina -= STAMINA_COST; // placing a mino drains stamina
     if (gameState->stamina < 0) gameState->stamina = 0;
@@ -278,11 +312,12 @@ void resetGame(GameState *gameState) {
     }
     srand((unsigned int)time(NULL));
     if (gameState->bags != NULL) freeBags(gameState->bags);
-    gameState->bags = createBags();
+    gameState->bags = createBagsDoubleT(gameState->doubleTBag); // Lisa gets an 8-bag
     if (gameState->mino != NULL) freeMino(gameState->mino);
     if (gameState->ghostMino != NULL) freeMino(gameState->ghostMino);
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
+    gameState->comboSent = 0;
     gameState->dead = false;
     gameState->countdown = 0;
     gameState->countdownStage = 0;
@@ -312,6 +347,14 @@ void resetGame(GameState *gameState) {
     gameState->zoneRestRowCount = 0;
     gameState->zenFlashTimer = 0;
     gameState->zenTimer = 0;
+    gameState->theoryFxActive = false;
+    gameState->theoryFxTimer = 0;
+    gameState->theoryFxCount = 0;
+    gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    gameState->spikeTimer = 0;
+    gameState->tSwapActive = false;
+    gameState->pendingStoredType = -1;
+    gameState->lastTSpinAnchorX = -1;
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
     gameState->pendingSpinType = -1;
@@ -534,6 +577,9 @@ int clearLines(GameState *gameState) {
             lineCount++;
         } else {
             clearLine(board, width, i, boardColor);
+            if (gameState->clearFxCount >= 0 && gameState->clearFxCount < 10)
+                gameState->clearFxRows[gameState->clearFxCount++] = i;
+            gameState->clearFxTimer = 0.25f;
             lineCount++;
         }
     }
@@ -551,6 +597,7 @@ int clearLines(GameState *gameState) {
         else playSfx(SFX_LINE);
         if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
         gameState->combo++;
+        if (gameState->combo >= 2) playComboSfx(gameState->combo); // C major scale up the combo
         gameState->linesCleared += lineCount;
         // Lines sent: perfect clears send 8, t-spin clears send 2x, then the
         // tetr.io combo multiplier (1x on the first clear of a streak, +0.5x
@@ -562,8 +609,13 @@ int clearLines(GameState *gameState) {
         } else {
             int base = perfectClear ? 8 : (gameState->pendingSpinType >= 0) ? 2 * lineCount : lineCount;
             double comboMult = gameState->combo <= 1 ? 1.0 : 1.0 + 0.5 * (gameState->combo - 1);
-            int sent = (int)lround(base * comboMult * gameState->damageMultiplier);
+            double dmgMult = gameState->damageMultiplier;
+            // Lisa Spike: 1.5x attack on t-spin clears while the spike is active
+            if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
+                dmgMult *= SPIKE_MULT;
+            int sent = (int)lround(base * comboMult * dmgMult);
             gameState->linesSent += sent;
+            gameState->comboSent += sent; // tracks attack built up in this combo
             gameState->abilityCharge += sent; // charge = attack actually sent
         }
         // Clearing lines cancels incoming garbage: a tetris or a t-spin of 2+
@@ -601,8 +653,23 @@ int clearLines(GameState *gameState) {
             int len = strlen(text);
             snprintf(text + len, sizeof(text) - len, " combo x%d", gameState->combo);
         }
+        // Lisa clean-stacking passive: consecutive t-spin clears with the
+        // anchor in the same column grant charge
+        if (gameState->characterId == CHARACTER_LISA) {
+            if (gameState->pendingSpinType == MinoT && gameState->mino != NULL) {
+                int ax = gameState->mino->anchor->x;
+                if (gameState->lastTSpinAnchorX == ax)
+                    gameState->abilityCharge += TSPIN_STREAK_CHARGE;
+                gameState->lastTSpinAnchorX = ax;
+            } else {
+                gameState->lastTSpinAnchorX = -1;
+            }
+        }
         setActionText(gameState, text);
+        spawnClearBurst(gameState, lineCount, perfectClear); // particles + shake
         gameState->pendingSpinType = -1;
+    } else if (gameState->characterId == CHARACTER_LISA) {
+        gameState->lastTSpinAnchorX = -1; // non-clearing lock breaks the streak
     }
     return lineCount;
 }

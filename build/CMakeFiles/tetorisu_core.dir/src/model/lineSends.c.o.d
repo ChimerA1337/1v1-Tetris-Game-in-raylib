@@ -7,6 +7,8 @@ CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o: \
  /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
  /home/chimera/Desktop/LLMTetris/include/model/board.h \
  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
+ /home/chimera/Desktop/LLMTetris/include/view/particles.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
  /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
  /usr/include/string.h \
  /usr/include/x86_64-linux-gnu/bits/libc-header-start.h \

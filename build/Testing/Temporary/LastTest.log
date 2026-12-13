@@ -1,10 +1,10 @@
-Start testing: Dec 13 03:45 CET
+Start testing: Dec 14 00:43 CET
 ----------------------------------------------------------
 1/1 Testing: tetorisu_tests
 1/1 Test: tetorisu_tests
 Command: "/home/chimera/Desktop/LLMTetris/build/tetorisu_tests"
 Directory: /home/chimera/Desktop/LLMTetris
-"tetorisu_tests" start time: Dec 13 03:45 CET
+"tetorisu_tests" start time: Dec 14 00:43 CET
 Output:
 ----------------------------------------------------------
 running test_bag_contains_all_seven_minos...
@@ -189,6 +189,79 @@ running test_slow_drop_rate_is_12_per_second...
 running test_zen_flash_expires...
 
 Settings loaded from data/settings.txt
+running test_clear_spawns_particles_and_shake...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_particles_expire_and_shake_decays...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_no_particles_without_line_clear...
+
+Settings loaded from data/settings.txt
+running test_graphics_settings_defaults_and_round_trip...
+
+Settings loaded from /tmp/test_graphics_settings.txt
+running test_particles_disabled_still_shakes...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_particle_scale_zero_spawns_none...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.running test_commit_sets_lock_fx...
+
+Settings loaded from data/settings.txt
+running test_clear_records_flash_rows...
+
+Settings loaded from data/settings.txt
+
+cleared 2 lines.running test_hard_drop_shakes_screen...
+
+Settings loaded from data/settings.txt
+running test_recieve_lines_spawns_garbage_puff...
+
+Settings loaded from data/settings.txt
+The ignored col: 7
+running test_combo_sent_accumulates_and_resets_on_break...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.
+cleared 1 lines.running test_big_combo_sent_exceeds_thunder_threshold...
+
+Settings loaded from data/settings.txt
+
+cleared 4 lines.
+cleared 4 lines.
+cleared 4 lines.running test_undo_can_remove_last_theory_piece_at_game_start...
+
+Settings loaded from data/settings.txt
+running test_predefined_lisa_roster...
+running test_lisa_double_t_bag...
+running test_lisa_tpiece_swap_and_return...
+
+Settings loaded from data/settings.txt
+running test_lisa_spike_boosts_tspin_only...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.
+cleared 1 lines.running test_lisa_clean_stacking_passive_and_ultimate...
+
+Settings loaded from data/settings.txt
+
+cleared 1 lines.
+cleared 1 lines.
+cleared 1 lines.running test_autolose_when_garbage_reaches_top_buffer_rows...
+
+Settings loaded from data/settings.txt
+The ignored col: 4
+
+Settings loaded from data/settings.txt
+The ignored col: 7
 running test_combo_action_text...
 
 Settings loaded from data/settings.txt
@@ -202,7 +275,7 @@ running test_bot_plays_and_receives_garbage...
 Settings loaded from data/settings.txt
 
 Settings loaded from data/settings.txt
-The ignored col: 6
+The ignored col: 9
 running test_combo_multiplier_scales_lines_sent...
 
 Settings loaded from data/settings.txt
@@ -215,7 +288,7 @@ Settings loaded from data/settings.txt
 cleared 4 lines.running test_defence_multiplier_divides_incoming_garbage...
 
 Settings loaded from data/settings.txt
-The ignored col: 6
+The ignored col: 9
 running test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled...
 
 Settings loaded from data/settings.txt
@@ -294,13 +367,13 @@ Settings loaded from /tmp/test_leak_settings.txt
 Settings loaded from data/settings.txt
 
 Settings loaded from /tmp/test_leak_settings.txt
-572 checks, 0 failed
+696 checks, 0 failed
 <end of output>
-Test time =   1.78 sec
+Test time =   1.82 sec
 ----------------------------------------------------------
 Test Passed.
-"tetorisu_tests" end time: Dec 13 03:45 CET
+"tetorisu_tests" end time: Dec 14 00:43 CET
 "tetorisu_tests" time elapsed: 00:00:01
 ----------------------------------------------------------
 
-End testing: Dec 13 03:45 CET
+End testing: Dec 14 00:43 CET

@@ -26,6 +26,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/chimera/Desktop/LLMTetris/src/view/hold.c" "CMakeFiles/tetorisu_core.dir/src/view/hold.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/hold.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/layout.c" "CMakeFiles/tetorisu_core.dir/src/view/layout.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/layout.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/menu.c" "CMakeFiles/tetorisu_core.dir/src/view/menu.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/menu.c.o.d"
+  "/home/chimera/Desktop/LLMTetris/src/view/particles.c" "CMakeFiles/tetorisu_core.dir/src/view/particles.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/particles.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/preview.c" "CMakeFiles/tetorisu_core.dir/src/view/preview.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/preview.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/stats.c" "CMakeFiles/tetorisu_core.dir/src/view/stats.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/stats.c.o.d"
   )

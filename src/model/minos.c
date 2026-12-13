@@ -2,6 +2,7 @@
 #include "view/block.h"
 #include "model/minos.h"
 #include <stdlib.h>
+#include <math.h>
 #include "model/gameState.h"
 
 Mino *spawnI(Board *board) {
@@ -110,6 +111,32 @@ void freeMino(Mino *mino) {
     freeBlock(mino->block2);
     freeBlock(mino->block3);
     free(mino);
+}
+
+// Ghost piece with a slow breathing alpha (draw-time only).
+void drawGhostMinoPulsing(GameState *gameState) {
+    Mino *g = gameState->ghostMino;
+    if (g == NULL) return;
+    float pulse = 0.75f + 0.25f * sinf((float)GetTime() * 4.0f);
+    Color c = g->color;
+    unsigned char a = (unsigned char)(gameState->settings->GhostMinoAlpha * 255.0f * pulse);
+    g->color = (Color){ c.r, c.g, c.b, a };
+    drawMino(g, gameState->settings);
+    g->color = c;
+}
+
+// Soft diagonal shimmer sweeping across the active mino's cells.
+void drawActiveMinoFx(GameState *gameState) {
+    Mino *m = gameState->mino;
+    if (m == NULL) return;
+    float t = (float)GetTime();
+    Block *cells[4] = { m->anchor, m->block1, m->block2, m->block3 };
+    for (int i = 0; i < 4; i++) {
+        Rectangle r = cells[i]->rect;
+        float off = fmodf(t * 70.0f + (float)i * 12.0f, r.width + 28.0f) - 14.0f;
+        DrawRectangleRec((Rectangle){ r.x + off - 4.0f, r.y + 2.0f, 8.0f, r.height - 4.0f },
+                         (Color){ 255, 255, 255, 45 });
+    }
 }
 
 void drawMino(Mino *mino, Settings *settings) {
