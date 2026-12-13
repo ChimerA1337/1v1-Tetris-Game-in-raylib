@@ -94,6 +94,7 @@ CMakeFiles/tetorisu_core.dir/src/net/network.c.o: \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdbool.h \
  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
  /home/chimera/Desktop/LLMTetris/include/view/menu.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
  /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
  /home/chimera/Desktop/LLMTetris/include/view/preview.h \
  /home/chimera/Desktop/LLMTetris/include/model/minos.h \

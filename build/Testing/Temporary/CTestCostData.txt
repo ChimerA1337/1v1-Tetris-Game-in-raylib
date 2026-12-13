@@ -1,2 +1,2 @@
-tetorisu_tests 1 1.57191
+tetorisu_tests 32 0.0555571
 ---

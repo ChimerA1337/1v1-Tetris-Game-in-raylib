@@ -1,6 +1,8 @@
 file(REMOVE_RECURSE
   "CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o"
   "CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o.d"
+  "CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o"
+  "CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o.d"
   "CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o"
   "CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o.d"
   "CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o"

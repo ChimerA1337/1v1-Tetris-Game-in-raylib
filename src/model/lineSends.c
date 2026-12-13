@@ -3,19 +3,24 @@
 #include "model/gameState.h"
 #include "shared/settings.h"
 #include "view/block.h"
+#include "shared/audio.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <math.h>
 
 
 void recieveLines(GameState *gameState) {
+    if (gameState->linesToRecieve <= 0) return;
+    // defence multiplier divides incoming garbage; round to whole lines
+    int count = (int)lround(gameState->linesToRecieve / gameState->defenceMultiplier);
+    if (count < 0) count = 0;
     int ignoredColumn = rand() % (gameState->settings->GridWidth);
-    for(int i = 0; i < gameState->linesToRecieve; i++) {
+    for(int i = 0; i < count; i++) {
         recieveLine(gameState, ignoredColumn);
     }
-    if(gameState->linesToRecieve > 0) {
-        printf("The ignored col: %d\n", ignoredColumn);
-        gameState->linesToRecieve = 0;
-    }
+    printf("The ignored col: %d\n", ignoredColumn);
+    playSfx(SFX_GARBAGE);
+    gameState->linesToRecieve = 0;
 }
 
 void recieveLine(GameState *gameState, int ignoredColumn) {

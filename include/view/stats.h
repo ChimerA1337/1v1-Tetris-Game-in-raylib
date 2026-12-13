@@ -6,6 +6,12 @@
 #include <stdbool.h>
 
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues, Font font);
+void drawAbilityBar(GameState *gameState);
+void drawUndoFx(GameState *gameState);
+void drawZenFlash(GameState *gameState);
 void drawGameTimer(GameState *gameState);
+void drawStaminaBar(GameState *gameState);
+void drawGarbageTimerBar(GameState *gameState);
+void drawGarbageWarning(GameState *gameState);
 
 #endif

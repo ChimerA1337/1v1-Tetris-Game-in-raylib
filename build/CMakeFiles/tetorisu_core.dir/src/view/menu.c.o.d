@@ -77,6 +77,9 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/wchar.h \
  /usr/include/x86_64-linux-gnu/bits/stdint-least.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
+ /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
+ /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
  /home/chimera/Desktop/LLMTetris/include/view/colors.h \
  /usr/include/ctype.h /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \
  /usr/include/x86_64-linux-gnu/bits/types/__locale_t.h \
@@ -94,11 +97,12 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: \
  /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
  /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
  /usr/include/string.h /usr/include/strings.h \
- /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
- /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
  /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
  /home/chimera/Desktop/LLMTetris/include/model/minos.h \
  /home/chimera/Desktop/LLMTetris/include/model/rotation.h \
  /home/chimera/Desktop/LLMTetris/include/model/bot.h \
+ /home/chimera/Desktop/LLMTetris/include/controller/input.h \
+ /home/chimera/Desktop/LLMTetris/include/view/block.h \
  /home/chimera/Desktop/LLMTetris/include/view/preview.h \
  /home/chimera/Desktop/LLMTetris/include/view/hold.h

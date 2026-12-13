@@ -83,6 +83,7 @@ Mino *spawnZ(Board *board) {
 }
 
 Mino *copyMino(Mino *mino) {
+    if (mino == NULL) return NULL;
     Mino *copiedMino = malloc(sizeof(Mino));
     copiedMino->anchor = copyBlockFromBlock(mino->anchor);
     copiedMino->block1 = copyBlockFromBlock(mino->block1);
@@ -95,6 +96,7 @@ Mino *copyMino(Mino *mino) {
 }
 
 void copyMinoPosition(Mino *from, Mino *to) {
+    if (from == NULL || to == NULL) return;
     to->anchor->x = from->anchor->x; to->anchor->y = from->anchor->y;
     to->block1->x = from->block1->x; to->block1->y = from->block1->y;
     to->block2->x = from->block2->x; to->block2->y = from->block2->y;
@@ -102,6 +104,7 @@ void copyMinoPosition(Mino *from, Mino *to) {
 }
 
 void freeMino(Mino *mino) {
+    if (mino == NULL) return;
     freeBlock(mino->anchor);
     freeBlock(mino->block1);
     freeBlock(mino->block2);
@@ -110,6 +113,7 @@ void freeMino(Mino *mino) {
 }
 
 void drawMino(Mino *mino, Settings *settings) {
+    if (mino == NULL) return;
     mino->anchor->color = mino->color;
     mino->block1->color = mino->color;
     mino->block2->color = mino->color;
@@ -124,7 +128,7 @@ void drawMino(Mino *mino, Settings *settings) {
 void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
     if (!gameState->hasRemoteMino) return;
     int blockSize = gameStateSettings->BlockSize;
-    Color color = getMinoColor((MinoType)gameState->remoteMinoType);
+    Color color = getMinoColor(gameState->settings, (MinoType)gameState->remoteMinoType);
     for (int i = 0; i < 4; i++) {
         int x = gameState->remoteMinoCells[i][0];
         int y = gameState->remoteMinoCells[i][1];
@@ -155,6 +159,7 @@ void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
 }
 
 void clearMino(Mino *mino, Color boardColor) {
+    if (mino == NULL) return;
     mino->anchor->color = boardColor;
     mino->block1->color = boardColor;
     mino->block2->color = boardColor;
@@ -177,7 +182,8 @@ void correctMinoPosGhost(GameState *gameState) {
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->block3, blockSize);
 }
 
-Color getMinoColor(MinoType type) {
+Color getMinoColor(Settings *settings, MinoType type) {
+    if (settings != NULL && type >= 0 && type < 7) return settings->MinoColors[type];
     switch (type) {
         case MinoI: return SKYBLUE;
         case MinoO: return YELLOW;

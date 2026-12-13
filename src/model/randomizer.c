@@ -20,6 +20,7 @@ Bags *createBags() {
 }
 
 void freeBags(Bags *bags) {
+    if (bags == NULL) return;
     freeBag(bags->bag1);
     freeBag(bags->bag2);
     free(bags);

@@ -8,6 +8,7 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: \
  /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
  /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
  /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
+ /home/chimera/Desktop/LLMTetris/include/model/abilities.h \
  /home/chimera/Desktop/LLMTetris/include/model/bot.h \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stddef.h \
  /home/chimera/Desktop/LLMTetris/include/model/minos.h \
@@ -102,5 +103,14 @@ CMakeFiles/tetorisu.dir/src/controller/main.c.o: \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/wchar.h \
  /usr/include/x86_64-linux-gnu/bits/stdint-least.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
  /home/chimera/Desktop/LLMTetris/include/view/stats.h \
- /home/chimera/Desktop/LLMTetris/include/view/layout.h
+ /home/chimera/Desktop/LLMTetris/include/view/layout.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
+ /usr/include/math.h /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+ /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
+ /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls.h

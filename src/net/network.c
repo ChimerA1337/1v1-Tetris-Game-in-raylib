@@ -176,6 +176,8 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             memcpy(&seed, payload, sizeof(uint32_t));
             srand(seed);
             gameState->menuState->whichMenu = multiplayerMenu;
+            gameState->countdown = 3.0f;
+            gameState->countdownStage = 0;
             gameState->bags = createBags();
             spawnMinoNoDelete(gameState);
             spawnGhostMinoNoDelete(gameState);
@@ -260,6 +262,8 @@ void pollNetworkEvents(GameState *gameState) {
 
 void freeNetworkState(NetworkState *network) {
     if (network->host != NULL) enet_host_destroy(network->host);
+    free(network->hostUsername);
+    free(network->clientUsername);
     free(network);
 }
 
@@ -286,6 +290,8 @@ void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     uint32_t rngSeed = (uint32_t)time(NULL);
     gameState->menuState->whichMenu = multiplayerMenu;
+    gameState->countdown = 3.0f;
+    gameState->countdownStage = 0;
 
     NetMessage header = { MSG_START, sizeof(uint32_t) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, &rngSeed, sizeof(uint32_t));

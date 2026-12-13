@@ -9,6 +9,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/chimera/Desktop/LLMTetris/tests/test_data.c" "CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o" "gcc" "CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o.d"
+  "/home/chimera/Desktop/LLMTetris/tests/test_leaks.c" "CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o" "gcc" "CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o.d"
   "/home/chimera/Desktop/LLMTetris/tests/test_main.c" "CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o" "gcc" "CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o.d"
   "/home/chimera/Desktop/LLMTetris/tests/test_model.c" "CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o" "gcc" "CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o.d"
   "/home/chimera/Desktop/LLMTetris/tests/test_ui.c" "CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o" "gcc" "CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o.d"

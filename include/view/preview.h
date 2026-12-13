@@ -21,6 +21,7 @@ PreviewCol *createRightPreviewCol(Settings *settings);
 Preview createPreview(Settings *settings, int i);
 Preview createRightPreview(Settings *settings, int i);
 void freePreviewCol(PreviewCol *previewCol);
+void setPreviewColSize(PreviewCol *col, int size);
 
 Preview *getPreview(PreviewCol *previewCol, int i);
 

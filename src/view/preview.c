@@ -79,6 +79,22 @@ void freePreviewCol(PreviewCol *previewCol) {
     free(previewCol);
 }
 
+// Resize the preview column (e.g. to match a character's lookahead piece
+// count). New boxes start empty; size is clamped to [0, 8].
+void setPreviewColSize(PreviewCol *col, int size) {
+    if (size < 0) size = 0;
+    if (size > 8) size = 8;
+    if (size == col->size) return;
+    Preview *grown = realloc(col->previews, sizeof(Preview) * (size > 0 ? size : 1));
+    if (grown == NULL) return;
+    col->previews = grown;
+    for (int i = col->size; i < size; i++) {
+        col->previews[i].rect = (Rectangle){ 0, 0, 0, 0 };
+        col->previews[i].minoType = MinoI;
+    }
+    col->size = size;
+}
+
 
 Preview *getPreview(PreviewCol *previewCol, int i) {
     return &previewCol->previews[i];
@@ -94,7 +110,7 @@ void drawPreview(Settings *settings, Preview *preview) {
     DrawRectangleLinesEx(preview->rect, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int previewBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(preview->minoType);
+    Color color = getMinoColor(settings, preview->minoType);
 
     int centerX = preview->rect.x + preview->rect.width / 2;
     int centerY = preview->rect.y + preview->rect.height / 2;
@@ -127,7 +143,7 @@ void drawRightPreview(Settings *settings, Preview *preview) {
     DrawRectangleLinesEx(rect, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int previewBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(preview->minoType);
+    Color color = getMinoColor(settings, preview->minoType);
 
     int centerX = preview->rect.x+800 + preview->rect.width / 2;
     int centerY = preview->rect.y + preview->rect.height / 2;

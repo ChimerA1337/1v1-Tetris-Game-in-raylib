@@ -9,6 +9,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/chimera/Desktop/LLMTetris/src/controller/input.c" "CMakeFiles/tetorisu_core.dir/src/controller/input.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/controller/input.c.o.d"
+  "/home/chimera/Desktop/LLMTetris/src/model/abilities.c" "CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/model/board.c" "CMakeFiles/tetorisu_core.dir/src/model/board.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/board.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/model/bot.c" "CMakeFiles/tetorisu_core.dir/src/model/bot.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/bot.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/model/gameState.c" "CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o.d"
@@ -18,6 +19,8 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/chimera/Desktop/LLMTetris/src/model/rotation.c" "CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/model/tetrisLogic.c" "CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/net/network.c" "CMakeFiles/tetorisu_core.dir/src/net/network.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/net/network.c.o.d"
+  "/home/chimera/Desktop/LLMTetris/src/shared/audio.c" "CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o.d"
+  "/home/chimera/Desktop/LLMTetris/src/shared/characters.c" "CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/shared/settings.c" "CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/block.c" "CMakeFiles/tetorisu_core.dir/src/view/block.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/block.c.o.d"
   "/home/chimera/Desktop/LLMTetris/src/view/hold.c" "CMakeFiles/tetorisu_core.dir/src/view/hold.c.o" "gcc" "CMakeFiles/tetorisu_core.dir/src/view/hold.c.o.d"

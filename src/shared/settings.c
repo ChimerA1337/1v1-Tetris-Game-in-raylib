@@ -3,6 +3,7 @@
 #include "raylib.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
+#include "model/minos.h"
 
 typedef struct Settings Settings;
 
@@ -59,8 +60,39 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "GarbageColorG") == 0) settings->GarbageColor.g = (int)value;
         else if(strcmp(key, "GarbageColorB") == 0) settings->GarbageColor.b = (int)value;
         else if(strcmp(key, "GarbageColorA") == 0) settings->GarbageColor.a = (int)value;
+        else if(strcmp(key, "MinoColorIR") == 0) settings->MinoColors[MinoI].r = (int)value;
+        else if(strcmp(key, "MinoColorIG") == 0) settings->MinoColors[MinoI].g = (int)value;
+        else if(strcmp(key, "MinoColorIB") == 0) settings->MinoColors[MinoI].b = (int)value;
+        else if(strcmp(key, "MinoColorIA") == 0) settings->MinoColors[MinoI].a = (int)value;
+        else if(strcmp(key, "MinoColorOR") == 0) settings->MinoColors[MinoO].r = (int)value;
+        else if(strcmp(key, "MinoColorOG") == 0) settings->MinoColors[MinoO].g = (int)value;
+        else if(strcmp(key, "MinoColorOB") == 0) settings->MinoColors[MinoO].b = (int)value;
+        else if(strcmp(key, "MinoColorOA") == 0) settings->MinoColors[MinoO].a = (int)value;
+        else if(strcmp(key, "MinoColorTR") == 0) settings->MinoColors[MinoT].r = (int)value;
+        else if(strcmp(key, "MinoColorTG") == 0) settings->MinoColors[MinoT].g = (int)value;
+        else if(strcmp(key, "MinoColorTB") == 0) settings->MinoColors[MinoT].b = (int)value;
+        else if(strcmp(key, "MinoColorTA") == 0) settings->MinoColors[MinoT].a = (int)value;
+        else if(strcmp(key, "MinoColorLR") == 0) settings->MinoColors[MinoL].r = (int)value;
+        else if(strcmp(key, "MinoColorLG") == 0) settings->MinoColors[MinoL].g = (int)value;
+        else if(strcmp(key, "MinoColorLB") == 0) settings->MinoColors[MinoL].b = (int)value;
+        else if(strcmp(key, "MinoColorLA") == 0) settings->MinoColors[MinoL].a = (int)value;
+        else if(strcmp(key, "MinoColorJR") == 0) settings->MinoColors[MinoJ].r = (int)value;
+        else if(strcmp(key, "MinoColorJG") == 0) settings->MinoColors[MinoJ].g = (int)value;
+        else if(strcmp(key, "MinoColorJB") == 0) settings->MinoColors[MinoJ].b = (int)value;
+        else if(strcmp(key, "MinoColorJA") == 0) settings->MinoColors[MinoJ].a = (int)value;
+        else if(strcmp(key, "MinoColorSR") == 0) settings->MinoColors[MinoS].r = (int)value;
+        else if(strcmp(key, "MinoColorSG") == 0) settings->MinoColors[MinoS].g = (int)value;
+        else if(strcmp(key, "MinoColorSB") == 0) settings->MinoColors[MinoS].b = (int)value;
+        else if(strcmp(key, "MinoColorSA") == 0) settings->MinoColors[MinoS].a = (int)value;
+        else if(strcmp(key, "MinoColorZR") == 0) settings->MinoColors[MinoZ].r = (int)value;
+        else if(strcmp(key, "MinoColorZG") == 0) settings->MinoColors[MinoZ].g = (int)value;
+        else if(strcmp(key, "MinoColorZB") == 0) settings->MinoColors[MinoZ].b = (int)value;
+        else if(strcmp(key, "MinoColorZA") == 0) settings->MinoColors[MinoZ].a = (int)value;
         else if(strcmp(key, "GhostMinoAlpha") == 0) settings->GhostMinoAlpha = value;
         else if(strcmp(key, "Das") == 0) settings->Das = value;
+        else if(strcmp(key, "Arr") == 0) settings->Arr = value;
+        else if(strcmp(key, "GarbageWarning") == 0) settings->GarbageWarning = (int)value;
+        else if(strcmp(key, "FinesseSound") == 0) settings->FinesseSound = (int)value;
         else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
         else if(strcmp(key, "SoftDrop") == 0) settings->SoftDrop = (int)value;
@@ -115,8 +147,39 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "GarbageColorG=%d\n", settings->GarbageColor.g);
     fprintf(file, "GarbageColorB=%d\n", settings->GarbageColor.b);
     fprintf(file, "GarbageColorA=%d\n", settings->GarbageColor.a);
+    fprintf(file, "MinoColorIR=%d\n", settings->MinoColors[MinoI].r);
+    fprintf(file, "MinoColorIG=%d\n", settings->MinoColors[MinoI].g);
+    fprintf(file, "MinoColorIB=%d\n", settings->MinoColors[MinoI].b);
+    fprintf(file, "MinoColorIA=%d\n", settings->MinoColors[MinoI].a);
+    fprintf(file, "MinoColorOR=%d\n", settings->MinoColors[MinoO].r);
+    fprintf(file, "MinoColorOG=%d\n", settings->MinoColors[MinoO].g);
+    fprintf(file, "MinoColorOB=%d\n", settings->MinoColors[MinoO].b);
+    fprintf(file, "MinoColorOA=%d\n", settings->MinoColors[MinoO].a);
+    fprintf(file, "MinoColorTR=%d\n", settings->MinoColors[MinoT].r);
+    fprintf(file, "MinoColorTG=%d\n", settings->MinoColors[MinoT].g);
+    fprintf(file, "MinoColorTB=%d\n", settings->MinoColors[MinoT].b);
+    fprintf(file, "MinoColorTA=%d\n", settings->MinoColors[MinoT].a);
+    fprintf(file, "MinoColorLR=%d\n", settings->MinoColors[MinoL].r);
+    fprintf(file, "MinoColorLG=%d\n", settings->MinoColors[MinoL].g);
+    fprintf(file, "MinoColorLB=%d\n", settings->MinoColors[MinoL].b);
+    fprintf(file, "MinoColorLA=%d\n", settings->MinoColors[MinoL].a);
+    fprintf(file, "MinoColorJR=%d\n", settings->MinoColors[MinoJ].r);
+    fprintf(file, "MinoColorJG=%d\n", settings->MinoColors[MinoJ].g);
+    fprintf(file, "MinoColorJB=%d\n", settings->MinoColors[MinoJ].b);
+    fprintf(file, "MinoColorJA=%d\n", settings->MinoColors[MinoJ].a);
+    fprintf(file, "MinoColorSR=%d\n", settings->MinoColors[MinoS].r);
+    fprintf(file, "MinoColorSG=%d\n", settings->MinoColors[MinoS].g);
+    fprintf(file, "MinoColorSB=%d\n", settings->MinoColors[MinoS].b);
+    fprintf(file, "MinoColorSA=%d\n", settings->MinoColors[MinoS].a);
+    fprintf(file, "MinoColorZR=%d\n", settings->MinoColors[MinoZ].r);
+    fprintf(file, "MinoColorZG=%d\n", settings->MinoColors[MinoZ].g);
+    fprintf(file, "MinoColorZB=%d\n", settings->MinoColors[MinoZ].b);
+    fprintf(file, "MinoColorZA=%d\n", settings->MinoColors[MinoZ].a);
     fprintf(file, "GhostMinoAlpha=%.2f\n", settings->GhostMinoAlpha);
     fprintf(file, "Das=%.4f\n", settings->Das);
+    fprintf(file, "Arr=%.4f\n", settings->Arr);
+    fprintf(file, "GarbageWarning=%d\n", settings->GarbageWarning);
+    fprintf(file, "FinesseSound=%d\n", settings->FinesseSound);
     fprintf(file, "HardDrop=%d\n", settings->HardDrop);
     fprintf(file, "SoftDrop=%d\n", settings->SoftDrop);
     fprintf(file, "MoveLeft=%d\n", settings->MoveLeft);
@@ -147,8 +210,18 @@ void setDefaultSettings(Settings *settings) {
     settings->OutlineColor = (Color){90, 100, 140, 255};
     settings->BoardEdgeColor = WHITE;
     settings->GarbageColor = (Color) {220, 220, 220, 255};
+    settings->MinoColors[MinoI] = SKYBLUE;
+    settings->MinoColors[MinoO] = YELLOW;
+    settings->MinoColors[MinoT] = PURPLE;
+    settings->MinoColors[MinoL] = ORANGE;
+    settings->MinoColors[MinoJ] = DARKBLUE;
+    settings->MinoColors[MinoS] = GREEN;
+    settings->MinoColors[MinoZ] = RED;
     settings->GhostMinoAlpha = 0.5;
     settings->Das = 0.16;
+    settings->Arr = 0.0;
+    settings->GarbageWarning = 0;
+    settings->FinesseSound = 0;
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;
@@ -179,6 +252,7 @@ void printSettings(Settings *settings) {
     printf("GarbageColor: (%d, %d, %d, %d)\n", settings->GarbageColor.r, settings->GarbageColor.g, settings->GarbageColor.b, settings->GarbageColor.a);
     printf("GhostMinoAlpha: %.2f\n", settings->GhostMinoAlpha);
     printf("Das: %.2f\n", settings->Das);
+    printf("Arr: %.2f\n", settings->Arr);
     printf("HardDrop: %d\n", settings->HardDrop);
     printf("SoftDrop: %d\n", settings->SoftDrop);
     printf("MoveLeft: %d\n", settings->MoveLeft);

@@ -7,7 +7,7 @@
 #include <stdio.h>
 
 #define STATS_PANEL_W 260
-#define STATS_PANEL_H 210
+#define STATS_PANEL_H 270
 
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) return count;
@@ -40,6 +40,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addExtendButton(out, count, maxElements, menu->mainMenu->solo, "main: solo");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
+            count = addExtendButton(out, count, maxElements, menu->mainMenu->create, "main: create");
+            return count;
+        case createMenu:
+            count = addButton(out, count, maxElements, menu->createMenu->exit, "create: back");
+            count = addExtendButton(out, count, maxElements, menu->createMenu->botBtn, "create: bot");
+            count = addExtendButton(out, count, maxElements, menu->createMenu->charBtn, "create: characters");
             return count;
         case soloMenu:
             count = addButton(out, count, maxElements, menu->soloMenu->exit, "solo: back");
@@ -48,7 +54,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             return count;
         case botMenu:
             count = addButton(out, count, maxElements, menu->botMenu->exit, "bot: back");
-            count = addButton(out, count, maxElements, menu->botMenu->start, "bot: start");
+            if (menu->botMenu->returnMenu != createMenu)
+                count = addButton(out, count, maxElements, menu->botMenu->start, "bot: start");
             layoutBotFields(menu->botMenu);
             for (int i = 0; i < menu->botMenu->fieldCount; i++)
                 count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
@@ -78,14 +85,50 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case settingsMenu: {
             count = addButton(out, count, maxElements, menu->settingsMenu->exit, "settings: back");
             count = addExtendButton(out, count, maxElements, menu->settingsMenu->save, "settings: save");
-            layoutFields(menu->settingsMenu);
-            for (int i = 0; i < menu->settingsMenu->fieldCount; i++)
-                count = addElement(out, count, maxElements, menu->settingsMenu->fields[i].rect, menu->settingsMenu->fields[i].label);
-            if (menu->settingsMenu->colorPickerOpen)
+            if (menu->settingsMenu->colorPickerOpen) {
                 count = addElement(out, count, maxElements, menu->settingsMenu->panelRect, "settings: color picker");
+            } else {
+                layoutFields(menu->settingsMenu);
+                Rectangle visible = { 40, 170, 880, 510 }; // scissor region
+                for (int i = 0; i < menu->settingsMenu->fieldCount; i++) {
+                    Rectangle r = menu->settingsMenu->fields[i].rect;
+                    // fields are clipped by the scissor, so intersect before checking
+                    float x2 = r.x + r.width < visible.x + visible.width ? r.x + r.width : visible.x + visible.width;
+                    float y2 = r.y + r.height < visible.y + visible.height ? r.y + r.height : visible.y + visible.height;
+                    r.width = x2 - r.x;
+                    r.height = y2 - r.y;
+                    if (r.width > 0 && r.height > 0)
+                        count = addElement(out, count, maxElements, r, menu->settingsMenu->fields[i].label);
+                }
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1050, settings->StartY, boardW, boardH }, "settings: preview board");
+                int outline = (int)(2 * settings->OutlineThickness);
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1050 - 3 * settings->BlockSize - outline, settings->StartY - outline,
+                                  3 * settings->BlockSize, 3 * settings->BlockSize }, "settings: preview hold");
+                count = addElement(out, count, maxElements,
+                    (Rectangle){ 1050 + boardW + outline, settings->StartY,
+                                  3 * settings->BlockSize,
+                                  menu->gameState->previewCol->size * (3 * settings->BlockSize + outline) },
+                    "settings: preview col");
+            }
             if (menu->listeningForBind)
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1600/2.0f - 150, 900/2.0f - 150, 300, 200 }, "settings: bind prompt");
+            return count;
+        }
+        case charMenu: {
+            CharMenu *cm = menu->charMenu;
+            count = addButton(out, count, maxElements, cm->exit, "char: back");
+            count = addButton(out, count, maxElements, cm->play, "char: play");
+            count = addButton(out, count, maxElements, cm->save, "char: save");
+            count = addButton(out, count, maxElements, cm->newChar, "char: new");
+            for (int i = 0; i < cm->charCount; i++) {
+                count = addButton(out, count, maxElements, cm->charButton[i], "char: entry");
+                count = addButton(out, count, maxElements, cm->editButton[i], "char: edit");
+            }
+            for (int i = 0; i < CHAR_FIELD_COUNT; i++)
+                count = addElement(out, count, maxElements, cm->fieldRect[i], "char: field");
             return count;
         }
         case gamingMenu:
@@ -96,14 +139,27 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     Rectangle back = multiplayer ? menu->multiplayerMenu->exit->rect
                                  : menu->gamingMenu->exit->rect;
     count = addElement(out, count, maxElements, back, "back button");
-    count = addElement(out, count, maxElements, gameState->hold->rect, "hold");
+    if (gameState->allowHold)
+        count = addElement(out, count, maxElements, gameState->hold->rect, "hold");
     for (int i = 0; i < gameState->previewCol->size; i++)
         count = addElement(out, count, maxElements, gameState->previewCol->previews[i].rect, "preview");
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->StartX, settings->StartY, boardW, boardH }, "player board");
     count = addElement(out, count, maxElements,
+        (Rectangle){ settings->StartX, settings->StartY - 36, boardW, 12 }, "stamina bar");
+    count = addElement(out, count, maxElements,
+        (Rectangle){ settings->StartX, settings->StartY - 22, boardW, 10 }, "garbage timer bar");
+    count = addElement(out, count, maxElements,
         (Rectangle){ settings->StartX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
         "player stats");
+    if (gameState->characterId != 0) {
+        float barBox = 52, barGap = 12;
+        float barW = 3 * barBox + 2 * barGap;
+        count = addElement(out, count, maxElements,
+            (Rectangle){ settings->StartX + boardW / 2 - barW / 2,
+                         settings->StartY + boardH + 10, barW, barBox },
+            "ability bar");
+    }
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->ScreenWidth / 2.0f - 70, 8, 140, 50 }, "timer");
 
@@ -115,7 +171,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements,
             (Rectangle){ botStartX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
             "bot stats");
-        count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
+        if (bot->botWeights.allowHold)
+            count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
+        count = addElement(out, count, maxElements,
+            (Rectangle){ botStartX, settings->StartY - 36, boardW, 12 }, "bot stamina bar");
+        count = addElement(out, count, maxElements,
+            (Rectangle){ botStartX, settings->StartY - 22, boardW, 10 }, "bot garbage timer bar");
         for (int i = 0; i < bot->previewCol->size; i++)
             count = addElement(out, count, maxElements, bot->previewCol->previews[i].rect, "bot preview");
     }

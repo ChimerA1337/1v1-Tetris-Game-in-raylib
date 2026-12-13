@@ -80,6 +80,7 @@ CMakeFiles/tetorisu_core.dir/src/view/layout.c.o: \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/wchar.h \
  /usr/include/x86_64-linux-gnu/bits/stdint-least.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
  /home/chimera/Desktop/LLMTetris/include/view/preview.h \
  /home/chimera/Desktop/LLMTetris/include/model/minos.h \
  /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \

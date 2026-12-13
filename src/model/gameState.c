@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include "model/minos.h"
 #include "shared/settings.h"
+#include "shared/definitions.h"
 #include "view/preview.h"
 #include "view/hold.h"
 #include "view/menu.h"
@@ -23,9 +24,16 @@ GameState *createGameState() {
     gameState->botWeights.tSpin = 2.0;
     gameState->botWeights.tetris = 3.0;
     gameState->botWeights.perfectClear = 5.0;
-    gameState->botWeights.combo = 0.0;
-    gameState->botWeights.lookahead = 1;
+    gameState->botWeights.combo = 1.0;
+    gameState->botWeights.lookahead = 5;
     gameState->botWeights.pps = 1.0f;
+    gameState->botWeights.allowHold = 1;
+    gameState->botWeights.staminaMax = STAMINA_MAX;
+    gameState->botWeights.staminaRegen = STAMINA_REGEN;
+    gameState->botWeights.garbageInterval = GARBAGE_INTERVAL;
+    gameState->botWeights.garbageDrainInterval = GARBAGE_DRAIN_INTERVAL;
+    gameState->botWeights.damageMultiplier = 1.0;
+    gameState->botWeights.defenceMultiplier = 1.0;
     gameState->settings = createSettingsStruct();
     Settings *settings = gameState->settings;
     loadSettings(settings, "data/settings.txt");
@@ -47,6 +55,18 @@ GameState *createGameState() {
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->dead = false;
+    gameState->countdown = 0;
+    gameState->countdownStage = 0;
+    gameState->garbageTimer = GARBAGE_INTERVAL;
+    gameState->garbageAlarmStage = 0;
+    gameState->stamina = STAMINA_MAX;
+    gameState->staminaMax = STAMINA_MAX;
+    gameState->staminaRegen = STAMINA_REGEN;
+    gameState->garbageInterval = GARBAGE_INTERVAL;
+    gameState->garbageDrainInterval = GARBAGE_DRAIN_INTERVAL;
+    gameState->allowHold = 1;
+    gameState->damageMultiplier = 1.0f;
+    gameState->defenceMultiplier = 1.0f;
     gameState->elapsedTime = 0;
     gameState->piecesPlaced = 0;
     gameState->linesCleared = 0;

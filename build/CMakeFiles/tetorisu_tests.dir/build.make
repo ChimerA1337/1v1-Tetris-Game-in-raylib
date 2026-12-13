@@ -83,10 +83,24 @@ CMakeFiles/tetorisu_tests.dir/tests/test_data.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_tests.dir/tests/test_data.c.s"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/tests/test_data.c -o CMakeFiles/tetorisu_tests.dir/tests/test_data.c.s
 
+CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o: CMakeFiles/tetorisu_tests.dir/flags.make
+CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o: /home/chimera/Desktop/LLMTetris/tests/test_leaks.c
+CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o: CMakeFiles/tetorisu_tests.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o -MF CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o.d -o CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o -c /home/chimera/Desktop/LLMTetris/tests/test_leaks.c
+
+CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing C source to CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.i"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/chimera/Desktop/LLMTetris/tests/test_leaks.c > CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.i
+
+CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.s"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/tests/test_leaks.c -o CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.s
+
 CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o: CMakeFiles/tetorisu_tests.dir/flags.make
 CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o: /home/chimera/Desktop/LLMTetris/tests/test_main.c
 CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o: CMakeFiles/tetorisu_tests.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o -MF CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o.d -o CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o -c /home/chimera/Desktop/LLMTetris/tests/test_main.c
 
 CMakeFiles/tetorisu_tests.dir/tests/test_main.c.i: cmake_force
@@ -100,7 +114,7 @@ CMakeFiles/tetorisu_tests.dir/tests/test_main.c.s: cmake_force
 CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: CMakeFiles/tetorisu_tests.dir/flags.make
 CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: /home/chimera/Desktop/LLMTetris/tests/test_model.c
 CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: CMakeFiles/tetorisu_tests.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o -MF CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o.d -o CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o -c /home/chimera/Desktop/LLMTetris/tests/test_model.c
 
 CMakeFiles/tetorisu_tests.dir/tests/test_model.c.i: cmake_force
@@ -114,7 +128,7 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.s: cmake_force
 CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o: CMakeFiles/tetorisu_tests.dir/flags.make
 CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o: /home/chimera/Desktop/LLMTetris/tests/test_ui.c
 CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o: CMakeFiles/tetorisu_tests.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building C object CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o -MF CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o.d -o CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o -c /home/chimera/Desktop/LLMTetris/tests/test_ui.c
 
 CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.i: cmake_force
@@ -128,6 +142,7 @@ CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.s: cmake_force
 # Object files for target tetorisu_tests
 tetorisu_tests_OBJECTS = \
 "CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o" \
+"CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o" \
 "CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o" \
 "CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o" \
 "CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o"
@@ -136,6 +151,7 @@ tetorisu_tests_OBJECTS = \
 tetorisu_tests_EXTERNAL_OBJECTS =
 
 tetorisu_tests: CMakeFiles/tetorisu_tests.dir/tests/test_data.c.o
+tetorisu_tests: CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o
 tetorisu_tests: CMakeFiles/tetorisu_tests.dir/tests/test_main.c.o
 tetorisu_tests: CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o
 tetorisu_tests: CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o
@@ -151,7 +167,7 @@ tetorisu_tests: /usr/lib/x86_64-linux-gnu/libX11.so
 tetorisu_tests: /usr/lib/x86_64-linux-gnu/libXext.so
 tetorisu_tests: /usr/local/lib/libenet.so
 tetorisu_tests: CMakeFiles/tetorisu_tests.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Linking C executable tetorisu_tests"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Linking C executable tetorisu_tests"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/tetorisu_tests.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.

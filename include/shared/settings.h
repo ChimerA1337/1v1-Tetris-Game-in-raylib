@@ -22,8 +22,12 @@ typedef struct Settings {
     Color OutlineColor;
     Color BoardEdgeColor;
     Color GarbageColor;
+    Color MinoColors[7]; // indexed by MinoType (I,O,T,L,J,S,Z)
     float GhostMinoAlpha;
     float Das;
+    float Arr;          // seconds between DAS repeats after the initial DAS; 0 = fire once, fly to the edge
+    int GarbageWarning; // 0 = line at post-garbage stack height, 1 = also blinking red tint
+    int FinesseSound;   // 1 = play the whistle on finesse errors, 0 = silent (default)
     int BotEnabled;
     int HardDrop;
     int SoftDrop;

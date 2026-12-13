@@ -56,6 +56,7 @@ CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: \
  /usr/include/x86_64-linux-gnu/bits/struct_rwlock.h /usr/include/alloca.h \
  /usr/include/x86_64-linux-gnu/bits/stdlib-float.h \
  /home/chimera/Desktop/LLMTetris/include/model/tetrisLogic.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
  /home/chimera/Desktop/LLMTetris/include/view/preview.h \
  /usr/include/stdio.h /usr/include/x86_64-linux-gnu/bits/types/__fpos_t.h \
  /usr/include/x86_64-linux-gnu/bits/types/__mbstate_t.h \

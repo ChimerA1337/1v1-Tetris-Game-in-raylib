@@ -25,8 +25,16 @@ typedef struct BotWeights {
     double tetris;
     double perfectClear;
     double combo;       // locked to 0 for now
-    int lookahead;      // 1 or 2 pieces
+    int lookahead;      // 0-8 pieces; also the bot's preview box count
     float pps;          // bot pieces per second
+    int allowHold;      // 0 = bot has no hold box
+    // character-style settings for the bot (doubles: bot menu sliders are double*)
+    double staminaMax;
+    double staminaRegen;
+    double garbageInterval;
+    double garbageDrainInterval;
+    double damageMultiplier;  // scales lines the bot sends
+    double defenceMultiplier; // divides garbage the bot receives
 } BotWeights;
 
 typedef struct GameState {
@@ -50,10 +58,51 @@ typedef struct GameState {
     int linesToRecieve;
     int combo;
     bool dead;
+    float countdown;     // seconds left of the 3-2-1 pre-game countdown, 0 = playing
+    int countdownStage;  // last stage shown/beeped, for edge-triggered sounds
+    float garbageTimer;  // seconds until queued garbage lands on this board
+    int garbageAlarmStage; // last alarm second beeped while garbage is pending
+    float stamina;       // placement stamina, drains per piece, regens over time
+    // per-character stats (defaults in definitions.h, overridden by characters)
+    float staminaMax;
+    float staminaRegen;      // per second
+    float garbageInterval;   // seconds before queued garbage lands
+    float garbageDrainInterval; // seconds for the bar to drain when nothing queued
+    int allowHold;           // 0 = no hold box
+    float damageMultiplier;  // scales lines this side sends (character)
+    float defenceMultiplier; // divides garbage this side receives (character)
     float elapsedTime;
     int piecesPlaced;
     int linesCleared;
     int linesSent;
+    int finesseErrors;   // sub-optimal inputs, evaluated per placed mino (four.lol finesse)
+    // per-piece input log: every move/rotate input while a mino is active is
+    // recorded here and judged only when the mino is placed (commitMinoToBoard)
+    int inputLog[64];
+    int inputLogEffective[64]; // 1 = the input changed the mino, 0 = no-op
+    int inputLogDelta[64];     // cells moved (x) for move inputs, rotation steps for rotates
+    int inputLogLen;
+    int spawnAnchorX;    // anchor x when the active mino spawned
+    int spawnRotation;   // rotation when the active mino spawned
+    bool dasFired;       // initial DAS has fired for the currently held direction
+    float slowDropTimer; // shift+soft drop accumulator (seconds)
+    // character abilities (predefined characters only, characterId > 0)
+    int characterId;         // 0 = custom character, no abilities
+    float abilityCharge;     // "lines" resource spent on abilities
+    bool hasLastPlaced;      // for Undo: the last committed mino
+    int lastPlacedType;
+    int lastPlacedCells[4][2];
+    float undoCooldown;      // seconds until Undo (A) is ready again
+    bool undoFxActive;       // undo fanfare: removed cells blink white and fade out
+    float undoFxTimer;
+    int undoFxCells[4][2];
+    bool zoneActive;         // Jiawei ultimate: lines cleared rest at the bottom, not sent
+    float zoneTimer;         // seconds left in the zone
+    int zoneLines;           // stored lines (max ZONE_MAX_LINES)
+    int zoneRestRows[64];    // rows currently resting on the board during the zone
+    int zoneRestRowCount;
+    float zenFlashTimer;     // all-pieces-flash-white timer on zone activation
+    float zenTimer;          // Jiawei passive: attack/defence grow every 30 s
     char actionText[48];
     float actionTextAge;
     int pendingSpinType;

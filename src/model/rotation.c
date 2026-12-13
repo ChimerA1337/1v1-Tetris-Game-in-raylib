@@ -389,7 +389,7 @@ static void applyBasicRotation(Mino *mino, bool clockwise) {
 // otherwise the kick test index (1-4) that made it possible (a "spin").
 static int tryRotateSRS(GameState *gameState, bool clockwise) {
     Mino *mino = gameState->mino;
-    if (mino->minoType == MinoO) return -1;
+    if (mino == NULL || mino->minoType == MinoO) return -1;
 
     int from = mino->rotation;
     int to = clockwise ? (from + 1) % 4 : (from + 3) % 4;
@@ -434,7 +434,29 @@ void rotateRight(GameState *gameState) {
     rotateWithSpinText(gameState, true);
 }
 
+// 180-degree rotation: two successive SRS 90-degree clockwise rotations with
+// wall kicks, applied atomically — if the second step fails, the piece is
+// restored to its original state (never left at 90 degrees).
 void rotate180(GameState *gameState) {
-    rotateRight(gameState);
-    rotateRight(gameState);
+    Mino *mino = gameState->mino;
+    if (mino == NULL || mino->minoType == MinoO) return;
+
+    Mino *original = copyMino(mino);
+    int kick1 = tryRotateSRS(gameState, true);
+    if (kick1 < 0) { freeMino(original); return; } // mino already restored
+    int kick2 = tryRotateSRS(gameState, true);
+    if (kick2 < 0) {
+        // second 90 failed: revert all the way to the pre-180 state
+        freeMino(gameState->mino);
+        gameState->mino = original;
+        copyMinoPosition(gameState->mino, gameState->ghostMino);
+        softDropGhost(gameState);
+        return;
+    }
+    freeMino(original);
+    gameState->lastActionWasRotation = true;
+    gameState->lastKickTest = kick2; // spin judged by the final 90-degree step
+    correctMinoPos(gameState);
+    copyMinoPosition(gameState->mino, gameState->ghostMino);
+    softDropGhost(gameState);
 }

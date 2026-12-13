@@ -213,6 +213,30 @@ src/controller/main.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu.dir/build.make CMakeFiles/tetorisu.dir/src/controller/main.c.s
 .PHONY : src/controller/main.c.s
 
+src/model/abilities.o: src/model/abilities.c.o
+.PHONY : src/model/abilities.o
+
+# target to build an object file
+src/model/abilities.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o
+.PHONY : src/model/abilities.c.o
+
+src/model/abilities.i: src/model/abilities.c.i
+.PHONY : src/model/abilities.i
+
+# target to preprocess a source file
+src/model/abilities.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/model/abilities.c.i
+.PHONY : src/model/abilities.c.i
+
+src/model/abilities.s: src/model/abilities.c.s
+.PHONY : src/model/abilities.s
+
+# target to generate assembly for a file
+src/model/abilities.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/model/abilities.c.s
+.PHONY : src/model/abilities.c.s
+
 src/model/board.o: src/model/board.c.o
 .PHONY : src/model/board.o
 
@@ -429,6 +453,54 @@ src/net/network.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/net/network.c.s
 .PHONY : src/net/network.c.s
 
+src/shared/audio.o: src/shared/audio.c.o
+.PHONY : src/shared/audio.o
+
+# target to build an object file
+src/shared/audio.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o
+.PHONY : src/shared/audio.c.o
+
+src/shared/audio.i: src/shared/audio.c.i
+.PHONY : src/shared/audio.i
+
+# target to preprocess a source file
+src/shared/audio.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/audio.c.i
+.PHONY : src/shared/audio.c.i
+
+src/shared/audio.s: src/shared/audio.c.s
+.PHONY : src/shared/audio.s
+
+# target to generate assembly for a file
+src/shared/audio.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/audio.c.s
+.PHONY : src/shared/audio.c.s
+
+src/shared/characters.o: src/shared/characters.c.o
+.PHONY : src/shared/characters.o
+
+# target to build an object file
+src/shared/characters.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o
+.PHONY : src/shared/characters.c.o
+
+src/shared/characters.i: src/shared/characters.c.i
+.PHONY : src/shared/characters.i
+
+# target to preprocess a source file
+src/shared/characters.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/characters.c.i
+.PHONY : src/shared/characters.c.i
+
+src/shared/characters.s: src/shared/characters.c.s
+.PHONY : src/shared/characters.s
+
+# target to generate assembly for a file
+src/shared/characters.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_core.dir/build.make CMakeFiles/tetorisu_core.dir/src/shared/characters.c.s
+.PHONY : src/shared/characters.c.s
+
 src/shared/settings.o: src/shared/settings.c.o
 .PHONY : src/shared/settings.o
 
@@ -621,6 +693,30 @@ tests/test_data.c.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_tests.dir/build.make CMakeFiles/tetorisu_tests.dir/tests/test_data.c.s
 .PHONY : tests/test_data.c.s
 
+tests/test_leaks.o: tests/test_leaks.c.o
+.PHONY : tests/test_leaks.o
+
+# target to build an object file
+tests/test_leaks.c.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_tests.dir/build.make CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.o
+.PHONY : tests/test_leaks.c.o
+
+tests/test_leaks.i: tests/test_leaks.c.i
+.PHONY : tests/test_leaks.i
+
+# target to preprocess a source file
+tests/test_leaks.c.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_tests.dir/build.make CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.i
+.PHONY : tests/test_leaks.c.i
+
+tests/test_leaks.s: tests/test_leaks.c.s
+.PHONY : tests/test_leaks.s
+
+# target to generate assembly for a file
+tests/test_leaks.c.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/tetorisu_tests.dir/build.make CMakeFiles/tetorisu_tests.dir/tests/test_leaks.c.s
+.PHONY : tests/test_leaks.c.s
+
 tests/test_main.o: tests/test_main.c.o
 .PHONY : tests/test_main.o
 
@@ -711,6 +807,9 @@ help:
 	@echo "... src/controller/main.o"
 	@echo "... src/controller/main.i"
 	@echo "... src/controller/main.s"
+	@echo "... src/model/abilities.o"
+	@echo "... src/model/abilities.i"
+	@echo "... src/model/abilities.s"
 	@echo "... src/model/board.o"
 	@echo "... src/model/board.i"
 	@echo "... src/model/board.s"
@@ -738,6 +837,12 @@ help:
 	@echo "... src/net/network.o"
 	@echo "... src/net/network.i"
 	@echo "... src/net/network.s"
+	@echo "... src/shared/audio.o"
+	@echo "... src/shared/audio.i"
+	@echo "... src/shared/audio.s"
+	@echo "... src/shared/characters.o"
+	@echo "... src/shared/characters.i"
+	@echo "... src/shared/characters.s"
 	@echo "... src/shared/settings.o"
 	@echo "... src/shared/settings.i"
 	@echo "... src/shared/settings.s"
@@ -762,6 +867,9 @@ help:
 	@echo "... tests/test_data.o"
 	@echo "... tests/test_data.i"
 	@echo "... tests/test_data.s"
+	@echo "... tests/test_leaks.o"
+	@echo "... tests/test_leaks.i"
+	@echo "... tests/test_leaks.s"
 	@echo "... tests/test_main.o"
 	@echo "... tests/test_main.i"
 	@echo "... tests/test_main.s"

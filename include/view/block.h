@@ -27,6 +27,7 @@ Block *copyBlockFromBlock(Block *block);
 void freeBlock(Block *block);
 Block createBlock(Settings *settings, int i, int j);
 void drawBlock(Block *block, Settings *settings);
+void drawZoneOverlay(Board *board, Settings *settings);
 void correctBlockPos(Board *board, Block *block, int blockSize);
 
 Block createBlockRight(Settings *settings, int i, int j);

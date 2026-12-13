@@ -87,6 +87,9 @@ CMakeFiles/tetorisu_tests.dir/tests/test_ui.c.o: \
  /usr/lib/gcc/x86_64-linux-gnu/13/include/stdint.h /usr/include/stdint.h \
  /usr/include/x86_64-linux-gnu/bits/wchar.h \
  /usr/include/x86_64-linux-gnu/bits/stdint-least.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
+ /home/chimera/Desktop/LLMTetris/include/model/gameState.h \
+ /home/chimera/Desktop/LLMTetris/include/model/randomizer.h \
  /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
  /usr/include/string.h \
  /usr/include/x86_64-linux-gnu/bits/types/locale_t.h \

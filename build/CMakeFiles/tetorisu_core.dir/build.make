@@ -83,10 +83,24 @@ CMakeFiles/tetorisu_core.dir/src/controller/input.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_core.dir/src/controller/input.c.s"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/src/controller/input.c -o CMakeFiles/tetorisu_core.dir/src/controller/input.c.s
 
+CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o: CMakeFiles/tetorisu_core.dir/flags.make
+CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o: /home/chimera/Desktop/LLMTetris/src/model/abilities.c
+CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o -c /home/chimera/Desktop/LLMTetris/src/model/abilities.c
+
+CMakeFiles/tetorisu_core.dir/src/model/abilities.c.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing C source to CMakeFiles/tetorisu_core.dir/src/model/abilities.c.i"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/chimera/Desktop/LLMTetris/src/model/abilities.c > CMakeFiles/tetorisu_core.dir/src/model/abilities.c.i
+
+CMakeFiles/tetorisu_core.dir/src/model/abilities.c.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_core.dir/src/model/abilities.c.s"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/src/model/abilities.c -o CMakeFiles/tetorisu_core.dir/src/model/abilities.c.s
+
 CMakeFiles/tetorisu_core.dir/src/model/board.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/board.c.o: /home/chimera/Desktop/LLMTetris/src/model/board.c
 CMakeFiles/tetorisu_core.dir/src/model/board.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building C object CMakeFiles/tetorisu_core.dir/src/model/board.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/tetorisu_core.dir/src/model/board.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/board.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/board.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/board.c.o -c /home/chimera/Desktop/LLMTetris/src/model/board.c
 
 CMakeFiles/tetorisu_core.dir/src/model/board.c.i: cmake_force
@@ -100,7 +114,7 @@ CMakeFiles/tetorisu_core.dir/src/model/board.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/bot.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/bot.c.o: /home/chimera/Desktop/LLMTetris/src/model/bot.c
 CMakeFiles/tetorisu_core.dir/src/model/bot.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building C object CMakeFiles/tetorisu_core.dir/src/model/bot.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building C object CMakeFiles/tetorisu_core.dir/src/model/bot.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/bot.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/bot.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/bot.c.o -c /home/chimera/Desktop/LLMTetris/src/model/bot.c
 
 CMakeFiles/tetorisu_core.dir/src/model/bot.c.i: cmake_force
@@ -114,7 +128,7 @@ CMakeFiles/tetorisu_core.dir/src/model/bot.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o: /home/chimera/Desktop/LLMTetris/src/model/gameState.c
 CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building C object CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building C object CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o -c /home/chimera/Desktop/LLMTetris/src/model/gameState.c
 
 CMakeFiles/tetorisu_core.dir/src/model/gameState.c.i: cmake_force
@@ -128,7 +142,7 @@ CMakeFiles/tetorisu_core.dir/src/model/gameState.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o: /home/chimera/Desktop/LLMTetris/src/model/lineSends.c
 CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Building C object CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building C object CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.o -c /home/chimera/Desktop/LLMTetris/src/model/lineSends.c
 
 CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.i: cmake_force
@@ -142,7 +156,7 @@ CMakeFiles/tetorisu_core.dir/src/model/lineSends.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/minos.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/minos.c.o: /home/chimera/Desktop/LLMTetris/src/model/minos.c
 CMakeFiles/tetorisu_core.dir/src/model/minos.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_6) "Building C object CMakeFiles/tetorisu_core.dir/src/model/minos.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building C object CMakeFiles/tetorisu_core.dir/src/model/minos.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/minos.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/minos.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/minos.c.o -c /home/chimera/Desktop/LLMTetris/src/model/minos.c
 
 CMakeFiles/tetorisu_core.dir/src/model/minos.c.i: cmake_force
@@ -156,7 +170,7 @@ CMakeFiles/tetorisu_core.dir/src/model/minos.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o: /home/chimera/Desktop/LLMTetris/src/model/randomizer.c
 CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building C object CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building C object CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o -c /home/chimera/Desktop/LLMTetris/src/model/randomizer.c
 
 CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.i: cmake_force
@@ -170,7 +184,7 @@ CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o: /home/chimera/Desktop/LLMTetris/src/model/rotation.c
 CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building C object CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building C object CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o -c /home/chimera/Desktop/LLMTetris/src/model/rotation.c
 
 CMakeFiles/tetorisu_core.dir/src/model/rotation.c.i: cmake_force
@@ -184,7 +198,7 @@ CMakeFiles/tetorisu_core.dir/src/model/rotation.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o: /home/chimera/Desktop/LLMTetris/src/model/tetrisLogic.c
 CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Building C object CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building C object CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o -MF CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o.d -o CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o -c /home/chimera/Desktop/LLMTetris/src/model/tetrisLogic.c
 
 CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.i: cmake_force
@@ -198,7 +212,7 @@ CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/net/network.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/net/network.c.o: /home/chimera/Desktop/LLMTetris/src/net/network.c
 CMakeFiles/tetorisu_core.dir/src/net/network.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_10) "Building C object CMakeFiles/tetorisu_core.dir/src/net/network.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building C object CMakeFiles/tetorisu_core.dir/src/net/network.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/net/network.c.o -MF CMakeFiles/tetorisu_core.dir/src/net/network.c.o.d -o CMakeFiles/tetorisu_core.dir/src/net/network.c.o -c /home/chimera/Desktop/LLMTetris/src/net/network.c
 
 CMakeFiles/tetorisu_core.dir/src/net/network.c.i: cmake_force
@@ -209,10 +223,38 @@ CMakeFiles/tetorisu_core.dir/src/net/network.c.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_core.dir/src/net/network.c.s"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/src/net/network.c -o CMakeFiles/tetorisu_core.dir/src/net/network.c.s
 
+CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o: CMakeFiles/tetorisu_core.dir/flags.make
+CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o: /home/chimera/Desktop/LLMTetris/src/shared/audio.c
+CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building C object CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o -MF CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o.d -o CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o -c /home/chimera/Desktop/LLMTetris/src/shared/audio.c
+
+CMakeFiles/tetorisu_core.dir/src/shared/audio.c.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing C source to CMakeFiles/tetorisu_core.dir/src/shared/audio.c.i"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/chimera/Desktop/LLMTetris/src/shared/audio.c > CMakeFiles/tetorisu_core.dir/src/shared/audio.c.i
+
+CMakeFiles/tetorisu_core.dir/src/shared/audio.c.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_core.dir/src/shared/audio.c.s"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/src/shared/audio.c -o CMakeFiles/tetorisu_core.dir/src/shared/audio.c.s
+
+CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o: CMakeFiles/tetorisu_core.dir/flags.make
+CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o: /home/chimera/Desktop/LLMTetris/src/shared/characters.c
+CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building C object CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o -MF CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o.d -o CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o -c /home/chimera/Desktop/LLMTetris/src/shared/characters.c
+
+CMakeFiles/tetorisu_core.dir/src/shared/characters.c.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Preprocessing C source to CMakeFiles/tetorisu_core.dir/src/shared/characters.c.i"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/chimera/Desktop/LLMTetris/src/shared/characters.c > CMakeFiles/tetorisu_core.dir/src/shared/characters.c.i
+
+CMakeFiles/tetorisu_core.dir/src/shared/characters.c.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green "Compiling C source to assembly CMakeFiles/tetorisu_core.dir/src/shared/characters.c.s"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/chimera/Desktop/LLMTetris/src/shared/characters.c -o CMakeFiles/tetorisu_core.dir/src/shared/characters.c.s
+
 CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o: /home/chimera/Desktop/LLMTetris/src/shared/settings.c
 CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building C object CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building C object CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o -MF CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o.d -o CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o -c /home/chimera/Desktop/LLMTetris/src/shared/settings.c
 
 CMakeFiles/tetorisu_core.dir/src/shared/settings.c.i: cmake_force
@@ -226,7 +268,7 @@ CMakeFiles/tetorisu_core.dir/src/shared/settings.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/block.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/block.c.o: /home/chimera/Desktop/LLMTetris/src/view/block.c
 CMakeFiles/tetorisu_core.dir/src/view/block.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building C object CMakeFiles/tetorisu_core.dir/src/view/block.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building C object CMakeFiles/tetorisu_core.dir/src/view/block.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/block.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/block.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/block.c.o -c /home/chimera/Desktop/LLMTetris/src/view/block.c
 
 CMakeFiles/tetorisu_core.dir/src/view/block.c.i: cmake_force
@@ -240,7 +282,7 @@ CMakeFiles/tetorisu_core.dir/src/view/block.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: /home/chimera/Desktop/LLMTetris/src/view/hold.c
 CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building C object CMakeFiles/tetorisu_core.dir/src/view/hold.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Building C object CMakeFiles/tetorisu_core.dir/src/view/hold.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/hold.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/hold.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/hold.c.o -c /home/chimera/Desktop/LLMTetris/src/view/hold.c
 
 CMakeFiles/tetorisu_core.dir/src/view/hold.c.i: cmake_force
@@ -254,7 +296,7 @@ CMakeFiles/tetorisu_core.dir/src/view/hold.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/layout.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/layout.c.o: /home/chimera/Desktop/LLMTetris/src/view/layout.c
 CMakeFiles/tetorisu_core.dir/src/view/layout.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building C object CMakeFiles/tetorisu_core.dir/src/view/layout.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_17) "Building C object CMakeFiles/tetorisu_core.dir/src/view/layout.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/layout.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/layout.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/layout.c.o -c /home/chimera/Desktop/LLMTetris/src/view/layout.c
 
 CMakeFiles/tetorisu_core.dir/src/view/layout.c.i: cmake_force
@@ -268,7 +310,7 @@ CMakeFiles/tetorisu_core.dir/src/view/layout.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: /home/chimera/Desktop/LLMTetris/src/view/menu.c
 CMakeFiles/tetorisu_core.dir/src/view/menu.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building C object CMakeFiles/tetorisu_core.dir/src/view/menu.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_18) "Building C object CMakeFiles/tetorisu_core.dir/src/view/menu.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/menu.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/menu.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/menu.c.o -c /home/chimera/Desktop/LLMTetris/src/view/menu.c
 
 CMakeFiles/tetorisu_core.dir/src/view/menu.c.i: cmake_force
@@ -282,7 +324,7 @@ CMakeFiles/tetorisu_core.dir/src/view/menu.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: /home/chimera/Desktop/LLMTetris/src/view/preview.c
 CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Building C object CMakeFiles/tetorisu_core.dir/src/view/preview.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_19) "Building C object CMakeFiles/tetorisu_core.dir/src/view/preview.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/preview.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/preview.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/preview.c.o -c /home/chimera/Desktop/LLMTetris/src/view/preview.c
 
 CMakeFiles/tetorisu_core.dir/src/view/preview.c.i: cmake_force
@@ -296,7 +338,7 @@ CMakeFiles/tetorisu_core.dir/src/view/preview.c.s: cmake_force
 CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: CMakeFiles/tetorisu_core.dir/flags.make
 CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: /home/chimera/Desktop/LLMTetris/src/view/stats.c
 CMakeFiles/tetorisu_core.dir/src/view/stats.c.o: CMakeFiles/tetorisu_core.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_17) "Building C object CMakeFiles/tetorisu_core.dir/src/view/stats.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_20) "Building C object CMakeFiles/tetorisu_core.dir/src/view/stats.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/tetorisu_core.dir/src/view/stats.c.o -MF CMakeFiles/tetorisu_core.dir/src/view/stats.c.o.d -o CMakeFiles/tetorisu_core.dir/src/view/stats.c.o -c /home/chimera/Desktop/LLMTetris/src/view/stats.c
 
 CMakeFiles/tetorisu_core.dir/src/view/stats.c.i: cmake_force
@@ -310,6 +352,7 @@ CMakeFiles/tetorisu_core.dir/src/view/stats.c.s: cmake_force
 # Object files for target tetorisu_core
 tetorisu_core_OBJECTS = \
 "CMakeFiles/tetorisu_core.dir/src/controller/input.c.o" \
+"CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/model/board.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/model/bot.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o" \
@@ -319,6 +362,8 @@ tetorisu_core_OBJECTS = \
 "CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/net/network.c.o" \
+"CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o" \
+"CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/view/block.c.o" \
 "CMakeFiles/tetorisu_core.dir/src/view/hold.c.o" \
@@ -331,6 +376,7 @@ tetorisu_core_OBJECTS = \
 tetorisu_core_EXTERNAL_OBJECTS =
 
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/controller/input.c.o
+libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/abilities.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/board.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/bot.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/gameState.c.o
@@ -340,6 +386,8 @@ libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/randomizer.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/rotation.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/model/tetrisLogic.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/net/network.c.o
+libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/shared/audio.c.o
+libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/shared/characters.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/shared/settings.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/view/block.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/view/hold.c.o
@@ -349,7 +397,7 @@ libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/view/preview.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/src/view/stats.c.o
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/build.make
 libtetorisu_core.a: CMakeFiles/tetorisu_core.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_18) "Linking C static library libtetorisu_core.a"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --green --bold --progress-dir=/home/chimera/Desktop/LLMTetris/build/CMakeFiles --progress-num=$(CMAKE_PROGRESS_21) "Linking C static library libtetorisu_core.a"
 	$(CMAKE_COMMAND) -P CMakeFiles/tetorisu_core.dir/cmake_clean_target.cmake
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/tetorisu_core.dir/link.txt --verbose=$(VERBOSE)
 

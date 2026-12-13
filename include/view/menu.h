@@ -3,6 +3,7 @@
 
 #include "model/board.h"
 #include "net/network.h"
+#include "shared/characters.h"
 #include <enet/enet.h>
 
 typedef struct GameState GameState;
@@ -17,7 +18,9 @@ typedef enum WhichMenu {
     lobbyMenu,
     settingsMenu,
     gamingMenu,
-    multiplayerMenu
+    multiplayerMenu,
+    charMenu,
+    createMenu
 } WhichMenu;
 
 typedef struct MenuButton {
@@ -30,6 +33,8 @@ typedef struct MenuButton {
     float fontSize;
     Color textColor;
     float spacing;
+
+    bool wasHovered; // edge detection for the hover sound
 
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
@@ -47,9 +52,16 @@ typedef struct MainMenu {
     MenuButtonExtend *solo;
     MenuButtonExtend *online;
     MenuButtonExtend *settings;
+    MenuButtonExtend *create;
 
     void (*handle) (struct MainMenu *self);
 } MainMenu;
+
+typedef struct CreateMenu {
+    MenuButton *exit;
+    MenuButtonExtend *botBtn;
+    MenuButtonExtend *charBtn;
+} CreateMenu;
 
 typedef struct SoloMenu {
     MenuButton *exit;
@@ -62,7 +74,8 @@ typedef struct SoloMenu {
 typedef enum BotFieldKind {
     BOTFIELD_DOUBLE,
     BOTFIELD_INT,
-    BOTFIELD_PPS_SLIDER
+    BOTFIELD_PPS_SLIDER,
+    BOTFIELD_BOOL
 } BotFieldKind;
 
 typedef struct BotField {
@@ -84,6 +97,7 @@ typedef struct BotMenu {
     int fieldCount;
     int editingField;
     char editBuffer[32];
+    WhichMenu returnMenu; // where Back goes (soloMenu or mainMenu)
 
     void (*handle) (struct BotMenu *self);
 } BotMenu;
@@ -113,7 +127,8 @@ typedef enum SettingType {
     SETTING_SLIDER,
     SETTING_KEY,
     SETTING_COLOR,
-    SETTING_RESOLUTION
+    SETTING_RESOLUTION,
+    SETTING_BOOL
 } SettingType;
 
 typedef struct SettingField {
@@ -131,6 +146,7 @@ typedef struct SettingsMenu {
     MenuButtonExtend *save;
 
     Settings *settings;
+    GameState *gameState;
     SettingField *fields;
     int fieldCount;
     int editingField;
@@ -161,11 +177,31 @@ struct MultiplayerMenu {
     void (*handle) (struct MultiplayerMenu *self);
 };
 
+#define CHAR_FIELD_COUNT 9 // name, lookahead, stamina max, stamina regen, garbage interval, garbage drain, hold, damage, defence
+
+typedef struct CharMenu {
+    MenuButton *exit;
+    MenuButton *play;
+    MenuButton *save;
+    MenuButton *newChar;
+    MenuButton *charButton[MAX_CHARACTERS];
+    MenuButton *editButton[MAX_CHARACTERS];
+    int charCount;
+    int selected; // index into chars, -1 = none
+    CharacterDef chars[MAX_CHARACTERS];
+    int editingField; // -1 = none, 0 = name, 1..6 = CHAR_FIELD_COUNT fields
+    char editBuffer[CHAR_NAME_LEN];
+    Rectangle fieldRect[CHAR_FIELD_COUNT];
+    WhichMenu returnMenu;
+    void (*handle) (struct MenuState *self);
+} CharMenu;
+
 typedef struct MenuState {
     WhichMenu whichMenu;
     bool running;
     GameState *gameState;
     Settings *settings;
+    int pendingAction; // 0 none, 1 solo, 2 vs bot, 3 multiplayer
     bool listeningForBind;
     bool promptHost;
     bool promptJoin;
@@ -184,12 +220,22 @@ typedef struct MenuState {
     SettingsMenu *settingsMenu;
     GamingMenu *gamingMenu;
     MultiplayerMenu *multiplayerMenu;
-    
+    CharMenu *charMenu;
+    CreateMenu *createMenu;
+
     void (*handle) (struct MenuState *self);
 } MenuState;
 
 MenuState *createMenuState(GameState *gameState);
+CharMenu *createCharMenu();
+CreateMenu *createCreateMenu();
+void freeCreateMenu(CreateMenu *menu);
+void handleCreateMenu(CreateMenu *menu);
+void freeCharMenu(CharMenu *menu);
+void handleCharMenu(MenuState *menuState);
+void handleCharMenuInput(MenuState *menuState);
     MenuButton *createExitButton();
+    MenuButtonExtend *createLabeledButton(const char *text, float y);
     MainMenu *createMainMenu();
         MenuButtonExtend *createSoloButton();
         MenuButtonExtend *createOnlineButton();
@@ -208,7 +254,7 @@ MenuState *createMenuState(GameState *gameState);
     LobbyMenu *createLobbyMenu();
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
-    SettingsMenu *createSettingsMenu(Settings *settings);
+    SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState);
         void loadSettingsMenuFont(SettingsMenu *menu);
         MenuButtonExtend *createSaveButton();
     GamingMenu *createGamingMenu();

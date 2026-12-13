@@ -27,6 +27,53 @@ void test_heuristic_bot_plays_every_piece_type(void);
 void test_tspin_clear_sends_double_lines(void);
 void test_normal_clear_sends_single_lines(void);
 void test_bot_weights_defaults(void);
+void test_countdown_set_on_vs_ai_start_and_cleared_on_reset(void);
+void test_play_sfx_safe_without_audio_device(void);
+void test_stamina_drains_on_placement_and_resets(void);
+void test_bot_stamina_gate(void);
+void test_hold_with_null_mino_is_safe(void);
+void test_perfect_clear_sends_eight_lines(void);
+void test_no_perfect_clear_at_game_start(void);
+void test_finesse_optimal_inputs_no_errors(void);
+void test_finesse_noop_input_counted_at_placement(void);
+void test_finesse_extra_inputs_counted(void);
+void test_finesse_das_to_edge_is_not_an_error(void);
+void test_finesse_rotation_optimal_and_suboptimal(void);
+void test_finesse_o_rotation_is_noop_error(void);
+void test_arr_default_zero_and_round_trip(void);
+void test_das_arr_zero_flies_to_edge_once(void);
+void test_das_arr_positive_steps_one_cell_per_arr(void);
+void test_das_to_edge_moves_piece_all_the_way(void);
+void test_soft_drop_one_moves_a_single_cell(void);
+void test_finesse_whistle_setting_off_by_default(void);
+void test_mino_colors_default_and_round_trip(void);
+void test_predefined_jiawei_roster(void);
+void test_forget_the_theory_places_three_pieces_per_board(void);
+void test_undo_ability_reverts_last_piece(void);
+void test_charge_builds_from_attack_sent_not_lines_cleared(void);
+void test_zen_zone_stores_then_detonates(void);
+void test_zen_zone_caps_at_max_lines(void);
+void test_zen_zone_timer_detonates(void);
+void test_zen_state_passive_stacks_every_30s(void);
+void test_abilities_ignored_for_custom_characters(void);
+void test_slow_drop_rate_is_12_per_second(void);
+void test_zen_flash_expires(void);
+void test_combo_action_text(void);
+void test_bot_weights_survive_double_slider_writes(void);
+void test_bot_plays_and_receives_garbage(void);
+void test_combo_multiplier_scales_lines_sent(void);
+void test_damage_multiplier_scales_tetris(void);
+void test_defence_multiplier_divides_incoming_garbage(void);
+void test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled(void);
+void test_character_save_load_round_trip(void);
+void test_apply_character_sets_stats_and_preview_size(void);
+void test_tetris_cancels_all_pending_garbage(void);
+void test_tspin_single_cancels_two_garbage_lines(void);
+void test_normal_clear_cancels_partial_garbage(void);
+void test_reset_game_fully_clears_state(void);
+void test_rotate180_rotates_t_piece(void);
+void test_rotate180_is_atomic_on_failure(void);
+void test_vs_ai_bot_inherits_configured_weights(void);
 void test_heuristic_bot_with_lookahead_two(void);
 void test_heuristic_bot_lookahead_bounds(void);
 
@@ -35,6 +82,9 @@ void test_missing_file_falls_back_to_defaults(void);
 void test_corrupt_file_falls_back_to_defaults(void);
 
 void test_settings_menu_covers_all_sections(void);
+
+void test_lifecycle_create_free_no_leaks(void);
+void test_settings_save_load_cycle_no_leaks(void);
 
 int main(void) {
     RUN_TEST(test_bag_contains_all_seven_minos);
@@ -61,6 +111,53 @@ int main(void) {
     RUN_TEST(test_tspin_clear_sends_double_lines);
     RUN_TEST(test_normal_clear_sends_single_lines);
     RUN_TEST(test_bot_weights_defaults);
+    RUN_TEST(test_vs_ai_bot_inherits_configured_weights);
+    RUN_TEST(test_countdown_set_on_vs_ai_start_and_cleared_on_reset);
+    RUN_TEST(test_play_sfx_safe_without_audio_device);
+    RUN_TEST(test_stamina_drains_on_placement_and_resets);
+    RUN_TEST(test_bot_stamina_gate);
+    RUN_TEST(test_hold_with_null_mino_is_safe);
+    RUN_TEST(test_perfect_clear_sends_eight_lines);
+    RUN_TEST(test_no_perfect_clear_at_game_start);
+    RUN_TEST(test_finesse_optimal_inputs_no_errors);
+    RUN_TEST(test_finesse_noop_input_counted_at_placement);
+    RUN_TEST(test_finesse_extra_inputs_counted);
+    RUN_TEST(test_finesse_das_to_edge_is_not_an_error);
+    RUN_TEST(test_finesse_rotation_optimal_and_suboptimal);
+    RUN_TEST(test_finesse_o_rotation_is_noop_error);
+    RUN_TEST(test_arr_default_zero_and_round_trip);
+    RUN_TEST(test_das_arr_zero_flies_to_edge_once);
+    RUN_TEST(test_das_arr_positive_steps_one_cell_per_arr);
+    RUN_TEST(test_das_to_edge_moves_piece_all_the_way);
+    RUN_TEST(test_soft_drop_one_moves_a_single_cell);
+    RUN_TEST(test_finesse_whistle_setting_off_by_default);
+    RUN_TEST(test_mino_colors_default_and_round_trip);
+    RUN_TEST(test_predefined_jiawei_roster);
+    RUN_TEST(test_forget_the_theory_places_three_pieces_per_board);
+    RUN_TEST(test_undo_ability_reverts_last_piece);
+    RUN_TEST(test_charge_builds_from_attack_sent_not_lines_cleared);
+    RUN_TEST(test_zen_zone_stores_then_detonates);
+    RUN_TEST(test_zen_zone_caps_at_max_lines);
+    RUN_TEST(test_zen_zone_timer_detonates);
+    RUN_TEST(test_zen_state_passive_stacks_every_30s);
+    RUN_TEST(test_abilities_ignored_for_custom_characters);
+    RUN_TEST(test_slow_drop_rate_is_12_per_second);
+    RUN_TEST(test_zen_flash_expires);
+    RUN_TEST(test_combo_action_text);
+    RUN_TEST(test_bot_weights_survive_double_slider_writes);
+    RUN_TEST(test_bot_plays_and_receives_garbage);
+    RUN_TEST(test_combo_multiplier_scales_lines_sent);
+    RUN_TEST(test_damage_multiplier_scales_tetris);
+    RUN_TEST(test_defence_multiplier_divides_incoming_garbage);
+    RUN_TEST(test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled);
+    RUN_TEST(test_character_save_load_round_trip);
+    RUN_TEST(test_apply_character_sets_stats_and_preview_size);
+    RUN_TEST(test_tetris_cancels_all_pending_garbage);
+    RUN_TEST(test_tspin_single_cancels_two_garbage_lines);
+    RUN_TEST(test_normal_clear_cancels_partial_garbage);
+    RUN_TEST(test_reset_game_fully_clears_state);
+    RUN_TEST(test_rotate180_rotates_t_piece);
+    RUN_TEST(test_rotate180_is_atomic_on_failure);
     RUN_TEST(test_heuristic_bot_with_lookahead_two);
     RUN_TEST(test_heuristic_bot_lookahead_bounds);
 
@@ -69,6 +166,9 @@ int main(void) {
     RUN_TEST(test_corrupt_file_falls_back_to_defaults);
 
     RUN_TEST(test_settings_menu_covers_all_sections);
+
+    RUN_TEST(test_lifecycle_create_free_no_leaks);
+    RUN_TEST(test_settings_save_load_cycle_no_leaks);
 
     TEST_SUMMARY();
 }

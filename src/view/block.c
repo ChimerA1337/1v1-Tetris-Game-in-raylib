@@ -68,6 +68,20 @@ void freeBlock(Block *block) {
     free(block);
 }
 
+// While the zen zone is active, every occupied block is drawn in one color.
+void drawZoneOverlay(Board *board, Settings *settings) {
+    Color zen = (Color){ 245, 242, 230, 255 }; // offwhite with a black outline
+    for (int i = 0; i < board->xBlocks; i++)
+        for (int j = 0; j < board->yBlocks; j++) {
+            Block *b = getBlock(board, i, j);
+            if (b->occupied) {
+                DrawRectangleRec(b->rect, zen);
+                DrawRectangleLinesEx(b->rect, 2, BLACK);
+            }
+        }
+    (void)settings;
+}
+
 void drawBlock(Block *block, Settings *settings) {
     DrawRectangleRec(block->rect, block->color);
     DrawRectangleLinesEx(block->rect, settings->OutlineThickness, settings->OutlineColor);

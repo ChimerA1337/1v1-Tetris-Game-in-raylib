@@ -100,7 +100,7 @@ static void pieceCells(GameState *gameState, MinoType type, int rotation, int ce
 // all user-adjustable via the bot menu.
 static double evaluateGrid(bool occ[10][24], int width, int height,
                            int linesCleared, int landingHeight, bool tSpin,
-                           const BotWeights *wt) {
+                           int combo, const BotWeights *wt) {
     int holes = 0, rowTransitions = 0, colTransitions = 0, wellSums = 0;
     int heights[10] = {0};
     for (int x = 0; x < width; x++) {
@@ -157,7 +157,7 @@ static double evaluateGrid(bool occ[10][24], int width, int height,
            + (tSpin ? wt->tSpin * (1 + linesCleared) : 0.0)
            + (linesCleared == 4 ? wt->tetris : 0.0)
            + (perfectClear ? wt->perfectClear : 0.0)
-           + wt->combo * 0; // combo focus locked to 0
+           + wt->combo * combo;
 }
 
 // Simulate hard-dropping the piece at (rotation, anchor column) onto occ.
@@ -225,6 +225,7 @@ typedef struct {
 
 typedef struct {
     double score;
+    int comboAfter;
     bool sim[10][24];
 } BeamNode;
 
@@ -232,7 +233,7 @@ typedef struct {
 // rotation x column of the queued piece, keep the best BEAM_WIDTH boards,
 // recurse. Beam width 2 keeps even lookahead 10 fast (~40 * 2^10 sims).
 static double beamSearch(GameState *gameState, bool occ[10][24],
-                         int width, int height, int depth, const BotWeights *wt) {
+                         int width, int height, int depth, int combo, const BotWeights *wt) {
     if (depth >= wt->lookahead) return 0.0;
     int type = peekBag(gameState->bags, depth);
     if (type < MinoI || type > MinoZ) type = MinoI;
@@ -248,7 +249,9 @@ static double beamSearch(GameState *gameState, bool occ[10][24],
             bool tSpin = false;
             if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
                                    &lines, &landing, &tSpin)) continue;
-            nodes[n].score = evaluateGrid(sim, width, height, lines, landing, tSpin, wt);
+            int comboAfter = lines > 0 ? combo + 1 : 0; // combo resets on a non-clear
+            nodes[n].score = evaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
+            nodes[n].comboAfter = comboAfter;
             memcpy(nodes[n].sim, sim, sizeof(sim));
             n++;
         }
@@ -260,7 +263,8 @@ static double beamSearch(GameState *gameState, bool occ[10][24],
     int keep = n < BEAM_WIDTH ? n : BEAM_WIDTH;
     double bestTotal = -1e18;
     for (int i = 0; i < keep; i++) {
-        double total = nodes[i].score + beamSearch(gameState, nodes[i].sim, width, height, depth + 1, wt);
+        int comboAfter = nodes[i].comboAfter;
+        double total = nodes[i].score + beamSearch(gameState, nodes[i].sim, width, height, depth + 1, comboAfter, wt);
         if (total > bestTotal) bestTotal = total;
     }
     return bestTotal;
@@ -283,9 +287,10 @@ static Placement searchBestPlacement(GameState *gameState, bool occ[10][24],
             bool tSpin = false;
             if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
                                    &lines, &landing, &tSpin)) continue;
-            double score = evaluateGrid(sim, width, height, lines, landing, tSpin, wt);
+            int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
+            double score = evaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
             if (wt->lookahead > 1)
-                score += beamSearch(gameState, sim, width, height, 1, wt);
+                score += beamSearch(gameState, sim, width, height, 1, comboAfter, wt);
             if (score > best.score) { best.score = score; best.rot = r; best.col = c; }
         }
     }
@@ -323,7 +328,7 @@ void heuristicBotTick(GameState *gameState) {
 
     // Consider holding: if the held piece scores better, swap first.
     Hold *holdBox = gameState->hold;
-    if (holdBox->hasMino) {
+    if (holdBox->hasMino && wt->allowHold) {
         Placement held = searchBestPlacement(gameState, occ, width, height,
                                              holdBox->minoType, wt);
         if (held.score > best.score) {
@@ -338,6 +343,12 @@ void heuristicBotTick(GameState *gameState) {
 void botTickAuto(GameState *gameState) {
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
+}
+
+// The stamina limit applies to the bot too: when the bar can't afford a
+// placement, the bot simply waits instead of placing.
+bool botHasStamina(GameState *gameState) {
+    return gameState->stamina >= STAMINA_COST;
 }
 
 void botTick(GameState *gameState) {
@@ -408,6 +419,25 @@ void startVsAiGame(GameState *gameState) {
 
     if (gameState->botState != NULL) freeGameState(gameState->botState);
     gameState->botState = createGameState();
+    // The bot menu edits the player's botWeights; the bot plays on its own
+    // GameState, so hand it the configured weights (incl. PPS).
+    gameState->botState->botWeights = gameState->botWeights;
+    // bot's character-style stats
+    gameState->botState->staminaMax = (float)gameState->botWeights.staminaMax;
+    gameState->botState->staminaRegen = (float)gameState->botWeights.staminaRegen;
+    gameState->botState->garbageInterval = (float)gameState->botWeights.garbageInterval;
+    gameState->botState->garbageDrainInterval = (float)gameState->botWeights.garbageDrainInterval;
+    gameState->botState->damageMultiplier = (float)gameState->botWeights.damageMultiplier;
+    gameState->botState->defenceMultiplier = (float)gameState->botWeights.defenceMultiplier;
+    gameState->botState->stamina = gameState->botState->staminaMax;
+    gameState->botState->garbageTimer = gameState->botState->garbageInterval;
+    // The bot's preview bar has exactly as many boxes as its lookahead.
+    {
+        int la = gameState->botWeights.lookahead;
+        if (la < 0) la = 0;
+        if (la > 8) la = 8;
+        setPreviewColSize(gameState->botState->previewCol, la);
+    }
     Settings *botSettings = gameState->botState->settings;
     botSettings->StartX = botX;
     freeBoards(gameState->botState->boards);
@@ -417,6 +447,11 @@ void startVsAiGame(GameState *gameState) {
     layoutPreviewColAt(gameState->botState->previewCol, botSettings,
                        botX + boardW + (int)(2 * settings->OutlineThickness), settings->StartY);
     resetGame(gameState->botState);
+    // 3-2-1 before the match starts proper
+    gameState->countdown = 3.0f;
+    gameState->countdownStage = 0;
+    gameState->botState->countdown = 3.0f;
+    gameState->botState->countdownStage = 0;
 }
 
 void stopVsAiGame(GameState *gameState) {

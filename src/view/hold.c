@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "shared/settings.h"
 #include "model/tetrisLogic.h"
+#include "shared/audio.h"
 #include "view/preview.h"
 #include <stdio.h>
 
@@ -27,7 +28,8 @@ Hold *createHold(Settings *settings) {
     hold->rect.width = 3*blockSize;
     hold->rect.height = 3*blockSize;
     hold->hasMino = false;
-    
+    hold->minoType = MinoT; // sane default until something is held
+
     return hold;
 }
 
@@ -46,7 +48,7 @@ void drawHold(GameState *gameState) {
     DrawRectangleLinesEx(hold->rect, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int holdBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(hold->minoType);
+    Color color = getMinoColor(settings, hold->minoType);
 
     int centerX = hold->rect.x + hold->rect.width / 2;
     int centerY = hold->rect.y + hold->rect.height / 2;
@@ -77,7 +79,7 @@ void drawRightHold(GameState *gameState) {
     DrawRectangleLinesEx(rightHoldRect, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int holdBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(hold->minoType);
+    Color color = getMinoColor(settings, hold->minoType);
 
     int centerX = rightHoldRect.x + rightHoldRect.width / 2;
     int centerY = rightHoldRect.y + rightHoldRect.height / 2;
@@ -102,6 +104,7 @@ void drawRightHold(GameState *gameState) {
 void hold(GameState *gameState) {
     gameState->lastActionWasRotation = false;
     Hold *hold = gameState->hold;
+    if (gameState->mino == NULL || gameState->bags == NULL) return;
     if(!hold->hasMino) {
         holdNoMino(gameState);
         return;
@@ -137,12 +140,17 @@ void hold(GameState *gameState) {
     }
     
 
+    if (gameState->mino != NULL)
+        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
+    beginMinoTracking(gameState);
+    playSfx(SFX_HOLD);
 }
 
 void holdNoMino(GameState *gameState) {
     gameState->lastActionWasRotation = false;
+    if (gameState->mino == NULL || gameState->bags == NULL) return;
     gameState->hold->minoType = gameState->mino->minoType;
     gameState->hold->hasMino = true;
 
@@ -172,6 +180,10 @@ void holdNoMino(GameState *gameState) {
         default:
             printf("\nbag gave a mino out of scope. ");
     }
+    if (gameState->mino != NULL)
+        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
+    beginMinoTracking(gameState);
+    playSfx(SFX_HOLD);
 }

@@ -42,7 +42,16 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: \
  /home/chimera/Desktop/LLMTetris/include/view/block.h \
  /home/chimera/Desktop/LLMTetris/include/view/preview.h \
  /home/chimera/Desktop/LLMTetris/include/view/hold.h \
- /usr/include/stdlib.h /usr/include/x86_64-linux-gnu/bits/waitflags.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/characters.h \
+ /home/chimera/Desktop/LLMTetris/include/model/abilities.h \
+ /usr/include/math.h /usr/include/x86_64-linux-gnu/bits/math-vector.h \
+ /usr/include/x86_64-linux-gnu/bits/libm-simd-decl-stubs.h \
+ /usr/include/x86_64-linux-gnu/bits/flt-eval-method.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-logb.h \
+ /usr/include/x86_64-linux-gnu/bits/fp-fast.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls-helper-functions.h \
+ /usr/include/x86_64-linux-gnu/bits/mathcalls.h /usr/include/stdlib.h \
+ /usr/include/x86_64-linux-gnu/bits/waitflags.h \
  /usr/include/x86_64-linux-gnu/bits/waitstatus.h \
  /usr/include/x86_64-linux-gnu/sys/types.h \
  /usr/include/x86_64-linux-gnu/bits/types/clock_t.h \
@@ -67,4 +76,5 @@ CMakeFiles/tetorisu_tests.dir/tests/test_model.c.o: \
  /usr/include/x86_64-linux-gnu/bits/struct_mutex.h \
  /usr/include/x86_64-linux-gnu/bits/struct_rwlock.h /usr/include/alloca.h \
  /usr/include/x86_64-linux-gnu/bits/stdlib-float.h \
- /home/chimera/Desktop/LLMTetris/include/model/bot.h
+ /home/chimera/Desktop/LLMTetris/include/model/bot.h \
+ /home/chimera/Desktop/LLMTetris/include/shared/audio.h
