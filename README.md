@@ -37,7 +37,6 @@ cmake --preset linux          # or macos / windows-vcpkg / *-vcpkg
 cmake --build --preset linux
 ./build/tetorisu
 ```
-A plain-gcc one-liner also works on Linux: `bash build.bash`
 
 The game reads `data/settings.txt`, `data/characters.txt`, `data/sounds/*.wav` and
 `data/shaders/*.fs` **relative to the working directory** — run the binary from the
@@ -120,7 +119,6 @@ src/ include/   the layers above
 tests/          test_main.c + per-layer test files, test.h harness
 data/           settings.txt, characters.txt, sounds/ (tools/gen_sounds.py), shaders/
 tools/          gen_sounds.py (regenerates all wavs, pure stdlib python)
-build.bash      gcc one-liner build (Linux)
 test.bash       tests + sanitizer pass
 SPEC.md         full changelog/spec of every feature (W-xx entries)
 ```
