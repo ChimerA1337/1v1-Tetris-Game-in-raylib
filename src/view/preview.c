@@ -186,15 +186,3 @@ void updatePreviewCol(PreviewCol *previewCol, Bags *bags) {
     }
 }
 
-PreviewCol *copyPreviewCol(PreviewCol *previewCol) {
-    PreviewCol *copiedCol = malloc(sizeof(PreviewCol));
-    copiedCol->size = previewCol->size;
-    copiedCol->startX = previewCol->startX;
-    copiedCol->startY = previewCol->startY;
-    copiedCol->previews = malloc(sizeof(Preview) * previewCol->size);
-
-    for(int i = 0; i < previewCol->size; i++) {
-        copiedCol->previews[i] = previewCol->previews[i];
-    }
-    return copiedCol;
-}

@@ -97,12 +97,7 @@ void swap(int *pos1, int *pos2) {
     *pos2 = temp;
 }
 
-void printBags(Bags *bags) {
-    printf("\nbag1: \n");
-    for(int i = 0; i < bags->size; i++) printf("%d, ", bags->bag1[i]);
-    printf("\nbag2: \n");
-    for(int i = 0; i < bags->size; i++) printf("%d, ", bags->bag2[i]);
-}
+
 
 int peekBag(Bags *bags, int offset) {
     int found = 0;

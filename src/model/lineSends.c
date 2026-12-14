@@ -51,6 +51,3 @@ void recieveLine(GameState *gameState, int ignoredColumn) {
     applyBufferTint(board, settings);
 }
 
-int lineSendCalculation(GameState *gameState) {
-
-}

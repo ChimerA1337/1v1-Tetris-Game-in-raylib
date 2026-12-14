@@ -24,7 +24,6 @@ void shuffle(int *bag, int size);
 void swap(int *pos1, int *pos2);
 void refreshBags(Bags *bags);
 
-void printBags(Bags *bags);
 
 int peekBag(Bags *bags, int offset);
 

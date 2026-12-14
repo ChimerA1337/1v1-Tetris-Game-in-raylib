@@ -330,13 +330,7 @@ void rotateRightMinoI(Mino *mino) {
     }
 }
 
-bool isRotationLegal(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    if(!isRightLegal(gameState)) return false;
-    if(!isLeftLegal(gameState)) return false;
-    if(!isDownLegal(gameState)) return false;
-    return true;
-}
+
 
 
 // SRS wall kick data (guideline). Indexed [from][to][test][x,y], y is UP-positive.

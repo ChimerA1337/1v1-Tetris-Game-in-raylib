@@ -100,9 +100,7 @@ void drawBlock(Block *block, Settings *settings) {
     drawCellFx(block->rect, block->color, settings);
 }
 
-void setBlockColor(Block *block, Color color) {
-    block->color = color;
-}
+
 
 void correctBlockPos(Board *board, Block *block, int blockSize) {
     block->rect.x = blockSize * block->x + board->startX;

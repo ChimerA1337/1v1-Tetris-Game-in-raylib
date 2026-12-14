@@ -114,7 +114,6 @@ void loadSettings(Settings *settings, const char *filename) {
     fclose(file);
 
     printf("\nSettings loaded from %s\n", filename);
-    //printSettings(settings);
 }
 void saveSettings(Settings *settings, const char *filename) {
     FILE *file = fopen(filename, "w");
@@ -257,43 +256,7 @@ void setDefaultSettings(Settings *settings) {
     settings->Hold = KEY_C;
 }
 
-void printSettings(Settings *settings) {
-    printf("StartX: %d\n", settings->StartX);
-    printf("StartY: %d\n", settings->StartY);
-    printf("OpponentStartX: %d\n", settings->OpponentStartX);
-    printf("ScreenWidth: %d\n", settings->ScreenWidth);
-    printf("ScreenHeight: %d\n", settings->ScreenHeight);
-    printf("FrameRate: %d\n", settings->FrameRate);
-    printf("GridWidth: %d\n", settings->GridWidth);
-    printf("GridHeight: %d\n", settings->GridHeight);
-    printf("PreviewMinoCount: %d\n", settings->PreviewMinoCount);
-    printf("OutlineThickness: %.2f\n", settings->OutlineThickness);
-    printf("BoardlineThickness: %.2f\n", settings->BoardlineThickness);
-    printf("BlockSize: %d\n", settings->BlockSize);
-    printf("BoardColor100: (%d, %d, %d, %d)\n", settings->BoardColor.r, settings->BoardColor.g, settings->BoardColor.b, settings->BoardColor.a);
-    printf("OutlineColor: (%d, %d, %d, %d)\n", settings->OutlineColor.r, settings->OutlineColor.g, settings->OutlineColor.b, settings->OutlineColor.a);
-    printf("BoardEdgeColor: (%d, %d, %d, %d)\n", settings->BoardEdgeColor.r, settings->BoardEdgeColor.g, settings->BoardEdgeColor.b, settings->BoardEdgeColor.a);
-    printf("GarbageColor: (%d, %d, %d, %d)\n", settings->GarbageColor.r, settings->GarbageColor.g, settings->GarbageColor.b, settings->GarbageColor.a);
-    printf("GhostMinoAlpha: %.2f\n", settings->GhostMinoAlpha);
-    printf("Das: %.2f\n", settings->Das);
-    printf("Arr: %.2f\n", settings->Arr);
-    printf("GlowEnabled: %d\n", settings->GlowEnabled);
-    printf("BloomScale: %.2f\n", settings->BloomScale);
-    printf("Vignette: %.2f\n", settings->VignetteStrength);
-    printf("ShakeEnabled: %d\n", settings->ShakeEnabled);
-    printf("ShakeScale: %.2f\n", settings->ShakeScale);
-    printf("ParticlesEnabled: %d\n", settings->ParticlesEnabled);
-    printf("ParticleScale: %.2f\n", settings->ParticleScale);
-    printf("GraphicsPreset: %d\n", settings->GraphicsPreset);
-    printf("HardDrop: %d\n", settings->HardDrop);
-    printf("SoftDrop: %d\n", settings->SoftDrop);
-    printf("MoveLeft: %d\n", settings->MoveLeft);
-    printf("MoveRight: %d\n", settings->MoveRight);
-    printf("RotateLeft: %d\n", settings->RotateLeft);
-    printf("RotateRight: %d\n", settings->RotateRight);
-    printf("Rotate180: %d\n", settings->Rotate180);
-    printf("Hold: %d\n", settings->Hold);
-}
+
 // Graphics presets tune all the post-process/particle options at once.
 // 0=Minimal 1=Low 2=Medium 3=High 4=Custom (leave everything as-is).
 void applyGraphicsPreset(Settings *settings, int preset) {

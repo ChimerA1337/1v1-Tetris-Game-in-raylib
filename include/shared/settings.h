@@ -51,7 +51,6 @@ Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);
 void saveSettings(Settings *settings, const char *filename);
 void setDefaultSettings(Settings *settings);
-void printSettings(Settings *settings);
 void freeSettings(Settings *settings);
 
 void editHardDropBind(Settings *settings, int binding);

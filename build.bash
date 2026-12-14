@@ -7,6 +7,6 @@ gcc src/model/*.c \
     src/controller/*.c \
     src/net/*.c \
     src/shared/*.c \
-    -Iinclude \
+    -Iinclude -O3 \
     -o tetorisu-linux \
     -lraylib -lGL -lm -lpthread -ldl -lrt -lX11 -lenet

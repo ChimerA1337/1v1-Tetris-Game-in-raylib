@@ -348,6 +348,4 @@ void sendSnapshot(GameState *gameState) {
     free(payload);
 }
 
-void lobbyChat(GameState *gameState) {
-    (void)gameState;
-}
+

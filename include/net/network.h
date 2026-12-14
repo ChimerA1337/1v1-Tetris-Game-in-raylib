@@ -87,6 +87,5 @@ void sendInput(GameState *gameState, InputAction action);
 void sendState(GameState *gameState);
 void sendSnapshot(GameState *gameState);
 
-void lobbyChat(GameState *gameState);
 
 #endif
