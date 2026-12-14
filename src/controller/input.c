@@ -72,12 +72,18 @@ static void applyPress(GameState *gameState, InputAction ev) {
     }
 }
 void pollInputEvents(GameState *gameState) {
-    if (apActive()) { apPoll(gameState); return; }
     Settings *settings = gameState->settings;
+    if (apActive()) {
+        gameState->leftHeld = apHeld(settings->MoveLeft);
+        gameState->rightHeld = apHeld(settings->MoveRight);
+        gameState->softHeld = apHeld(settings->SoftDrop);
+        gameState->shiftHeld = apHeld(KEY_LEFT_SHIFT) || apHeld(KEY_RIGHT_SHIFT);
+    } else {
     gameState->leftHeld = IsKeyDown(settings->MoveLeft);
     gameState->rightHeld = IsKeyDown(settings->MoveRight);
     gameState->softHeld = IsKeyDown(settings->SoftDrop);
     gameState->shiftHeld = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+    }
     if (IsKeyPressed(settings->HardDrop)) queuePress(gameState, INPUT_HARD_DROP);
     if (IsKeyPressed(settings->SoftDrop) && !gameState->shiftHeld) queuePress(gameState, INPUT_SOFT_DROP);
     if (IsKeyPressed(settings->Hold) && gameState->allowHold) queuePress(gameState, INPUT_HOLD);

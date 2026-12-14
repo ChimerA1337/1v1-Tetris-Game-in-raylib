@@ -1,0 +1,212 @@
+
+Settings loaded from data/settings.txt
+INFO: Initializing raylib 6.5-dev
+INFO: Platform backend: DESKTOP (GLFW)
+INFO: Supported raylib modules:
+INFO:     > rcore:..... loaded (mandatory)
+INFO:     > rlgl:...... loaded (mandatory)
+INFO:     > rshapes:... loaded (optional)
+INFO:     > rtextures:. loaded (optional)
+INFO:     > rtext:..... loaded (optional)
+INFO:     > rmodels:... loaded (optional)
+INFO:     > raudio:.... loaded (optional)
+INFO: DISPLAY: Device initialized successfully 
+INFO:     > Display size: 1920 x 1080
+INFO:     > Screen size:  1600 x 900
+INFO:     > Render size:  1600 x 900
+INFO:     > Viewport offsets: 0, 0
+INFO: GLAD: OpenGL extensions loaded successfully
+INFO: GL: Supported extensions count: 233
+INFO: GL: OpenGL device information:
+INFO:     > Vendor:   Intel
+INFO:     > Renderer: Mesa Intel(R) Graphics (RPL-U)
+INFO:     > Version:  4.6 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+INFO:     > GLSL:     4.60
+INFO: GL: VAO extension detected, VAO functions loaded successfully
+INFO: GL: NPOT textures extension detected, full NPOT textures supported
+INFO: GL: DXT compressed textures supported
+INFO: GL: ETC2/EAC compressed textures supported
+INFO: PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+INFO: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Default texture loaded successfully
+INFO: SHADER: [ID 1] Vertex shader compiled successfully
+INFO: SHADER: [ID 2] Fragment shader compiled successfully
+INFO: SHADER: [ID 3] Program shader loaded successfully
+INFO: SHADER: [ID 3] Default shader loaded successfully
+INFO: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+INFO: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+INFO: RLGL: Default OpenGL state initialized successfully
+INFO: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Default font loaded successfully (224 glyphs)
+INFO: SYSTEM: Working Directory: /home/chimera/Desktop/LLMTetris
+autopilot: 8 events from tools/scenarios/smoke.txt
+INFO: TIMER: Target time per frame: 4.167 milliseconds
+[font] candidate assets/custom.ttf: missing
+[font] candidate assets/arial.ttf: missing
+[font] candidate C:/Windows/Fonts/segoeui.ttf: missing
+[font] candidate /usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf: FOUND
+INFO: FILEIO: [/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf] File loaded successfully
+INFO: TEXTURE: [ID 3] Texture loaded successfully (1024x512 | GRAY_ALPHA | 1 mipmaps)
+INFO: FONT: Data loaded successfully (64 pixel size | 95 glyphs)
+[font] loaded /usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf (glyphs: 95)
+INFO: AUDIO: Device initialized successfully
+INFO:     > Backend:       miniaudio | PulseAudio
+INFO:     > Format:        32-bit IEEE Floating Point -> 32-bit Signed Integer
+INFO:     > Channels:      2 -> 2
+INFO:     > Sample rate:   48000 -> 48000
+INFO:     > Periods size:  3600
+INFO: FILEIO: [data/sounds/hover.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/click.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/line.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/tetris.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/tspin.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/place.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/spin.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/garbage.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/alarm.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/cancel.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/count.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/go.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/perfectclear.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/finesse.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/zenstart.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/zenshatter.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/hold.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/undo.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo0.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo1.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo2.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo3.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo4.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo5.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo6.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo7.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo8.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo9.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo10.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo11.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo12.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo13.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo14.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/combo15.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/sounds/thunder.wav] File loaded successfully
+INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
+INFO: FILEIO: [data/shaders/bloom.fs] Text file loaded successfully
+INFO: SHADER: [ID 4] Fragment shader compiled successfully
+INFO: SHADER: [ID 5] Program shader loaded successfully
+INFO: FILEIO: [data/shaders/blur.fs] Text file loaded successfully
+INFO: SHADER: [ID 4] Fragment shader compiled successfully
+INFO: SHADER: [ID 6] Program shader loaded successfully
+INFO: TEXTURE: [ID 4] Texture loaded successfully (1600x900 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 1] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 1] Framebuffer object created successfully
+INFO: TEXTURE: [ID 5] Texture loaded successfully (800x450 | R8G8B8A8 | 1 mipmaps)
+INFO: TEXTURE: [ID 2] Depth renderbuffer loaded successfully (32 bits)
+INFO: FBO: [ID 2] Framebuffer object created successfully
+INFO: TIMER: Target time per frame: 4.167 milliseconds
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00000.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00000.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00000.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00001.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00001.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00001.png] Screenshot taken successfully
+[   1.120] menu -> 1
+[layout] no overlaps among 3 elements
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00002.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00002.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00002.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00003.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00003.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00003.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00004.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00004.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00004.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00005.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00005.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00005.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00006.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00006.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00006.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00007.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00007.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00007.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00008.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00008.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00008.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00009.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00009.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00009.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00010.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00010.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00010.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00011.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00011.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00011.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00012.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00012.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00012.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00013.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00013.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00013.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00014.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00014.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00014.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00015.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00015.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00015.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00016.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00016.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00016.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00017.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00017.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00017.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00018.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00018.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00018.png] Screenshot taken successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00019.png] File saved successfully
+INFO: FILEIO: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00019.png] Image exported successfully
+INFO: SYSTEM: [/home/chimera/Desktop/LLMTetris/runs/smoke/shots/frame_00019.png] Screenshot taken successfully
+INFO: FBO: [ID 1] Unloaded framebuffer from VRAM (GPU)
+INFO: FBO: [ID 2] Unloaded framebuffer from VRAM (GPU)
+INFO: SHADER: [ID 5] Unloaded shader program data from VRAM (GPU)
+INFO: SHADER: [ID 6] Unloaded shader program data from VRAM (GPU)
+INFO: TEXTURE: [ID 3] Unloaded texture data from VRAM (GPU)
+INFO: AUDIO: Device closed successfully
+INFO: TEXTURE: [ID 2] Unloaded texture data from VRAM (GPU)
+INFO: SHADER: [ID 3] Default shader unloaded successfully
+INFO: TEXTURE: [ID 1] Default texture unloaded successfully
+INFO: Window closed successfully

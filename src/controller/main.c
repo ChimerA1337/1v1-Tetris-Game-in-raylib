@@ -58,6 +58,7 @@ int main(void) {
     WhichMenu prevMenu = mainMenu;
     float menuFade = 0.0f;
     while (!WindowShouldClose()) {
+        if (apActive()) apPoll(gameState);
         if (settings->FrameRate != appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
             appliedFrameRate = settings->FrameRate;

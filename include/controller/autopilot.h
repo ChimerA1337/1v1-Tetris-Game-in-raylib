@@ -6,6 +6,7 @@ bool apActive(void);
 void apInit(void);
 void apShutdown(void);
 void apPoll(GameState *gameState);
+bool apHeld(int key);
 int uiMouseX(void);
 int uiMouseY(void);
 bool uiMousePressed(void);

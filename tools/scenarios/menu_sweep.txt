@@ -1,0 +1,12 @@
+# Visual + nav sweep: click every main menu button and back
+1.0 click 900 250
+2.0 click 60 60
+3.0 click 900 330
+4.0 click 60 60
+5.0 click 900 410
+6.0 click 60 60
+7.0 click 900 490
+8.0 click 60 60
+9.0 key ESC
+10.0 key F3
+12.0 key F3

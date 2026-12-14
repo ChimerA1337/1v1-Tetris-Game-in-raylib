@@ -1,0 +1,9 @@
+# smoke: click Play Solo, then Just me, play a bit
+1.0 click 900 250
+2.0 click 900 250
+3.0 key SPACE
+3.5 key LEFT
+4.0 key X
+5.0 key C
+6.0 key SPACE
+7.0 key SPACE

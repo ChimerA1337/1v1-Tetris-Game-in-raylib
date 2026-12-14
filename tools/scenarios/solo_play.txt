@@ -1,0 +1,16 @@
+# Solo game: start, play pieces with moves/rotates/hold/hard drop
+1.0 click 900 250
+2.0 click 900 250
+3.0 key SPACE
+3.4 key LEFT
+3.6 key X
+4.0 key C
+4.5 key SPACE
+5.0 key RIGHT
+5.2 key V
+5.5 key SPACE
+6.0 keydown DOWN
+7.0 keyup DOWN
+7.5 key SPACE
+8.0 key SPACE
+9.0 key SPACE

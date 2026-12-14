@@ -145,6 +145,11 @@ void apPoll(GameState *gs) {
     }
 }
 
+bool apHeld(int key) {
+    for (int i = 0; i < vHeldCount; i++) if (vHeld[i] == key) return true;
+    return false;
+}
+
 int uiMouseX(void) { return active ? vMouseX : GetMouseX(); }
 int uiMouseY(void) { return active ? vMouseY : GetMouseY(); }
 bool uiMousePressed(void) { return active ? vMousePressed : IsMouseButtonPressed(MOUSE_BUTTON_LEFT); }

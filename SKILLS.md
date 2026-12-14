@@ -52,6 +52,10 @@ skills). Most relevant here:
 C project, so `typescript-best-practices` and other TS-specific skills don't
 apply.
 
+## The playtester agent
+
+A standing playtest subagent (`~/.vibe/agents/playtester.toml`) plays the real game via `tools/playtest.sh` + scenario files in `tools/scenarios/`, screenshots and state-dumps into `runs/`, and appends findings to `PLAYTEST.md`. A cron loop runs a cycle every 15 min while idle.
+
 ## The reviewer agent
 
 A standing independent review subagent is configured at
