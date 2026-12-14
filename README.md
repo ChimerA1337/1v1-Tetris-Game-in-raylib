@@ -38,6 +38,12 @@ cmake --build --preset linux
 ./build/tetorisu
 ```
 
+Or the quick one-liner (Linux, system raylib + enet):
+```bash
+bash build.bash        # produces ./tetorisu-linux
+./tetorisu-linux
+```
+
 The game reads `data/settings.txt`, `data/characters.txt`, `data/sounds/*.wav` and
 `data/shaders/*.fs` **relative to the working directory** — run the binary from the
 repo root.
@@ -118,7 +124,8 @@ toggleable/scalable from Settings → Graphics.
 src/ include/   the layers above
 tests/          test_main.c + per-layer test files, test.h harness
 data/           settings.txt, characters.txt, sounds/ (tools/gen_sounds.py), shaders/
-tools/          gen_sounds.py (regenerates all wavs, pure stdlib python)
+tools/          gen_sounds.py (regenerates all wavs), setup.sh / setup.ps1 (dep install + build)
+build.bash      quick gcc one-liner build (Linux, system raylib + enet)
 test.bash       tests + sanitizer pass
 SPEC.md         full changelog/spec of every feature (W-xx entries)
 ```

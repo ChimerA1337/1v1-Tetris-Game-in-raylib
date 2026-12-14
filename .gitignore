@@ -3,7 +3,6 @@ build/
 build-*/
 run_tests
 run_tests_asan
-tetorisu-linux
 tetorisu.exe
 tetorisu-macos
 tetorisu
