@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tetorisu</title>
+<style>
+  body { margin: 0; background: #0a0a14; color: #cfd2ff; font-family: monospace; display: flex; flex-direction: column; align-items: center; }
+  #lobby { padding: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #lobby input, #lobby button { font-family: monospace; font-size: 16px; padding: 6px 10px; background: #1a1a2e; color: #cfd2ff; border: 1px solid #555; }
+  #lobby button { cursor: pointer; }
+  #lobby button:hover { background: #2a2a4e; }
+  #peers { color: #8f8; }
+  #status { color: #888; font-size: 12px; min-height: 16px; }
+  canvas { border: 1px solid #333; image-rendering: pixelated; max-width: 100vw; }
+</style>
+</head>
+<body>
+<div id="lobby">
+  <span>lobby code:</span>
+  <input id="roomInput" placeholder="e.g. my-lobby" size="14">
+  <button id="hostBtn">host lobby</button>
+  <button id="joinBtn">join lobby</button>
+  <span id="peers"></span>
+</div>
+<div id="status">loading game...</div>
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<script src="./trystero-torrent.min.js"></script>
+<script>
+(function () {
+  const inbox = [];
+  let room = null, sendData = null, peers = new Set();
+  const statusEl = document.getElementById('status');
+  const peersEl = document.getElementById('peers');
+  function setStatus(t) { statusEl.textContent = t; }
+  function refreshPeers() { peersEl.textContent = 'peers: ' + (peers.size + 1); }
+  window.tetorisuNet = {
+    init: function () { setStatus('net ready'); },
+    host: function (roomId) {
+      room = trystero.joinRoom({ appId: 'tetorisu-v1' }, roomId || 'lobby');
+      wire();
+      setStatus('hosting lobby "' + (roomId || 'lobby') + '" - share the code');
+    },
+    join: function (roomId) {
+      room = trystero.joinRoom({ appId: 'tetorisu-v1' }, roomId || 'lobby');
+      wire();
+      setStatus('joined lobby "' + (roomId || 'lobby') + '"');
+    },
+    leave: function () { if (room) room.leave(); room = null; },
+    send: function (bytes, reliable) { if (sendData) sendData(bytes); },
+    recv: function () { return inbox.length ? inbox.shift() : null; }
+  };
+  function wire() {
+    const [send, get] = room.makeAction('data');
+    sendData = send;
+    get((data, peerId) => { inbox.push(new Uint8Array(data)); });
+    room.onPeerJoin(id => { peers.add(id); refreshPeers(); });
+    room.onPeerLeave(id => { peers.delete(id); refreshPeers(); });
+  }
+  document.getElementById('hostBtn').onclick = () => window.tetorisuNet.host(document.getElementById('roomInput').value);
+  document.getElementById('joinBtn').onclick = () => window.tetorisuNet.join(document.getElementById('roomInput').value);
+})();
+</script>
+<script>var Module = { canvas: document.getElementById("canvas") };</script>
+{{{ SCRIPT }}}
+</body>
+</html>

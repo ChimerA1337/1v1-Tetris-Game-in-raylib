@@ -3,7 +3,9 @@
 #include "model/board.h"
 #include "net/network.h"
 #include "shared/characters.h"
+#ifndef WEB_BUILD
 #include <enet/enet.h>
+#endif
 typedef struct GameState GameState;
 typedef struct MultiplayerMenu MultiplayerMenu;
 typedef struct MenuState MenuState;

@@ -1,4 +1,7 @@
 #include "raylib.h"
+#ifdef WEB_BUILD
+#include <emscripten.h>
+#endif
 #include "model/board.h"
 #include "controller/input.h"
 #include "model/tetrisLogic.h"
@@ -12,7 +15,9 @@
 #include "controller/autopilot.h"
 #include <stdlib.h>
 #include <stdio.h>
+#ifndef WEB_BUILD
 #include <enet/enet.h>
+#endif
 #include "view/block.h"
 #include "view/preview.h"
 #include "view/hold.h"
@@ -34,34 +39,24 @@ static void stepPlayerInputs(GameState *gameState, float frameDt) {
         inputAcc -= FIXED_DT;
     }
 }
-int main(void) {
-    initializeENet();
-    GameState *gameState = createGameState();
-    Settings *settings = gameState->settings;
-    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
-    apInit();
-    SetExitKey(KEY_NULL);
-    SetTargetFPS(settings->FrameRate);
-    loadSettingsMenuFont(gameState->menuState->settingsMenu);
-    initAudio();
-    Shader postShader = LoadShader(NULL, "data/shaders/bloom.fs");
-    int locRes = GetShaderLocation(postShader, "resolution");
-    int locTime = GetShaderLocation(postShader, "time");
-    int locShake = GetShaderLocation(postShader, "shake");
-    int locVignette = GetShaderLocation(postShader, "vignette");
-    Shader blurShader = LoadShader(NULL, "data/shaders/blur.fs");
-    int locTexel = GetShaderLocation(blurShader, "texel");
-    int locThreshold = GetShaderLocation(blurShader, "threshold");
-    RenderTexture2D target = LoadRenderTexture(settings->ScreenWidth, settings->ScreenHeight);
-    RenderTexture2D bloomTex = LoadRenderTexture(settings->ScreenWidth / 2, settings->ScreenHeight / 2);
-    int appliedFrameRate = 0;
-    WhichMenu prevMenu = mainMenu;
-    float menuFade = 0.0f;
-    while (!WindowShouldClose()) {
+static GameState *g_gameState;
+static Settings *g_settings;
+static Shader g_postShader;
+static int g_locRes, g_locTime, g_locShake, g_locVignette;
+static Shader g_blurShader;
+static int g_locTexel, g_locThreshold;
+static RenderTexture2D g_target, g_bloomTex;
+static int g_appliedFrameRate = 0;
+static WhichMenu g_prevMenu = mainMenu;
+static float g_menuFade = 0.0f;
+
+static void frameBody(void) {
+    GameState *gameState = g_gameState;
+    Settings *settings = g_settings;
         if (apActive()) apPoll(gameState);
-        if (settings->FrameRate != appliedFrameRate) {
+        if (settings->FrameRate != g_appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
-            appliedFrameRate = settings->FrameRate;
+            g_appliedFrameRate = settings->FrameRate;
         }
         pollNetworkEvents(gameState);
         gameState->actionTextAge += GetFrameTime();
@@ -102,25 +97,25 @@ int main(void) {
                 }
             }
         }
-        if (gameState->menuState->whichMenu != prevMenu) {
+        if (gameState->menuState->whichMenu != g_prevMenu) {
             checkLayoutOverlaps(gameState);
-            menuFade = 0.3f;
+            g_menuFade = 0.3f;
             dbgLog("menu -> %d", (int)gameState->menuState->whichMenu);
         }
-        prevMenu = gameState->menuState->whichMenu;
-        if (menuFade > 0) {
-            menuFade -= GetFrameTime();
-            if (menuFade < 0) menuFade = 0;
+        g_prevMenu = gameState->menuState->whichMenu;
+        if (g_menuFade > 0) {
+            g_menuFade -= GetFrameTime();
+            if (g_menuFade < 0) g_menuFade = 0;
         }
         updateParticles(GetFrameTime());
         if(gameState->menuState->running) {
-            if (target.texture.width != GetScreenWidth() || target.texture.height != GetScreenHeight()) {
-                UnloadRenderTexture(target);
-                UnloadRenderTexture(bloomTex);
-                target = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
-                bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
+            if (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight()) {
+                UnloadRenderTexture(g_target);
+                UnloadRenderTexture(g_bloomTex);
+                g_target = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
+                g_bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
             }
-            BeginTextureMode(target);
+            BeginTextureMode(g_target);
             {
                 float bt = (float)GetTime();
                 Color bgTop = { (unsigned char)fmaxf(0, 16 + 5 * sinf(bt * 0.23f)),
@@ -275,24 +270,24 @@ int main(void) {
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
             drawParticles();
-            if (menuFade > 0)
+            if (g_menuFade > 0)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
-                              (Color){ 0, 0, 0, (unsigned char)(menuFade / 0.3f * 255) });
+                              (Color){ 0, 0, 0, (unsigned char)(g_menuFade / 0.3f * 255) });
             EndTextureMode();
-            Rectangle srcRec = { 0, 0, (float)target.texture.width, -(float)target.texture.height };
+            Rectangle srcRec = { 0, 0, (float)g_target.texture.width, -(float)g_target.texture.height };
             if (settings->GlowEnabled) {
-                BeginTextureMode(bloomTex);
+                BeginTextureMode(g_bloomTex);
                 ClearBackground(BLACK);
-                BeginShaderMode(blurShader);
-                SetShaderValue(blurShader, locTexel, (float[2]){ 1.0f / target.texture.width, 1.0f / target.texture.height }, SHADER_UNIFORM_VEC2);
-                SetShaderValue(blurShader, locThreshold, (float[1]){ 0.60f }, SHADER_UNIFORM_FLOAT);
-                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                BeginShaderMode(g_blurShader);
+                SetShaderValue(g_blurShader, g_locTexel, (float[2]){ 1.0f / g_target.texture.width, 1.0f / g_target.texture.height }, SHADER_UNIFORM_VEC2);
+                SetShaderValue(g_blurShader, g_locThreshold, (float[1]){ 0.60f }, SHADER_UNIFORM_FLOAT);
+                DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();
                 EndTextureMode();
-                BeginTextureMode(target);
+                BeginTextureMode(g_target);
                 BeginBlendMode(BLEND_ADDITIVE);
-                DrawTextureRec(bloomTex.texture,
-                               (Rectangle){ 0, 0, (float)bloomTex.texture.width, -(float)bloomTex.texture.height },
+                DrawTextureRec(g_bloomTex.texture,
+                               (Rectangle){ 0, 0, (float)g_bloomTex.texture.width, -(float)g_bloomTex.texture.height },
                                (Vector2){ 0, 0 }, ColorAlpha(WHITE, fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f)));
                 EndBlendMode();
                 EndTextureMode();
@@ -301,15 +296,15 @@ int main(void) {
             ClearBackground(BLACK);
             float shake = settings->ShakeEnabled ? currentShake() * settings->ShakeScale : 0.0f;
             if (settings->GlowEnabled) {
-                SetShaderValue(postShader, locRes, (float[2]){ (float)target.texture.width, (float)target.texture.height }, SHADER_UNIFORM_VEC2);
-                SetShaderValue(postShader, locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(postShader, locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(postShader, locVignette, (float[1]){ settings->VignetteStrength }, SHADER_UNIFORM_FLOAT);
-                BeginShaderMode(postShader);
-                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                SetShaderValue(g_postShader, g_locRes, (float[2]){ (float)g_target.texture.width, (float)g_target.texture.height }, SHADER_UNIFORM_VEC2);
+                SetShaderValue(g_postShader, g_locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(g_postShader, g_locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
+                SetShaderValue(g_postShader, g_locVignette, (float[1]){ settings->VignetteStrength }, SHADER_UNIFORM_FLOAT);
+                BeginShaderMode(g_postShader);
+                DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();
             } else {
-                DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
             }
             if (IsKeyPressed(KEY_F3)) dbgToggleOverlay();
             {
@@ -350,20 +345,62 @@ int main(void) {
             EndDrawing();
         }
         else {
-            UnloadRenderTexture(target);
-            UnloadRenderTexture(bloomTex);
-            UnloadShader(postShader);
-            UnloadShader(blurShader);
+            UnloadRenderTexture(g_target);
+            UnloadRenderTexture(g_bloomTex);
+            UnloadShader(g_postShader);
+            UnloadShader(g_blurShader);
             freeGameState(gameState);
             freeAudio();
             CloseWindow();
-            return 0;
-        }
+#ifdef WEB_BUILD
+            emscripten_cancel_main_loop();
+            return;
+#else
+            exit(0);
+#endif
     }
-    UnloadRenderTexture(target);
-    UnloadRenderTexture(bloomTex);
-    UnloadShader(postShader);
-    UnloadShader(blurShader);
+}
+
+int main(void) {
+    initializeENet();
+    GameState *gameState = createGameState();
+    g_gameState = gameState;
+    Settings *settings = gameState->settings;
+    g_settings = settings;
+    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
+    apInit();
+    SetExitKey(KEY_NULL);
+    SetTargetFPS(settings->FrameRate);
+    loadSettingsMenuFont(gameState->menuState->settingsMenu);
+    initAudio();
+#ifdef WEB_BUILD
+    g_postShader = LoadShader(NULL, "data/shaders/bloom_es.fs");
+#else
+    g_postShader = LoadShader(NULL, "data/shaders/bloom.fs");
+#endif
+    g_locRes = GetShaderLocation(g_postShader, "resolution");
+    g_locTime = GetShaderLocation(g_postShader, "time");
+    g_locShake = GetShaderLocation(g_postShader, "shake");
+    g_locVignette = GetShaderLocation(g_postShader, "vignette");
+#ifdef WEB_BUILD
+    g_blurShader = LoadShader(NULL, "data/shaders/blur_es.fs");
+#else
+    g_blurShader = LoadShader(NULL, "data/shaders/blur.fs");
+#endif
+    g_locTexel = GetShaderLocation(g_blurShader, "texel");
+    g_locThreshold = GetShaderLocation(g_blurShader, "threshold");
+    g_target = LoadRenderTexture(settings->ScreenWidth, settings->ScreenHeight);
+    g_bloomTex = LoadRenderTexture(settings->ScreenWidth / 2, settings->ScreenHeight / 2);
+#ifdef WEB_BUILD
+    emscripten_set_main_loop(frameBody, 0, 1);
+    return 0;
+#else
+    while (!WindowShouldClose()) frameBody();
+#endif
+    UnloadRenderTexture(g_target);
+    UnloadRenderTexture(g_bloomTex);
+    UnloadShader(g_postShader);
+    UnloadShader(g_blurShader);
     freeGameState(gameState);
     freeAudio();
     CloseWindow();

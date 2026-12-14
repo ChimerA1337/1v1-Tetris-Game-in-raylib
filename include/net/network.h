@@ -1,6 +1,11 @@
 #ifndef NETWORK_H
 #define NETWORK_H
+#ifndef WEB_BUILD
 #include <enet/enet.h>
+#else
+typedef void ENetHost;
+typedef void ENetPeer;
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 typedef struct NetworkState NetworkState;

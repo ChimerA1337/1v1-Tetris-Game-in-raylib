@@ -10,3 +10,4 @@ tetorisu
 *.pdb
 tetorisu-linux
 runs/
+web/out/

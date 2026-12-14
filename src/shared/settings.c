@@ -1,4 +1,19 @@
 #include <stdio.h>
+#ifdef WEB_BUILD
+#include <emscripten.h>
+#include <string.h>
+EM_JS(char*, webLoadFile, (const char *path), {
+    const s = localStorage.getItem("tetorisu:" + UTF8ToString(path));
+    if (!s) return 0;
+    const b = lengthBytesUTF8(s) + 1;
+    const p = _malloc(b);
+    stringToUTF8(s, p, b);
+    return p;
+});
+EM_JS(void, webSaveFileStr, (const char *path, const char *data), {
+    localStorage.setItem("tetorisu:" + UTF8ToString(path), UTF8ToString(data));
+});
+#endif
 #include <stdlib.h>
 #include "raylib.h"
 #include "shared/settings.h"
@@ -17,7 +32,12 @@ static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 void loadSettings(Settings *settings, const char *filename) {
     setDefaultSettings(settings);
+#ifdef WEB_BUILD
+    char *webData = webLoadFile(filename);
+    FILE *file = webData ? fmemopen(webData, strlen(webData), "r") : NULL;
+#else
     FILE *file = fopen(filename, "r");
+#endif
     if (!file) {
         setDefaultSettings(settings);
         return;
@@ -109,6 +129,9 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
     }
     fclose(file);
+#ifdef WEB_BUILD
+    free(webData);
+#endif
     settings->GridWidth = clampi(settings->GridWidth, 4, 40);
     settings->GridHeight = clampi(settings->GridHeight, 4, 40);
     settings->BlockSize = clampi(settings->BlockSize, 5, 100);
@@ -122,7 +145,13 @@ void loadSettings(Settings *settings, const char *filename) {
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveSettings(Settings *settings, const char *filename) {
+#ifdef WEB_BUILD
+    char *memBuf = NULL;
+    size_t memSize = 0;
+    FILE *file = open_memstream(&memBuf, &memSize);
+#else
     FILE *file = fopen(filename, "w");
+#endif
     if (!file) {
         printf("Failed to open settings file for writing: %s\n", filename);
         return;
@@ -209,6 +238,10 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
     fclose(file);
+#ifdef WEB_BUILD
+    webSaveFileStr(filename, memBuf);
+    free(memBuf);
+#endif
 }
 void setDefaultSettings(Settings *settings) {
     settings->StartX = 350;

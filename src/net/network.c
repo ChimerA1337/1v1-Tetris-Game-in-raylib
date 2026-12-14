@@ -1,5 +1,25 @@
+#ifndef WEB_BUILD
 #include <enet/enet.h>
+#endif
 #include <stdio.h>
+#ifdef WEB_BUILD
+#include <emscripten.h>
+EM_JS(void, webnetInit, (void), { window.tetorisuNet && window.tetorisuNet.init(); });
+EM_JS(void, webnetHost, (const char *room), { window.tetorisuNet && window.tetorisuNet.host(UTF8ToString(room)); });
+EM_JS(void, webnetJoin, (const char *room), { window.tetorisuNet && window.tetorisuNet.join(UTF8ToString(room)); });
+EM_JS(void, webnetLeave, (void), { window.tetorisuNet && window.tetorisuNet.leave(); });
+EM_JS(void, webnetSend, (const uint8_t *data, int len, int reliable), {
+    window.tetorisuNet && window.tetorisuNet.send(new Uint8Array(HEAPU8.buffer, data, len), reliable === 1);
+});
+EM_JS(int, webnetPoll, (uint8_t *out, int maxLen), {
+    if (!window.tetorisuNet) return 0;
+    const msg = window.tetorisuNet.recv();
+    if (!msg) return 0;
+    const n = Math.min(msg.length, maxLen);
+    HEAPU8.set(msg, out);
+    return n;
+});
+#endif
 #include <stdlib.h>
 #include <time.h>
 #include <stdint.h>
@@ -17,11 +37,15 @@
 #include "model/lineSends.h"
 #define NET_SNAPSHOT_INTERVAL 60
 void initializeENet() {
+#ifdef WEB_BUILD
+    webnetInit();
+#else
     if (enet_initialize() != 0) {
         fprintf(stderr, "An error occurred while initializing ENet.\n");
         exit(EXIT_FAILURE);
     }
     atexit(enet_deinitialize);
+#endif
 }
 NetworkState *createNetworkState() {
     NetworkState *networkState = malloc(sizeof(NetworkState));
@@ -38,6 +62,11 @@ NetworkState *createNetworkState() {
 }
 bool createHost(NetworkState *networkState) {
     networkState->player = server;
+#ifdef WEB_BUILD
+    webnetHost(networkState->hostUsername && networkState->hostUsername[0] ? networkState->hostUsername : "lobby");
+    networkState->peer = (void *)1;
+    return true;
+#else
     ENetAddress address;
     address.host = ENET_HOST_ANY;
     address.port = 9000;
@@ -47,8 +76,14 @@ bool createHost(NetworkState *networkState) {
         return false;
     }
     return true;
+#endif
 }
 void createClient(NetworkState *networkState, const char *ipString) {
+#ifdef WEB_BUILD
+    webnetJoin(ipString);
+    networkState->peer = (void *)1;
+    return;
+#else
     networkState->player = client;
     networkState->host = enet_host_create(NULL, 1, 2, 0, 0);
     if (networkState->host == NULL) {
@@ -64,6 +99,7 @@ void createClient(NetworkState *networkState, const char *ipString) {
         exit(1);
     }
     printf("Connecting to %s...\n", ipString);
+#endif
 }
 static const uint32_t CELL_STRIDE = sizeof(uint8_t) + sizeof(Color);
 static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
@@ -208,6 +244,17 @@ void pollNetworkEvents(GameState *gameState) {
             sendSnapshot(gameState);
         }
     }
+#ifdef WEB_BUILD
+    char pkt[8192];
+    int n;
+    while ((n = webnetPoll((uint8_t *)pkt, sizeof(pkt))) > 0) {
+        if (n >= (int)sizeof(NetMessage)) {
+            NetMessage *message = (NetMessage *)pkt;
+            handleMessage(gameState, message, pkt + sizeof(NetMessage), n - sizeof(NetMessage));
+        }
+    }
+    return;
+#else
     ENetEvent event;
     while (enet_host_service(network->host, &event, 0) > 0) {
         switch (event.type) {
@@ -236,15 +283,29 @@ void pollNetworkEvents(GameState *gameState) {
                 break;
         }
     }
+#endif
 }
 void freeNetworkState(NetworkState *network) {
+#ifdef WEB_BUILD
+    webnetLeave();
+#else
     if (network->host != NULL) enet_host_destroy(network->host);
+#endif
     free(network->hostUsername);
     free(network->clientUsername);
     free(network);
 }
 static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *header, const void *payload, size_t payloadSize) {
     if (network->peer == NULL) return;
+#ifdef WEB_BUILD
+    size_t totalSize = sizeof(NetMessage) + payloadSize;
+    char *packet = malloc(totalSize);
+    memcpy(packet, header, sizeof(NetMessage));
+    if (payloadSize > 0) memcpy(packet + sizeof(NetMessage), payload, payloadSize);
+    webnetSend((const uint8_t *)packet, (int)totalSize, channel == NET_CHANNEL_RELIABLE);
+    free(packet);
+    return;
+#else
     size_t totalSize = sizeof(NetMessage) + payloadSize;
     char *packet = malloc(totalSize);
     memcpy(packet, header, sizeof(NetMessage));
@@ -257,6 +318,7 @@ static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *heade
     enet_peer_send(network->peer, channel, enetPacket);
     enet_host_flush(network->host);
     free(packet);
+#endif
 }
 void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;

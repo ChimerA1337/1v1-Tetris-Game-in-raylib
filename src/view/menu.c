@@ -1774,12 +1774,17 @@ void promptHost(MenuState *menuState) {
     char hostname[128];
     char hostnameString[160];
     char hostIp[20];
+#ifdef WEB_BUILD
+    snprintf(hostnameString, sizeof(hostnameString), "Hosting via WebRTC (share the lobby code)");
+    hostIp[0] = '\0';
+#else
     gethostname(hostname, sizeof(hostname));
     hostname[sizeof(hostname) - 1] = '\0';
     snprintf(hostnameString, sizeof(hostnameString), "Hosting at: %s", hostname);
     ENetAddress addr;
     enet_address_set_host(&addr, hostname);
     enet_address_get_host_ip(&addr, hostIp, 20);
+#endif
     DrawText(hostnameString, 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, PURPLE);
     DrawText(hostIp, 1600/2 - 300 + 20, 900/2 - 100 + 10, 40, PURPLE);
     int key = GetKeyPressed();
