@@ -379,7 +379,7 @@ static void getCharField(CharacterDef *c, int i, float *fval, int *ival, char *n
 
 static void setCharField(CharacterDef *c, int i, float fval, int ival, const char *nameIn) {
     switch (i) {
-        case 0: snprintf(c->name, CHAR_NAME_LEN, "%s", nameIn); break;
+        case 0: snprintf(c->name, CHAR_NAME_LEN, "%s", nameIn ? nameIn : ""); break;
         case 1: c->lookahead = ival < 0 ? 0 : (ival > 8 ? 8 : ival); break;
         case 2: c->staminaMax = fval; break;
         case 3: c->staminaRegen = fval; break;
