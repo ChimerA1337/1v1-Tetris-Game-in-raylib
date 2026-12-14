@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+#include "controller/autopilot.h"
 #include "shared/characters.h"
 #include <math.h>
 #include "view/colors.h"
@@ -478,8 +479,8 @@ void handleCharMenuInput(MenuState *menuState) {
         if (IsKeyPressed(KEY_ESCAPE)) cm->editingField = -1;
         return;
     }
-    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && cm->selected >= 0) {
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    if (uiMouseDown() && cm->selected >= 0) {
         for (int i = 2; i < CHAR_FIELD_COUNT; i++) {
             if (i == 6) continue;
             Rectangle r = cm->fieldRect[i];
@@ -495,7 +496,7 @@ void handleCharMenuInput(MenuState *menuState) {
             }
         }
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (uiMousePressed()) {
         if (cm->exit->isMouseOnTop(cm->exit)) return;
         if (cm->newChar->isMouseOnTop(cm->newChar)) {
             if (cm->charCount < MAX_CHARACTERS) {
@@ -601,7 +602,7 @@ void handleMenus(MenuState *menuState) {
     switch(menuState->whichMenu) {
         case mainMenu:
             handleMainMenu(mMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(mMenu->exit->isMouseOnTop(mMenu->exit))
                     menuState->running = false;
                 if(mMenu->solo->button->isMouseOnTop(mMenu->solo->button)) {
@@ -619,7 +620,7 @@ void handleMenus(MenuState *menuState) {
             break;
         case soloMenu:
             handleSoloMenu(sSoloMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(sSoloMenu->exit->isMouseOnTop(sSoloMenu->exit))
                     menuState->whichMenu = mainMenu;
                 if(sSoloMenu->justMe->button->isMouseOnTop(sSoloMenu->justMe->button)) {
@@ -636,7 +637,7 @@ void handleMenus(MenuState *menuState) {
         case botMenu: {
             BotMenu *bMenu = menuState->botMenu;
             handleBotMenu(bMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(bMenu->exit->isMouseOnTop(bMenu->exit)) {
                     menuState->whichMenu = bMenu->returnMenu;
                     break;
@@ -654,7 +655,7 @@ void handleMenus(MenuState *menuState) {
             handleOnlineMenu(oMenu);
             promptJoin(menuState);
             getUsername(menuState);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(oMenu->exit->isMouseOnTop(oMenu->exit))
                     menuState->whichMenu = mainMenu;
                 if(oMenu->host->button->isMouseOnTop(oMenu->host->button)) {
@@ -676,11 +677,11 @@ void handleMenus(MenuState *menuState) {
             handleLobbyMenu(menuState);
             drawLobby(menuState);
             promptHost(menuState);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(lMenu->exit->isMouseOnTop(lMenu->exit))
                     menuState->whichMenu = onlineMenu;
             }
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(lMenu->start->isMouseOnTop(lMenu->start) && menuState->isHosting) {
                     menuState->pendingAction = 3;
                     menuState->charMenu->returnMenu = lobbyMenu;
@@ -699,7 +700,7 @@ void handleMenus(MenuState *menuState) {
                 processInputsFixed(gs, GetFrameTime());
             }
             promptBindingListen(menuState);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(sMenu->exit->isMouseOnTop(sMenu->exit)) {
                     menuState->whichMenu = mainMenu;
                     stopVsAiGame(gs);
@@ -718,7 +719,7 @@ void handleMenus(MenuState *menuState) {
         }
         case gamingMenu:
             handleGamingMenu(gMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(gMenu->exit->isMouseOnTop(gMenu->exit)) {
                     menuState->whichMenu = mainMenu;
                     menuState->gameState->settings->BotEnabled = 0;
@@ -731,7 +732,7 @@ void handleMenus(MenuState *menuState) {
             break;
         case multiplayerMenu:
             handleMultiplayerMenu(muMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(muMenu->exit->isMouseOnTop(muMenu->exit))
                     menuState->whichMenu = lobbyMenu;
             }
@@ -739,7 +740,7 @@ void handleMenus(MenuState *menuState) {
         case createMenu: {
             CreateMenu *crMenu = menuState->createMenu;
             handleCreateMenu(crMenu);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(crMenu->exit->isMouseOnTop(crMenu->exit)) {
                     menuState->whichMenu = mainMenu;
                     break;
@@ -761,7 +762,7 @@ void handleMenus(MenuState *menuState) {
         case charMenu: {
             CharMenu *cMenu = menuState->charMenu;
             handleCharMenu(menuState);
-            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if(uiMousePressed()) {
                 if(cMenu->exit->isMouseOnTop(cMenu->exit)) {
                     menuState->whichMenu = cMenu->returnMenu;
                     break;
@@ -1089,8 +1090,8 @@ void handleSettingsMenu(SettingsMenu *menu) {
 static void handleColorPickerInput(SettingsMenu *menu) {
     SettingField *field = &menu->fields[menu->colorField];
     Color *color = (Color *)field->target;
-    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    if (uiMouseDown()) {
         if (CheckCollisionPointRec(mouse, menu->planeRect)) {
             color->r = (unsigned char)(255.0f * (mouse.x - menu->planeRect.x) / menu->planeRect.width);
             color->g = (unsigned char)(255.0f * (mouse.y - menu->planeRect.y) / menu->planeRect.height);
@@ -1103,7 +1104,7 @@ static void handleColorPickerInput(SettingsMenu *menu) {
         menu->colorField = -1;
         return;
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !CheckCollisionPointRec(mouse, menu->panelRect)) {
+    if (uiMousePressed() && !CheckCollisionPointRec(mouse, menu->panelRect)) {
         menu->colorPickerOpen = false;
         menu->colorField = -1;
     }
@@ -1149,8 +1150,8 @@ void handleSettingsMenuInput(MenuState *menuState) {
     layoutFields(sMenu);
     sMenu->scroll -= GetMouseWheelMove() * 30;
     layoutFields(sMenu);
-    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    if (uiMouseDown()) {
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->type != SETTING_SLIDER) continue;
@@ -1168,7 +1169,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             }
         }
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (uiMousePressed()) {
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
@@ -1450,8 +1451,8 @@ void handleBotMenuInput(MenuState *menuState) {
         return;
     }
     layoutBotFields(menu);
-    Vector2 mouse = { (float)GetMouseX(), (float)GetMouseY() };
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    if (uiMouseDown()) {
         for (int i = 0; i < menu->fieldCount; i++) {
             BotField *field = &menu->fields[i];
             if (field->kind == BOTFIELD_INT || field->kind == BOTFIELD_BOOL || !field->enabled) continue;
@@ -1469,7 +1470,7 @@ void handleBotMenuInput(MenuState *menuState) {
             }
         }
     }
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (uiMousePressed()) {
         for (int i = 0; i < menu->fieldCount; i++) {
             BotField *field = &menu->fields[i];
             if (!field->enabled) continue;
@@ -1659,10 +1660,10 @@ void drawButton(MenuButton *button) {
 #define HOVER_FADE_TIME 0.25f
 bool isMouseOnTop(MenuButton *button) {
     bool hovered =
-        GetMouseX() > button->rect.x &&
-        GetMouseX() < button->rect.x + button->rect.width &&
-        GetMouseY() > button->rect.y &&
-        GetMouseY() < button->rect.y + button->rect.height;
+        uiMouseX() > button->rect.x &&
+        uiMouseX() < button->rect.x + button->rect.width &&
+        uiMouseY() > button->rect.y &&
+        uiMouseY() < button->rect.y + button->rect.height;
     double now = GetTime();
     if (now - button->hoverClock >= GetFrameTime()) {
         button->hoverClock = now;
@@ -1673,11 +1674,11 @@ bool isMouseOnTop(MenuButton *button) {
     if (hovered && !button->wasHovered) playSfx(SFX_HOVER);
     button->wasHovered = hovered;
     static bool clickLatch = false;
-    if (hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !clickLatch) {
+    if (hovered && uiMousePressed() && !clickLatch) {
         playSfx(SFX_CLICK);
         clickLatch = true;
     }
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) clickLatch = false;
+    if (!uiMousePressed()) clickLatch = false;
     return hovered;
 }
 void highlightButton(MenuButton *button) {

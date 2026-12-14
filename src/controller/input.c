@@ -1,4 +1,5 @@
 #include "controller/input.h"
+#include "controller/autopilot.h"
 #include "raylib.h"
 #include "model/gameState.h"
 #include "model/minos.h"
@@ -11,7 +12,7 @@
 #include "shared/definitions.h"
 #include "shared/audio.h"
 #include "model/abilities.h"
-static void queuePress(GameState *gameState, InputAction action) {
+void queuePress(GameState *gameState, InputAction action) {
     if (gameState->inputQueueLen < 32)
         gameState->inputQueue[gameState->inputQueueLen++] = action;
 }
@@ -71,6 +72,7 @@ static void applyPress(GameState *gameState, InputAction ev) {
     }
 }
 void pollInputEvents(GameState *gameState) {
+    if (apActive()) { apPoll(gameState); return; }
     Settings *settings = gameState->settings;
     gameState->leftHeld = IsKeyDown(settings->MoveLeft);
     gameState->rightHeld = IsKeyDown(settings->MoveRight);

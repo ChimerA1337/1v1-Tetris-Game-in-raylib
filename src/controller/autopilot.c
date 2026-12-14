@@ -1,0 +1,151 @@
+#include "controller/autopilot.h"
+#include "shared/settings.h"
+#include "controller/input.h"
+#include "raylib.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define AP_MAX_EVENTS 4096
+#define AP_MAX_LINE 256
+
+typedef struct {
+    double t;
+    char kind[12];
+    char arg[AP_MAX_LINE];
+} ApEvent;
+
+static bool active = false;
+static ApEvent events[AP_MAX_EVENTS];
+static int eventCount = 0;
+static int nextEvent = 0;
+static double startTime = 0.0;
+static int vMouseX = 0, vMouseY = 0;
+static bool vMouseDown = false, vMousePressed = false;
+static int vHeld[16];
+static int vHeldCount = 0;
+
+static int keyFromName(const char *name) {
+    if (!strcmp(name, "SPACE")) return KEY_SPACE;
+    if (!strcmp(name, "ENTER")) return KEY_ENTER;
+    if (!strcmp(name, "ESC")) return KEY_ESCAPE;
+    if (!strcmp(name, "BACKSPACE")) return KEY_BACKSPACE;
+    if (!strcmp(name, "TAB")) return KEY_TAB;
+    if (!strcmp(name, "UP")) return KEY_UP;
+    if (!strcmp(name, "DOWN")) return KEY_DOWN;
+    if (!strcmp(name, "LEFT")) return KEY_LEFT;
+    if (!strcmp(name, "RIGHT")) return KEY_RIGHT;
+    if (!strcmp(name, "LSHIFT")) return KEY_LEFT_SHIFT;
+    if (!strcmp(name, "F3")) return KEY_F3;
+    if (name[0] >= 'A' && name[0] <= 'Z' && name[1] == '\0') return KEY_A + (name[0] - 'A');
+    return -1;
+}
+
+static int mapActionKey(GameState *gs, int key) {
+    Settings *s = gs->settings;
+    if (key == s->HardDrop) return INPUT_HARD_DROP;
+    if (key == s->SoftDrop) return INPUT_SOFT_DROP;
+    if (key == s->Hold) return INPUT_HOLD;
+    if (key == s->MoveLeft) return INPUT_MOVE_LEFT;
+    if (key == s->MoveRight) return INPUT_MOVE_RIGHT;
+    if (key == s->RotateLeft) return INPUT_ROTATE_LEFT;
+    if (key == s->RotateRight) return INPUT_ROTATE_RIGHT;
+    if (key == s->Rotate180) return INPUT_ROTATE_180;
+    if (key == KEY_A) return INPUT_ABILITY_A;
+    if (key == KEY_S) return INPUT_ABILITY_S;
+    if (key == KEY_D) return INPUT_ABILITY_D;
+    return -1;
+}
+
+bool apActive(void) { return active; }
+
+void apInit(void) {
+    const char *path = getenv("TETRISU_SCENARIO");
+    if (!path) return;
+    FILE *f = fopen(path, "r");
+    if (!f) { fprintf(stderr, "autopilot: cannot open %s\n", path); return; }
+    char line[AP_MAX_LINE];
+    while (fgets(line, sizeof(line), f) && eventCount < AP_MAX_EVENTS) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p == '#' || *p == '\n' || *p == '\0') continue;
+        ApEvent *e = &events[eventCount];
+        char kind[12] = {0}, arg[AP_MAX_LINE] = {0};
+        if (sscanf(p, "%lf %11s %255[^\n]", &e->t, kind, arg) >= 2) {
+            strcpy(e->kind, kind);
+            strcpy(e->arg, arg);
+            eventCount++;
+        }
+    }
+    fclose(f);
+    active = true;
+    startTime = GetTime();
+    fprintf(stderr, "autopilot: %d events from %s\n", eventCount, path);
+}
+
+void apShutdown(void) { active = false; }
+
+static void pressKey(GameState *gs, int key) {
+    int action = mapActionKey(gs, key);
+    if (action >= 0) queuePress(gs, action);
+}
+
+void apPoll(GameState *gs) {
+    double now = GetTime() - startTime;
+    vMousePressed = false;
+    while (nextEvent < eventCount && events[nextEvent].t <= now) {
+        ApEvent *e = &events[nextEvent++];
+        if (!strcmp(e->kind, "key")) {
+            int k = keyFromName(e->arg);
+            if (k >= 0) pressKey(gs, k);
+        } else if (!strcmp(e->kind, "keydown")) {
+            int k = keyFromName(e->arg);
+            if (k >= 0 && vHeldCount < 16) vHeld[vHeldCount++] = k;
+        } else if (!strcmp(e->kind, "keyup")) {
+            int k = keyFromName(e->arg);
+            for (int i = 0; i < vHeldCount; i++)
+                if (vHeld[i] == k) { vHeld[i] = vHeld[--vHeldCount]; break; }
+        } else if (!strcmp(e->kind, "mouse")) {
+            sscanf(e->arg, "%d %d", &vMouseX, &vMouseY);
+        } else if (!strcmp(e->kind, "mdown")) {
+            vMouseDown = true;
+            vMousePressed = true;
+        } else if (!strcmp(e->kind, "mup")) {
+            vMouseDown = false;
+        } else if (!strcmp(e->kind, "click")) {
+            sscanf(e->arg, "%d %d", &vMouseX, &vMouseY);
+            vMouseDown = true;
+            vMousePressed = true;
+        } else if (!strcmp(e->kind, "drag")) {
+            int x1, y1, x2, y2;
+            double dur = 0.3;
+            if (sscanf(e->arg, "%d,%d %d,%d %lf", &x1, &y1, &x2, &y2, &dur) >= 4) {
+                vMouseDown = true;
+                int steps = (int)(dur / 0.016);
+                if (steps < 1) steps = 1;
+                for (int s = 0; s <= steps; s++) {
+                    vMouseX = x1 + (x2 - x1) * s / steps;
+                    vMouseY = y1 + (y2 - y1) * s / steps;
+                }
+                vMouseDown = false;
+            }
+        }
+    }
+    Settings *s = gs->settings;
+    gs->leftHeld = false;
+    gs->rightHeld = false;
+    gs->softHeld = false;
+    gs->shiftHeld = false;
+    for (int i = 0; i < vHeldCount; i++) {
+        int k = vHeld[i];
+        if (k == s->MoveLeft) gs->leftHeld = true;
+        if (k == s->MoveRight) gs->rightHeld = true;
+        if (k == s->SoftDrop) gs->softHeld = true;
+        if (k == KEY_LEFT_SHIFT || k == KEY_RIGHT_SHIFT) gs->shiftHeld = true;
+    }
+}
+
+int uiMouseX(void) { return active ? vMouseX : GetMouseX(); }
+int uiMouseY(void) { return active ? vMouseY : GetMouseY(); }
+bool uiMousePressed(void) { return active ? vMousePressed : IsMouseButtonPressed(MOUSE_BUTTON_LEFT); }
+bool uiMouseDown(void) { return active ? vMouseDown : IsMouseButtonDown(MOUSE_BUTTON_LEFT); }

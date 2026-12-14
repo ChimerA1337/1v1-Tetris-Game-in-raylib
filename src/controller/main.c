@@ -9,6 +9,8 @@
 #include "model/lineSends.h"
 #include "shared/settings.h"
 #include "shared/debug.h"
+#include "controller/autopilot.h"
+#include <stdlib.h>
 #include <stdio.h>
 #include <enet/enet.h>
 #include "view/block.h"
@@ -37,6 +39,7 @@ int main(void) {
     GameState *gameState = createGameState();
     Settings *settings = gameState->settings;
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "silly");
+    apInit();
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
     loadSettingsMenuFont(gameState->menuState->settingsMenu);
@@ -308,6 +311,28 @@ int main(void) {
                 DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
             }
             if (IsKeyPressed(KEY_F3)) dbgToggleOverlay();
+            {
+                static int shotFrame = 0;
+                const char *shotsDir = getenv("TETRISU_SHOTS");
+                const char *statePath = getenv("TETRISU_STATE");
+                const char *maxTime = getenv("TETRISU_MAXTIME");
+                if (shotsDir && shotFrame++ % 30 == 0) {
+                    char path[512];
+                    snprintf(path, sizeof(path), "%s/frame_%05d.png", shotsDir, shotFrame / 30);
+                    TakeScreenshot(path);
+                }
+                if (statePath && shotFrame % 30 == 0) {
+                    FILE *sf = fopen(statePath, "a");
+                    if (sf) {
+                        fprintf(sf, "{\"t\":%.2f,\"fps\":%d,\"menu\":%d,\"mino\":%s,\"combo\":%d,\"lines\":%d,\"dead\":%d,\"queue\":%d,\"buf\":%d}\n",
+                            GetTime(), GetFPS(), (int)gameState->menuState->whichMenu,
+                            gameState->mino ? "yes" : "null", gameState->combo, gameState->linesCleared,
+                            gameState->dead, gameState->inputQueueLen, gameState->inputBufferLen);
+                        fclose(sf);
+                    }
+                }
+                if (maxTime && GetTime() > atof(maxTime)) gameState->menuState->running = false;
+            }
             if (dbgOverlayEnabled()) {
                 GameState *gs = gameState;
                 char info[512];
