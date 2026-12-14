@@ -118,7 +118,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
 
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 42;
+    menu->fieldCount = 43;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -135,6 +135,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     int i = 0;
     addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
     addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2);
     addField(menu, i++, "Graphics", "Vignette", SETTING_SLIDER, &settings->VignetteStrength, 0, 1);
@@ -726,8 +727,10 @@ void handleMenus(MenuState *menuState) {
             // Playable preview board: start a game lazily, restart instantly on death.
             if (gs->dead || gs->mino == NULL) resetGame(gs);
             handleSettingsMenu(sMenu);
-            if (sMenu->editingField < 0 && !sMenu->colorPickerOpen && !menuState->listeningForBind)
-                handleInput(gs);
+            if (sMenu->editingField < 0 && !sMenu->colorPickerOpen && !menuState->listeningForBind) {
+                pollInputEvents(gs); // settings preview board uses the same fixed-step input
+                processInputsFixed(gs, GetFrameTime());
+            }
             promptBindingListen(menuState);
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
                 if(sMenu->exit->isMouseOnTop(sMenu->exit)) {
@@ -911,6 +914,8 @@ static const char *keyDisplayName(int key) {
     }
 }
 
+static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Custom" };
+
 #define SETTINGS_LIST_TOP 170.0f
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
@@ -1026,6 +1031,16 @@ void handleSettingsMenu(SettingsMenu *menu) {
                 DrawTextEx(menu->smallFont, RESOLUTION_LABELS[k],
                     (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 8 }, 18, 1, active ? BLACK : YELLOW);
             }
+        } else if (field->type == SETTING_PRESET) {
+            for (int k = 0; k < 5; k++) {
+                Rectangle btn = { field->rect.x + 430 + k * 96, field->rect.y, 90, field->rect.height };
+                bool active = *(int *)field->target == k;
+                DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
+                DrawRectangleLinesEx(btn, 1, WHITE);
+                Vector2 labelSize = MeasureTextEx(menu->smallFont, PRESET_LABELS[k], 16, 1);
+                DrawTextEx(menu->smallFont, PRESET_LABELS[k],
+                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 9 }, 16, 1, active ? BLACK : YELLOW);
+            }
         } else if (field->type == SETTING_BOOL) {
             Rectangle box = { field->rect.x + 430, field->rect.y + 5, 26, 24 };
             DrawRectangleRec(box, DARKGRAY);
@@ -1119,6 +1134,12 @@ static void handleColorPickerInput(SettingsMenu *menu) {
     }
 }
 
+// Editing any Graphics-section field by hand switches the preset to Custom.
+static void markCustomIfGraphicsField(SettingsMenu *sMenu, SettingField *field) {
+    if (field->type != SETTING_PRESET && strcmp(field->section, "Graphics") == 0)
+        sMenu->settings->GraphicsPreset = 4;
+}
+
 void handleSettingsMenuInput(MenuState *menuState) {
     SettingsMenu *sMenu = menuState->settingsMenu;
 
@@ -1147,6 +1168,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             if (value > field->maxValue) value = field->maxValue;
             if (field->type == SETTING_FLOAT || field->type == SETTING_SLIDER) *(float *)field->target = value;
             else *(int *)field->target = (int)value;
+            markCustomIfGraphicsField(sMenu, field);
             sMenu->editingField = -1;
         }
         if (IsKeyPressed(KEY_ESCAPE)) {
@@ -1174,6 +1196,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                 if (frac < 0) frac = 0;
                 if (frac > 1) frac = 1;
                 *(float *)field->target = field->minValue + frac * (field->maxValue - field->minValue);
+                markCustomIfGraphicsField(sMenu, field);
                 return;
             }
         }
@@ -1184,7 +1207,13 @@ void handleSettingsMenuInput(MenuState *menuState) {
             SettingField *field = &sMenu->fields[i];
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
             if (CheckCollisionPointRec(mouse, field->rect)) {
-                if (field->type == SETTING_RESOLUTION) {
+                if (field->type == SETTING_PRESET) {
+                    for (int k = 0; k < 5; k++) {
+                        Rectangle btn = { field->rect.x + 430 + k * 96, field->rect.y, 90, field->rect.height };
+                        if (CheckCollisionPointRec(mouse, btn))
+                            applyGraphicsPreset(menuState->settings, k);
+                    }
+                } else if (field->type == SETTING_RESOLUTION) {
                     for (int k = 0; k < 4; k++) {
                         Rectangle btn = { field->rect.x + 430 + k * 100, field->rect.y, 95, field->rect.height };
                         if (CheckCollisionPointRec(mouse, btn)) {
@@ -1195,6 +1224,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                     }
                 } else if (field->type == SETTING_BOOL) {
                     *(int *)field->target = !*(int *)field->target;
+                    markCustomIfGraphicsField(sMenu, field);
                 } else if (field->type == SETTING_KEY) {
                     menuState->listeningForBind = true;
                     menuState->bindTarget = (int *)field->target;

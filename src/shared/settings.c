@@ -100,6 +100,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "ShakeScale") == 0) settings->ShakeScale = value;
         else if(strcmp(key, "ParticlesEnabled") == 0) settings->ParticlesEnabled = (int)value;
         else if(strcmp(key, "ParticleScale") == 0) settings->ParticleScale = value;
+        else if(strcmp(key, "GraphicsPreset") == 0) settings->GraphicsPreset = (int)value;
         else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
         else if(strcmp(key, "SoftDrop") == 0) settings->SoftDrop = (int)value;
@@ -194,6 +195,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "ShakeScale=%.4f\n", settings->ShakeScale);
     fprintf(file, "ParticlesEnabled=%d\n", settings->ParticlesEnabled);
     fprintf(file, "ParticleScale=%.4f\n", settings->ParticleScale);
+    fprintf(file, "GraphicsPreset=%d\n", settings->GraphicsPreset);
     fprintf(file, "HardDrop=%d\n", settings->HardDrop);
     fprintf(file, "SoftDrop=%d\n", settings->SoftDrop);
     fprintf(file, "MoveLeft=%d\n", settings->MoveLeft);
@@ -243,6 +245,7 @@ void setDefaultSettings(Settings *settings) {
     settings->ShakeScale = 1.0f;
     settings->ParticlesEnabled = 1;
     settings->ParticleScale = 1.0f;
+    settings->GraphicsPreset = 3; // High
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;
@@ -281,6 +284,7 @@ void printSettings(Settings *settings) {
     printf("ShakeScale: %.2f\n", settings->ShakeScale);
     printf("ParticlesEnabled: %d\n", settings->ParticlesEnabled);
     printf("ParticleScale: %.2f\n", settings->ParticleScale);
+    printf("GraphicsPreset: %d\n", settings->GraphicsPreset);
     printf("HardDrop: %d\n", settings->HardDrop);
     printf("SoftDrop: %d\n", settings->SoftDrop);
     printf("MoveLeft: %d\n", settings->MoveLeft);
@@ -289,4 +293,52 @@ void printSettings(Settings *settings) {
     printf("RotateRight: %d\n", settings->RotateRight);
     printf("Rotate180: %d\n", settings->Rotate180);
     printf("Hold: %d\n", settings->Hold);
+}
+// Graphics presets tune all the post-process/particle options at once.
+// 0=Minimal 1=Low 2=Medium 3=High 4=Custom (leave everything as-is).
+void applyGraphicsPreset(Settings *settings, int preset) {
+    settings->GraphicsPreset = preset;
+    switch (preset) {
+        case 0: // Minimal: raw render, no effects, 60 fps
+            settings->GlowEnabled = 0;
+            settings->BloomScale = 0.0f;
+            settings->VignetteStrength = 0.0f;
+            settings->ShakeEnabled = 0;
+            settings->ShakeScale = 0.0f;
+            settings->ParticlesEnabled = 0;
+            settings->ParticleScale = 0.0f;
+            settings->FrameRate = 60;
+            break;
+        case 1: // Low: light bloom, half-strength effects, 120 fps
+            settings->GlowEnabled = 1;
+            settings->BloomScale = 0.5f;
+            settings->VignetteStrength = 0.2f;
+            settings->ShakeEnabled = 1;
+            settings->ShakeScale = 0.5f;
+            settings->ParticlesEnabled = 1;
+            settings->ParticleScale = 0.5f;
+            settings->FrameRate = 120;
+            break;
+        case 2: // Medium: full effects at reduced strength, 144 fps
+            settings->GlowEnabled = 1;
+            settings->BloomScale = 0.75f;
+            settings->VignetteStrength = 0.25f;
+            settings->ShakeEnabled = 1;
+            settings->ShakeScale = 0.75f;
+            settings->ParticlesEnabled = 1;
+            settings->ParticleScale = 0.75f;
+            settings->FrameRate = 144;
+            break;
+        case 3: // High: everything on full, 240 fps
+            settings->GlowEnabled = 1;
+            settings->BloomScale = 1.0f;
+            settings->VignetteStrength = 0.32f;
+            settings->ShakeEnabled = 1;
+            settings->ShakeScale = 1.0f;
+            settings->ParticlesEnabled = 1;
+            settings->ParticleScale = 1.0f;
+            settings->FrameRate = 240;
+            break;
+        default: break; // Custom
+    }
 }

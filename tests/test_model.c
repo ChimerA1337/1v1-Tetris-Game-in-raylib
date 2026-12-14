@@ -12,6 +12,8 @@
 #include "shared/characters.h"
 #include "model/abilities.h"
 #include "model/lineSends.h"
+#include "controller/input.h"
+#include "net/network.h"
 #include "view/particles.h"
 #include <math.h>
 #include <stdlib.h>
@@ -59,6 +61,10 @@ static GameState *makeGame(void) {
     gs->linesToRecieve = 0;
     gs->combo = 0;
     gs->comboSent = 0;
+    gs->networkState = createNetworkState();
+    gs->inputQueueLen = 0;
+    gs->inputBufferLen = 0;
+    gs->leftHeld = gs->rightHeld = gs->softHeld = gs->shiftHeld = false;
     gs->dead = false;
     gs->actionText[0] = '\0';
     gs->actionTextAge = 0;
@@ -132,6 +138,7 @@ static void freeGame(GameState *gs) {
     free(gs->hold);
     free(gs->rightHold);
     freeSettings(gs->settings);
+    if (gs->networkState) freeNetworkState(gs->networkState);
     free(gs);
 }
 
@@ -1697,4 +1704,102 @@ void test_big_combo_sent_exceeds_thunder_threshold(void) {
     CHECK(gs->comboSent == 18);
     CHECK(gs->comboSent > 10); // thunder would fire when this combo breaks
     freeGame(gs);
+}
+
+static void spawnTestO(GameState *gs) {
+    gs->mino = spawnO(gs->boards->leftBoard);
+    gs->mino->anchor->x = 4; gs->mino->anchor->y = 20;
+    gs->mino->block1->x = 5; gs->mino->block1->y = 20;
+    gs->mino->block2->x = 4; gs->mino->block2->y = 21;
+    gs->mino->block3->x = 5; gs->mino->block3->y = 21;
+    gs->ghostMino = copyMino(gs->mino);
+}
+
+void test_input_queue_applies_move_and_rotate_same_tick(void) {
+    GameState *gs = makeGame();
+    spawnTestO(gs);
+    gs->inputQueue[0] = INPUT_MOVE_LEFT;
+    gs->inputQueue[1] = INPUT_ROTATE_RIGHT;
+    gs->inputQueueLen = 2;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->mino->anchor->x == 3);       // move applied
+    CHECK(gs->inputLogLen == 2);           // both presses logged (rotation included)
+    CHECK(gs->inputQueueLen == 0);         // queue drained
+    freeGame(gs);
+}
+
+void test_hard_drop_buffered_during_countdown_then_fires(void) {
+    GameState *gs = makeGame();
+    spawnTestO(gs);
+    gs->countdown = 1.0f;
+    gs->inputQueue[0] = INPUT_HARD_DROP;
+    gs->inputQueueLen = 1;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->piecesPlaced == 0);          // blocked: buffered, not dropped
+    CHECK(gs->inputBufferLen == 1);
+    gs->countdown = 0.0f;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->piecesPlaced == 1);          // fired once legal
+    CHECK(gs->inputBufferLen == 0);
+    freeGame(gs);
+}
+
+void test_buffered_press_expires(void) {
+    GameState *gs = makeGame();
+    spawnTestO(gs);
+    gs->countdown = 999.0f; // never becomes legal
+    gs->inputQueue[0] = INPUT_HARD_DROP;
+    gs->inputQueueLen = 1;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->inputBufferLen == 1);
+    for (int i = 0; i < 60; i++) processInputsFixed(gs, FIXED_DT); // 0.25s > 0.10s buffer
+    CHECK(gs->inputBufferLen == 0);
+    CHECK(gs->piecesPlaced == 0);
+    freeGame(gs);
+}
+
+void test_das_runs_at_fixed_step_to_wall(void) {
+    GameState *gs = makeGame();
+    spawnTestO(gs);
+    gs->leftHeld = true;
+    for (int i = 0; i < 240; i++) processInputsFixed(gs, FIXED_DT); // 1s of fixed steps
+    CHECK(gs->mino->anchor->x == 0); // DAS edge carried it to the wall
+    CHECK(gs->dasFired);
+    freeGame(gs);
+}
+
+void test_graphics_presets_apply_expected_values(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->GraphicsPreset == 3); // High by default
+
+    applyGraphicsPreset(s, 0); // Minimal
+    CHECK(s->GlowEnabled == 0 && s->ParticlesEnabled == 0 && s->ShakeEnabled == 0);
+    CHECK(s->BloomScale == 0.0f && s->ParticleScale == 0.0f && s->VignetteStrength == 0.0f);
+    CHECK(s->FrameRate == 60);
+
+    applyGraphicsPreset(s, 1); // Low
+    CHECK(s->GlowEnabled == 1 && s->ParticlesEnabled == 1 && s->ShakeEnabled == 1);
+    CHECK(s->BloomScale == 0.5f && s->ParticleScale == 0.5f);
+    CHECK(s->FrameRate == 120);
+
+    applyGraphicsPreset(s, 2); // Medium
+    CHECK(s->BloomScale == 0.75f && s->FrameRate == 144);
+
+    applyGraphicsPreset(s, 3); // High
+    CHECK(s->GlowEnabled == 1 && s->BloomScale == 1.0f && s->VignetteStrength == 0.32f);
+    CHECK(s->ShakeScale == 1.0f && s->ParticleScale == 1.0f && s->FrameRate == 240);
+
+    applyGraphicsPreset(s, 4); // Custom: leaves everything untouched
+    applyGraphicsPreset(s, 3);
+    applyGraphicsPreset(s, 4);
+    CHECK(s->BloomScale == 1.0f && s->FrameRate == 240 && s->GraphicsPreset == 4);
+
+    // persisted
+    saveSettings(s, "/tmp/test_preset_settings.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_preset_settings.txt");
+    CHECK(s2->GraphicsPreset == 4);
+    freeSettings(s);
+    freeSettings(s2);
 }

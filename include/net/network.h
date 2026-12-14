@@ -23,7 +23,10 @@ typedef enum InputAction {
     INPUT_ROTATE_180,
     INPUT_SOFT_DROP,
     INPUT_HARD_DROP,
-    INPUT_HOLD
+    INPUT_HOLD,
+    INPUT_ABILITY_A,
+    INPUT_ABILITY_S,
+    INPUT_ABILITY_D
 } InputAction;
 
 typedef struct NetMessage {

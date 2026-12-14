@@ -7,7 +7,7 @@ void test_settings_menu_covers_all_sections(void) {
     loadSettings(s, "data/settings.txt");
     // gameState is only used for the live preview drawing, not by this test
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 42);
+    CHECK(menu->fieldCount == 43);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {

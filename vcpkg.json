@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "tetorisu",
+  "version": "1.0.0",
+  "description": "1v1 Tetris in C + raylib + ENet",
+  "dependencies": [
+    "raylib",
+    "enet"
+  ]
+}

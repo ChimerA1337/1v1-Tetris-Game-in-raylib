@@ -128,7 +128,8 @@ typedef enum SettingType {
     SETTING_KEY,
     SETTING_COLOR,
     SETTING_RESOLUTION,
-    SETTING_BOOL
+    SETTING_BOOL,
+    SETTING_PRESET
 } SettingType;
 
 typedef struct SettingField {

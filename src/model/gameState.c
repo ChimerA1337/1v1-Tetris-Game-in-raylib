@@ -55,6 +55,9 @@ GameState *createGameState() {
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->comboSent = 0;
+    gameState->inputQueueLen = 0;
+    gameState->inputBufferLen = 0;
+    gameState->leftHeld = gameState->rightHeld = gameState->softHeld = gameState->shiftHeld = false;
     gameState->dead = false;
     gameState->countdown = 0;
     gameState->countdownStage = 0;

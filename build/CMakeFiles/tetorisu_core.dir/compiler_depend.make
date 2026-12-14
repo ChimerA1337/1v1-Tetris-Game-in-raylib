@@ -1098,6 +1098,7 @@ CMakeFiles/tetorisu_core.dir/src/view/hold.c.o: /home/chimera/Desktop/LLMTetris/
   /home/chimera/Desktop/LLMTetris/include/shared/audio.h \
   /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
   /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
+  /home/chimera/Desktop/LLMTetris/include/view/block.h \
   /home/chimera/Desktop/LLMTetris/include/view/hold.h \
   /home/chimera/Desktop/LLMTetris/include/view/preview.h \
   /usr/include/alloca.h \
@@ -1491,6 +1492,7 @@ CMakeFiles/tetorisu_core.dir/src/view/preview.c.o: /home/chimera/Desktop/LLMTetr
   /home/chimera/Desktop/LLMTetris/include/model/rotation.h \
   /home/chimera/Desktop/LLMTetris/include/shared/definitions.h \
   /home/chimera/Desktop/LLMTetris/include/shared/settings.h \
+  /home/chimera/Desktop/LLMTetris/include/view/block.h \
   /home/chimera/Desktop/LLMTetris/include/view/preview.h \
   /usr/include/alloca.h \
   /usr/include/endian.h \

@@ -86,6 +86,13 @@ typedef struct GameState {
     int spawnAnchorX;    // anchor x when the active mino spawned
     int spawnRotation;   // rotation when the active mino spawned
     bool dasFired;       // initial DAS has fired for the currently held direction
+    // fixed-timestep input: polled once per render frame, consumed per logic tick
+    int inputQueue[32];      // queued INPUT_* press events
+    int inputQueueLen;
+    int inputBuffer[8];      // presses waiting for a legal moment (e.g. hard drop in countdown)
+    float inputBufferAge[8];
+    int inputBufferLen;
+    bool leftHeld, rightHeld, softHeld, shiftHeld;
     float slowDropTimer; // shift+soft drop accumulator (seconds)
     // character abilities (predefined characters only, characterId > 0)
     int characterId;         // 0 = custom character, no abilities

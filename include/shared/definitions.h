@@ -7,7 +7,12 @@
 #define SCREEN_WIDTH 1600
 #define SCREEN_HEIGHT 900
 
-#define FRAME_RATE 60
+#define FRAME_RATE 240
+// Fixed-timestep input/simulation step: input is polled once per render frame
+// into a queue and consumed at this constant rate, so latency and DAS timing
+// don't depend on the (possibly OBS-throttled) render rate.
+#define FIXED_DT (1.0f / 240.0f)
+#define INPUT_BUFFER_MAX_AGE 0.10f // presses (e.g. hard drop) wait this long for a legal moment
 /***************************************************************/
 
 

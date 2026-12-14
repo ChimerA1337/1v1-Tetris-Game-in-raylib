@@ -23,6 +23,21 @@
 #include "shared/definitions.h"
 #include <math.h>
 
+static float inputAcc = 0.0f;
+// Poll input once per render frame, then consume it at a fixed 240 Hz step so
+// input latency and DAS/ARR timing don't depend on the render rate (which OBS
+// recording can throttle). The accumulator is clamped so a stall (alt-tab,
+// OBS hitch) can't cause a burst of catch-up steps.
+static void stepPlayerInputs(GameState *gameState, float frameDt) {
+    pollInputEvents(gameState);
+    inputAcc += frameDt;
+    if (inputAcc > 0.25f) inputAcc = 0.25f;
+    while (inputAcc >= FIXED_DT) {
+        processInputsFixed(gameState, FIXED_DT);
+        inputAcc -= FIXED_DT;
+    }
+}
+
 int main(void) {
     // Initialization
 
@@ -155,9 +170,9 @@ int main(void) {
                             }
                         }
                     } else {
-                        // input stays live during the countdown (except hard drop,
-                        // blocked in handleInput) so presses are never swallowed
-                        handleInput(gameState);
+                        // input stays live during the countdown (hard drop is
+                        // buffered for 100 ms so presses are never swallowed)
+                        stepPlayerInputs(gameState, GetFrameTime());
                     }
                     if(bot != NULL) {
                         if (!bot->dead && bot->countdown <= 0) {
@@ -245,7 +260,7 @@ int main(void) {
                             gameState->countdownStage = 0;
                         }
                     } else {
-                        handleInput(gameState);
+                        stepPlayerInputs(gameState, GetFrameTime());
                     }
                     drawBoards(gameState->boards, settings);
                     drawGarbageWarning(gameState);

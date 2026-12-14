@@ -1,0 +1,83 @@
+name: release
+
+# Builds tetorisu for Linux, Windows and macOS on every v* tag (and on manual
+# dispatch), then attaches the packaged zips to a GitHub Release.
+# Dependencies (raylib, enet) come from vcpkg in manifest mode (vcpkg.json),
+# so no system packages are needed on any runner.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to create the Release on tag pushes
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+            preset: linux-vcpkg
+            binary: build-vcpkg/tetorisu
+            artifact: tetorisu-linux.zip
+          - name: windows
+            os: windows-latest
+            preset: windows-vcpkg
+            binary: build-vcpkg/Release/tetorisu.exe
+            artifact: tetorisu-windows.zip
+          - name: macos
+            os: macos-latest
+            preset: macos-vcpkg
+            binary: build-vcpkg/tetorisu
+            artifact: tetorisu-macos.zip
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up vcpkg
+        uses: lukka/run-vcpkg@v11
+        with:
+          vcpkgGitCommitId: latest
+
+      - name: Install dependencies (vcpkg manifest mode)
+        run: vcpkg install
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }} --config Release || cmake --build --preset ${{ matrix.preset }}
+
+      - name: Package binary + data/
+        shell: bash
+        run: |
+          mkdir -p pkg
+          cp "${{ matrix.binary }}" pkg/
+          cp -r data pkg/data
+          cd pkg
+          if [ "${{ matrix.name }}" = "windows" ]; then
+            zip -r "../${{ matrix.artifact }}" . -x '*.pdb'
+          else
+            zip -r "../${{ matrix.artifact }}" . 
+          fi
+          cd ..
+          ls -la ${{ matrix.artifact }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.artifact }}
+
+      - name: Attach to GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact }}

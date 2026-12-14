@@ -35,6 +35,7 @@ typedef struct Settings {
     float ShakeScale;   // multiplier on shake magnitude (default 1)
     int ParticlesEnabled; // 1 = particle bursts on line clears (default 1)
     float ParticleScale;  // 0..2 multiplier on burst particle count (default 1)
+    int GraphicsPreset;   // 0=Minimal 1=Low 2=Medium 3=High 4=Custom (default High)
     int BotEnabled;
     int HardDrop;
     int SoftDrop;
@@ -54,5 +55,7 @@ void printSettings(Settings *settings);
 void freeSettings(Settings *settings);
 
 void editHardDropBind(Settings *settings, int binding);
+// Applies a graphics preset (0=Minimal 1=Low 2=Medium 3=High); 4=Custom touches nothing.
+void applyGraphicsPreset(Settings *settings, int preset);
 
 #endif
