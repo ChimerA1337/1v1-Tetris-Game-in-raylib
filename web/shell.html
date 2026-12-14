@@ -20,14 +20,7 @@
 </style>
 </head>
 <body>
-<div id="lobby">
-  <button id="hostBtn">host lobby</button>
-  <span id="code"></span>
-  <input id="roomInput" placeholder="4-letter code" size="6" maxlength="4">
-  <button id="joinBtn">join lobby</button>
-  <span id="peers"></span>
-</div>
-<div id="status">loading game...</div>
+<div id="status">loading game... (host/join from Play Online in-game)</div>
 <div id="gameArea"><div id="canvasHolder"><canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas></div></div>
 <script src="./trystero-torrent.min.js"></script>
 <script>
@@ -50,8 +43,7 @@
       const code = (roomId && roomId.length === 4) ? roomId.toUpperCase() : makeCode();
       room = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
       wire();
-      document.getElementById('code').textContent = code;
-      setStatus('hosting lobby ' + code + ' — share this code');
+      setStatus('hosting lobby ' + code);
     },
     join: function (roomId) {
       const code = (roomId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
@@ -71,8 +63,6 @@
     room.onPeerJoin(id => { peers.add(id); refreshPeers(); });
     room.onPeerLeave(id => { peers.delete(id); refreshPeers(); });
   }
-  document.getElementById('hostBtn').onclick = () => window.tetorisuNet.host('');
-  document.getElementById('joinBtn').onclick = () => window.tetorisuNet.join(document.getElementById('roomInput').value);
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
   });

@@ -54,6 +54,7 @@ NetworkState *createNetworkState() {
     networkState->hostUsername = malloc(25 * sizeof(char));
     networkState->clientUsername = malloc(25 * sizeof(char));
     networkState->hostUsername[0] = '\0';
+    networkState->lobbyCode[0] = '\0';
     networkState->clientUsername[0] = '\0';
     networkState->player = client;
     networkState->tick = 0;
@@ -63,7 +64,10 @@ NetworkState *createNetworkState() {
 bool createHost(NetworkState *networkState) {
     networkState->player = server;
 #ifdef WEB_BUILD
-    webnetHost(networkState->hostUsername && networkState->hostUsername[0] ? networkState->hostUsername : "lobby");
+    static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    for (int i = 0; i < 4; i++) networkState->lobbyCode[i] = AL[rand() % 32];
+    networkState->lobbyCode[4] = '\0';
+    webnetHost(networkState->lobbyCode);
     networkState->peer = (void *)1;
     return true;
 #else

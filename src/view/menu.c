@@ -1775,7 +1775,7 @@ void promptHost(MenuState *menuState) {
     char hostnameString[160];
     char hostIp[20];
 #ifdef WEB_BUILD
-    snprintf(hostnameString, sizeof(hostnameString), "Hosting via WebRTC (share the lobby code)");
+    snprintf(hostnameString, sizeof(hostnameString), "Lobby code: %s", menuState->gameState->networkState->lobbyCode);
     hostIp[0] = '\0';
 #else
     gethostname(hostname, sizeof(hostname));

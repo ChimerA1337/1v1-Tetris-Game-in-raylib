@@ -63,6 +63,7 @@ struct NetworkState {
     ENetHost *host;
     ENetPeer *peer;
     char *hostUsername;
+    char lobbyCode[8];
     char *clientUsername;
     Player player;
     uint32_t tick;
