@@ -1,0 +1,53 @@
+# SKILLS.md — agent skills & conventions for this project
+
+LLMTetris is a C + raylib 1v1 Tetris game. This file is the index any agent
+(or human) working on the repo should read alongside `SPEC.md` (the source of
+truth for requirements, W-xx IDs) and `README.md`.
+
+## Standing rules (read before changing anything)
+
+1. `SPEC.md` is authoritative. Every feature gets a W-xx entry and a session
+   row when it lands. Never reuse or delete an ID.
+2. Verify with `bash test.bash` (must print "0 failed" + "sanitizer pass clean")
+   and `bash build.bash`. CMake path: `cmake --preset linux && cmake --build --preset linux && ctest --test-dir build`.
+3. UI rule: every new visual element must be registered in
+   `src/view/layout.c` so the permanent layout sweep test
+   (`test_layout_no_overlaps_any_menu`) covers overlaps and on-screen bounds.
+4. Commits: `git commit` with the Mistral Vibe co-author trailer (see git log).
+   Work happens on the vibe branch unless the user says otherwise.
+5. Sounds are generated: edit `tools/gen_sounds.py`, then `python3 tools/gen_sounds.py`.
+
+## Available skills
+
+Built into Vibe: `vibe:vibe` (Vibe itself), `vibe:skill-creator`,
+`vibe:import`, `vibe:worktree` (isolated git worktrees), `vibe:create-plugin`,
+`vibe-cli:cli` (CLI commands).
+
+Installed globally in `~/.vibe/skills/` (Lauren Tan's pstack port, MIT — 47
+skills). Most relevant here:
+
+| Skill | Use it when |
+|---|---|
+| `poteto-mode` | default working style: concise, verified, subagents where useful |
+| `principle-prove-it-works` | after any change — run the real artifact, not a proxy |
+| `principle-test-behavior-not-implementation` | writing/changing tests |
+| `principle-fix-root-causes` | debugging — trace to the root cause, no nil-check guards |
+| `principle-guard-the-context-window` | large outputs — delegate bulk reads to subagents |
+| `tdd` | user explicitly asks for a failing/regression test |
+| `blast-radius` | before a change, prove what it could break elsewhere |
+| `how` / `why` / `teach` | architecture explanations and walkthroughs |
+| `interrogate` / `swarm` / `arena` | adversarial or multi-model review of a change |
+| `create-verification-skill` / `maintain-verification-skill` | the project's scripted UI verification (already exists as tests + layout sweep) |
+| `show-me-your-work` | long unattended runs — keep a decision log |
+| `unslop` | any writing: docs, commit messages, PR text |
+
+C project, so `typescript-best-practices` and other TS-specific skills don't
+apply.
+
+## The reviewer agent
+
+A standing independent review subagent is configured at
+`~/.vibe/agents/reviewer.toml` (spec: `~/.vibe/agents/reviewer/SPEC.md`,
+model Mistral Large 4 with high thinking). Ask the main agent to
+"spawn the reviewer on <commit/PR>" — it reviews adversarially, runs the
+test suite itself, and reports severity-ranked findings without editing code.
