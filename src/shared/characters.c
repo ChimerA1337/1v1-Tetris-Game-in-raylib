@@ -155,3 +155,26 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     layoutPreviewCol(gameState->previewCol, gameState->settings);
     layoutHold(gameState->hold, gameState->settings);
 }
+
+// Ability explanations shown on the character page for predefined characters.
+static const char *JIAWEI_DESC =
+    "Zen artist - grows stronger the longer the game goes.\n"
+    "Passive: +0.05 attack & defence every 30 seconds.\n"
+    "A - Undo (free, 10s cooldown): reverts the last piece you placed.\n"
+    "S - Forget the Theory (passive): 3 random pieces drop in at the start of each game.\n"
+    "D - Zen (70 charge): 20s zone - cleared lines rest on the board, then all detonate at once.";
+static const char *LISA_DESC =
+    "Librarian - clean 6-3 stacker who lives for t-spins.\n"
+    "Passive: after the first 3 bags, the randomizer becomes an 8-bag with an extra T.\n"
+    "A - T-Piece (10 charge, 20s cooldown): swap the current piece for a T; the old piece returns after.\n"
+    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3 seconds.\n"
+    "D - Clean Stacking (50 charge, 120s cooldown): reset board + randomizer (first piece is an I).\n"
+    "Passive: consecutive t-spins in the same column grant +3 charge.";
+
+const char *characterDescription(int characterId) {
+    switch (characterId) {
+        case CHARACTER_JIAWEI: return JIAWEI_DESC;
+        case CHARACTER_LISA:   return LISA_DESC;
+        default: return NULL;
+    }
+}

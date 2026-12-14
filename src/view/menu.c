@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+#include "shared/characters.h"
 #include <math.h>
 #include "view/colors.h"
 #include <stdlib.h>
@@ -472,6 +473,37 @@ void handleCharMenu(MenuState *menuState) {
                 DrawTextEx(font, valueText, (Vector2){ r.x + r.width - 110, r.y + 12 }, 18, 1, YELLOW);
             }
         }
+        // ability/lore text for predefined characters, word-wrapped in the free
+        // space below the stat fields
+        const char *desc = characterDescription(c->characterId);
+        if (desc != NULL) {
+            float dy = 664;
+            const char *p = desc;
+            while (*p) {
+                const char *nl = strchr(p, '\n');
+                int len = nl ? (int)(nl - p) : (int)strlen(p);
+                char line[256];
+                if (len > 255) len = 255;
+                memcpy(line, p, len); line[len] = '\0';
+                // word-wrap to the panel width
+                const char *wp = line;
+                while (textWidthUpper(wp, 16.0f) > 1040.0f) {
+                    int cut = (int)strlen(wp);
+                    while (cut > 0 && wp[cut] != ' ') cut--;
+                    if (cut == 0) cut = (int)strlen(wp);
+                    char part[256];
+                    memcpy(part, wp, cut); part[cut] = '\0';
+                    DrawTextEx(font, part, (Vector2){ 490, dy }, 16, 1, LIGHTGRAY);
+                    dy += 20;
+                    wp += cut;
+                    while (*wp == ' ') wp++;
+                }
+                DrawTextEx(font, wp, (Vector2){ 490, dy }, 16, 1, LIGHTGRAY);
+                dy += 20;
+                p = nl ? nl + 1 : p + len;
+            }
+        }
+
     }
 }
 
@@ -1842,14 +1874,37 @@ void drawActionText(GameState *gameState) {
         30 * scale, 1, color);
 }
 
-void drawDeathPopup(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    Rectangle panel = { settings->StartX - 40, settings->StartY + 200, 380, 160 };
-    DrawRectangleRec(panel, (Color){20, 20, 30, 245});
-    DrawRectangleLinesEx(panel, 3, RED);
-    DrawText("GAME OVER", panel.x + 60, panel.y + 30, 40, RED);
-    DrawText("click anywhere or press Enter to restart", panel.x + 20, panel.y + 95, 18, LIGHTGRAY);
+// Upper-bound text width estimate: ~0.65em average glyph advance. Used for
+// layout so text always fits even though the real font measures narrower.
+float textWidthUpper(const char *s, float fontSize) {
+    return s ? 0.65f * fontSize * (float)strlen(s) : 0.0f;
 }
+
+// Panel geometry for the end-of-game popup, sized so both text lines fit
+// with padding (regression: the fixed 380px panel let the sub text overflow).
+Rectangle endPopupPanel(Settings *s, const char *title, const char *sub) {
+    float w = fmaxf(textWidthUpper(title, 40.0f), textWidthUpper(sub, 18.0f)) + 90.0f;
+    if (w < 380.0f) w = 380.0f;
+    return (Rectangle){ s->StartX - 40, s->StartY + 200, w, 150 };
+}
+
+static void drawEndPopup(GameState *gameState, const char *title, Color titleColor) {
+    Settings *settings = gameState->settings;
+    const char *sub = "click anywhere or press Enter to restart";
+    Rectangle panel = endPopupPanel(settings, title, sub);
+    Font font = gameState->menuState->settingsMenu->smallFont;
+    DrawRectangleRec(panel, (Color){ 10, 10, 16, 235 }); // translucent black box
+    DrawRectangleLinesEx(panel, 3, titleColor);
+    DrawTextEx(font, title,
+        (Vector2){ panel.x + (panel.width - textWidthUpper(title, 40.0f)) / 2, panel.y + 24 },
+        40, 1, titleColor);
+    DrawTextEx(font, sub,
+        (Vector2){ panel.x + (panel.width - textWidthUpper(sub, 18.0f)) / 2, panel.y + 88 },
+        18, 1, WHITE);
+}
+
+void drawDeathPopup(GameState *gameState) { drawEndPopup(gameState, "GAME OVER", RED); }
+void drawWinPopup(GameState *gameState)   { drawEndPopup(gameState, "YOU WIN!", GREEN); }
 
 void promptBindingListen(MenuState *menuState) {
     if(!menuState->listeningForBind) return;

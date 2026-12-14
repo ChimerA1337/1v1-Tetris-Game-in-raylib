@@ -248,8 +248,7 @@ int main(void) {
                                                            settings->StartY + 300 }, 90, 1, YELLOW);
                     }
                     if(bot != NULL && bot->dead)
-                        DrawTextEx(uiFont, "BOT DIED - YOU WIN! Click or Enter to restart",
-                            (Vector2){ bot->settings->StartX - 40, settings->StartY + 300 }, 24, 1, GREEN);
+                        drawWinPopup(bot); // green "YOU WIN!" panel, same style as game over
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {

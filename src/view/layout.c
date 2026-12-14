@@ -4,6 +4,7 @@
 #include "view/preview.h"
 #include "view/hold.h"
 #include "shared/settings.h"
+#include "shared/characters.h"
 #include <stdio.h>
 
 #define STATS_PANEL_W 260
@@ -129,6 +130,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             }
             for (int i = 0; i < CHAR_FIELD_COUNT; i++)
                 count = addElement(out, count, maxElements, cm->fieldRect[i], "char: field");
+            if (cm->selected >= 0 && cm->selected < cm->charCount &&
+                characterDescription(cm->chars[cm->selected].characterId) != NULL)
+                count = addElement(out, count, maxElements, (Rectangle){ 490, 660, 1040, 150 }, "char: description");
             return count;
         }
         case gamingMenu:

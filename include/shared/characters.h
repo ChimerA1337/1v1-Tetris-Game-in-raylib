@@ -33,5 +33,7 @@ void defaultCharacter(CharacterDef *c, const char *name);
 int loadCharacters(CharacterDef *out, int max);          // returns count (0 if none/invalid)
 bool saveCharacters(const CharacterDef *chars, int count);
 void applyCharacter(GameState *gameState, const CharacterDef *c);
+// Multi-line ability/lore text for predefined characters (NULL for custom ones).
+const char *characterDescription(int characterId);
 
 #endif

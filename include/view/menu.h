@@ -289,6 +289,10 @@ void extendButton(MenuButtonExtend *extendButton);
 
 void promptBindingListen(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
+void drawWinPopup(GameState *gameState);
+// conservative upper-bound text width (headless-testable; real font is narrower)
+float textWidthUpper(const char *s, float fontSize);
+Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);

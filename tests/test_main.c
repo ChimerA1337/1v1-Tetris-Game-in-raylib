@@ -119,6 +119,8 @@ void test_missing_file_falls_back_to_defaults(void);
 void test_corrupt_file_falls_back_to_defaults(void);
 
 void test_settings_menu_covers_all_sections(void);
+void test_popup_text_fits_panel(void);
+void test_character_descriptions_exist_and_fit(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -240,6 +242,8 @@ int main(void) {
     RUN_TEST(test_corrupt_file_falls_back_to_defaults);
 
     RUN_TEST(test_settings_menu_covers_all_sections);
+    RUN_TEST(test_popup_text_fits_panel);
+    RUN_TEST(test_character_descriptions_exist_and_fit);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);
