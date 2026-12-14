@@ -1803,3 +1803,14 @@ void test_graphics_presets_apply_expected_values(void) {
     freeSettings(s);
     freeSettings(s2);
 }
+
+void test_bag_refreshes_after_seven_pieces(void) {
+    GameState *gs = makeGame();
+    spawnTestO(gs);
+    for (int i = 0; i < 20; i++) { // well past one 7-bag
+        spawnMino(gs); // hard-drops current piece and draws the next
+        CHECK(gs->mino != NULL);
+    }
+    CHECK(gs->piecesPlaced == 20);
+    freeGame(gs);
+}

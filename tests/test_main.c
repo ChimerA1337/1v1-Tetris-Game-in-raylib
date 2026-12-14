@@ -75,6 +75,7 @@ void test_hard_drop_buffered_during_countdown_then_fires(void);
 void test_buffered_press_expires(void);
 void test_das_runs_at_fixed_step_to_wall(void);
 void test_graphics_presets_apply_expected_values(void);
+void test_bag_refreshes_after_seven_pieces(void);
 void test_undo_can_remove_last_theory_piece_at_game_start(void);
 void test_predefined_lisa_roster(void);
 void test_lisa_double_t_bag(void);
@@ -184,6 +185,7 @@ int main(void) {
     RUN_TEST(test_buffered_press_expires);
     RUN_TEST(test_das_runs_at_fixed_step_to_wall);
     RUN_TEST(test_graphics_presets_apply_expected_values);
+    RUN_TEST(test_bag_refreshes_after_seven_pieces);
     RUN_TEST(test_undo_can_remove_last_theory_piece_at_game_start);
     RUN_TEST(test_predefined_lisa_roster);
     RUN_TEST(test_lisa_double_t_bag);

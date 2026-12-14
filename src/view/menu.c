@@ -726,6 +726,10 @@ void handleMenus(MenuState *menuState) {
             GameState *gs = menuState->gameState;
             // Playable preview board: start a game lazily, restart instantly on death.
             if (gs->dead || gs->mino == NULL) resetGame(gs);
+            // the preview board is playable too, so stamina must regen here as well
+            // (otherwise hard drop stops being legal after STAMINA_MAX/STAMINA_COST pieces)
+            gs->stamina += gs->staminaRegen * GetFrameTime();
+            if (gs->stamina > gs->staminaMax) gs->stamina = gs->staminaMax;
             handleSettingsMenu(sMenu);
             if (sMenu->editingField < 0 && !sMenu->colorPickerOpen && !menuState->listeningForBind) {
                 pollInputEvents(gs); // settings preview board uses the same fixed-step input
@@ -933,8 +937,9 @@ float layoutFields(SettingsMenu *menu) {
         field->rect.x = 60;
         field->rect.y = y;
         field->rect.width = 860;
-        field->rect.height = SETTINGS_ROW_H;
-        y += SETTINGS_ROW_H;
+        // preset buttons need two rows (3 + 2), so that field is double-height
+        field->rect.height = (field->type == SETTING_PRESET) ? SETTINGS_ROW_H * 2 + 6 : SETTINGS_ROW_H;
+        y += field->rect.height;
     }
     float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll;
     float maxScroll = contentHeight - (SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP);
@@ -1033,13 +1038,14 @@ void handleSettingsMenu(SettingsMenu *menu) {
             }
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
-                Rectangle btn = { field->rect.x + 430 + k * 96, field->rect.y, 90, field->rect.height };
+                int row = k / 3, col = k % 3; // 3 buttons on the first row, 2 on the second
+                Rectangle btn = { field->rect.x + 430 + col * 150, field->rect.y + row * (SETTINGS_ROW_H + 3), 140, SETTINGS_ROW_H - 4 };
                 bool active = *(int *)field->target == k;
                 DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
                 DrawRectangleLinesEx(btn, 1, WHITE);
                 Vector2 labelSize = MeasureTextEx(menu->smallFont, PRESET_LABELS[k], 16, 1);
                 DrawTextEx(menu->smallFont, PRESET_LABELS[k],
-                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 9 }, 16, 1, active ? BLACK : YELLOW);
+                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 8 }, 16, 1, active ? BLACK : YELLOW);
             }
         } else if (field->type == SETTING_BOOL) {
             Rectangle box = { field->rect.x + 430, field->rect.y + 5, 26, 24 };
@@ -1081,6 +1087,8 @@ void handleSettingsMenu(SettingsMenu *menu) {
         int savedStartX = s->StartX;
         s->StartX = 1050;
         setBoardStartX(gs->boards->leftBoard, 1050, s->BlockSize);
+        correctMinoPos(gs);       // keep the active mino glued to the moved board
+        correctMinoPosGhost(gs);
         layoutHold(gs->hold, s);
         layoutPreviewColAt(gs->previewCol, s, 1050 + boardW + (int)(2 * s->OutlineThickness), s->StartY);
         Board *board = gs->boards->leftBoard;
@@ -1209,7 +1217,8 @@ void handleSettingsMenuInput(MenuState *menuState) {
             if (CheckCollisionPointRec(mouse, field->rect)) {
                 if (field->type == SETTING_PRESET) {
                     for (int k = 0; k < 5; k++) {
-                        Rectangle btn = { field->rect.x + 430 + k * 96, field->rect.y, 90, field->rect.height };
+                        int row = k / 3, col = k % 3;
+                        Rectangle btn = { field->rect.x + 430 + col * 150, field->rect.y + row * (SETTINGS_ROW_H + 3), 140, SETTINGS_ROW_H - 4 };
                         if (CheckCollisionPointRec(mouse, btn))
                             applyGraphicsPreset(menuState->settings, k);
                     }
