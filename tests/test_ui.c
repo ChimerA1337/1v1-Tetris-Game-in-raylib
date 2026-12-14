@@ -2,6 +2,10 @@
 #include "view/menu.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
+#include "model/gameState.h"
+#include "view/layout.h"
+#include "model/bot.h"
+#include "model/tetrisLogic.h"
 #include <string.h>
 
 void test_settings_menu_covers_all_sections(void) {
@@ -72,4 +76,61 @@ void test_character_descriptions_exist_and_fit(void) {
         CHECK(maxw <= 1040.0f);
         CHECK(lines * 20 <= 150);
     }
+}
+
+void test_popup_clamped_to_screen_on_right_board(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    s->StartX = s->OpponentStartX; // bot board on the right side
+    const char *sub = "click anywhere or press Enter to restart";
+    Rectangle panel = endPopupPanel(s, "YOU WIN!", sub);
+    CHECK(panel.x >= 0);
+    CHECK(panel.x + panel.width <= s->ScreenWidth); // never off the right edge
+    freeSettings(s);
+}
+
+// Full layout sweep: every menu must have zero overlapping elements and every
+// element must be inside the screen. Runs in the normal test suite (and thus
+// CI), so UI overlaps fail the build automatically.
+static int sweepMenu(GameState *gs, int whichMenu) {
+    gs->menuState->whichMenu = whichMenu;
+    LayoutElement els[160];
+    int n = collectLayoutElements(gs, els, 160);
+    int bad = 0;
+    Settings *s = gs->settings;
+    for (int a = 0; a < n; a++) {
+        if (els[a].rect.x < 0 || els[a].rect.y < 0 ||
+            els[a].rect.x + els[a].rect.width > s->ScreenWidth ||
+            els[a].rect.y + els[a].rect.height > s->ScreenHeight) bad++; // out of screen
+        for (int b = a + 1; b < n; b++) {
+            Rectangle r1 = els[a].rect, r2 = els[b].rect;
+            if (r1.x < r2.x + r2.width && r2.x < r1.x + r1.width &&
+                r1.y < r2.y + r2.height && r2.y < r1.y + r1.height) bad++;
+        }
+    }
+    return bad;
+}
+
+void test_layout_no_overlaps_any_menu(void) {
+    GameState *gs = createGameState();
+    int menus[] = { mainMenu, soloMenu, botMenu, settingsMenu, gamingMenu,
+                    multiplayerMenu, lobbyMenu, onlineMenu, charMenu, createMenu };
+    int totalBad = 0;
+    for (int i = 0; i < 10; i++) {
+        if (menus[i] == settingsMenu || menus[i] == gamingMenu) resetGame(gs);
+        if (menus[i] == gamingMenu || menus[i] == multiplayerMenu) gs->characterId = 1;
+        if (menus[i] == charMenu) { // select Jiawei so the description element is checked too
+            for (int c = 0; c < gs->menuState->charMenu->charCount; c++)
+                if (gs->menuState->charMenu->chars[c].characterId == CHARACTER_JIAWEI)
+                    gs->menuState->charMenu->selected = c;
+        }
+        totalBad += sweepMenu(gs, menus[i]);
+    }
+    startVsAiGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->characterId = 1;
+    resetGame(gs);
+    totalBad += sweepMenu(gs, gamingMenu);
+    CHECK(totalBad == 0);
+    freeGameState(gs);
 }

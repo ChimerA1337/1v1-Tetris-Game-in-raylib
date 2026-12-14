@@ -132,7 +132,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 count = addElement(out, count, maxElements, cm->fieldRect[i], "char: field");
             if (cm->selected >= 0 && cm->selected < cm->charCount &&
                 characterDescription(cm->chars[cm->selected].characterId) != NULL)
-                count = addElement(out, count, maxElements, (Rectangle){ 490, 660, 1040, 150 }, "char: description");
+                count = addElement(out, count, maxElements, (Rectangle){ 540, 660, 1000, 150 }, "char: description");
             return count;
         }
         case gamingMenu:
@@ -190,9 +190,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         rightHoldRect.x += 800; // drawRightHold draws at +800
         count = addElement(out, count, maxElements, rightHoldRect, "right hold");
         for (int i = 0; i < gameState->rightPreviewCol->size; i++) {
-            Rectangle r = gameState->rightPreviewCol->previews[i].rect;
-            r.x += 800; // drawRightPreview draws at +800
-            count = addElement(out, count, maxElements, r, "right preview");
+            count = addElement(out, count, maxElements, gameState->rightPreviewCol->previews[i].rect, "right preview");
         }
         count = addElement(out, count, maxElements,
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");

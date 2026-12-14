@@ -138,14 +138,13 @@ void drawRightPreviewCol(PreviewCol *previewCol, Settings *settings) {
 
 void drawRightPreview(Settings *settings, Preview *preview) {
     Rectangle rect = preview->rect;
-    rect.x += 800;
 
     DrawRectangleLinesEx(rect, settings->OutlineThickness, settings->BoardEdgeColor);
 
     int previewBlockSize = settings->BlockSize / 2;
     Color color = getMinoColor(settings, preview->minoType);
 
-    int centerX = preview->rect.x+800 + preview->rect.width / 2;
+    int centerX = preview->rect.x + preview->rect.width / 2;
     int centerY = preview->rect.y + preview->rect.height / 2;
 
     for (int i = 0; i < 4; i++) {

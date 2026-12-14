@@ -487,18 +487,18 @@ void handleCharMenu(MenuState *menuState) {
                 memcpy(line, p, len); line[len] = '\0';
                 // word-wrap to the panel width
                 const char *wp = line;
-                while (textWidthUpper(wp, 16.0f) > 1040.0f) {
+                while (textWidthUpper(wp, 16.0f) > 1000.0f) {
                     int cut = (int)strlen(wp);
                     while (cut > 0 && wp[cut] != ' ') cut--;
                     if (cut == 0) cut = (int)strlen(wp);
                     char part[256];
                     memcpy(part, wp, cut); part[cut] = '\0';
-                    DrawTextEx(font, part, (Vector2){ 490, dy }, 16, 1, LIGHTGRAY);
+                    DrawTextEx(font, part, (Vector2){ 540, dy }, 16, 1, LIGHTGRAY);
                     dy += 20;
                     wp += cut;
                     while (*wp == ' ') wp++;
                 }
-                DrawTextEx(font, wp, (Vector2){ 490, dy }, 16, 1, LIGHTGRAY);
+                DrawTextEx(font, wp, (Vector2){ 540, dy }, 16, 1, LIGHTGRAY);
                 dy += 20;
                 p = nl ? nl + 1 : p + len;
             }
@@ -1323,7 +1323,7 @@ MenuButtonExtend *createSoloButton() {
     button->color = DARKPURPLE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 200;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 200 + 20};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
@@ -1350,7 +1350,7 @@ MenuButtonExtend *createJustMeButton() {
     button->color = DARKPURPLE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 300;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 300 + 20};
     button->font = GetFontDefault();
@@ -1376,7 +1376,7 @@ MenuButtonExtend *createVsBotButton() {
     button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 450;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 450 + 20};
     button->font = GetFontDefault();
@@ -1622,7 +1622,7 @@ MenuButtonExtend *createOnlineButton() {
     button->color = ORANGE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 350;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 350 + 20};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
@@ -1649,7 +1649,7 @@ MenuButtonExtend *createLabeledButton(const char *text, float y) {
     button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = y;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, y + 20};
     button->font = GetFontDefault();
@@ -1674,7 +1674,7 @@ MenuButtonExtend *createSettingsButton() {
     button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 500;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 500 + 20};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
@@ -1732,7 +1732,7 @@ MenuButtonExtend *createHostButton() {
     button->color = DARKPURPLE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 350;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 350 + 20};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
@@ -1759,7 +1759,7 @@ MenuButtonExtend *createJoinButton() {
     button->color = ORANGE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 500;
-    button->rect.width = 1300;
+    button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 500 + 20};
     button->font = GetFontDefault(); // Use a custom font later, smth like roboto or smth
@@ -1885,7 +1885,12 @@ float textWidthUpper(const char *s, float fontSize) {
 Rectangle endPopupPanel(Settings *s, const char *title, const char *sub) {
     float w = fmaxf(textWidthUpper(title, 40.0f), textWidthUpper(sub, 18.0f)) + 90.0f;
     if (w < 380.0f) w = 380.0f;
-    return (Rectangle){ s->StartX - 40, s->StartY + 200, w, 150 };
+    float x = s->StartX - 40;
+    // clamp to the screen so the popup never goes off the right/left edge
+    // (e.g. the win popup on the bot's board on the right side)
+    if (x + w > s->ScreenWidth) x = s->ScreenWidth - w;
+    if (x < 0) x = 0;
+    return (Rectangle){ x, s->StartY + 200, w, 150 };
 }
 
 static void drawEndPopup(GameState *gameState, const char *title, Color titleColor) {
