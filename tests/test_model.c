@@ -1419,7 +1419,7 @@ void test_graphics_settings_defaults_and_round_trip(void) {
     CHECK(s->BloomScale == 1.0f);
     CHECK(s->ShakeEnabled == 1);
     CHECK(s->ParticlesEnabled == 1);
-    CHECK(s->ShakeScale == 1.0f);
+    CHECK(s->ShakeScale == 0.15f);
     CHECK(s->ParticleScale == 1.0f);
     CHECK(s->VignetteStrength > 0.0f && s->VignetteStrength <= 1.0f);
     s->GlowEnabled = 0; s->BloomScale = 1.7f; s->VignetteStrength = 0.8f; s->ShakeEnabled = 0;

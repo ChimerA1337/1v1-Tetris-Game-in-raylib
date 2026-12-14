@@ -9,6 +9,7 @@
 #include <time.h>
 #include "shared/definitions.h"
 #include "shared/settings.h"
+#include "shared/debug.h"
 #include "shared/audio.h"
 #include "net/network.h"
 #include "model/gameState.h"
@@ -702,6 +703,7 @@ void handleMenus(MenuState *menuState) {
                     break;
                 }
                 if(sMenu->save->button->isMouseOnTop(sMenu->save->button)) {
+                    dbgLog("settings saved");
                     saveSettings(menuState->settings, "data/settings.txt");
                     loadSettings(menuState->settings, "data/settings.txt");
                     break;

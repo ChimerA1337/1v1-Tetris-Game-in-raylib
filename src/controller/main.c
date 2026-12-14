@@ -8,6 +8,7 @@
 #include "model/minos.h"
 #include "model/lineSends.h"
 #include "shared/settings.h"
+#include "shared/debug.h"
 #include <stdio.h>
 #include <enet/enet.h>
 #include "view/block.h"
@@ -47,6 +48,7 @@ int main(void) {
     int locVignette = GetShaderLocation(postShader, "vignette");
     Shader blurShader = LoadShader(NULL, "data/shaders/blur.fs");
     int locTexel = GetShaderLocation(blurShader, "texel");
+    int locThreshold = GetShaderLocation(blurShader, "threshold");
     RenderTexture2D target = LoadRenderTexture(settings->ScreenWidth, settings->ScreenHeight);
     RenderTexture2D bloomTex = LoadRenderTexture(settings->ScreenWidth / 2, settings->ScreenHeight / 2);
     int appliedFrameRate = 0;
@@ -99,6 +101,7 @@ int main(void) {
         if (gameState->menuState->whichMenu != prevMenu) {
             checkLayoutOverlaps(gameState);
             menuFade = 0.3f;
+            dbgLog("menu -> %d", (int)gameState->menuState->whichMenu);
         }
         prevMenu = gameState->menuState->whichMenu;
         if (menuFade > 0) {
@@ -278,6 +281,7 @@ int main(void) {
                 ClearBackground(BLACK);
                 BeginShaderMode(blurShader);
                 SetShaderValue(blurShader, locTexel, (float[2]){ 1.0f / target.texture.width, 1.0f / target.texture.height }, SHADER_UNIFORM_VEC2);
+                SetShaderValue(blurShader, locThreshold, (float[1]){ 0.60f }, SHADER_UNIFORM_FLOAT);
                 DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();
                 EndTextureMode();
@@ -302,6 +306,20 @@ int main(void) {
                 EndShaderMode();
             } else {
                 DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+            }
+            if (IsKeyPressed(KEY_F3)) dbgToggleOverlay();
+            if (dbgOverlayEnabled()) {
+                GameState *gs = gameState;
+                char info[512];
+                snprintf(info, sizeof(info),
+                    "fps %d  frame %.2fms  menu %d  queue %d  buf %d  mino %s  combo %d  lines %d\n"
+                    "shake %.3f x%.2f  bloom %.2f  preset %d  res %dx%d  dead %d",
+                    GetFPS(), GetFrameTime() * 1000.0f, (int)gs->menuState->whichMenu,
+                    gs->inputQueueLen, gs->inputBufferLen,
+                    gs->mino ? "yes" : "null", gs->combo, gs->linesCleared,
+                    currentShake(), settings->ShakeScale, settings->BloomScale, settings->GraphicsPreset,
+                    GetScreenWidth(), GetScreenHeight(), gs->dead);
+                drawDebugOverlay(info);
             }
             EndDrawing();
         }

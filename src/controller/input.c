@@ -6,6 +6,7 @@
 #include "model/rotation.h"
 #include "shared/settings.h"
 #include "view/hold.h"
+#include "shared/debug.h"
 #include "net/network.h"
 #include "shared/definitions.h"
 #include "shared/audio.h"
@@ -51,6 +52,7 @@ static void applyPress(GameState *gameState, InputAction ev) {
             sendInput(gameState, ev);
             break;
         case INPUT_HOLD:
+            dbgLog("hold pressed (hasMino=%d)", gameState->hold && gameState->hold->hasMino);
             hold(gameState);
             sendInput(gameState, ev);
             break;

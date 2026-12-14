@@ -231,7 +231,7 @@ void setDefaultSettings(Settings *settings) {
     settings->BloomScale = 1.0f;
     settings->VignetteStrength = 0.32f;
     settings->ShakeEnabled = 1;
-    settings->ShakeScale = 1.0f;
+    settings->ShakeScale = 0.15f;
     settings->ParticlesEnabled = 1;
     settings->ParticleScale = 1.0f;
     settings->GraphicsPreset = 3;
