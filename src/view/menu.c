@@ -35,6 +35,7 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->joinIpLength = 0;
     menuState->getUser = false;
     menuState->isHosting = false;
+    menuState->copiedAt = -10.0;
     menuState->pendingAction = 0;
     menuState->mainMenu = createMainMenu();
     menuState->soloMenu = createSoloMenu();
@@ -1765,6 +1766,11 @@ void promptBindingListen(MenuState *menuState) {
         menuState->listeningForBind = false;
     }
 }
+Rectangle lobbyCodeCopyRect(MenuState *menuState) {
+    (void)menuState;
+    Rectangle panel = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
+    return (Rectangle){ panel.x + panel.width - 84, panel.y + 18, 64, 64 };
+}
 void promptHost(MenuState *menuState) {
     if(!menuState->promptHost) return;
     snprintf(menuState->gameState->networkState->hostUsername, 25, "%s", menuState->onlineMenu->username);
@@ -1787,6 +1793,25 @@ void promptHost(MenuState *menuState) {
 #endif
     DrawText(hostnameString, 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, PURPLE);
     DrawText(hostIp, 1600/2 - 300 + 20, 900/2 - 100 + 10, 40, PURPLE);
+#ifdef WEB_BUILD
+    Rectangle icon = lobbyCodeCopyRect(menuState);
+    Vector2 mouse = GetMousePosition();
+    bool hover = CheckCollisionPointRec(mouse, icon);
+    DrawRectangleRec(icon, hover ? (Color){ 96, 64, 150, 255 } : (Color){ 56, 38, 96, 255 });
+    DrawRectangleLinesEx(icon, 2, PURPLE);
+    float cx = icon.x + icon.width / 2, cy = icon.y + icon.height / 2;
+    DrawRectangleLinesEx((Rectangle){ cx - 13, cy - 8, 26, 22 }, 2, WHITE);
+    DrawRectangleRec((Rectangle){ cx - 6, cy - 13, 12, 8 }, WHITE);
+    DrawLineEx((Vector2){ cx - 7, cy - 1 }, (Vector2){ cx + 7, cy - 1 }, 2, (Color){ 56, 38, 96, 255 });
+    DrawLineEx((Vector2){ cx - 7, cy + 5 }, (Vector2){ cx + 3, cy + 5 }, 2, (Color){ 56, 38, 96, 255 });
+    if (uiMousePressed() && hover) {
+        SetClipboardText(menuState->gameState->networkState->lobbyCode);
+        menuState->copiedAt = GetTime();
+        dbgLog("lobby code copied: %s", menuState->gameState->networkState->lobbyCode);
+    }
+    if (GetTime() - menuState->copiedAt < 1.5)
+        DrawText("copied!", (int)(icon.x + icon.width / 2 - 34), (int)(icon.y + icon.height + 6), 20, GREEN);
+#endif
     int key = GetKeyPressed();
     if(key == KEY_ESCAPE) menuState->promptHost = false;
 }
@@ -1795,10 +1820,24 @@ void promptJoin(MenuState *menuState) {
     Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
     DrawRectangleRec(rec, ORANGE_TRANSPARENT);
     DrawRectangleLinesEx(rec, 1.5, YELLOW);
+#ifdef WEB_BUILD
+    DrawText("Enter lobby code: ", 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, YELLOW);
+#else
     DrawText("Enter Host IP: ", 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, YELLOW);
+#endif
     DrawText(menuState->joinIpBuffer, 1600/2 - 300 + 20, 900/2 - 150 + 60, 40, YELLOW);
     int ch = GetCharPressed();
     while (ch > 0) {
+#ifdef WEB_BUILD
+        bool valid = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
+        if (valid && menuState->joinIpLength < 4) {
+            char c = (char)ch;
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+            menuState->joinIpBuffer[menuState->joinIpLength] = c;
+            menuState->joinIpLength++;
+            menuState->joinIpBuffer[menuState->joinIpLength] = '\0';
+        }
+#else
         if ((ch >= '0' && ch <= '9') || ch == '.') {
             if (menuState->joinIpLength < 15) {
                 menuState->joinIpBuffer[menuState->joinIpLength] = (char)ch;
@@ -1806,13 +1845,18 @@ void promptJoin(MenuState *menuState) {
                 menuState->joinIpBuffer[menuState->joinIpLength] = '\0';
             }
         }
+#endif
         ch = GetCharPressed();
     }
     if (IsKeyPressed(KEY_BACKSPACE) && menuState->joinIpLength > 0) {
         menuState->joinIpLength--;
         menuState->joinIpBuffer[menuState->joinIpLength] = '\0';
     }
+#ifdef WEB_BUILD
+    if (IsKeyPressed(KEY_ENTER) && menuState->joinIpLength == 4) {
+#else
     if (IsKeyPressed(KEY_ENTER) && menuState->joinIpLength > 0) {
+#endif
         NetworkState *network = menuState->gameState->networkState;
         createClient(network, menuState->joinIpBuffer);
         menuState->promptJoin = false;

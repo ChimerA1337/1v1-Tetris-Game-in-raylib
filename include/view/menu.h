@@ -174,6 +174,7 @@ typedef struct MenuState {
     bool promptJoin;
     bool getUser;
     bool isHosting;
+    double copiedAt;
     int *bindTarget;
     char joinIpBuffer[16];
     int joinIpLength;
@@ -255,4 +256,5 @@ Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);
+Rectangle lobbyCodeCopyRect(MenuState *menuState);
 #endif

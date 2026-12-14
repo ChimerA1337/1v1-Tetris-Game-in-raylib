@@ -7,12 +7,6 @@
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0a0a14; color: #cfd2ff; font-family: monospace; }
   body { display: flex; flex-direction: column; align-items: center; }
-  #lobby { padding: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; flex: 0 0 auto; }
-  #lobby input, #lobby button { font-family: monospace; font-size: 16px; padding: 6px 10px; background: #1a1a2e; color: #cfd2ff; border: 1px solid #555; }
-  #lobby button { cursor: pointer; }
-  #lobby button:hover { background: #2a2a4e; }
-  #code { color: #8f8; font-size: 22px; letter-spacing: 6px; font-weight: bold; }
-  #peers { color: #8f8; }
   #status { color: #888; font-size: 12px; min-height: 16px; }
   #gameArea { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; }
   #canvasHolder { width: 1600px; height: 900px; transform-origin: center center; }
@@ -26,11 +20,10 @@
 <script>
 (function () {
   const inbox = [];
-  let room = null, sendData = null, peers = new Set();
+  let room = null, sendData = null, peerCount = 0;
   const statusEl = document.getElementById('status');
-  const peersEl = document.getElementById('peers');
-  function setStatus(t) { statusEl.textContent = t; }
-  function refreshPeers() { peersEl.textContent = 'peers: ' + (peers.size + 1); }
+  let baseStatus = '';
+  function setStatus(t) { baseStatus = t; statusEl.textContent = t + (peerCount > 0 ? ' — peers: ' + (peerCount + 1) : ''); }
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function makeCode() {
     let c = '';
@@ -60,8 +53,8 @@
     const [send, get] = room.makeAction('data');
     sendData = send;
     get((data, peerId) => { inbox.push(new Uint8Array(data)); });
-    room.onPeerJoin(id => { peers.add(id); refreshPeers(); });
-    room.onPeerLeave(id => { peers.delete(id); refreshPeers(); });
+    room.onPeerJoin(id => { peerCount++; setStatus(baseStatus); });
+    room.onPeerLeave(id => { peerCount = Math.max(0, peerCount - 1); setStatus(baseStatus); });
   }
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();

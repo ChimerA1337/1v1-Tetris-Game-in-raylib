@@ -75,9 +75,11 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, (Rectangle){ 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: host panel");
             count = addElement(out, count, maxElements, (Rectangle){ 1600/2.0f + 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: client panel");
             count = addElement(out, count, maxElements, (Rectangle){ 100, 900/2.0f + 150, 1600.0f - 100, 900/2.0f - 200 }, "lobby: chat");
-            if (menu->promptHost)
+            if (menu->promptHost) {
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "lobby: host prompt");
+                count = addElement(out, count, maxElements, lobbyCodeCopyRect(menu), "lobby: copy code");
+            }
             return count;
         case settingsMenu: {
             count = addButton(out, count, maxElements, menu->settingsMenu->exit, "settings: back");
