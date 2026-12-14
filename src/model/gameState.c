@@ -9,7 +9,6 @@
 #include "view/preview.h"
 #include "view/hold.h"
 #include "view/menu.h"
-
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
@@ -38,7 +37,6 @@ GameState *createGameState() {
     Settings *settings = gameState->settings;
     loadSettings(settings, "data/settings.txt");
     gameState->baseStartX = settings->StartX;
-
     gameState->boards = createBoards(settings);
     gameState->bags = NULL;
     gameState->mino = NULL;
@@ -51,7 +49,6 @@ GameState *createGameState() {
     gameState->rightHold = createHold(settings);
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
-
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->comboSent = 0;
@@ -99,10 +96,8 @@ GameState *createGameState() {
     gameState->remoteMinoType = 0;
     memset(gameState->remoteMinoCells, 0, sizeof(gameState->remoteMinoCells));
     memset(gameState->remoteGhostCells, 0, sizeof(gameState->remoteGhostCells));
-
     return gameState;
 }
-
 void freeGameState(GameState *gameState) {
     if (gameState->botState != NULL) freeGameState(gameState->botState);
     freeBoards(gameState->boards);

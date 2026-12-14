@@ -4,7 +4,6 @@
 #include <stdlib.h>
 #include <math.h>
 #include "model/gameState.h"
-
 Mino *spawnI(Board *board) {
     Mino *mino = malloc(sizeof(Mino));
     mino->block1 = copyBlock(board, 3, 1);
@@ -82,7 +81,6 @@ Mino *spawnZ(Board *board) {
     mino->color = RED;
     return mino;
 }
-
 Mino *copyMino(Mino *mino) {
     if (mino == NULL) return NULL;
     Mino *copiedMino = malloc(sizeof(Mino));
@@ -95,7 +93,6 @@ Mino *copyMino(Mino *mino) {
     copiedMino->color = mino->color;
     return copiedMino;
 }
-
 void copyMinoPosition(Mino *from, Mino *to) {
     if (from == NULL || to == NULL) return;
     to->anchor->x = from->anchor->x; to->anchor->y = from->anchor->y;
@@ -103,7 +100,6 @@ void copyMinoPosition(Mino *from, Mino *to) {
     to->block2->x = from->block2->x; to->block2->y = from->block2->y;
     to->block3->x = from->block3->x; to->block3->y = from->block3->y;
 }
-
 void freeMino(Mino *mino) {
     if (mino == NULL) return;
     freeBlock(mino->anchor);
@@ -112,8 +108,6 @@ void freeMino(Mino *mino) {
     freeBlock(mino->block3);
     free(mino);
 }
-
-// Ghost piece with a slow breathing alpha (draw-time only).
 void drawGhostMinoPulsing(GameState *gameState) {
     Mino *g = gameState->ghostMino;
     if (g == NULL) return;
@@ -124,8 +118,6 @@ void drawGhostMinoPulsing(GameState *gameState) {
     drawMino(g, gameState->settings);
     g->color = c;
 }
-
-// Soft diagonal shimmer sweeping across the active mino's cells.
 void drawActiveMinoFx(GameState *gameState) {
     Mino *m = gameState->mino;
     if (m == NULL) return;
@@ -138,20 +130,17 @@ void drawActiveMinoFx(GameState *gameState) {
                          (Color){ 255, 255, 255, 45 });
     }
 }
-
 void drawMino(Mino *mino, Settings *settings) {
     if (mino == NULL) return;
     mino->anchor->color = mino->color;
     mino->block1->color = mino->color;
     mino->block2->color = mino->color;
     mino->block3->color = mino->color;
-
     drawBlock(mino->anchor, settings);
     drawBlock(mino->block1, settings);
     drawBlock(mino->block2, settings);
     drawBlock(mino->block3, settings);
 }
-
 void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
     if (!gameState->hasRemoteMino) return;
     int blockSize = gameStateSettings->BlockSize;
@@ -184,7 +173,6 @@ void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
         DrawRectangleLinesEx(cell, gameStateSettings->OutlineThickness, gameStateSettings->BoardEdgeColor);
     }
 }
-
 void clearMino(Mino *mino, Color boardColor) {
     if (mino == NULL) return;
     mino->anchor->color = boardColor;
@@ -192,7 +180,6 @@ void clearMino(Mino *mino, Color boardColor) {
     mino->block2->color = boardColor;
     mino->block3->color = boardColor;
 }
-
 void correctMinoPos(GameState *gameState) {
     int blockSize = gameState->settings->BlockSize;
     correctBlockPos(gameState->boards->leftBoard, gameState->mino->anchor, blockSize);
@@ -200,7 +187,6 @@ void correctMinoPos(GameState *gameState) {
     correctBlockPos(gameState->boards->leftBoard, gameState->mino->block2, blockSize);
     correctBlockPos(gameState->boards->leftBoard, gameState->mino->block3, blockSize);
 }
-
 void correctMinoPosGhost(GameState *gameState) {
     int blockSize = gameState->settings->BlockSize;
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->anchor, blockSize);
@@ -208,7 +194,6 @@ void correctMinoPosGhost(GameState *gameState) {
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->block2, blockSize);
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->block3, blockSize);
 }
-
 Color getMinoColor(Settings *settings, MinoType type) {
     if (settings != NULL && type >= 0 && type < 7) return settings->MinoColors[type];
     switch (type) {

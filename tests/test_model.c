@@ -22,7 +22,6 @@
 #include "model/bot.h"
 #include "shared/audio.h"
 #include "shared/characters.h"
-
 static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
     gs->botState = NULL;
@@ -126,7 +125,6 @@ static GameState *makeGame(void) {
     gs->lastTSpinAnchorX = -1;
     return gs;
 }
-
 static void freeGame(GameState *gs) {
     if (gs->botState) freeGameState(gs->botState);
     if (gs->mino) freeMino(gs->mino);
@@ -141,7 +139,6 @@ static void freeGame(GameState *gs) {
     if (gs->networkState) freeNetworkState(gs->networkState);
     free(gs);
 }
-
 void test_bag_contains_all_seven_minos(void) {
     Bags *bags = createBags();
     int seen[8] = {0};
@@ -149,7 +146,6 @@ void test_bag_contains_all_seven_minos(void) {
     for (int m = 0; m < 7; m++) CHECK(seen[m] == 1);
     freeBags(bags);
 }
-
 void test_board_has_buffer_rows(void) {
     GameState *gs = makeGame();
     CHECK(gs->settings->GridHeight == 24);
@@ -158,7 +154,6 @@ void test_board_has_buffer_rows(void) {
     CHECK(getBlock(gs->boards->leftBoard, 0, BUFFER_ROWS)->color.r == gs->settings->BoardColor.r);
     freeGame(gs);
 }
-
 void test_clear_lines_only_below_buffer(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -171,7 +166,6 @@ void test_clear_lines_only_below_buffer(void) {
     CHECK(isLineFull(board, width, 0) == true);
     freeGame(gs);
 }
-
 void test_death_on_buffer_lock(void) {
     GameState *gs = makeGame();
     gs->mino = spawnI(gs->boards->leftBoard);
@@ -180,7 +174,6 @@ void test_death_on_buffer_lock(void) {
     CHECK(gs->dead == true);
     freeGame(gs);
 }
-
 void test_no_death_below_buffer(void) {
     GameState *gs = makeGame();
     gs->mino = spawnO(gs->boards->leftBoard);
@@ -192,7 +185,6 @@ void test_no_death_below_buffer(void) {
     CHECK(gs->dead == false);
     freeGame(gs);
 }
-
 void test_reset_game_clears_board(void) {
     GameState *gs = makeGame();
     gs->mino = spawnI(gs->boards->leftBoard);
@@ -209,7 +201,6 @@ void test_reset_game_clears_board(void) {
     CHECK(gs->mino != NULL);
     freeGame(gs);
 }
-
 void test_move_left_blocked_at_wall(void) {
     GameState *gs = makeGame();
     gs->mino = spawnO(gs->boards->leftBoard);
@@ -222,7 +213,6 @@ void test_move_left_blocked_at_wall(void) {
     CHECK(gs->mino->anchor->x == 0);
     freeGame(gs);
 }
-
 void test_buffer_tint_not_duplicated_after_clear(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -246,7 +236,6 @@ void test_buffer_tint_not_duplicated_after_clear(void) {
     }
     freeGame(gs);
 }
-
 void test_free_rotation_then_move_is_not_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
@@ -259,7 +248,6 @@ void test_free_rotation_then_move_is_not_a_spin(void) {
     CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }
-
 void test_rotate_then_hard_drop_is_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
@@ -278,7 +266,6 @@ void test_rotate_then_hard_drop_is_a_spin(void) {
     CHECK(gs->pendingSpinType == MinoT || gs->actionText[0] != 0);
     freeGame(gs);
 }
-
 void test_wall_kick_rotation_lock_is_a_spin(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
@@ -300,7 +287,6 @@ void test_wall_kick_rotation_lock_is_a_spin(void) {
     CHECK(strncmp(gs->actionText, "t-spin", 6) == 0);
     freeGame(gs);
 }
-
 void test_spin_combines_with_clear_text(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
@@ -326,19 +312,17 @@ void test_spin_combines_with_clear_text(void) {
     CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }
-
 void test_perfect_clear_detected(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    gs->piecesPlaced = 1; // a perfect clear requires something placed this game
+    gs->piecesPlaced = 1;
     clearLines(gs);
     CHECK(strcmp(gs->actionText, "perfect clear") == 0);
     freeGame(gs);
 }
-
 void test_perfect_clear_sends_eight_lines(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -349,22 +333,20 @@ void test_perfect_clear_sends_eight_lines(void) {
     gs->piecesPlaced = 1;
     clearLines(gs);
     CHECK(gs->linesCleared == 4);
-    CHECK(gs->linesSent == 8); // perfect clear base, combo 1x, damage 1x
+    CHECK(gs->linesSent == 8);
     freeGame(gs);
 }
-
 void test_no_perfect_clear_at_game_start(void) {
     GameState *gs = makeGame();
-    resetGame(gs); // piecesPlaced == 0
+    resetGame(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
-    CHECK(strcmp(gs->actionText, "single") == 0); // not a perfect clear
-    CHECK(gs->linesSent == 1); // not 8
+    CHECK(strcmp(gs->actionText, "single") == 0);
+    CHECK(gs->linesSent == 1);
     freeGame(gs);
 }
-
 void test_no_perfect_clear_when_blocks_remain(void) {
     GameState *gs = makeGame();
     gs->actionText[0] = '\0'; gs->actionTextAge = 0; gs->pendingSpinType = -1;
@@ -376,7 +358,6 @@ void test_no_perfect_clear_when_blocks_remain(void) {
     CHECK(strcmp(gs->actionText, "single") == 0);
     freeGame(gs);
 }
-
 void test_stats_tracking(void) {
     GameState *gs = makeGame();
     gs->mino = spawnO(gs->boards->leftBoard);
@@ -396,49 +377,41 @@ void test_stats_tracking(void) {
     CHECK(gs->elapsedTime == 0);
     freeGame(gs);
 }
-
-// O piece helper: 2x2 block, easy to place deterministically
 static void setupO(GameState *gs) {
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     beginMinoTracking(gs);
 }
-
 void test_finesse_optimal_inputs_no_errors(void) {
     GameState *gs = makeGame();
     setupO(gs);
     applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
     applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
-    // nothing is judged until the mino is actually placed
     CHECK(gs->finesseErrors == 0);
     CHECK(gs->inputLogLen == 2);
     commitMinoToBoard(gs);
-    CHECK(gs->finesseErrors == 0); // 2 effective inputs, optimal = 2
-    CHECK(gs->inputLogLen == 0);   // log cleared after placement
+    CHECK(gs->finesseErrors == 0);
+    CHECK(gs->inputLogLen == 0);
     freeGame(gs);
 }
-
 void test_finesse_noop_input_counted_at_placement(void) {
     GameState *gs = makeGame();
     setupO(gs);
-    // push the O against the left wall so moveLeft does nothing
     gs->mino->anchor->x = 0; gs->mino->anchor->y = 20;
     gs->mino->block1->x = 1; gs->mino->block1->y = 20;
     gs->mino->block2->x = 0; gs->mino->block2->y = 21;
     gs->mino->block3->x = 1; gs->mino->block3->y = 21;
-    applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true); // no-op at the wall
+    applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
     CHECK(gs->inputLogLen == 1);
     CHECK(gs->inputLogEffective[0] == 0);
-    CHECK(gs->finesseErrors == 0); // still not judged mid-piece
+    CHECK(gs->finesseErrors == 0);
     commitMinoToBoard(gs);
-    CHECK(gs->finesseErrors == 1); // one no-op input = one error
+    CHECK(gs->finesseErrors == 1);
     freeGame(gs);
 }
-
 void test_finesse_extra_inputs_counted(void) {
     GameState *gs = makeGame();
     setupO(gs);
-    // left 3 then right 1: 4 effective inputs but only 2 were needed (net -2)
     applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
     applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
     applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
@@ -447,28 +420,23 @@ void test_finesse_extra_inputs_counted(void) {
     CHECK(gs->finesseErrors == 2);
     freeGame(gs);
 }
-
 void test_finesse_das_to_edge_is_not_an_error(void) {
     GameState *gs = makeGame();
     setupO(gs);
-    // one DAS that flies the piece all the way to the wall: 1 effective
-    // input, which is never more than the optimal tap count
     applyAndLogInput(gs, dasLeftToEdge, FINESSE_DAS_LEFT, false);
     CHECK(gs->mino->anchor->x == 0);
     commitMinoToBoard(gs);
     CHECK(gs->finesseErrors == 0);
     freeGame(gs);
 }
-
 void test_finesse_rotation_optimal_and_suboptimal(void) {
     GameState *gs = makeGame();
     gs->mino = spawnT(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     beginMinoTracking(gs);
-    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true); // 1 rot, optimal 1
+    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
     commitMinoToBoard(gs);
     CHECK(gs->finesseErrors == 0);
-    // three clockwise rotations = net 3, but one counter-clockwise would do
     freeMino(gs->mino);
     gs->mino = spawnT(gs->boards->leftBoard);
     freeMino(gs->ghostMino);
@@ -478,25 +446,23 @@ void test_finesse_rotation_optimal_and_suboptimal(void) {
     applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
     applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
     commitMinoToBoard(gs);
-    CHECK(gs->finesseErrors == 2); // 3 effective, optimal 1
+    CHECK(gs->finesseErrors == 2);
     freeGame(gs);
 }
-
 void test_finesse_o_rotation_is_noop_error(void) {
     GameState *gs = makeGame();
     setupO(gs);
-    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true); // O cannot rotate
+    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
     CHECK(gs->inputLogEffective[0] == 0);
     commitMinoToBoard(gs);
     CHECK(gs->finesseErrors == 1);
     freeGame(gs);
 }
-
 void test_arr_default_zero_and_round_trip(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    CHECK(s->Arr == 0.0f); // default: DAS flies to the edge instantly, no repeats
-    CHECK(s->FinesseSound == 0); // finesse whistle is off by default
+    CHECK(s->Arr == 0.0f);
+    CHECK(s->FinesseSound == 0);
     s->Arr = 0.05f;
     s->FinesseSound = 1;
     saveSettings(s, "/tmp/test_arr_settings.txt");
@@ -507,28 +473,23 @@ void test_arr_default_zero_and_round_trip(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-
 void test_das_arr_zero_flies_to_edge_once(void) {
     GameState *gs = makeGame();
-    gs->settings->Das = 0.5f;   // exact in binary with 0.125 ticks
+    gs->settings->Das = 0.5f;
     gs->settings->Arr = 0.0f;
-    // before the DAS delay: nothing happens
     for (int i = 0; i < 3; i++) CHECK(updateDas(gs, 0.125f) == DAS_NONE);
-    CHECK(updateDas(gs, 0.125f) == DAS_EDGE); // DAS fires: fly to the edge
-    // with Arr=0 there are no repeats afterwards
+    CHECK(updateDas(gs, 0.125f) == DAS_EDGE);
     for (int i = 0; i < 8; i++) CHECK(updateDas(gs, 0.125f) == DAS_NONE);
     resetDas(gs);
-    CHECK(updateDas(gs, 0.125f) == DAS_NONE); // timer restarted from zero
+    CHECK(updateDas(gs, 0.125f) == DAS_NONE);
     freeGame(gs);
 }
-
 void test_das_arr_positive_steps_one_cell_per_arr(void) {
     GameState *gs = makeGame();
     gs->settings->Das = 0.5f;
     gs->settings->Arr = 0.25f;
     for (int i = 0; i < 3; i++) CHECK(updateDas(gs, 0.125f) == DAS_NONE);
-    CHECK(updateDas(gs, 0.125f) == DAS_STEP); // initial DAS: one cell only
-    // repeats every Arr seconds, one cell each
+    CHECK(updateDas(gs, 0.125f) == DAS_STEP);
     CHECK(updateDas(gs, 0.125f) == DAS_NONE);
     CHECK(updateDas(gs, 0.125f) == DAS_STEP);
     CHECK(updateDas(gs, 0.25f) == DAS_STEP);
@@ -537,7 +498,6 @@ void test_das_arr_positive_steps_one_cell_per_arr(void) {
     CHECK(updateDas(gs, 0.125f) == DAS_STEP);
     freeGame(gs);
 }
-
 void test_das_to_edge_moves_piece_all_the_way(void) {
     GameState *gs = makeGame();
     setupO(gs);
@@ -545,10 +505,9 @@ void test_das_to_edge_moves_piece_all_the_way(void) {
     CHECK(gs->mino->anchor->x == 0);
     dasRightToEdge(gs);
     int width = gs->settings->GridWidth;
-    CHECK(gs->mino->anchor->x == width - 2); // O is 2 wide
+    CHECK(gs->mino->anchor->x == width - 2);
     freeGame(gs);
 }
-
 void test_soft_drop_one_moves_a_single_cell(void) {
     GameState *gs = makeGame();
     setupO(gs);
@@ -557,7 +516,6 @@ void test_soft_drop_one_moves_a_single_cell(void) {
     CHECK(gs->mino->anchor->y == y0 + 1);
     softDropOne(gs);
     CHECK(gs->mino->anchor->y == y0 + 2);
-    // resting on an occupied floor: no further movement
     Board *board = gs->boards->leftBoard;
     int floor = board->yBlocks - 1;
     for (int x = 0; x < board->xBlocks; x++) getBlock(board, x, floor)->occupied = true;
@@ -568,22 +526,18 @@ void test_soft_drop_one_moves_a_single_cell(void) {
     CHECK(gs->mino->anchor->y == floor - 2);
     freeGame(gs);
 }
-
 void test_finesse_whistle_setting_off_by_default(void) {
     GameState *gs = makeGame();
     CHECK(gs->settings->FinesseSound == 0);
     setupO(gs);
-    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true); // no-op on O
+    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
     commitMinoToBoard(gs);
-    CHECK(gs->finesseErrors == 1); // error still counted, just not sounded
+    CHECK(gs->finesseErrors == 1);
     freeGame(gs);
 }
-
-
 void test_mino_colors_default_and_round_trip(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    // defaults match the previous hardcoded colors
     CHECK(s->MinoColors[MinoI].r == SKYBLUE.r && s->MinoColors[MinoI].g == SKYBLUE.g);
     CHECK(s->MinoColors[MinoO].r == YELLOW.r);
     CHECK(s->MinoColors[MinoT].r == PURPLE.r);
@@ -601,7 +555,6 @@ void test_mino_colors_default_and_round_trip(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-
 static int countOccupied(Board *board) {
     int n = 0;
     for (int x = 0; x < board->xBlocks; x++)
@@ -609,7 +562,6 @@ static int countOccupied(Board *board) {
             if (getBlock(board, x, y)->occupied) n++;
     return n;
 }
-
 void test_predefined_jiawei_roster(void) {
     CHECK(predefinedCharacterCount() >= 1);
     CharacterDef j;
@@ -621,31 +573,27 @@ void test_predefined_jiawei_roster(void) {
     CHECK(fabsf(j.damageMultiplier - 0.8f) < 0.001f);
     CHECK(fabsf(j.staminaMax - 60.0f) < 0.001f && fabsf(j.staminaRegen - 60.0f) < 0.001f);
     CHECK(fabsf(j.garbageInterval - 5.0f) < 0.001f && fabsf(j.garbageDrainInterval - 2.5f) < 0.001f);
-    // loading the character file always includes the predefined roster
     CharacterDef chars[MAX_CHARACTERS];
     int n = loadCharacters(chars, MAX_CHARACTERS);
     bool found = false;
     for (int i = 0; i < n; i++) if (chars[i].characterId == CHARACTER_JIAWEI) found = true;
     CHECK(found);
 }
-
 void test_forget_the_theory_places_three_pieces_per_board(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
     resetGame(gs);
-    // pieces drop in over THEORY_FX_DURATION instead of appearing instantly
     CHECK(gs->theoryFxActive);
-    CHECK(gs->theoryFxCount == FORGET_THEORY_PIECES * 2); // own + opponent (right board)
-    CHECK(countOccupied(gs->boards->leftBoard) == 0);   // not committed yet
+    CHECK(gs->theoryFxCount == FORGET_THEORY_PIECES * 2);
+    CHECK(countOccupied(gs->boards->leftBoard) == 0);
     tickCharacterAbilities(gs, THEORY_FX_DURATION / 2);
-    CHECK(gs->theoryFxActive);                           // still dropping
+    CHECK(gs->theoryFxActive);
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     tickCharacterAbilities(gs, THEORY_FX_DURATION);
-    CHECK(!gs->theoryFxActive);                          // landed
+    CHECK(!gs->theoryFxActive);
     CHECK(countOccupied(gs->boards->leftBoard) == FORGET_THEORY_PIECES * 4);
     CHECK(countOccupied(gs->boards->rightBoard) == FORGET_THEORY_PIECES * 4);
     freeGame(gs);
-    // custom characters get no starting pieces
     gs = makeGame();
     resetGame(gs);
     CHECK(!gs->theoryFxActive);
@@ -653,22 +601,20 @@ void test_forget_the_theory_places_three_pieces_per_board(void) {
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     freeGame(gs);
 }
-
 void test_undo_can_remove_last_theory_piece_at_game_start(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
     resetGame(gs);
-    tickCharacterAbilities(gs, THEORY_FX_DURATION + 0.01f); // theory pieces land
-    CHECK(gs->hasLastPlaced); // the last (third) theory piece is undoable
+    tickCharacterAbilities(gs, THEORY_FX_DURATION + 0.01f);
+    CHECK(gs->hasLastPlaced);
     int lastType = gs->lastPlacedType;
     CHECK(countOccupied(gs->boards->leftBoard) == FORGET_THEORY_PIECES * 4);
-    CHECK(tryUndo(gs)); // usable at game start, free
+    CHECK(tryUndo(gs));
     CHECK(countOccupied(gs->boards->leftBoard) == (FORGET_THEORY_PIECES - 1) * 4);
-    CHECK(gs->mino != NULL && gs->mino->minoType == lastType); // piece came back
+    CHECK(gs->mino != NULL && gs->mino->minoType == lastType);
     CHECK(gs->undoCooldown == UNDO_COOLDOWN);
     freeGame(gs);
 }
-
 void test_undo_ability_reverts_last_piece(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -677,12 +623,11 @@ void test_undo_ability_reverts_last_piece(void) {
     commitMinoToBoard(gs);
     CHECK(gs->hasLastPlaced);
     CHECK(countOccupied(gs->boards->leftBoard) == 4);
-    CHECK(tryUndo(gs)); // free — no charge needed
+    CHECK(tryUndo(gs));
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
-    CHECK(gs->mino != NULL && gs->mino->minoType == MinoT); // piece came back
-    CHECK(gs->undoCooldown == UNDO_COOLDOWN); // but now on cooldown
+    CHECK(gs->mino != NULL && gs->mino->minoType == MinoT);
+    CHECK(gs->undoCooldown == UNDO_COOLDOWN);
     CHECK(!gs->hasLastPlaced);
-    // fanfare: removed cells blink white then ease out
     CHECK(gs->undoFxActive);
     CHECK(gs->undoFxTimer == UNDO_FX_DURATION);
     for (int i = 0; i < 4; i++) {
@@ -690,16 +635,14 @@ void test_undo_ability_reverts_last_piece(void) {
         CHECK(gs->undoFxCells[i][1] == gs->lastPlacedCells[i][1]);
     }
     tickCharacterAbilities(gs, UNDO_FX_DURATION / 2);
-    CHECK(gs->undoFxActive); // still fading
+    CHECK(gs->undoFxActive);
     tickCharacterAbilities(gs, UNDO_FX_DURATION);
-    CHECK(!gs->undoFxActive); // fanfare over
-    // still on cooldown -> fails even with a placed piece
+    CHECK(!gs->undoFxActive);
     freeMino(gs->mino);
     gs->mino = spawnO(gs->boards->leftBoard);
     commitMinoToBoard(gs);
     CHECK(!tryUndo(gs));
     CHECK(countOccupied(gs->boards->leftBoard) == 4);
-    // cooldown runs off over time (fx ticks above already consumed some of it)
     float remaining = gs->undoCooldown;
     tickCharacterAbilities(gs, remaining - 0.5f);
     CHECK(!tryUndo(gs));
@@ -709,19 +652,16 @@ void test_undo_ability_reverts_last_piece(void) {
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     freeGame(gs);
 }
-
 void test_charge_builds_from_attack_sent_not_lines_cleared(void) {
     GameState *gs = makeGame();
     gs->damageMultiplier = 1.0f;
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    // tetris at 1.0x sends 4 -> charge 4
     for (int y = 20; y < 24; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesSent == 4);
     CHECK(gs->abilityCharge == 4.0f);
-    // tetris at 0.8x sends lround(3.2)=3 -> charge 3, not 4 (reset combo to isolate damage)
     gs->damageMultiplier = 0.8f;
     gs->combo = 0;
     gs->comboSent = 0;
@@ -732,7 +672,6 @@ void test_charge_builds_from_attack_sent_not_lines_cleared(void) {
     CHECK(gs->abilityCharge == 7.0f);
     freeGame(gs);
 }
-
 void test_zen_zone_stores_then_detonates(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -740,35 +679,30 @@ void test_zen_zone_stores_then_detonates(void) {
     gs->abilityCharge = ZEN_COST;
     CHECK(tryZen(gs));
     CHECK(gs->zoneActive && gs->zoneTimer == ZONE_DURATION && gs->abilityCharge == 0.0f);
-    // clear one line while zoned: stored, not sent
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     int sentBefore = gs->linesSent;
-    CHECK(gs->zenFlashTimer == ZEN_FLASH_DURATION); // pieces flash white on activation
+    CHECK(gs->zenFlashTimer == ZEN_FLASH_DURATION);
     CHECK(clearLines(gs) == 1);
     CHECK(gs->zoneLines == 1);
     CHECK(gs->zoneRestRowCount == 1 && gs->zoneRestRows[0] == 23);
-    CHECK(countOccupied(board) == width); // the cleared row rests, not disappears
-    CHECK(gs->linesSent == sentBefore); // nothing sent yet
-    CHECK(gs->abilityCharge == 0.0f);   // charge builds only when lines are sent
-    // a resting row is not counted again on the next clear check
+    CHECK(countOccupied(board) == width);
+    CHECK(gs->linesSent == sentBefore);
+    CHECK(gs->abilityCharge == 0.0f);
     CHECK(clearLines(gs) == 0);
     CHECK(gs->zoneLines == 1);
-    // reactivation detonates: resting rows clear and all lines sent at once
     CHECK(tryZen(gs));
     CHECK(!gs->zoneActive && gs->zoneLines == 0 && gs->zoneRestRowCount == 0);
-    CHECK(countOccupied(board) == 0); // resting row finally cleared
+    CHECK(countOccupied(board) == 0);
     CHECK(gs->linesSent == sentBefore + (int)lround(1 * 0.8));
-    CHECK(gs->abilityCharge == (float)lround(1 * 0.8)); // sent attack charges
+    CHECK(gs->abilityCharge == (float)lround(1 * 0.8));
     CHECK(strstr(gs->actionText, "zen") != NULL);
     freeGame(gs);
 }
-
 void test_slow_drop_rate_is_12_per_second(void) {
     CHECK(SLOW_DROP_RATE == 12.0f);
 }
-
 void test_zen_flash_expires(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -781,7 +715,6 @@ void test_zen_flash_expires(void) {
     CHECK(gs->zenFlashTimer == 0.0f);
     freeGame(gs);
 }
-
 void test_zen_zone_caps_at_max_lines(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -790,15 +723,14 @@ void test_zen_zone_caps_at_max_lines(void) {
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    clearLines(gs); // clears 1... fill 4 rows for a tetris
+    clearLines(gs);
     CHECK(gs->zoneLines == ZONE_MAX_LINES - 1);
     for (int y = 20; y < 24; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
-    clearLines(gs); // tetris: +4, capped at 20
+    clearLines(gs);
     CHECK(gs->zoneLines == ZONE_MAX_LINES);
     freeGame(gs);
 }
-
 void test_zen_zone_timer_detonates(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -808,20 +740,19 @@ void test_zen_zone_timer_detonates(void) {
     gs->zoneLines = 4;
     int sentBefore = gs->linesSent;
     tickCharacterAbilities(gs, 0.4f);
-    CHECK(gs->zoneActive); // still running
+    CHECK(gs->zoneActive);
     tickCharacterAbilities(gs, 0.2f);
-    CHECK(!gs->zoneActive); // timer expired -> detonated
+    CHECK(!gs->zoneActive);
     CHECK(gs->linesSent == sentBefore + 4);
     freeGame(gs);
 }
-
 void test_zen_state_passive_stacks_every_30s(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
     gs->damageMultiplier = 0.8f;
     gs->defenceMultiplier = 1.2f;
     tickCharacterAbilities(gs, 29.0f);
-    CHECK(fabsf(gs->damageMultiplier - 0.8f) < 0.0001f); // not yet
+    CHECK(fabsf(gs->damageMultiplier - 0.8f) < 0.0001f);
     tickCharacterAbilities(gs, 1.0f);
     CHECK(fabsf(gs->damageMultiplier - 0.85f) < 0.0001f);
     CHECK(fabsf(gs->defenceMultiplier - 1.25f) < 0.0001f);
@@ -830,18 +761,15 @@ void test_zen_state_passive_stacks_every_30s(void) {
     CHECK(fabsf(gs->defenceMultiplier - 1.30f) < 0.0001f);
     freeGame(gs);
 }
-
 void test_abilities_ignored_for_custom_characters(void) {
-    GameState *gs = makeGame(); // characterId == 0
+    GameState *gs = makeGame();
     gs->abilityCharge = 1000.0f;
     CHECK(!tryZen(gs));
     CHECK(!tryUndo(gs));
-    tickCharacterAbilities(gs, 60.0f); // no zen passive
+    tickCharacterAbilities(gs, 60.0f);
     CHECK(fabsf(gs->damageMultiplier - 1.0f) < 0.0001f);
     freeGame(gs);
 }
-
-
 void test_predefined_lisa_roster(void) {
     CHECK(predefinedCharacterCount() >= 2);
     CharacterDef l;
@@ -854,35 +782,30 @@ void test_predefined_lisa_roster(void) {
     CHECK(fabsf(l.staminaMax - 100.0f) < 0.001f && fabsf(l.staminaRegen - 40.0f) < 0.001f);
     CHECK(fabsf(l.garbageInterval - 7.0f) < 0.001f && fabsf(l.garbageDrainInterval - 5.0f) < 0.001f);
 }
-
 void test_lisa_double_t_bag(void) {
     Bags *bags = createBagsDoubleT(true);
-    // the first three bags are standard 7-bags...
     CHECK(bags->size == BAG_SIZE);
     CHECK(bags->lisaBag && bags->bagsUsed == 0);
     int refreshes = 0, tEarly = 0;
     while (refreshes < 3) {
-        CHECK(bags->size == BAG_SIZE); // still a 7-bag before the 3rd refresh
+        CHECK(bags->size == BAG_SIZE);
         int m = getNextMino(bags->bag1, bags->size);
         if (m == 0) { refreshBags(bags); refreshes++; continue; }
         if (m == T_MINO) tEarly++;
     }
-    CHECK(tEarly == 3); // exactly one T in each of the 3 standard bags
-    // ... then it switches to the 8-bag with a second T
+    CHECK(tEarly == 3);
     CHECK(bags->size == BAG_SIZE + 1);
     int tCount = 0;
     for (int i = 0; i < bags->size; i++) if (bags->bag1[i] == T_MINO) tCount++;
     for (int i = 0; i < bags->size; i++) if (bags->bag2[i] == T_MINO) tCount++;
-    CHECK(tCount == 4); // two T per bag from now on
+    CHECK(tCount == 4);
     freeBags(bags);
-    // normal characters never upgrade
     bags = createBagsDoubleT(false);
     CHECK(bags->size == BAG_SIZE && !bags->lisaBag);
     refreshBags(bags);
     CHECK(bags->size == BAG_SIZE);
     freeBags(bags);
 }
-
 void test_lisa_tpiece_swap_and_return(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_LISA;
@@ -893,11 +816,9 @@ void test_lisa_tpiece_swap_and_return(void) {
     CHECK(gs->mino->minoType == MinoT);
     CHECK(gs->tSwapActive && gs->tSwapStoredType == MinoO);
     CHECK(gs->abilityCharge == 0.0f && gs->cooldownA == TPIECE_COOLDOWN);
-    CHECK(!tryAbility(gs, 0)); // on cooldown
-    // cannot hold the swapped T
+    CHECK(!tryAbility(gs, 0));
     hold(gs);
     CHECK(!gs->hold->hasMino);
-    // placing the T brings the O back as the next spawn
     commitMinoToBoard(gs);
     CHECK(gs->pendingStoredType == MinoO && !gs->tSwapActive);
     freeMino(gs->mino);
@@ -905,7 +826,6 @@ void test_lisa_tpiece_swap_and_return(void) {
     CHECK(gs->mino->minoType == MinoO && gs->pendingStoredType == -1);
     freeGame(gs);
 }
-
 void test_lisa_spike_boosts_tspin_only(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_LISA;
@@ -915,24 +835,20 @@ void test_lisa_spike_boosts_tspin_only(void) {
     CHECK(gs->spikeTimer == SPIKE_DURATION && gs->abilityCharge == 0.0f);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    // t-spin single with spike: 2 base * 1.5 = 3
     gs->pendingSpinType = MinoT;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesSent == 3);
-    // a normal single clear while spiked is NOT boosted
     gs->pendingSpinType = -1;
     gs->combo = 0;
     gs->comboSent = 0;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesSent == 3 + 1);
-    // spike expires
     tickCharacterAbilities(gs, SPIKE_DURATION + 0.1f);
     CHECK(gs->spikeTimer == 0.0f);
     freeGame(gs);
 }
-
 void test_lisa_clean_stacking_passive_and_ultimate(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_LISA;
@@ -941,56 +857,47 @@ void test_lisa_clean_stacking_passive_and_ultimate(void) {
     gs->mino->anchor->x = 4;
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    // (combo reset before each clear so the sent amount is a flat 2)
-    // first t-spin clear in column 4: sets the streak, no streak charge yet
     gs->pendingSpinType = MinoT;
     gs->combo = 0; gs->abilityCharge = 0;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->lastTSpinAnchorX == 4);
-    CHECK(gs->abilityCharge == 2.0f); // only the attack sent, no streak bonus yet
-    // second consecutive t-spin clear, same anchor column: +3 charge
+    CHECK(gs->abilityCharge == 2.0f);
     gs->pendingSpinType = MinoT;
     gs->combo = 0; gs->abilityCharge = 0;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->abilityCharge == 2.0f + TSPIN_STREAK_CHARGE);
-    // different column breaks the streak
     gs->mino->anchor->x = 6;
     gs->pendingSpinType = MinoT;
     gs->combo = 0; gs->abilityCharge = 0;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
-    CHECK(gs->abilityCharge == 2.0f); // no bonus
+    CHECK(gs->abilityCharge == 2.0f);
     CHECK(gs->lastTSpinAnchorX == 6);
-    // ultimate: reset board + randomizer, first piece is I
     gs->doubleTBag = true;
-    for (int x = 0; x < width; x++) getBlock(board, x, 22)->occupied = true; // some stack
+    for (int x = 0; x < width; x++) getBlock(board, x, 22)->occupied = true;
     gs->abilityCharge = 50.0f;
     CHECK(countOccupied(board) > 0);
     CHECK(tryAbility(gs, 2));
     CHECK(countOccupied(board) == 0);
     CHECK(gs->abilityCharge == 0.0f && gs->cooldownD == CLEANSTACK_COOLDOWN);
-    CHECK(gs->bags->size == BAG_SIZE); // ult restarts with a 7-bag (first 3 bags standard, then 8)
-    CHECK(gs->mino != NULL && gs->mino->minoType == MinoI); // forced first piece
-    CHECK(!tryAbility(gs, 2)); // on cooldown
+    CHECK(gs->bags->size == BAG_SIZE);
+    CHECK(gs->mino != NULL && gs->mino->minoType == MinoI);
+    CHECK(!tryAbility(gs, 2));
     freeGame(gs);
 }
-
-
 void test_autolose_when_garbage_reaches_top_buffer_rows(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    // stack just below the buffer: garbage pushes it into the top 4 rows
     for (int x = 0; x < width; x++) getBlock(board, x, BUFFER_ROWS)->occupied = true;
     gs->linesToRecieve = 1;
     CHECK(!gs->dead);
     recieveLines(gs);
-    CHECK(gs->dead); // occupied block now in the top BUFFER_ROWS rows
+    CHECK(gs->dead);
     CHECK(gs->linesToRecieve == 0);
     freeGame(gs);
-    // low stack: garbage lands without killing
     gs = makeGame();
     board = gs->boards->leftBoard;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
@@ -999,7 +906,6 @@ void test_autolose_when_garbage_reaches_top_buffer_rows(void) {
     CHECK(!gs->dead);
     freeGame(gs);
 }
-
 void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void) {
     GameState *gs = makeGame();
     startVsAiGame(gs);
@@ -1007,9 +913,9 @@ void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void
     int playerX = gs->boards->leftBoard->startX;
     int botX = gs->botState->boards->leftBoard->startX;
     CHECK(gs->botState != NULL);
-    CHECK(playerX < (gs->settings->ScreenWidth - boardW) / 2); // shifted left, not centered
+    CHECK(playerX < (gs->settings->ScreenWidth - boardW) / 2);
     CHECK(botX > playerX + boardW);
-    CHECK(botX - 260 > playerX + boardW); // bot stats panel clear of player board
+    CHECK(botX - 260 > playerX + boardW);
     CHECK(botX + boardW <= gs->settings->ScreenWidth);
     CHECK(gs->mino != NULL);
     CHECK(gs->botState->mino != NULL);
@@ -1019,7 +925,6 @@ void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void
     CHECK(gs->boards->leftBoard->startX == gs->baseStartX);
     freeGame(gs);
 }
-
 void test_heuristic_bot_takes_line_clear(void) {
     GameState *gs = makeGame();
     gs->botWeights.lookahead = 1;
@@ -1032,7 +937,6 @@ void test_heuristic_bot_takes_line_clear(void) {
     CHECK(gs->linesCleared == 1);
     freeGame(gs);
 }
-
 void test_heuristic_bot_creates_no_holes_on_empty_board(void) {
     GameState *gs = makeGame();
     gs->botWeights.lookahead = 1;
@@ -1054,7 +958,6 @@ void test_heuristic_bot_creates_no_holes_on_empty_board(void) {
     CHECK(holes == 0);
     freeGame(gs);
 }
-
 void test_heuristic_bot_plays_every_piece_type(void) {
     GameState *gs = makeGame();
     gs->botWeights.lookahead = 1;
@@ -1073,7 +976,6 @@ void test_heuristic_bot_plays_every_piece_type(void) {
     }
     freeGame(gs);
 }
-
 void test_heuristic_bot_places_a_piece(void) {
     GameState *gs = makeGame();
     gs->botWeights.lookahead = 1;
@@ -1085,7 +987,6 @@ void test_heuristic_bot_places_a_piece(void) {
     CHECK(gs->mino != NULL);
     freeGame(gs);
 }
-
 void test_tspin_clear_sends_double_lines(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -1097,7 +998,6 @@ void test_tspin_clear_sends_double_lines(void) {
     CHECK(gs->linesSent == 2);
     freeGame(gs);
 }
-
 void test_normal_clear_sends_single_lines(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -1108,7 +1008,6 @@ void test_normal_clear_sends_single_lines(void) {
     CHECK(gs->linesSent == 1);
     freeGame(gs);
 }
-
 void test_bot_weights_defaults(void) {
     GameState *gs = makeGame();
     CHECK(gs->botWeights.combo == 1.0);
@@ -1117,7 +1016,6 @@ void test_bot_weights_defaults(void) {
     CHECK(gs->botWeights.allowHold == 1);
     freeGame(gs);
 }
-
 void test_countdown_set_on_vs_ai_start_and_cleared_on_reset(void) {
     GameState *gs = makeGame();
     CHECK(gs->countdown == 0);
@@ -1131,7 +1029,6 @@ void test_countdown_set_on_vs_ai_start_and_cleared_on_reset(void) {
     stopVsAiGame(gs);
     freeGame(gs);
 }
-
 void test_reset_game_fully_clears_state(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1153,12 +1050,11 @@ void test_reset_game_fully_clears_state(void) {
     CHECK(gs->lastKickTest == -1);
     CHECK(gs->dead == false);
     CHECK(gs->actionText[0] == '\0');
-    CHECK(gs->bags != NULL); // bag fully re-created
+    CHECK(gs->bags != NULL);
     CHECK(gs->piecesPlaced == 0);
     CHECK(gs->mino != NULL);
     freeGame(gs);
 }
-
 void test_rotate180_rotates_t_piece(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1169,39 +1065,34 @@ void test_rotate180_rotates_t_piece(void) {
     CHECK(gs->lastActionWasRotation == true);
     freeGame(gs);
 }
-
 void test_rotate180_is_atomic_on_failure(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     gs->mino->minoType = MinoT;
     gs->mino->rotation = ROT_0;
-    // wall off the piece completely so no rotation (and no kick) is legal
     Board *board = gs->boards->leftBoard;
     for (int x = 0; x < board->xBlocks; x++)
         for (int y = 0; y < board->yBlocks; y++)
             getBlock(board, x, y)->occupied = true;
     rotate180(gs);
     CHECK(gs->mino != NULL);
-    CHECK(gs->mino->rotation == ROT_0); // unchanged, not stuck at 90 degrees
+    CHECK(gs->mino->rotation == ROT_0);
     freeGame(gs);
 }
-
 void test_stamina_drains_on_placement_and_resets(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     CHECK(gs->stamina == STAMINA_MAX);
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
-    hardDrop(gs); // places a piece -> drains stamina
+    hardDrop(gs);
     CHECK(gs->stamina == STAMINA_MAX - STAMINA_COST);
     CHECK(gs->piecesPlaced == 1);
-    // max sustainable rate is STAMINA_REGEN / STAMINA_COST = 2 pieces/s
     CHECK(STAMINA_REGEN / STAMINA_COST == 2.0f);
     resetGame(gs);
     CHECK(gs->stamina == STAMINA_MAX);
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
     freeGame(gs);
 }
-
 void test_tetris_cancels_all_pending_garbage(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1212,24 +1103,22 @@ void test_tetris_cancels_all_pending_garbage(void) {
             getBlock(board, x, r)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesCleared == 4);
-    CHECK(gs->linesToRecieve == 0); // tetris cancels everything
+    CHECK(gs->linesToRecieve == 0);
     freeGame(gs);
 }
-
 void test_tspin_single_cancels_two_garbage_lines(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
     gs->linesToRecieve = 4;
-    gs->pendingSpinType = MinoT; // t-spin clear
+    gs->pendingSpinType = MinoT;
     for (int x = 0; x < gs->settings->GridWidth; x++)
         getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesCleared == 1);
-    CHECK(gs->linesToRecieve == 2); // t-spin single cancels 2 of 4
+    CHECK(gs->linesToRecieve == 2);
     freeGame(gs);
 }
-
 void test_normal_clear_cancels_partial_garbage(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1239,39 +1128,32 @@ void test_normal_clear_cancels_partial_garbage(void) {
         getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesCleared == 1);
-    CHECK(gs->linesToRecieve == 2); // single cancels 1 of 3
+    CHECK(gs->linesToRecieve == 2);
     freeGame(gs);
 }
-
 void test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
-    CHECK(garbageBarFraction(gs) == 0); // empty bar = full time left
-    // garbage queued: full-speed countdown, bar fills up
+    CHECK(garbageBarFraction(gs) == 0);
     gs->linesToRecieve = 4;
     tickGarbageTimer(gs, 2.5f);
     CHECK(gs->garbageTimer == 2.5f);
     CHECK(garbageBarFraction(gs) == 0.5f);
     tickGarbageTimer(gs, 2.5f);
     CHECK(gs->garbageTimer == 0);
-    CHECK(garbageBarFraction(gs) == 1.0f); // full bar = garbage lands now
-    // canceled (nothing queued): bar drains back to empty over garbageDrainInterval
+    CHECK(garbageBarFraction(gs) == 1.0f);
     gs->linesToRecieve = 0;
     tickGarbageTimer(gs, gs->garbageDrainInterval / 2);
     CHECK(garbageBarFraction(gs) == 0.5f);
     tickGarbageTimer(gs, gs->garbageDrainInterval / 2);
     CHECK(gs->garbageTimer == gs->garbageInterval);
     CHECK(garbageBarFraction(gs) == 0);
-    tickGarbageTimer(gs, 10.0f); // clamps at full, never above
+    tickGarbageTimer(gs, 10.0f);
     CHECK(gs->garbageTimer == gs->garbageInterval);
     freeGame(gs);
 }
-
 void test_character_save_load_round_trip(void) {
-    // Use a temp file: the real roster in CHARACTERS_FILE must stay untouched
-    // (a past bug truncated it via rename() to /tmp, which fails with EXDEV
-    // across filesystems, leaving an empty file behind).
     setCharactersFile("/tmp/tetorisu_test_chars.txt");
     CharacterDef chars[2];
     defaultCharacter(&chars[0], "Alpha");
@@ -1285,7 +1167,7 @@ void test_character_save_load_round_trip(void) {
     CHECK(saveCharacters(chars, 2) == true);
     CharacterDef loaded[MAX_CHARACTERS];
     int n = loadCharacters(loaded, MAX_CHARACTERS);
-    CHECK(n == 4); // 2 saved customs + predefined Jiawei and Lisa appended by loadCharacters
+    CHECK(n == 4);
     CHECK(loaded[2].characterId == CHARACTER_JIAWEI);
     CHECK(loaded[3].characterId == CHARACTER_LISA);
     CHECK(strcmp(loaded[0].name, "Alpha") == 0);
@@ -1294,12 +1176,11 @@ void test_character_save_load_round_trip(void) {
     CHECK(loaded[0].garbageInterval == 8.0f);
     CHECK(loaded[0].allowHold == 0);
     CHECK(loaded[0].damageMultiplier == 1.5f);
-    CHECK(loaded[0].defenceMultiplier == 1.0f); // missing in old saves -> default
+    CHECK(loaded[0].defenceMultiplier == 1.0f);
     CHECK(loaded[1].lookahead == 8);
-    setCharactersFile(NULL); // back to CHARACTERS_FILE
+    setCharactersFile(NULL);
     remove("/tmp/tetorisu_test_chars.txt");
 }
-
 void test_apply_character_sets_stats_and_preview_size(void) {
     GameState *gs = makeGame();
     CharacterDef c;
@@ -1311,7 +1192,7 @@ void test_apply_character_sets_stats_and_preview_size(void) {
     c.garbageDrainInterval = 4;
     c.allowHold = 0;
     applyCharacter(gs, &c);
-    CHECK(gs->previewCol->size == 3); // preview boxes == lookahead
+    CHECK(gs->previewCol->size == 3);
     CHECK(gs->staminaMax == 120.0f);
     CHECK(gs->staminaRegen == 60.0f);
     CHECK(gs->garbageInterval == 9.0f);
@@ -1321,25 +1202,21 @@ void test_apply_character_sets_stats_and_preview_size(void) {
     CHECK(gs->garbageTimer == 9.0f);
     freeGame(gs);
 }
-
 void test_combo_multiplier_scales_lines_sent(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    // first clear: combo 1 -> 1x
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->combo == 1);
     CHECK(gs->linesSent == 1);
-    // second consecutive clear: combo 2 -> 1.5x, rounded to whole lines
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->combo == 2);
-    CHECK(gs->linesSent == 1 + (int)lround(1 * 1.5)); // 1 + 2 = 3
+    CHECK(gs->linesSent == 1 + (int)lround(1 * 1.5));
     freeGame(gs);
 }
-
 void test_damage_multiplier_scales_tetris(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1350,19 +1227,17 @@ void test_damage_multiplier_scales_tetris(void) {
         for (int x = 0; x < width; x++) getBlock(board, x, r)->occupied = true;
     clearLines(gs);
     CHECK(gs->linesCleared == 4);
-    CHECK(gs->linesSent == 6); // 4 * 1.5 rounded
+    CHECK(gs->linesSent == 6);
     freeGame(gs);
 }
-
 void test_defence_multiplier_divides_incoming_garbage(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     gs->defenceMultiplier = 1.5f;
-    gs->linesToRecieve = 6; // t-spin triple worth
+    gs->linesToRecieve = 6;
     recieveLines(gs);
-    // 6 / 1.5 = 4 garbage lines land (each fills a row except one ignored column)
     int occupied = 0;
     for (int r = 20; r < 24; r++)
         for (int x = 0; x < width; x++)
@@ -1371,11 +1246,8 @@ void test_defence_multiplier_divides_incoming_garbage(void) {
     CHECK(gs->linesToRecieve == 0);
     freeGame(gs);
 }
-
 void test_bot_weights_survive_double_slider_writes(void) {
     GameState *gs = makeGame();
-    // bot menu sliders write doubles; the character-style fields are double,
-    // so writing one must not corrupt its neighbors
     *(double *)&gs->botWeights.staminaMax = 250.0;
     *(double *)&gs->botWeights.damageMultiplier = 2.0;
     CHECK(gs->botWeights.pps == 1.0f);
@@ -1384,7 +1256,6 @@ void test_bot_weights_survive_double_slider_writes(void) {
     CHECK(gs->botWeights.landingHeight == -4.500158825);
     freeGame(gs);
 }
-
 void test_bot_plays_and_receives_garbage(void) {
     GameState *gs = makeGame();
     startVsAiGame(gs);
@@ -1400,11 +1271,10 @@ void test_bot_plays_and_receives_garbage(void) {
     int occupied = 0;
     for (int x = 0; x < width; x++)
         if (getBlock(board, x, bot->settings->GridHeight - 1)->occupied) occupied++;
-    CHECK(occupied == width - 1); // 2 garbage lines, one ignored column each
+    CHECK(occupied == width - 1);
     stopVsAiGame(gs);
     freeGame(gs);
 }
-
 void test_combo_action_text(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1412,40 +1282,36 @@ void test_combo_action_text(void) {
     int width = gs->settings->GridWidth;
     gs->actionText[0] = '\0';
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    clearLines(gs); // combo 1 -> no combo text
+    clearLines(gs);
     CHECK(strstr(gs->actionText, "combo") == NULL);
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    clearLines(gs); // combo 2 -> "combo x2"
+    clearLines(gs);
     CHECK(strstr(gs->actionText, "combo x2") != NULL);
     freeGame(gs);
 }
-
 void test_hold_with_null_mino_is_safe(void) {
     GameState *gs = makeGame();
     gs->mino = NULL;
     gs->ghostMino = NULL;
-    hold(gs);          // must no-op, not crash
-    holdNoMino(gs);    // must no-op, not crash
-    spawnGhostMino(gs); // must no-op, not crash
-    freeMino(NULL);    // must no-op
+    hold(gs);
+    holdNoMino(gs);
+    spawnGhostMino(gs);
+    freeMino(NULL);
     clearMino(NULL, BLACK);
     CHECK(gs->mino == NULL);
     freeGame(gs);
 }
-
 void test_bot_stamina_gate(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     CHECK(botHasStamina(gs) == true);
     gs->stamina = STAMINA_COST - 1;
-    CHECK(botHasStamina(gs) == false); // can't afford a placement
+    CHECK(botHasStamina(gs) == false);
     gs->stamina = STAMINA_COST;
     CHECK(botHasStamina(gs) == true);
     freeGame(gs);
 }
-
 void test_play_sfx_safe_without_audio_device(void) {
-    // headless test run: no audio device initialized, must be a no-op
     playSfx(SFX_HOVER);
     playSfx(SFX_CLICK);
     playSfx(SFX_LINE);
@@ -1458,7 +1324,6 @@ void test_play_sfx_safe_without_audio_device(void) {
     playSfx(SFX_GO);
     CHECK(true);
 }
-
 void test_vs_ai_bot_inherits_configured_weights(void) {
     GameState *gs = makeGame();
     gs->botWeights.pps = 20.0f;
@@ -1472,7 +1337,6 @@ void test_vs_ai_bot_inherits_configured_weights(void) {
     stopVsAiGame(gs);
     freeGame(gs);
 }
-
 void test_heuristic_bot_with_lookahead_two(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -1487,7 +1351,6 @@ void test_heuristic_bot_with_lookahead_two(void) {
     CHECK(gs->piecesPlaced == before + 1);
     freeGame(gs);
 }
-
 void test_heuristic_bot_lookahead_bounds(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -1504,7 +1367,6 @@ void test_heuristic_bot_lookahead_bounds(void) {
     }
     freeGame(gs);
 }
-
 void test_parse_bot_response(void) {
     int col = -1, rot = -1;
     CHECK(parseBotResponse("{\"choices\":[{\"message\":{\"content\":\"{\\\"column\\\": 4, \\\"rotations\\\": 2}\"}}]}", &col, &rot));
@@ -1512,12 +1374,10 @@ void test_parse_bot_response(void) {
     CHECK(!parseBotResponse("garbage", &col, &rot));
     CHECK(!parseBotResponse("{\"column\": 99, \"rotations\": 0}", &col, &rot));
 }
-
 static void drainParticles(void) {
     for (int i = 0; i < 400 && (activeParticleCount() > 0 || currentShake() > 0); i++)
         updateParticles(0.05f);
 }
-
 void test_clear_spawns_particles_and_shake(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1530,7 +1390,6 @@ void test_clear_spawns_particles_and_shake(void) {
     CHECK(currentShake() > 0);
     freeGame(gs);
 }
-
 void test_particles_expire_and_shake_decays(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1540,21 +1399,19 @@ void test_particles_expire_and_shake_decays(void) {
     gs->piecesPlaced = 1;
     clearLines(gs);
     CHECK(activeParticleCount() > 0);
-    for (int i = 0; i < 40; i++) updateParticles(0.05f); // 2.0s total > max life 1.1s
+    for (int i = 0; i < 40; i++) updateParticles(0.05f);
     CHECK(activeParticleCount() == 0);
     CHECK(currentShake() == 0.0f);
     freeGame(gs);
 }
-
 void test_no_particles_without_line_clear(void) {
     drainParticles();
     GameState *gs = makeGame();
-    clearLines(gs); // empty board, nothing cleared
+    clearLines(gs);
     CHECK(activeParticleCount() == 0);
     CHECK(currentShake() == 0.0f);
     freeGame(gs);
 }
-
 void test_graphics_settings_defaults_and_round_trip(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
@@ -1580,7 +1437,6 @@ void test_graphics_settings_defaults_and_round_trip(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-
 void test_particles_disabled_still_shakes(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1594,7 +1450,6 @@ void test_particles_disabled_still_shakes(void) {
     CHECK(currentShake() > 0);
     freeGame(gs);
 }
-
 void test_particle_scale_zero_spawns_none(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1608,7 +1463,6 @@ void test_particle_scale_zero_spawns_none(void) {
     CHECK(currentShake() > 0);
     freeGame(gs);
 }
-
 void test_commit_sets_lock_fx(void) {
     GameState *gs = makeGame();
     gs->mino = spawnO(gs->boards->leftBoard);
@@ -1620,11 +1474,10 @@ void test_commit_sets_lock_fx(void) {
     CHECK(gs->lockFxActive);
     CHECK(gs->lockFxTimer > 0);
     CHECK(gs->lockFxCells[0][0] == 4 && gs->lockFxCells[0][1] == 20);
-    tickCharacterAbilities(gs, 1.0f); // fx timers decay
+    tickCharacterAbilities(gs, 1.0f);
     CHECK(!gs->lockFxActive);
     freeGame(gs);
 }
-
 void test_clear_records_flash_rows(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
@@ -1639,7 +1492,6 @@ void test_clear_records_flash_rows(void) {
     CHECK(gs->clearFxTimer == 0.0f);
     freeGame(gs);
 }
-
 void test_hard_drop_shakes_screen(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1649,7 +1501,6 @@ void test_hard_drop_shakes_screen(void) {
     CHECK(currentShake() > 0);
     freeGame(gs);
 }
-
 void test_recieve_lines_spawns_garbage_puff(void) {
     drainParticles();
     GameState *gs = makeGame();
@@ -1658,44 +1509,41 @@ void test_recieve_lines_spawns_garbage_puff(void) {
     CHECK(activeParticleCount() > 0);
     freeGame(gs);
 }
-
 void test_combo_sent_accumulates_and_resets_on_break(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     gs->piecesPlaced = 1;
-    getBlock(board, 0, 10)->occupied = true; // stray block: not a perfect clear
+    getBlock(board, 0, 10)->occupied = true;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    clearLines(gs); // combo 1, single: sent = 1
+    clearLines(gs);
     CHECK(gs->comboSent == 1);
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
-    clearLines(gs); // combo 2, sent = lround(1 * 1.5 * 1) = 2
+    clearLines(gs);
     CHECK(gs->comboSent == 3);
-    gs->mino = spawnO(gs->boards->leftBoard); // lock without clearing breaks the combo
+    gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     hardDrop(gs);
     CHECK(gs->combo == 0);
     CHECK(gs->comboSent == 0);
     freeGame(gs);
 }
-
 void test_big_combo_sent_exceeds_thunder_threshold(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     gs->piecesPlaced = 1;
-    getBlock(board, 0, 10)->occupied = true; // stray block: not a perfect clear
-    for (int c = 0; c < 3; c++) { // three tetrises: 4 + 6 + 8 = 18 attack in the combo
+    getBlock(board, 0, 10)->occupied = true;
+    for (int c = 0; c < 3; c++) {
         for (int y = 20; y < 24; y++)
             for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
         clearLines(gs);
     }
     CHECK(gs->combo == 3);
     CHECK(gs->comboSent == 18);
-    CHECK(gs->comboSent > 10); // thunder would fire when this combo breaks
+    CHECK(gs->comboSent > 10);
     freeGame(gs);
 }
-
 static void spawnTestO(GameState *gs) {
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->mino->anchor->x = 4; gs->mino->anchor->y = 20;
@@ -1704,7 +1552,6 @@ static void spawnTestO(GameState *gs) {
     gs->mino->block3->x = 5; gs->mino->block3->y = 21;
     gs->ghostMino = copyMino(gs->mino);
 }
-
 void test_input_queue_applies_move_and_rotate_same_tick(void) {
     GameState *gs = makeGame();
     spawnTestO(gs);
@@ -1712,12 +1559,11 @@ void test_input_queue_applies_move_and_rotate_same_tick(void) {
     gs->inputQueue[1] = INPUT_ROTATE_RIGHT;
     gs->inputQueueLen = 2;
     processInputsFixed(gs, FIXED_DT);
-    CHECK(gs->mino->anchor->x == 3);       // move applied
-    CHECK(gs->inputLogLen == 2);           // both presses logged (rotation included)
-    CHECK(gs->inputQueueLen == 0);         // queue drained
+    CHECK(gs->mino->anchor->x == 3);
+    CHECK(gs->inputLogLen == 2);
+    CHECK(gs->inputQueueLen == 0);
     freeGame(gs);
 }
-
 void test_hard_drop_buffered_during_countdown_then_fires(void) {
     GameState *gs = makeGame();
     spawnTestO(gs);
@@ -1725,67 +1571,57 @@ void test_hard_drop_buffered_during_countdown_then_fires(void) {
     gs->inputQueue[0] = INPUT_HARD_DROP;
     gs->inputQueueLen = 1;
     processInputsFixed(gs, FIXED_DT);
-    CHECK(gs->piecesPlaced == 0);          // blocked: buffered, not dropped
+    CHECK(gs->piecesPlaced == 0);
     CHECK(gs->inputBufferLen == 1);
     gs->countdown = 0.0f;
     processInputsFixed(gs, FIXED_DT);
-    CHECK(gs->piecesPlaced == 1);          // fired once legal
+    CHECK(gs->piecesPlaced == 1);
     CHECK(gs->inputBufferLen == 0);
     freeGame(gs);
 }
-
 void test_buffered_press_expires(void) {
     GameState *gs = makeGame();
     spawnTestO(gs);
-    gs->countdown = 999.0f; // never becomes legal
+    gs->countdown = 999.0f;
     gs->inputQueue[0] = INPUT_HARD_DROP;
     gs->inputQueueLen = 1;
     processInputsFixed(gs, FIXED_DT);
     CHECK(gs->inputBufferLen == 1);
-    for (int i = 0; i < 60; i++) processInputsFixed(gs, FIXED_DT); // 0.25s > 0.10s buffer
+    for (int i = 0; i < 60; i++) processInputsFixed(gs, FIXED_DT);
     CHECK(gs->inputBufferLen == 0);
     CHECK(gs->piecesPlaced == 0);
     freeGame(gs);
 }
-
 void test_das_runs_at_fixed_step_to_wall(void) {
     GameState *gs = makeGame();
     spawnTestO(gs);
     gs->leftHeld = true;
-    for (int i = 0; i < 240; i++) processInputsFixed(gs, FIXED_DT); // 1s of fixed steps
-    CHECK(gs->mino->anchor->x == 0); // DAS edge carried it to the wall
+    for (int i = 0; i < 240; i++) processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->mino->anchor->x == 0);
     CHECK(gs->dasFired);
     freeGame(gs);
 }
-
 void test_graphics_presets_apply_expected_values(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    CHECK(s->GraphicsPreset == 3); // High by default
-
-    applyGraphicsPreset(s, 0); // Minimal
+    CHECK(s->GraphicsPreset == 3);
+    applyGraphicsPreset(s, 0);
     CHECK(s->GlowEnabled == 0 && s->ParticlesEnabled == 0 && s->ShakeEnabled == 0);
     CHECK(s->BloomScale == 0.0f && s->ParticleScale == 0.0f && s->VignetteStrength == 0.0f);
     CHECK(s->FrameRate == 60);
-
-    applyGraphicsPreset(s, 1); // Low
+    applyGraphicsPreset(s, 1);
     CHECK(s->GlowEnabled == 1 && s->ParticlesEnabled == 1 && s->ShakeEnabled == 1);
     CHECK(s->BloomScale == 0.5f && s->ParticleScale == 0.5f);
     CHECK(s->FrameRate == 120);
-
-    applyGraphicsPreset(s, 2); // Medium
+    applyGraphicsPreset(s, 2);
     CHECK(s->BloomScale == 0.75f && s->FrameRate == 144);
-
-    applyGraphicsPreset(s, 3); // High
+    applyGraphicsPreset(s, 3);
     CHECK(s->GlowEnabled == 1 && s->BloomScale == 1.0f && s->VignetteStrength == 0.32f);
     CHECK(s->ShakeScale == 1.0f && s->ParticleScale == 1.0f && s->FrameRate == 240);
-
-    applyGraphicsPreset(s, 4); // Custom: leaves everything untouched
+    applyGraphicsPreset(s, 4);
     applyGraphicsPreset(s, 3);
     applyGraphicsPreset(s, 4);
     CHECK(s->BloomScale == 1.0f && s->FrameRate == 240 && s->GraphicsPreset == 4);
-
-    // persisted
     saveSettings(s, "/tmp/test_preset_settings.txt");
     Settings *s2 = createSettingsStruct();
     loadSettings(s2, "/tmp/test_preset_settings.txt");
@@ -1793,12 +1629,11 @@ void test_graphics_presets_apply_expected_values(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-
 void test_bag_refreshes_after_seven_pieces(void) {
     GameState *gs = makeGame();
     spawnTestO(gs);
-    for (int i = 0; i < 20; i++) { // well past one 7-bag
-        spawnMino(gs); // hard-drops current piece and draws the next
+    for (int i = 0; i < 20; i++) {
+        spawnMino(gs);
         CHECK(gs->mino != NULL);
     }
     CHECK(gs->piecesPlaced == 20);

@@ -9,7 +9,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-
 static Mino *spawnMinoOfType(Board *board, int type) {
     switch (type) {
         case MinoI: return spawnI(board);
@@ -22,9 +21,6 @@ static Mino *spawnMinoOfType(Board *board, int type) {
         default:    return spawnT(board);
     }
 }
-
-// Commits the theory pieces to their boards once the drop-in animation ends,
-// and makes the last one undoable (so Undo can remove it at game start).
 static void commitTheoryFx(GameState *gameState) {
     gameState->theoryFxActive = false;
     int lastType = -1;
@@ -43,7 +39,7 @@ static void commitTheoryFx(GameState *gameState) {
             b->occupied = true;
             b->color = color;
         }
-        if (gameState->theoryFxBoard[i] == 0) { // player's board: last piece is undoable
+        if (gameState->theoryFxBoard[i] == 0) {
             lastType = gameState->theoryFxType[i];
             for (int c = 0; c < 4; c++) {
                 lastCells[c][0] = cells[c][0];
@@ -61,9 +57,7 @@ static void commitTheoryFx(GameState *gameState) {
         }
     }
 }
-
 void tickCharacterAbilities(GameState *gameState, float dt) {
-    // render-side graphics fx timers
     if (gameState->lockFxActive) {
         gameState->lockFxTimer -= dt;
         if (gameState->lockFxTimer <= 0) gameState->lockFxActive = false;
@@ -96,25 +90,21 @@ void tickCharacterAbilities(GameState *gameState, float dt) {
         return;
     }
     if (gameState->characterId != CHARACTER_JIAWEI) return;
-    // Zen State (passive): every 30 s, attack and defence +0.05
     gameState->zenTimer += dt;
     while (gameState->zenTimer >= ZEN_PASSIVE_INTERVAL) {
         gameState->zenTimer -= ZEN_PASSIVE_INTERVAL;
         gameState->damageMultiplier += ZEN_PASSIVE_BONUS;
         gameState->defenceMultiplier += ZEN_PASSIVE_BONUS;
     }
-    // Undo cooldown ticks down
     if (gameState->undoCooldown > 0) {
         gameState->undoCooldown -= dt;
         if (gameState->undoCooldown < 0) gameState->undoCooldown = 0;
     }
-    // Zen zone (ultimate): counts down; detonates when it ends
     if (gameState->zoneActive) {
         gameState->zoneTimer -= dt;
         if (gameState->zoneTimer <= 0) detonateZone(gameState);
     }
 }
-
 bool tryUndo(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
     if (!gameState->hasLastPlaced || gameState->undoCooldown > 0) return false;
@@ -129,7 +119,6 @@ bool tryUndo(GameState *gameState) {
                                          : gameState->settings->BoardColor;
         }
     }
-    // fanfare: the removed cells blink white and ease out
     gameState->undoFxActive = true;
     gameState->undoFxTimer = UNDO_FX_DURATION;
     for (int i = 0; i < 4; i++) {
@@ -143,21 +132,19 @@ bool tryUndo(GameState *gameState) {
         copyMinoPosition(gameState->mino, gameState->ghostMino);
         softDropGhost(gameState);
     }
-    gameState->undoCooldown = UNDO_COOLDOWN; // free, but on a cooldown
+    gameState->undoCooldown = UNDO_COOLDOWN;
     gameState->hasLastPlaced = false;
     beginMinoTracking(gameState);
     setActionText(gameState, "undo");
     playSfx(SFX_UNDO);
     return true;
 }
-
 void detonateZone(GameState *gameState) {
     if (!gameState->zoneActive) return;
     gameState->zoneActive = false;
     int lines = gameState->zoneLines;
     gameState->zoneLines = 0;
     gameState->zoneTimer = 0;
-    // the resting rows finally clear (top-down, like a normal multi-clear)
     Board *board = gameState->boards->leftBoard;
     int width = gameState->settings->GridWidth;
     Color boardColor = gameState->settings->BoardColor;
@@ -165,22 +152,20 @@ void detonateZone(GameState *gameState) {
         clearLine(board, width, gameState->zoneRestRows[r], boardColor);
     gameState->zoneRestRowCount = 0;
     if (lines <= 0) return;
-    // all stored lines go out at once, scaled by the damage multiplier
     int sent = (int)lround(lines * gameState->damageMultiplier);
     gameState->linesSent += sent;
-    gameState->abilityCharge += sent; // charge = attack actually sent
+    gameState->abilityCharge += sent;
     const char *clearName = lines == 1 ? "single" : lines == 2 ? "double" :
                             lines == 3 ? "triple" : lines == 4 ? "tetorisu" : "zen burst";
     char text[48];
     if (lines > 4) snprintf(text, sizeof(text), "%s x%d", clearName, lines);
     else snprintf(text, sizeof(text), "zen %s", clearName);
     setActionText(gameState, text);
-    playSfx(SFX_ZEN_SHATTER); // glass shattering on detonation
+    playSfx(SFX_ZEN_SHATTER);
 }
-
 bool tryZen(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
-    if (gameState->zoneActive) { // reactivation detonates the zone
+    if (gameState->zoneActive) {
         detonateZone(gameState);
         return true;
     }
@@ -190,20 +175,17 @@ bool tryZen(GameState *gameState) {
     gameState->zoneTimer = ZONE_DURATION;
     gameState->zoneLines = 0;
     gameState->zoneRestRowCount = 0;
-    gameState->zenFlashTimer = ZEN_FLASH_DURATION; // all pieces flash white briefly
+    gameState->zenFlashTimer = ZEN_FLASH_DURATION;
     setActionText(gameState, "zen");
     playSfx(SFX_ZEN_START);
     return true;
 }
-
-// Compute one random mino's rest position (random type, random column,
-// dropped to the floor) without committing it to the board yet.
 static void computeRandomPiece(Board *board, int *typeOut, int *anchorXOut,
                                int *restYOut, int offsOut[4][2]) {
     int type = rand() % 7;
     Mino *mino = spawnMinoOfType(board, type);
     int width = board->xBlocks;
-    moveMinoX(mino, (rand() % (width - 3)) - mino->anchor->x); // random column
+    moveMinoX(mino, (rand() % (width - 3)) - mino->anchor->x);
     while (mino->anchor->x < 0 || mino->block1->x < 0 || mino->block2->x < 0 || mino->block3->x < 0)
         moveMinoX(mino, 1);
     while (mino->anchor->x >= width || mino->block1->x >= width ||
@@ -228,12 +210,9 @@ static void computeRandomPiece(Board *board, int *typeOut, int *anchorXOut,
     }
     freeMino(mino);
 }
-
 static void setupTheoryPiece(GameState *gameState, int boardIdx) {
     if (gameState->theoryFxCount >= 6) return;
     Board *board = boardIdx == 0 ? gameState->boards->leftBoard : gameState->boards->rightBoard;
-    // temporarily mark already-queued pieces as occupied so the new piece
-    // stacks on top of them instead of overlapping
     for (int p = 0; p < gameState->theoryFxCount; p++) {
         if (gameState->theoryFxBoard[p] != boardIdx) continue;
         for (int c = 0; c < 4; c++) {
@@ -259,12 +238,10 @@ static void setupTheoryPiece(GameState *gameState, int boardIdx) {
     gameState->theoryFxActive = true;
     gameState->theoryFxTimer = THEORY_FX_DURATION;
 }
-
 void applyForgetTheTheory(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return;
     for (int i = 0; i < FORGET_THEORY_PIECES; i++)
         setupTheoryPiece(gameState, 0);
-    // the opponent's three pieces drop in too (bot board, or right board in MP)
     GameState *opponent = gameState->botState;
     if (opponent != NULL) {
         for (int i = 0; i < FORGET_THEORY_PIECES; i++)
@@ -274,11 +251,6 @@ void applyForgetTheTheory(GameState *gameState) {
             setupTheoryPiece(gameState, 1);
     }
 }
-
-// --- Lisa ---
-
-// Ability 1 (A): swap the active piece for a T. When that T is placed, the
-// stored piece comes back as the next spawn. The swapped T cannot be held.
 static bool tryTPiece(GameState *gameState) {
     if (gameState->cooldownA > 0 || gameState->abilityCharge < TPIECE_COST) return false;
     if (gameState->mino == NULL || gameState->tSwapActive) return false;
@@ -297,8 +269,6 @@ static bool tryTPiece(GameState *gameState) {
     setActionText(gameState, "t-piece");
     return true;
 }
-
-// Ability 2 (S): 1.5x attack on t-spin clears for SPIKE_DURATION seconds.
 static bool trySpike(GameState *gameState) {
     if (gameState->cooldownS > 0 || gameState->abilityCharge < SPIKE_COST) return false;
     gameState->spikeTimer = SPIKE_DURATION;
@@ -307,9 +277,6 @@ static bool trySpike(GameState *gameState) {
     setActionText(gameState, "spike");
     return true;
 }
-
-// Ultimate (D): reset board and randomizer completely; the new bag's first
-// piece is an I.
 static bool tryCleanStack(GameState *gameState) {
     if (gameState->cooldownD > 0 || gameState->abilityCharge < CLEANSTACK_COST) return false;
     Board *board = gameState->boards->leftBoard;
@@ -338,13 +305,11 @@ static bool tryCleanStack(GameState *gameState) {
     playSfx(SFX_TETRIS);
     return true;
 }
-
-// Ability dispatch: slot 0 = A, 1 = S, 2 = D (ultimate).
 bool tryAbility(GameState *gameState, int slot) {
     if (gameState->characterId == CHARACTER_JIAWEI) {
         if (slot == 0) return tryUndo(gameState);
         if (slot == 2) return tryZen(gameState);
-        return false; // slot 1 is Jiawei's passive
+        return false;
     }
     if (gameState->characterId == CHARACTER_LISA) {
         if (slot == 0) return tryTPiece(gameState);

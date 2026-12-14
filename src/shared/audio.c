@@ -1,9 +1,7 @@
 #include "shared/audio.h"
 #include "raylib.h"
-
 static Sound sounds[SFX_NUM];
 static bool audioReady = false;
-
 static const char *soundFiles[SFX_NUM] = {
     "data/sounds/hover.wav",
     "data/sounds/click.wav",
@@ -31,20 +29,17 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/combo15.wav",
     "data/sounds/thunder.wav",
 };
-
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
-    if (!IsAudioDeviceReady()) return; // headless / no audio device: stay silent
+    if (!IsAudioDeviceReady()) return;
     for (int i = 0; i < SFX_NUM; i++) {
         sounds[i] = LoadSound(soundFiles[i]);
         if (!IsSoundValid(sounds[i])) {
-            // missing file: leave the slot empty, playSfx will skip it
         }
     }
     audioReady = true;
 }
-
 void freeAudio(void) {
     if (!audioReady) return;
     for (int i = 0; i < SFX_NUM; i++)
@@ -52,13 +47,10 @@ void freeAudio(void) {
     CloseAudioDevice();
     audioReady = false;
 }
-
 void playSfx(SfxId id) {
     if (!audioReady || id < 0 || id >= SFX_NUM) return;
     if (IsSoundValid(sounds[id])) PlaySound(sounds[id]);
 }
-
-// Combo x2 -> C4, x3 -> D4, ... ascending the C major scale (clamped at the top).
 void playComboSfx(int combo) {
     int idx = combo - 2;
     if (idx < 0) idx = 0;

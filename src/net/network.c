@@ -15,9 +15,7 @@
 #include "view/hold.h"
 #include "model/minos.h"
 #include "model/lineSends.h"
-
-#define NET_SNAPSHOT_INTERVAL 60 // host/client send a snapshot every N ticks (~1s at 60 fps)
-
+#define NET_SNAPSHOT_INTERVAL 60
 void initializeENet() {
     if (enet_initialize() != 0) {
         fprintf(stderr, "An error occurred while initializing ENet.\n");
@@ -25,64 +23,49 @@ void initializeENet() {
     }
     atexit(enet_deinitialize);
 }
-
 NetworkState *createNetworkState() {
     NetworkState *networkState = malloc(sizeof(NetworkState));
-
     networkState->host = NULL;
     networkState->peer = NULL;
     networkState->hostUsername = malloc(25 * sizeof(char));
     networkState->clientUsername = malloc(25 * sizeof(char));
     networkState->hostUsername[0] = '\0';
     networkState->clientUsername[0] = '\0';
-    networkState->player = client; // default to client, can be changed later
+    networkState->player = client;
     networkState->tick = 0;
     networkState->lastStateSend = 0;
     return networkState;
 }
-
 void createHost(NetworkState *networkState) {
     networkState->player = server;
-
     ENetAddress address;
     address.host = ENET_HOST_ANY;
     address.port = 9000;
-
     networkState->host = enet_host_create(&address, 1, 2, 0, 0);
     if (networkState->host == NULL) {
         fprintf(stderr, "FAILED: enet_host_create() returned NULL\n");
         exit(1);
     }
 }
-
 void createClient(NetworkState *networkState, const char *ipString) {
     networkState->player = client;
-
-    // Create a client host (NULL address means "pick any local address")
     networkState->host = enet_host_create(NULL, 1, 2, 0, 0);
     if (networkState->host == NULL) {
         fprintf(stderr, "Failed to create ENet host\n");
         exit(1);
     }
-
     ENetAddress address;
     enet_address_set_host(&address, ipString);
     address.port = 9000;
-
-    // Connect to the server
     ENetPeer *peer = enet_host_connect(networkState->host, &address, 2, 0);
     if (peer == NULL) {
         fprintf(stderr, "Failed to connect\n");
         exit(1);
     }
-
     printf("Connecting to %s...\n", ipString);
 }
-
 static const uint32_t CELL_STRIDE = sizeof(uint8_t) + sizeof(Color);
-
 static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
-    // FNV-1a over the cell bytes
     uint32_t hash = 2166136261u;
     for (uint32_t i = 0; i < cellCount * CELL_STRIDE; i++) {
         hash ^= cells[i];
@@ -90,21 +73,17 @@ static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
     }
     return hash;
 }
-
 static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *state) {
     state->tick = tick;
-
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
-
     PreviewCol *previewCol = gameState->previewCol;
     int previewCount = previewCol->size < 8 ? previewCol->size : 8;
     state->previewCount = (uint8_t)previewCount;
     for (int i = 0; i < previewCount; i++) {
         state->previewTypes[i] = (uint8_t)getPreview(previewCol, i)->minoType;
     }
-
     Mino *mino = gameState->mino;
     Mino *ghost = gameState->ghostMino;
     state->hasMino = mino != NULL ? 1 : 0;
@@ -136,17 +115,14 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
         }
     }
 }
-
 static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
     gameState->rightHold->hasMino = state->holdHasMino != 0;
     gameState->rightHold->minoType = (MinoType)state->holdMinoType;
-
     int previewCount = state->previewCount;
     if (previewCount > gameState->rightPreviewCol->size) previewCount = gameState->rightPreviewCol->size;
     for (int i = 0; i < previewCount; i++) {
         getPreview(gameState->rightPreviewCol, i)->minoType = (MinoType)state->previewTypes[i];
     }
-
     gameState->hasRemoteMino = state->hasMino != 0;
     gameState->remoteMinoType = state->minoType;
     for (int i = 0; i < 4; i++) {
@@ -156,7 +132,6 @@ static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
         gameState->remoteGhostCells[i][1] = state->ghostCells[i][1];
     }
 }
-
 static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const char *payload) {
     Board *rightBoard = gameState->boards->rightBoard;
     int width = gameState->settings->GridWidth;
@@ -167,7 +142,6 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
     }
     gameState->linesToRecieve = snapshot->linesToRecieve;
 }
-
 static void handleMessage(GameState *gameState, NetMessage *message, char *payload) {
     NetworkState *network = gameState->networkState;
     switch (message->type) {
@@ -185,12 +159,8 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             break;
         }
         case MSG_INPUT: {
-            // Lockstep input stream. The opponent's board is rendered from
-            // snapshots; inputs are recorded for desync detection and future
-            // client-side prediction. The host relays client inputs onward.
             InputEvent *event = (InputEvent *)payload;
             if (network->player == server && network->peer != NULL) {
-                // 1v1: nothing to relay to, input consumed by host's own sim
             }
             (void)event;
             break;
@@ -213,11 +183,9 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             printf("Unknown message type: %d\n", message->type);
     }
 }
-
 void pollNetworkEvents(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     if (network->host == NULL) return;
-
     network->tick++;
     if (network->peer != NULL) {
         double now = GetTime();
@@ -229,9 +197,8 @@ void pollNetworkEvents(GameState *gameState) {
             sendSnapshot(gameState);
         }
     }
-
     ENetEvent event;
-    while (enet_host_service(network->host, &event, 0) > 0) {  // 0 = non-blocking
+    while (enet_host_service(network->host, &event, 0) > 0) {
         switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT:
                 printf("Peer connected on channel: %d\n", event.channelID);
@@ -259,82 +226,67 @@ void pollNetworkEvents(GameState *gameState) {
         }
     }
 }
-
 void freeNetworkState(NetworkState *network) {
     if (network->host != NULL) enet_host_destroy(network->host);
     free(network->hostUsername);
     free(network->clientUsername);
     free(network);
 }
-
 static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *header, const void *payload, size_t payloadSize) {
     if (network->peer == NULL) return;
-
     size_t totalSize = sizeof(NetMessage) + payloadSize;
     char *packet = malloc(totalSize);
     memcpy(packet, header, sizeof(NetMessage));
     if (payloadSize > 0) memcpy(packet + sizeof(NetMessage), payload, payloadSize);
-
     ENetPacket *enetPacket = enet_packet_create(
         packet,
         totalSize,
         channel == NET_CHANNEL_RELIABLE ? ENET_PACKET_FLAG_RELIABLE : 0
     );
-
     enet_peer_send(network->peer, channel, enetPacket);
     enet_host_flush(network->host);
     free(packet);
 }
-
 void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     uint32_t rngSeed = (uint32_t)time(NULL);
     gameState->menuState->whichMenu = multiplayerMenu;
     gameState->countdown = 3.0f;
     gameState->countdownStage = 0;
-
     NetMessage header = { MSG_START, sizeof(uint32_t) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, &rngSeed, sizeof(uint32_t));
-
     srand(rngSeed);
     gameState->bags = createBags();
     spawnMinoNoDelete(gameState);
     spawnGhostMinoNoDelete(gameState);
     updatePreviewCol(gameState->previewCol, gameState->bags);
 }
-
 void sendInput(GameState *gameState, InputAction action) {
     NetworkState *network = gameState->networkState;
     if (network->peer == NULL || action == INPUT_NONE) return;
-
     InputEvent event = { network->tick, (uint8_t)action };
     NetMessage header = { MSG_INPUT, sizeof(InputEvent) };
     sendPacket(network, NET_CHANNEL_UNRELIABLE, &header, &event, sizeof(InputEvent));
 }
-
 void sendState(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     if (network->peer == NULL) return;
-
     StateUpdate state;
     fillStateUpdate(gameState, network->tick, &state);
     NetMessage header = { MSG_STATE, sizeof(StateUpdate) };
     sendPacket(network, NET_CHANNEL_UNRELIABLE, &header, &state, sizeof(StateUpdate));
 }
-
 void sendSnapshot(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     Board *board = gameState->boards->leftBoard;
     int width = gameState->settings->GridWidth;
     uint32_t cellCount = (uint32_t)(board->xBlocks * board->yBlocks);
     size_t cellsSize = cellCount * (sizeof(uint8_t) + sizeof(Color));
-
     char *payload = malloc(sizeof(Snapshot) + cellsSize);
     Snapshot *snapshot = (Snapshot *)payload;
     snapshot->tick = network->tick;
     snapshot->linesToRecieve = gameState->linesToRecieve;
     snapshot->cellCount = cellCount;
-
     char *cells = payload + sizeof(Snapshot);
     for (uint32_t i = 0; i < cellCount; i++) {
         Block *block = getBlock(board, i % width, i / width);
@@ -342,10 +294,7 @@ void sendSnapshot(GameState *gameState) {
         memcpy(cells + i * CELL_STRIDE + 1, &block->color, sizeof(Color));
     }
     snapshot->checksum = checksumCells((const uint8_t *)cells, cellCount);
-
     NetMessage header = { MSG_SNAPSHOT, (uint32_t)(sizeof(Snapshot) + cellsSize) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, payload, sizeof(Snapshot) + cellsSize);
     free(payload);
 }
-
-

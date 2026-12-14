@@ -1,8 +1,6 @@
 #include "test.h"
-
 int tests_run = 0;
 int tests_failed = 0;
-
 void test_bag_contains_all_seven_minos(void);
 void test_board_has_buffer_rows(void);
 void test_clear_lines_only_below_buffer(void);
@@ -113,11 +111,9 @@ void test_rotate180_is_atomic_on_failure(void);
 void test_vs_ai_bot_inherits_configured_weights(void);
 void test_heuristic_bot_with_lookahead_two(void);
 void test_heuristic_bot_lookahead_bounds(void);
-
 void test_settings_round_trip(void);
 void test_missing_file_falls_back_to_defaults(void);
 void test_corrupt_file_falls_back_to_defaults(void);
-
 void test_settings_menu_covers_all_sections(void);
 void test_popup_text_fits_panel(void);
 void test_character_descriptions_exist_and_fit(void);
@@ -127,7 +123,6 @@ void test_key_display_names_nonempty_for_defaults(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
-
 int main(void) {
     RUN_TEST(test_bag_contains_all_seven_minos);
     RUN_TEST(test_board_has_buffer_rows);
@@ -239,11 +234,9 @@ int main(void) {
     RUN_TEST(test_rotate180_is_atomic_on_failure);
     RUN_TEST(test_heuristic_bot_with_lookahead_two);
     RUN_TEST(test_heuristic_bot_lookahead_bounds);
-
     RUN_TEST(test_settings_round_trip);
     RUN_TEST(test_missing_file_falls_back_to_defaults);
     RUN_TEST(test_corrupt_file_falls_back_to_defaults);
-
     RUN_TEST(test_settings_menu_covers_all_sections);
     RUN_TEST(test_popup_text_fits_panel);
     RUN_TEST(test_character_descriptions_exist_and_fit);
@@ -253,6 +246,5 @@ int main(void) {
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);
-
     TEST_SUMMARY();
 }

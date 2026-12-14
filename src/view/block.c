@@ -4,8 +4,6 @@
 #include <stdlib.h>
 #include "shared/settings.h"
 #include "shared/definitions.h"
-
-
 Block createBlock(Settings *settings, int i, int j) {
     Block block;
     block.x = i;
@@ -18,7 +16,6 @@ Block createBlock(Settings *settings, int i, int j) {
     block.occupied = false;
     return block;
 }
-
 Block createBlockRight(Settings *settings, int i, int j) {
     Block block;
     block.x = i;
@@ -31,46 +28,35 @@ Block createBlockRight(Settings *settings, int i, int j) {
     block.occupied = false;
     return block;
 }
-
-
 Block *getBlock(Board *board, int x, int y) {
     return &board->blocks[x + y * board->xBlocks];
 }
-
 Block *copyBlock(Board *board, int x, int y) {
     Block block = board->blocks[x + y * board->xBlocks];
     Block *returnBlock = malloc(sizeof(Block));
     *returnBlock = block;
     return returnBlock;
 }
-
 void replaceBlockDown(Board *board, int x, int y) {
     Block *block = &board->blocks[x + y * board->xBlocks];
-
     block->color = board->blocks[x + (y-1) * board->xBlocks].color;
     block->occupied = board->blocks[x + (y-1) * board->xBlocks].occupied;
 }
-
 void replaceBlockUp(Board *board, int x, int y) {
     Block *block = &board->blocks[x + y * board->xBlocks];
-
     block->color = board->blocks[x + (y+1) * board->xBlocks].color;
     block->occupied = board->blocks[x + (y+1) * board->xBlocks].occupied;
 }
-
 Block *copyBlockFromBlock(Block *block) {
     Block *returnBlock = malloc(sizeof(Block));
     *returnBlock = *block;
     return returnBlock;
 }
-
 void freeBlock(Block *block) {
     free(block);
 }
-
-// While the zen zone is active, every occupied block is drawn in one color.
 void drawZoneOverlay(Board *board, Settings *settings) {
-    Color zen = (Color){ 245, 242, 230, 255 }; // offwhite with a black outline
+    Color zen = (Color){ 245, 242, 230, 255 };
     for (int i = 0; i < board->xBlocks; i++)
         for (int j = 0; j < board->yBlocks; j++) {
             Block *b = getBlock(board, i, j);
@@ -81,12 +67,10 @@ void drawZoneOverlay(Board *board, Settings *settings) {
         }
     (void)settings;
 }
-
 void drawCellFx(Rectangle r, Color color, Settings *settings) {
     float t = settings->OutlineThickness;
     DrawRectangleRounded(r, 0.15f, 4, color);
     DrawRectangleRoundedLinesEx(r, 0.15f, 4, t, settings->OutlineColor);
-    // bevel: light top/left edges, dark bottom/right edges
     Color hi = { 255, 255, 255, 45 };
     Color lo = { 0, 0, 0, 70 };
     float i = t + 1.0f;
@@ -95,13 +79,9 @@ void drawCellFx(Rectangle r, Color color, Settings *settings) {
     DrawLineEx((Vector2){ r.x + i, r.y + r.height - i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
     DrawLineEx((Vector2){ r.x + r.width - i, r.y + i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
 }
-
 void drawBlock(Block *block, Settings *settings) {
     drawCellFx(block->rect, block->color, settings);
 }
-
-
-
 void correctBlockPos(Board *board, Block *block, int blockSize) {
     block->rect.x = blockSize * block->x + board->startX;
     block->rect.y = blockSize * block->y + board->startY;

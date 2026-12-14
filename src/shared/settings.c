@@ -4,18 +4,14 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "model/minos.h"
-
 typedef struct Settings Settings;
-
 Settings *createSettingsStruct() {
     Settings *settings = malloc(sizeof(Settings));
     return settings;
 }
-
 void freeSettings(Settings *settings) {
     free(settings);
 }
-
 void loadSettings(Settings *settings, const char *filename) {
     setDefaultSettings(settings);
     FILE *file = fopen(filename, "r");
@@ -23,10 +19,8 @@ void loadSettings(Settings *settings, const char *filename) {
         setDefaultSettings(settings);
         return;
     }
-    
     char key[64];
     float value;
-
     while(fscanf(file, "%63[^=]=%f\n", key, &value) == 2) {
         if(strcmp(key, "StartX") == 0) settings->StartX = (int)value;
         else if(strcmp(key, "StartY") == 0) settings->StartY = (int)value;
@@ -112,7 +106,6 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
     }
     fclose(file);
-
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveSettings(Settings *settings, const char *filename) {
@@ -121,7 +114,6 @@ void saveSettings(Settings *settings, const char *filename) {
         printf("Failed to open settings file for writing: %s\n", filename);
         return;
     }
-
     fprintf(file, "StartX=%d\n", settings->StartX);
     fprintf(file, "StartY=%d\n", settings->StartY);
     fprintf(file, "OpponentStartX=%d\n", settings->OpponentStartX);
@@ -203,10 +195,8 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "RotateRight=%d\n", settings->RotateRight);
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
-
     fclose(file);
 }
-
 void setDefaultSettings(Settings *settings) {
     settings->StartX = 350;
     settings->StartY = 100;
@@ -244,7 +234,7 @@ void setDefaultSettings(Settings *settings) {
     settings->ShakeScale = 1.0f;
     settings->ParticlesEnabled = 1;
     settings->ParticleScale = 1.0f;
-    settings->GraphicsPreset = 3; // High
+    settings->GraphicsPreset = 3;
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;
@@ -255,14 +245,10 @@ void setDefaultSettings(Settings *settings) {
     settings->Rotate180 = KEY_V;
     settings->Hold = KEY_C;
 }
-
-
-// Graphics presets tune all the post-process/particle options at once.
-// 0=Minimal 1=Low 2=Medium 3=High 4=Custom (leave everything as-is).
 void applyGraphicsPreset(Settings *settings, int preset) {
     settings->GraphicsPreset = preset;
     switch (preset) {
-        case 0: // Minimal: raw render, no effects, 60 fps
+        case 0:
             settings->GlowEnabled = 0;
             settings->BloomScale = 0.0f;
             settings->VignetteStrength = 0.0f;
@@ -272,7 +258,7 @@ void applyGraphicsPreset(Settings *settings, int preset) {
             settings->ParticleScale = 0.0f;
             settings->FrameRate = 60;
             break;
-        case 1: // Low: light bloom, half-strength effects, 120 fps
+        case 1:
             settings->GlowEnabled = 1;
             settings->BloomScale = 0.5f;
             settings->VignetteStrength = 0.2f;
@@ -282,7 +268,7 @@ void applyGraphicsPreset(Settings *settings, int preset) {
             settings->ParticleScale = 0.5f;
             settings->FrameRate = 120;
             break;
-        case 2: // Medium: full effects at reduced strength, 144 fps
+        case 2:
             settings->GlowEnabled = 1;
             settings->BloomScale = 0.75f;
             settings->VignetteStrength = 0.25f;
@@ -292,7 +278,7 @@ void applyGraphicsPreset(Settings *settings, int preset) {
             settings->ParticleScale = 0.75f;
             settings->FrameRate = 144;
             break;
-        case 3: // High: everything on full, 240 fps
+        case 3:
             settings->GlowEnabled = 1;
             settings->BloomScale = 1.0f;
             settings->VignetteStrength = 0.32f;
@@ -302,6 +288,6 @@ void applyGraphicsPreset(Settings *settings, int preset) {
             settings->ParticleScale = 1.0f;
             settings->FrameRate = 240;
             break;
-        default: break; // Custom
+        default: break;
     }
 }

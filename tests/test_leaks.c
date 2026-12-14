@@ -6,9 +6,6 @@
 #include "model/lineSends.h"
 #include "view/hold.h"
 #include "shared/settings.h"
-
-// Full lifecycle cycles: every create* must have a matching free* called.
-// Run under ASan/LSan (test.bash sanitizer pass) to prove it.
 void test_lifecycle_create_free_no_leaks(void) {
     for (int i = 0; i < 3; i++) {
         GameState *gs = createGameState();
@@ -25,7 +22,6 @@ void test_lifecycle_create_free_no_leaks(void) {
     }
     CHECK(1);
 }
-
 void test_settings_save_load_cycle_no_leaks(void) {
     for (int i = 0; i < 3; i++) {
         Settings *s = createSettingsStruct();

@@ -16,7 +16,6 @@ check_roster_untouched() {
 gcc $SRC -Iinclude -o run_tests $LIBS && ./run_tests || exit 1
 check_roster_untouched
 
-# Sanitizer pass: ASan catches memory errors, LSan fails the run on any leak.
 gcc $SRC -Iinclude -o run_tests_asan -fsanitize=address $LIBS && ./run_tests_asan || exit 1
 check_roster_untouched
 echo "sanitizer pass clean (no leaks, no memory errors)"

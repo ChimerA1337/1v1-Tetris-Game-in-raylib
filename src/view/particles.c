@@ -5,9 +5,7 @@
 #include "raylib.h"
 #include <math.h>
 #include <stdlib.h>
-
 #define MAX_PARTICLES 600
-
 typedef struct {
     Vector2 pos;
     Vector2 vel;
@@ -17,19 +15,15 @@ typedef struct {
     Color color;
     bool active;
 } Particle;
-
 static Particle particles[MAX_PARTICLES];
 static float shakeMag = 0.0f;
-static float shakeDecay = 30.0f; // magnitude units per second
-
+static float shakeDecay = 30.0f;
 void shakeScreen(float magnitude) {
     if (magnitude > shakeMag) shakeMag = magnitude;
 }
-
 float currentShake(void) {
     return shakeMag;
 }
-
 static void spawnParticle(Vector2 pos, Vector2 vel, float life, float size, Color color) {
     for (int i = 0; i < MAX_PARTICLES; i++) {
         if (!particles[i].active) {
@@ -38,9 +32,6 @@ static void spawnParticle(Vector2 pos, Vector2 vel, float life, float size, Colo
         }
     }
 }
-
-// Burst along the bottom of the board where the lines cleared; gold for
-// perfect clears, sky blue for tetrises, white otherwise. Bigger clears shake.
 void spawnClearBurst(GameState *gameState, int lineCount, bool perfectClear) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
@@ -62,8 +53,6 @@ void spawnClearBurst(GameState *gameState, int lineCount, bool perfectClear) {
     }
     shakeScreen(perfectClear || lineCount >= 4 ? 9.0f : 3.5f);
 }
-
-// Gray dust where garbage lines rose into the buffer zone.
 void spawnGarbagePuff(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
@@ -81,13 +70,12 @@ void spawnGarbagePuff(GameState *gameState) {
                       2.0f + (float)rand() / RAND_MAX * 4.0f, (Color){ 200, 200, 210, 255 });
     }
 }
-
 void updateParticles(float dt) {
     for (int i = 0; i < MAX_PARTICLES; i++) {
         if (!particles[i].active) continue;
         particles[i].life -= dt;
         if (particles[i].life <= 0) { particles[i].active = false; continue; }
-        particles[i].vel.y += 700.0f * dt; // gravity
+        particles[i].vel.y += 700.0f * dt;
         particles[i].pos.x += particles[i].vel.x * dt;
         particles[i].pos.y += particles[i].vel.y * dt;
     }
@@ -96,7 +84,6 @@ void updateParticles(float dt) {
         if (shakeMag < 0) shakeMag = 0;
     }
 }
-
 void drawParticles(void) {
     BeginBlendMode(BLEND_ADDITIVE);
     for (int i = 0; i < MAX_PARTICLES; i++) {
@@ -110,7 +97,6 @@ void drawParticles(void) {
     }
     EndBlendMode();
 }
-
 int activeParticleCount(void) {
     int n = 0;
     for (int i = 0; i < MAX_PARTICLES; i++) if (particles[i].active) n++;

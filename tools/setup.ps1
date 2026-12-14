@@ -1,9 +1,3 @@
-# tetorisu setup script for Windows (PowerShell 5.1+).
-# Installs vcpkg if missing, installs raylib + enet through it (vcpkg.json
-# manifest), then configures and builds the game with CMake.
-#
-# Usage (from the repo root):   powershell -ExecutionPolicy Bypass -File tools\setup.ps1
-# Requires: git, CMake, Visual Studio 2022 with the "Desktop development with C++" workload.
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 

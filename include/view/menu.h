@@ -1,15 +1,12 @@
 #ifndef MENU_H
 #define MENU_H
-
 #include "model/board.h"
 #include "net/network.h"
 #include "shared/characters.h"
 #include <enet/enet.h>
-
 typedef struct GameState GameState;
 typedef struct MultiplayerMenu MultiplayerMenu;
 typedef struct MenuState MenuState;
-
 typedef enum WhichMenu {
     mainMenu,
     soloMenu,
@@ -22,64 +19,51 @@ typedef enum WhichMenu {
     charMenu,
     createMenu
 } WhichMenu;
-
 typedef struct MenuButton {
     Rectangle rect;
     Color color;
-
     Vector2 textPos;
     const char *text;
     Font font;
     float fontSize;
     Color textColor;
     float spacing;
-
-    bool wasHovered; // edge detection for the hover sound
-    float hoverAnim; // 0..1 eased hover-highlight fade (HOVER_FADE_TIME seconds)
-    double hoverClock; // GetTime() of the last hoverAnim advance (at most once per frame)
-
+    bool wasHovered;
+    float hoverAnim;
+    double hoverClock;
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
     void (*highlight) (struct MenuButton *self);
 } MenuButton;
-
 typedef struct MenuButtonExtend {
     MenuButton *button;
-
     void (*extend) (struct MenuButtonExtend *self);
 } MenuButtonExtend;
-
 typedef struct MainMenu {
     MenuButton *exit;
     MenuButtonExtend *solo;
     MenuButtonExtend *online;
     MenuButtonExtend *settings;
     MenuButtonExtend *create;
-
     void (*handle) (struct MainMenu *self);
 } MainMenu;
-
 typedef struct CreateMenu {
     MenuButton *exit;
     MenuButtonExtend *botBtn;
     MenuButtonExtend *charBtn;
 } CreateMenu;
-
 typedef struct SoloMenu {
     MenuButton *exit;
     MenuButtonExtend *justMe;
     MenuButtonExtend *vsBot;
-
     void (*handle) (struct SoloMenu *self);
 } SoloMenu;
-
 typedef enum BotFieldKind {
     BOTFIELD_DOUBLE,
     BOTFIELD_INT,
     BOTFIELD_PPS_SLIDER,
     BOTFIELD_BOOL
 } BotFieldKind;
-
 typedef struct BotField {
     const char *label;
     void *target;
@@ -88,10 +72,9 @@ typedef struct BotField {
     double maxValue;
     bool enabled;
     Rectangle rect;
-    Rectangle minusRect; // lookahead - button (INT fields only)
-    Rectangle plusRect;  // lookahead + button (INT fields only)
+    Rectangle minusRect;
+    Rectangle plusRect;
 } BotField;
-
 typedef struct BotMenu {
     MenuButton *exit;
     MenuButton *start;
@@ -99,30 +82,22 @@ typedef struct BotMenu {
     int fieldCount;
     int editingField;
     char editBuffer[32];
-    WhichMenu returnMenu; // where Back goes (soloMenu or mainMenu)
-
+    WhichMenu returnMenu;
     void (*handle) (struct BotMenu *self);
 } BotMenu;
-
 typedef struct OnlineMenu {
     MenuButton *exit;
     MenuButtonExtend *host;
     MenuButtonExtend *join;
-
     char username[25];
     int userLen;
-
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
-
 typedef struct LobbyMenu {
     MenuButton *exit;
-    
     MenuButton *start;
-
     void (*handle) (struct MenuState *self);
 } LobbyMenu;
-
 typedef enum SettingType {
     SETTING_INT,
     SETTING_FLOAT,
@@ -133,7 +108,6 @@ typedef enum SettingType {
     SETTING_BOOL,
     SETTING_PRESET
 } SettingType;
-
 typedef struct SettingField {
     const char *label;
     const char *section;
@@ -143,11 +117,9 @@ typedef struct SettingField {
     float maxValue;
     Rectangle rect;
 } SettingField;
-
 typedef struct SettingsMenu {
     MenuButton *exit;
     MenuButtonExtend *save;
-
     Settings *settings;
     GameState *gameState;
     SettingField *fields;
@@ -155,33 +127,24 @@ typedef struct SettingsMenu {
     int editingField;
     char editBuffer[32];
     float scroll;
-
     bool colorPickerOpen;
     int colorField;
     Rectangle panelRect;
     Rectangle planeRect;
     Rectangle sliderRect;
-
     Font smallFont;
     bool customFontLoaded;
-
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
-
 typedef struct GamingMenu {
     MenuButton *exit;
-
     void (*handle) (struct GamingMenu *self);
 } GamingMenu;
-
 struct MultiplayerMenu {
     MenuButton *exit;
-
     void (*handle) (struct MultiplayerMenu *self);
 };
-
-#define CHAR_FIELD_COUNT 9 // name, lookahead, stamina max, stamina regen, garbage interval, garbage drain, hold, damage, defence
-
+#define CHAR_FIELD_COUNT 9
 typedef struct CharMenu {
     MenuButton *exit;
     MenuButton *play;
@@ -190,31 +153,28 @@ typedef struct CharMenu {
     MenuButton *charButton[MAX_CHARACTERS];
     MenuButton *editButton[MAX_CHARACTERS];
     int charCount;
-    int selected; // index into chars, -1 = none
+    int selected;
     CharacterDef chars[MAX_CHARACTERS];
-    int editingField; // -1 = none, 0 = name, 1..6 = CHAR_FIELD_COUNT fields
+    int editingField;
     char editBuffer[CHAR_NAME_LEN];
     Rectangle fieldRect[CHAR_FIELD_COUNT];
     WhichMenu returnMenu;
     void (*handle) (struct MenuState *self);
 } CharMenu;
-
 typedef struct MenuState {
     WhichMenu whichMenu;
     bool running;
     GameState *gameState;
     Settings *settings;
-    int pendingAction; // 0 none, 1 solo, 2 vs bot, 3 multiplayer
+    int pendingAction;
     bool listeningForBind;
     bool promptHost;
     bool promptJoin;
     bool getUser;
     bool isHosting;
     int *bindTarget;
-
     char joinIpBuffer[16];
     int joinIpLength;
-
     MainMenu *mainMenu;
     SoloMenu *soloMenu;
     BotMenu *botMenu;
@@ -225,10 +185,8 @@ typedef struct MenuState {
     MultiplayerMenu *multiplayerMenu;
     CharMenu *charMenu;
     CreateMenu *createMenu;
-
     void (*handle) (struct MenuState *self);
 } MenuState;
-
 MenuState *createMenuState(GameState *gameState);
 CharMenu *createCharMenu();
 CreateMenu *createCreateMenu();
@@ -262,7 +220,6 @@ void handleCharMenuInput(MenuState *menuState);
         MenuButtonExtend *createSaveButton();
     GamingMenu *createGamingMenu();
     MultiplayerMenu *createMultiplayerMenu();
-
 void freeMenuState(MenuState *menuState);
     void freeMainMenu(MainMenu *menu);
     void freeSoloMenu(SoloMenu *menu);
@@ -272,7 +229,6 @@ void freeMenuState(MenuState *menuState);
     void freeSettingsMenu(SettingsMenu *menu);
     void freeGamingMenu(GamingMenu *menu);
     void freeMultiplayerMenu(MultiplayerMenu *menu);
-
 void handleMenus(MenuState *menuState);
     void handleMainMenu(MainMenu *menu);
     void handleSoloMenu(SoloMenu *menu);
@@ -283,16 +239,13 @@ void handleMenus(MenuState *menuState);
     void handleSettingsMenuInput(MenuState *menuState);
     void handleGamingMenu(GamingMenu *menu);
     void handleMultiplayerMenu(MultiplayerMenu *menu);
-
 bool isMouseOnTop(MenuButton *button);
 void drawButton(MenuButton *button);
 void highlightButton(MenuButton *button);
 void extendButton(MenuButtonExtend *extendButton);
-
 void promptBindingListen(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
 void drawWinPopup(GameState *gameState);
-// conservative upper-bound text width (headless-testable; real font is narrower)
 float textWidthUpper(const char *s, float fontSize);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);
@@ -300,7 +253,4 @@ Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);
-
-
-
 #endif

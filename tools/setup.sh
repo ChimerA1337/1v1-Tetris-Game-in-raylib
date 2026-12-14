@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# tetorisu setup script for Linux and macOS.
-# Installs cmake + raylib + enet if missing (brew on macOS, apt on Debian/Ubuntu,
-# vcpkg as fallback), then configures and builds the game.
-#
-# Usage:  bash tools/setup.sh          (from the repo root)
-#         bash tools/setup.sh --vcpkg  (force the vcpkg route on any OS)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,7 +24,6 @@ install_deps() {
             }
         fi
     elif [ "$(uname)" = "Darwin" ]; then
-        # cmake exists; make sure raylib + enet do too
         if ! brew list raylib enet >/dev/null 2>&1; then
             brew install raylib enet
         fi

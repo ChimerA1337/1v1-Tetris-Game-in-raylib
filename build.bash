@@ -1,6 +1,4 @@
 #!/bin/bash
-# Quick Linux build: needs raylib + enet installed system-wide.
-# For a guided setup (installs deps if missing), use tools/setup.sh instead.
 
 gcc src/model/*.c \
     src/view/*.c \

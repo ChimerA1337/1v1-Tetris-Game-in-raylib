@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-
 void defaultCharacter(CharacterDef *c, const char *name) {
     memset(c, 0, sizeof(*c));
     snprintf(c->name, sizeof(c->name), "%s", name);
@@ -15,18 +14,13 @@ void defaultCharacter(CharacterDef *c, const char *name) {
     c->garbageInterval = GARBAGE_INTERVAL;
     c->garbageDrainInterval = GARBAGE_DRAIN_INTERVAL;
     c->allowHold = 1;
-    c->damageMultiplier = 1.0f;  // existing saves without these lines load as 1.0
+    c->damageMultiplier = 1.0f;
     c->defenceMultiplier = 1.0f;
     c->characterId = 0;
 }
-
 int predefinedCharacterCount(void) {
     return 2;
 }
-
-// Roster of predefined characters. Jiawei: artist type — one passive
-// (Zen State), two basics (Undo on A, Forget the Theory passive on S) and
-// an ultimate (Zen zone on D).
 void getPredefinedCharacter(int id, CharacterDef *out) {
     defaultCharacter(out, "?");
     if (id == CHARACTER_JIAWEI) {
@@ -96,7 +90,6 @@ int loadCharacters(CharacterDef *out, int max) {
     }
     if (inChar && count < max) out[count++] = cur;
     fclose(f);
-    // make sure every predefined character is present in the list
     for (int id = 1; id <= predefinedCharacterCount(); id++) {
         bool found = false;
         for (int i = 0; i < count; i++) if (out[i].characterId == id) { found = true; break; }
@@ -104,7 +97,6 @@ int loadCharacters(CharacterDef *out, int max) {
     }
     return count;
 }
-
 bool saveCharacters(const CharacterDef *chars, int count) {
     FILE *f = fopen(charactersFilePath, "w");
     if (!f) return false;
@@ -125,7 +117,6 @@ bool saveCharacters(const CharacterDef *chars, int count) {
     fclose(f);
     return true;
 }
-
 void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->characterId = c->characterId;
     gameState->doubleTBag = (c->characterId == CHARACTER_LISA);
@@ -156,13 +147,10 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->defenceMultiplier = c->defenceMultiplier;
     gameState->stamina = c->staminaMax;
     gameState->garbageTimer = c->garbageInterval;
-    // the preview bar only has as many boxes as the lookahead piece count
     setPreviewColSize(gameState->previewCol, c->lookahead);
     layoutPreviewCol(gameState->previewCol, gameState->settings);
     layoutHold(gameState->hold, gameState->settings);
 }
-
-// Ability explanations shown on the character page for predefined characters.
 static const char *JIAWEI_DESC =
     "Zen artist - grows stronger the longer the game goes.\n"
     "Passive: +0.05 attack & defence every 30 seconds.\n"
@@ -176,7 +164,6 @@ static const char *LISA_DESC =
     "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3 seconds.\n"
     "D - Clean Stacking (50 charge, 120s cooldown): reset board + randomizer (first piece is an I).\n"
     "Passive: consecutive t-spins in the same column grant +3 charge.";
-
 const char *characterDescription(int characterId) {
     switch (characterId) {
         case CHARACTER_JIAWEI: return JIAWEI_DESC;

@@ -4,7 +4,6 @@
 #include "view/block.h"
 #include "model/minos.h"
 #include "shared/settings.h"
-
 void rotateLeftMinoJ(Mino *mino) {
     switch(mino->rotation) {
         case ROT_0:
@@ -57,7 +56,6 @@ void rotateLeftMinoL(Mino *mino) {
             printf("No such rotation?");
     }
 }
-
 void rotateLeftMinoT(Mino *mino) {
     switch(mino->rotation) {
         case ROT_0:
@@ -84,7 +82,6 @@ void rotateLeftMinoT(Mino *mino) {
             printf("No such rotation?");
     }
 }
-
 void rotateLeftMinoS(Mino *mino) {
     switch(mino->rotation) {
         case ROT_0:
@@ -137,7 +134,6 @@ void rotateLeftMinoZ(Mino *mino) {
             printf("No such rotation?");
     }
 }
-
 void rotateLeftMinoI(Mino *mino) {
     switch(mino->rotation) {
         case ROT_0:
@@ -168,7 +164,6 @@ void rotateLeftMinoI(Mino *mino) {
             printf("No such rotation?");
     }
 }
-
 void rotateRightMinoJ(Mino *mino) {
     switch(mino->rotation) {
         case ROT_0:
@@ -329,11 +324,6 @@ void rotateRightMinoI(Mino *mino) {
             printf("No such rotation?");
     }
 }
-
-
-
-
-// SRS wall kick data (guideline). Indexed [from][to][test][x,y], y is UP-positive.
 static const int KICKS_JLSTZ[4][4][5][2] = {
     [0][1] = {{0,0},{-1,0},{-1,1},{0,-2},{-1,-2}},
     [0][3] = {{0,0},{1,0},{1,1},{0,-2},{1,-2}},
@@ -354,7 +344,6 @@ static const int KICKS_I[4][4][5][2] = {
     [3][0] = {{0,0},{1,0},{-2,0},{1,-2},{-2,1}},
     [3][2] = {{0,0},{-2,0},{1,0},{-2,-1},{1,2}},
 };
-
 static void applyBasicRotation(Mino *mino, bool clockwise) {
     if(!clockwise) {
         switch(mino->minoType) {
@@ -378,21 +367,15 @@ static void applyBasicRotation(Mino *mino, bool clockwise) {
         }
     }
 }
-
-// Returns -1 if the rotation failed, 0 if basic rotation sufficed,
-// otherwise the kick test index (1-4) that made it possible (a "spin").
 static int tryRotateSRS(GameState *gameState, bool clockwise) {
     Mino *mino = gameState->mino;
     if (mino == NULL || mino->minoType == MinoO) return -1;
-
     int from = mino->rotation;
     int to = clockwise ? (from + 1) % 4 : (from + 3) % 4;
     const int (*kicks)[2] = (mino->minoType == MinoI) ? KICKS_I[from][to] : KICKS_JLSTZ[from][to];
-
     Mino *original = copyMino(mino);
     applyBasicRotation(mino, clockwise);
     Mino *basic = copyMino(mino);
-
     for (int test = 0; test < 5; test++) {
         copyMinoPosition(basic, mino);
         moveMinoX(mino, kicks[test][0]);
@@ -409,7 +392,6 @@ static int tryRotateSRS(GameState *gameState, bool clockwise) {
     freeMino(basic);
     return -1;
 }
-
 static void rotateWithSpinText(GameState *gameState, bool clockwise) {
     int kickUsed = tryRotateSRS(gameState, clockwise);
     if (kickUsed < 0) return;
@@ -419,28 +401,20 @@ static void rotateWithSpinText(GameState *gameState, bool clockwise) {
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);
 }
-
 void rotateLeft(GameState *gameState) {
     rotateWithSpinText(gameState, false);
 }
-
 void rotateRight(GameState *gameState) {
     rotateWithSpinText(gameState, true);
 }
-
-// 180-degree rotation: two successive SRS 90-degree clockwise rotations with
-// wall kicks, applied atomically — if the second step fails, the piece is
-// restored to its original state (never left at 90 degrees).
 void rotate180(GameState *gameState) {
     Mino *mino = gameState->mino;
     if (mino == NULL || mino->minoType == MinoO) return;
-
     Mino *original = copyMino(mino);
     int kick1 = tryRotateSRS(gameState, true);
-    if (kick1 < 0) { freeMino(original); return; } // mino already restored
+    if (kick1 < 0) { freeMino(original); return; }
     int kick2 = tryRotateSRS(gameState, true);
     if (kick2 < 0) {
-        // second 90 failed: revert all the way to the pre-180 state
         freeMino(gameState->mino);
         gameState->mino = original;
         copyMinoPosition(gameState->mino, gameState->ghostMino);
@@ -449,7 +423,7 @@ void rotate180(GameState *gameState) {
     }
     freeMino(original);
     gameState->lastActionWasRotation = true;
-    gameState->lastKickTest = kick2; // spin judged by the final 90-degree step
+    gameState->lastKickTest = kick2;
     correctMinoPos(gameState);
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);

@@ -1,7 +1,6 @@
 #include "test.h"
 #include "shared/settings.h"
 #include <stdio.h>
-
 void test_settings_round_trip(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
@@ -19,7 +18,6 @@ void test_settings_round_trip(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-
 void test_missing_file_falls_back_to_defaults(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "/tmp/definitely_missing_settings.txt");
@@ -31,7 +29,6 @@ void test_missing_file_falls_back_to_defaults(void) {
     freeSettings(s);
     freeSettings(d);
 }
-
 void test_corrupt_file_falls_back_to_defaults(void) {
     FILE *f = fopen("/tmp/corrupt_settings.txt", "w");
     fprintf(f, "this is not = valid\n@@@\nGridWidth=banana\n");

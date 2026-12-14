@@ -1,7 +1,3 @@
-// Property-based tests: deterministic seeded random inputs, invariants checked
-// over many iterations. Each property corresponds to a bug fixed in SPEC.md or
-// an implicit invariant of the model. If any of these fail, that's either a
-// regression of a fixed bug or a counterexample to an assumed invariant.
 #include "test.h"
 #include "model/gameState.h"
 #include "model/tetrisLogic.h"
@@ -21,8 +17,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-
-// deterministic xorshift32 so failures are reproducible
 static unsigned rngState = 0x12345678u;
 static unsigned rngNext(void) {
     unsigned x = rngState;
@@ -31,7 +25,6 @@ static unsigned rngNext(void) {
     return x;
 }
 static int rngRange(int lo, int hi) { return lo + (int)(rngNext() % (unsigned)(hi - lo + 1)); }
-
 static GameState *makePropGame(void) {
     GameState *gs = malloc(sizeof(GameState));
     memset(gs, 0, sizeof(GameState));
@@ -78,7 +71,6 @@ static GameState *makePropGame(void) {
     gs->pendingStoredType = -1;
     return gs;
 }
-
 static void freePropGame(GameState *gs) {
     if (gs->mino) freeMino(gs->mino);
     if (gs->ghostMino) freeMino(gs->ghostMino);
@@ -92,10 +84,6 @@ static void freePropGame(GameState *gs) {
     if (gs->networkState) freeNetworkState(gs->networkState);
     free(gs);
 }
-
-// --- Bug: finesse false-flagging (session 33) -------------------------------
-// Property: finesse errors never exceed the number of logged inputs, and a
-// pure DAS-to-edge (Arr=0) placement is always error-free.
 void test_prop_finesse_bounded_and_das_free(void) {
     for (int iter = 0; iter < 50; iter++) {
         GameState *gs = makePropGame();
@@ -111,13 +99,12 @@ void test_prop_finesse_bounded_and_das_free(void) {
             }
         }
         int before = gs->finesseErrors;
-        int logged = gs->inputLogLen; // evaluateFinesse resets the log at commit
+        int logged = gs->inputLogLen;
         commitMinoToBoard(gs);
         CHECK(gs->finesseErrors >= before);
         CHECK(gs->finesseErrors - before <= logged);
         freePropGame(gs);
     }
-    // DAS to the edge with Arr=0 is a single error-free action
     GameState *gs = makePropGame();
     gs->settings->Arr = 0.0f;
     gs->mino = spawnO(gs->boards->leftBoard);
@@ -128,61 +115,48 @@ void test_prop_finesse_bounded_and_das_free(void) {
     CHECK(gs->mino == NULL || gs->finesseErrors == 0);
     freePropGame(gs);
 }
-
-// --- Bug: ARR slider ignored (session 34) ------------------------------------
-// Property: with Arr>0, held direction steps exactly one cell per Arr seconds
-// after the initial DAS; with Arr=0 the piece goes to the edge in one action.
 void test_prop_arr_steps_one_cell_per_interval(void) {
     GameState *gs = makePropGame();
-    gs->settings->Arr = 0.05f; // 12 steps/sec at 240 Hz
+    gs->settings->Arr = 0.05f;
     gs->settings->Das = 0.05f;
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     gs->mino->anchor->x = 5; gs->mino->block1->x = 6;
     gs->rightHeld = true;
     int x0 = gs->mino->anchor->x;
-    // simulate 0.05s (DAS) + 0.05s (one ARR step) = 24 ticks
     for (int i = 0; i < 24; i++) processInputsFixed(gs, FIXED_DT);
     int moved = gs->mino->anchor->x - x0;
-    CHECK(moved >= 1 && moved <= 2); // DAS step + at most one ARR step
+    CHECK(moved >= 1 && moved <= 2);
     freePropGame(gs);
 }
-
-// --- Bug: perfect clear at game start (session 31) ---------------------------
-// Property: an empty board with nothing placed never counts as a perfect clear.
 void test_prop_no_perfect_clear_at_start(void) {
     for (int iter = 0; iter < 20; iter++) {
         GameState *gs = makePropGame();
         gs->piecesPlaced = 0;
         gs->actionText[0] = '\0';
-        clearLines(gs); // empty board
+        clearLines(gs);
         CHECK(strcmp(gs->actionText, "perfect clear") != 0);
         CHECK(gs->linesSent == 0);
         freePropGame(gs);
     }
 }
-
-// --- Bug: bag exhaustion after 7 pieces (session 54) -------------------------
-// Property: every window of BAG_SIZE consecutive draws is a permutation of
-// 1..BAG_SIZE, and spawning 100 pieces never yields NULL.
 void test_prop_bag_permutation_and_no_exhaustion(void) {
     Bags *bags = createBags();
     int window[BAG_SIZE];
     int draws = 0;
     for (int i = 0; i < 1000; i++) {
         int m = getNextMino(bags->bag1, bags->size);
-        if (m == REFRESH_BAG) { refreshBags(bags); continue; } // refresh is not a draw
+        if (m == REFRESH_BAG) { refreshBags(bags); continue; }
         CHECK(m >= 1 && m <= 7);
         window[draws % BAG_SIZE] = m;
         draws++;
         if (draws % BAG_SIZE == 0) {
             int seen[8] = {0};
             for (int k = 0; k < BAG_SIZE; k++) seen[window[k]]++;
-            for (int k = 1; k <= 7; k++) CHECK(seen[k] == 1); // a true permutation
+            for (int k = 1; k <= 7; k++) CHECK(seen[k] == 1);
         }
     }
     freeBags(bags);
-
     GameState *gs = makePropGame();
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
@@ -192,18 +166,11 @@ void test_prop_bag_permutation_and_no_exhaustion(void) {
     }
     freePropGame(gs);
 }
-
-// --- Bug: character persistence (session 30) ---------------------------------
-// Property: save -> load round-trips every character field exactly.
 void test_prop_character_round_trip(void) {
-    // Snapshot the real roster so we can prove this test never modifies it.
-    // (A past bug deleted it via rename() to /tmp, which fails with EXDEV
-    // across filesystems and left the file truncated/empty.)
     char orig[8192];
     size_t origLen = 0;
     FILE *f = fopen(CHARACTERS_FILE, "rb");
     if (f) { origLen = fread(orig, 1, sizeof(orig), f); fclose(f); }
-    // Run the round trip against a temp file, not the real roster.
     setCharactersFile("/tmp/tetorisu_prop_chars.txt");
     for (int iter = 0; iter < 10; iter++) {
         CharacterDef c;
@@ -221,7 +188,6 @@ void test_prop_character_round_trip(void) {
         CharacterDef loaded[MAX_CHARACTERS];
         CHECK(saveCharacters(&c, 1));
         int n = loadCharacters(loaded, MAX_CHARACTERS);
-        // the loader also appends the predefined roster
         CHECK(n == 1 + predefinedCharacterCount());
         int idx = -1;
         for (int i = 0; i < n; i++) if (strcmp(loaded[i].name, c.name) == 0) idx = i;
@@ -231,19 +197,14 @@ void test_prop_character_round_trip(void) {
         CHECK(fabsf(loaded[idx].damageMultiplier - c.damageMultiplier) < 0.001f);
         CHECK(loaded[idx].allowHold == c.allowHold);
     }
-    setCharactersFile(NULL); // back to CHARACTERS_FILE
+    setCharactersFile(NULL);
     remove("/tmp/tetorisu_prop_chars.txt");
-    // Regression guard: the real roster file must be byte-identical afterwards.
     char after[8192];
     size_t afterLen = 0;
     f = fopen(CHARACTERS_FILE, "rb");
     if (f) { afterLen = fread(after, 1, sizeof(after), f); fclose(f); }
     CHECK(afterLen == origLen && (origLen == 0 || memcmp(orig, after, origLen) == 0));
 }
-
-// --- Bug: settings round-trip / corruption fallback (sessions 30, data tests) -
-// Property: random settings survive save->load exactly; a corrupt file falls
-// back to defaults without crashing.
 void test_prop_settings_round_trip_random(void) {
     for (int iter = 0; iter < 10; iter++) {
         Settings *s = createSettingsStruct();
@@ -272,14 +233,10 @@ void test_prop_settings_round_trip_random(void) {
     fprintf(f, "garbage line\nDas=notanumber\n###\n");
     fclose(f);
     Settings *s = createSettingsStruct();
-    loadSettings(s, "/tmp/prop_corrupt.txt"); // must not crash; defaults intact
+    loadSettings(s, "/tmp/prop_corrupt.txt");
     CHECK(s->BlockSize == BLOCKSIZE);
     freeSettings(s);
 }
-
-// --- Bug: line clear correctness (sessions 31/44/50) -------------------------
-// Property: clearLines clears exactly the full rows; total occupied cells are
-// conserved minus 4*cleared; no row order above is disturbed.
 void test_prop_clear_lines_conserves_cells(void) {
     for (int iter = 0; iter < 50; iter++) {
         GameState *gs = makePropGame();
@@ -288,7 +245,6 @@ void test_prop_clear_lines_conserves_cells(void) {
         for (int x = 0; x < width; x++)
             for (int y = BUFFER_ROWS; y < height; y++)
                 if (rngNext() % 3 == 0) getBlock(board, x, y)->occupied = true;
-        // count full rows + occupied cells before
         int full = 0, occ = 0;
         for (int y = BUFFER_ROWS; y < height; y++) {
             bool isFull = true;
@@ -305,14 +261,10 @@ void test_prop_clear_lines_conserves_cells(void) {
         for (int x = 0; x < width; x++)
             for (int y = BUFFER_ROWS; y < height; y++)
                 if (getBlock(board, x, y)->occupied) occAfter++;
-        CHECK(occAfter == occ - full * width); // exactly the cleared cells removed
+        CHECK(occAfter == occ - full * width);
         freePropGame(gs);
     }
 }
-
-// --- Invariant: mino stays in bounds and never overlaps the stack -------------
-// Property: after any sequence of random legal inputs, all 4 mino cells are in
-// bounds and on unoccupied blocks, and the ghost rests at or below the mino.
 void test_prop_mino_legality_after_random_inputs(void) {
     for (int iter = 0; iter < 30; iter++) {
         GameState *gs = makePropGame();
@@ -337,17 +289,13 @@ void test_prop_mino_legality_after_random_inputs(void) {
         freePropGame(gs);
     }
 }
-
-// --- Bug: comboSent / thunder threshold (session 50) --------------------------
-// Property: comboSent equals the sum of attack sent during the streak and is
-// exactly 0 after a non-clearing lock breaks the combo.
 void test_prop_combo_sent_accounting(void) {
     for (int iter = 0; iter < 20; iter++) {
         GameState *gs = makePropGame();
         Board *board = gs->boards->leftBoard;
         int width = gs->settings->GridWidth;
         gs->piecesPlaced = 1;
-        getBlock(board, 0, 10)->occupied = true; // avoid perfect clears
+        getBlock(board, 0, 10)->occupied = true;
         int expected = 0;
         int clears = rngRange(1, 4);
         for (int c = 0; c < clears; c++) {
@@ -357,7 +305,6 @@ void test_prop_combo_sent_accounting(void) {
             expected += gs->linesSent - before;
             CHECK(gs->comboSent == expected);
         }
-        // break the combo with a non-clearing hard drop
         gs->mino = spawnO(gs->boards->leftBoard);
         gs->ghostMino = copyMino(gs->mino);
         hardDrop(gs);
@@ -366,10 +313,6 @@ void test_prop_combo_sent_accounting(void) {
         freePropGame(gs);
     }
 }
-
-// --- Bug: stamina lock after 7 pieces (session 54) ----------------------------
-// Property: stamina never goes negative, and after enough regen time a hard
-// drop is always legal again.
 void test_prop_stamina_never_negative_and_recovers(void) {
     GameState *gs = makePropGame();
     for (int i = 0; i < 50; i++) {
@@ -379,15 +322,12 @@ void test_prop_stamina_never_negative_and_recovers(void) {
         gs->ghostMino = copyMino(gs->mino);
         hardDrop(gs);
         CHECK(gs->stamina >= 0);
-        // simulate regen (as the game loops do)
         gs->stamina += gs->staminaRegen * 0.5f;
         if (gs->stamina > gs->staminaMax) gs->stamina = gs->staminaMax;
     }
-    CHECK(gs->stamina >= STAMINA_COST); // hard drop legal again after regen
+    CHECK(gs->stamina >= STAMINA_COST);
     freePropGame(gs);
 }
-
-// --- Invariant: zen zone caps at ZONE_MAX_LINES (session 36/38) ---------------
 void test_prop_zen_zone_caps_and_detonates(void) {
     GameState *gs = makePropGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -395,17 +335,13 @@ void test_prop_zen_zone_caps_and_detonates(void) {
     int width = gs->settings->GridWidth;
     gs->zoneActive = true;
     gs->piecesPlaced = 1;
-    for (int c = 0; c < 30; c++) { // try to rest far more than the cap
+    for (int c = 0; c < 30; c++) {
         for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
         clearLines(gs);
         CHECK(gs->zoneLines <= ZONE_MAX_LINES);
     }
     freePropGame(gs);
 }
-
-// --- Invariant: garbage autolose only in top buffer (session 44) --------------
-// Property: recieveLines adds exactly the expected garbage rows and death is
-// set iff a block lands in the top BUFFER_ROWS rows.
 void test_prop_garbage_count_and_autolose(void) {
     for (int iter = 0; iter < 10; iter++) {
         GameState *gs = makePropGame();
@@ -420,10 +356,9 @@ void test_prop_garbage_count_and_autolose(void) {
         for (int x = 0; x < board->xBlocks; x++)
             for (int y = 0; y < board->yBlocks; y++)
                 if (getBlock(board, x, y)->occupied) after++;
-        // each garbage line adds width-1 occupied cells (one hole column)
-        int expected = gs->linesToRecieve; // captured before reset? linesToRecieve is zeroed; recompute below
+        int expected = gs->linesToRecieve;
         (void)expected;
-        CHECK(after >= before); // garbage only adds blocks (minus cleared)
+        CHECK(after >= before);
         bool topOccupied = false;
         for (int x = 0; x < board->xBlocks && !topOccupied; x++)
             for (int y = 0; y < BUFFER_ROWS; y++)

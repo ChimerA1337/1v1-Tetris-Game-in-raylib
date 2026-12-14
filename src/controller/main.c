@@ -1,4 +1,3 @@
-
 #include "raylib.h"
 #include "model/board.h"
 #include "controller/input.h"
@@ -22,12 +21,7 @@
 #include "view/particles.h"
 #include "shared/definitions.h"
 #include <math.h>
-
 static float inputAcc = 0.0f;
-// Poll input once per render frame, then consume it at a fixed 240 Hz step so
-// input latency and DAS/ARR timing don't depend on the render rate (which OBS
-// recording can throttle). The accumulator is clamped so a stall (alt-tab,
-// OBS hitch) can't cause a burst of catch-up steps.
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
     pollInputEvents(gameState);
     inputAcc += frameDt;
@@ -37,21 +31,15 @@ static void stepPlayerInputs(GameState *gameState, float frameDt) {
         inputAcc -= FIXED_DT;
     }
 }
-
 int main(void) {
-    // Initialization
-
     initializeENet();
     GameState *gameState = createGameState();
     Settings *settings = gameState->settings;
-
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "silly");
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
     loadSettingsMenuFont(gameState->menuState->settingsMenu);
     initAudio();
-
-    // post-process: glow/vignette/shake shader + scene render target
     Shader postShader = LoadShader(NULL, "data/shaders/bloom.fs");
     int locRes = GetShaderLocation(postShader, "resolution");
     int locTime = GetShaderLocation(postShader, "time");
@@ -61,11 +49,9 @@ int main(void) {
     int locTexel = GetShaderLocation(blurShader, "texel");
     RenderTexture2D target = LoadRenderTexture(settings->ScreenWidth, settings->ScreenHeight);
     RenderTexture2D bloomTex = LoadRenderTexture(settings->ScreenWidth / 2, settings->ScreenHeight / 2);
-
-    // Main game loop
     int appliedFrameRate = 0;
     WhichMenu prevMenu = mainMenu;
-    float menuFade = 0.0f; // black fade overlay on menu transitions
+    float menuFade = 0.0f;
     while (!WindowShouldClose()) {
         if (settings->FrameRate != appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
@@ -78,7 +64,6 @@ int main(void) {
             && gameState->countdown <= 0) {
             gameState->elapsedTime += GetFrameTime();
         }
-        // 3-2-1 countdown before the game starts proper (beep on each stage, "go" at 0)
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
             && gameState->countdown > 0) {
@@ -91,16 +76,11 @@ int main(void) {
                 playSfx(stage > 0 ? SFX_COUNT : SFX_GO);
             }
         }
-        // Garbage lands on a timer (not instantly when the opponent drops), and
-        // stamina regenerates over time. Quiet alarm in the last second before
-        // queued garbage lands.
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
             && gameState->countdown <= 0) {
             gameState->stamina += gameState->staminaRegen * GetFrameTime();
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
-            // garbage timer: full speed countdown while garbage is queued,
-            // slow drain when the bar should empty out (e.g. after a cancel)
             tickCharacterAbilities(gameState, GetFrameTime());
             if (gameState->botState != NULL) tickCharacterAbilities(gameState->botState, GetFrameTime());
             bool garbagePending = gameState->linesToRecieve > 0;
@@ -134,7 +114,6 @@ int main(void) {
                 bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
             }
             BeginTextureMode(target);
-            // animated background gradient (subtle, drifts with time)
             {
                 float bt = (float)GetTime();
                 Color bgTop = { (unsigned char)fmaxf(0, 16 + 5 * sinf(bt * 0.23f)),
@@ -149,19 +128,16 @@ int main(void) {
                     static int lastPlayerSent = 0, lastBotSent = 0;
                     botTimer += GetFrameTime();
                     float botInterval = bot != NULL ? 1.0f / bot->botWeights.pps : 1.0f;
-                    // never let the timer bank time (e.g. during the countdown):
-                    // a huge botTimer would make the bot burst pieces to "catch up"
                     if (botTimer > botInterval) botTimer = botInterval;
                     if(bot != NULL && settings->BotEnabled && botTimer >= botInterval && !bot->dead && !gameState->dead
                        && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)) {
-                        botTimer -= botInterval; // keep cadence instead of dropping the remainder
+                        botTimer -= botInterval;
                         botTickAuto(bot);
                     }
                     if(gameState->dead || (bot != NULL && bot->dead)) {
                         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
                             resetGame(gameState);
                             if(bot != NULL) resetGame(bot);
-                            // countdown again before the rematch starts
                             gameState->countdown = 3.0f;
                             gameState->countdownStage = 0;
                             if(bot != NULL) {
@@ -170,8 +146,6 @@ int main(void) {
                             }
                         }
                     } else {
-                        // input stays live during the countdown (hard drop is
-                        // buffered for 100 ms so presses are never swallowed)
                         stepPlayerInputs(gameState, GetFrameTime());
                     }
                     if(bot != NULL) {
@@ -248,14 +222,14 @@ int main(void) {
                                                            settings->StartY + 300 }, 90, 1, YELLOW);
                     }
                     if(bot != NULL && bot->dead)
-                        drawWinPopup(bot); // green "YOU WIN!" panel, same style as game over
+                        drawWinPopup(bot);
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     if(gameState->dead) {
                         if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
                             resetGame(gameState);
-                            gameState->countdown = 3.0f; // countdown again before the rematch
+                            gameState->countdown = 3.0f;
                             gameState->countdownStage = 0;
                         }
                     } else {
@@ -294,13 +268,12 @@ int main(void) {
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
             drawParticles();
-            if (menuFade > 0) // menu transition fade
+            if (menuFade > 0)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
                               (Color){ 0, 0, 0, (unsigned char)(menuFade / 0.3f * 255) });
             EndTextureMode();
             Rectangle srcRec = { 0, 0, (float)target.texture.width, -(float)target.texture.height };
             if (settings->GlowEnabled) {
-                // pass 1: blur the scene into the half-res bloom target
                 BeginTextureMode(bloomTex);
                 ClearBackground(BLACK);
                 BeginShaderMode(blurShader);
@@ -308,7 +281,6 @@ int main(void) {
                 DrawTextureRec(target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();
                 EndTextureMode();
-                // pass 2: add the blurred bloom back into the scene, scaled by BloomScale
                 BeginTextureMode(target);
                 BeginBlendMode(BLEND_ADDITIVE);
                 DrawTextureRec(bloomTex.texture,
@@ -317,7 +289,6 @@ int main(void) {
                 EndBlendMode();
                 EndTextureMode();
             }
-            // final grade pass: flash + saturation + vignette + screen shake
             BeginDrawing();
             ClearBackground(BLACK);
             float shake = settings->ShakeEnabled ? currentShake() * settings->ShakeScale : 0.0f;
@@ -345,7 +316,6 @@ int main(void) {
             return 0;
         }
     }
-    //de-initialization
     UnloadRenderTexture(target);
     UnloadRenderTexture(bloomTex);
     UnloadShader(postShader);

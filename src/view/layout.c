@@ -6,10 +6,8 @@
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include <stdio.h>
-
 #define STATS_PANEL_W 260
 #define STATS_PANEL_H 270
-
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) {
         fprintf(stderr, "layout: element '%s' dropped, buffer full (%d)\n", name, max);
@@ -19,25 +17,20 @@ static int addElement(LayoutElement *out, int count, int max, Rectangle rect, co
     out[count].name = name;
     return count + 1;
 }
-
 static int addButton(LayoutElement *out, int count, int max, MenuButton *button, const char *name) {
     return addElement(out, count, max, button->rect, name);
 }
-
 static int addExtendButton(LayoutElement *out, int count, int max, MenuButtonExtend *button, const char *name) {
     return addElement(out, count, max, button->button->rect, name);
 }
-
 int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxElements) {
     Settings *settings = gameState->settings;
     MenuState *menu = gameState->menuState;
     int count = 0;
     int boardW = settings->GridWidth * settings->BlockSize;
     int boardH = settings->GridHeight * settings->BlockSize;
-
     bool vsMode = gameState->botState != NULL;
     bool multiplayer = menu->whichMenu == multiplayerMenu;
-
     switch (menu->whichMenu) {
         case mainMenu:
             count = addButton(out, count, maxElements, menu->mainMenu->exit, "main: back");
@@ -93,10 +86,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 count = addElement(out, count, maxElements, menu->settingsMenu->panelRect, "settings: color picker");
             } else {
                 layoutFields(menu->settingsMenu);
-                Rectangle visible = { 40, 170, 880, 510 }; // scissor region
+                Rectangle visible = { 40, 170, 880, 510 };
                 for (int i = 0; i < menu->settingsMenu->fieldCount; i++) {
                     Rectangle r = menu->settingsMenu->fields[i].rect;
-                    // fields are clipped by the scissor, so intersect before checking
                     float x2 = r.x + r.width < visible.x + visible.width ? r.x + r.width : visible.x + visible.width;
                     float y2 = r.y + r.height < visible.y + visible.height ? r.y + r.height : visible.y + visible.height;
                     r.width = x2 - r.x;
@@ -142,7 +134,6 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case multiplayerMenu:
             break;
     }
-
     Rectangle back = multiplayer ? menu->multiplayerMenu->exit->rect
                                  : menu->gamingMenu->exit->rect;
     count = addElement(out, count, maxElements, back, "back button");
@@ -169,7 +160,6 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     }
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->ScreenWidth / 2.0f - 70, 8, 140, 50 }, "timer");
-
     if (vsMode) {
         GameState *bot = gameState->botState;
         int botStartX = bot->settings->StartX;
@@ -190,7 +180,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     if (multiplayer) {
         int rightX = gameState->boards->rightBoard->startX;
         Rectangle rightHoldRect = gameState->rightHold->rect;
-        rightHoldRect.x += 800; // drawRightHold draws at +800
+        rightHoldRect.x += 800;
         count = addElement(out, count, maxElements, rightHoldRect, "right hold");
         for (int i = 0; i < gameState->rightPreviewCol->size; i++) {
             count = addElement(out, count, maxElements, gameState->rightPreviewCol->previews[i].rect, "right preview");
@@ -203,9 +193,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     }
     return count;
 }
-
 int checkLayoutOverlaps(GameState *gameState) {
-    LayoutElement elements[160]; // same cap as the permanent sweep test
+    LayoutElement elements[160];
     int count = collectLayoutElements(gameState, elements, 160);
     int overlaps = 0;
     for (int i = 0; i < count; i++) {
