@@ -7,23 +7,18 @@
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0a0a14; color: #cfd2ff; font-family: monospace; }
   body { display: flex; flex-direction: column; align-items: center; }
-  #status { color: #888; font-size: 12px; min-height: 16px; }
   #gameArea { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; }
   #canvasHolder { width: 1600px; height: 900px; transform-origin: center center; }
   canvas { border: 1px solid #333; display: block; }
 </style>
 </head>
 <body>
-<div id="status">loading game... (host/join from Play Online in-game)</div>
 <div id="gameArea"><div id="canvasHolder"><canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas></div></div>
 <script src="./trystero-torrent.min.js"></script>
 <script>
 (function () {
   const inbox = [];
-  let room = null, sendData = null, peerCount = 0;
-  const statusEl = document.getElementById('status');
-  let baseStatus = '';
-  function setStatus(t) { baseStatus = t; statusEl.textContent = t + (peerCount > 0 ? ' — peers: ' + (peerCount + 1) : ''); }
+  let room = null, sendData = null;
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function makeCode() {
     let c = '';
@@ -31,19 +26,17 @@
     return c;
   }
   window.tetorisuNet = {
-    init: function () { setStatus('net ready'); },
+    init: function () {},
     host: function (roomId) {
       const code = (roomId && roomId.length === 4) ? roomId.toUpperCase() : makeCode();
       room = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
       wire();
-      setStatus('hosting lobby ' + code);
     },
     join: function (roomId) {
       const code = (roomId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-      if (code.length !== 4) { setStatus('enter a 4-letter code'); return; }
+      if (code.length !== 4) return;
       room = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
       wire();
-      setStatus('joined lobby ' + code);
     },
     leave: function () { if (room) room.leave(); room = null; },
     send: function (bytes, reliable) { if (sendData) sendData(bytes); },
@@ -53,8 +46,6 @@
     const [send, get] = room.makeAction('data');
     sendData = send;
     get((data, peerId) => { inbox.push(new Uint8Array(data)); });
-    room.onPeerJoin(id => { peerCount++; setStatus(baseStatus); });
-    room.onPeerLeave(id => { peerCount = Math.max(0, peerCount - 1); setStatus(baseStatus); });
   }
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
