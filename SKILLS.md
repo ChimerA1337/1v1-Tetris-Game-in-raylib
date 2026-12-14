@@ -16,6 +16,13 @@ truth for requirements, W-xx IDs) and `README.md`.
 4. Commits: `git commit` with the Mistral Vibe co-author trailer (see git log).
    Work happens on the vibe branch unless the user says otherwise.
 5. Sounds are generated: edit `tools/gen_sounds.py`, then `python3 tools/gen_sounds.py`.
+6. **Corrections become skills.** Any time the user corrects me — a preference,
+   a convention, a "never do X again", a style rule — I save it as a skill:
+   `~/.vibe/skills/<slug>/SKILL.md` for global rules, `.vibe/skills/<slug>/SKILL.md`
+   for project-specific ones (see `vibe:skill-creator` for the format). The skill's
+   `description` must say when it loads. Then I note the new skill in this file.
+   This is how lessons survive context compaction instead of being re-learned
+   every session.
 
 ## Available skills
 
@@ -39,6 +46,7 @@ skills). Most relevant here:
 | `interrogate` / `swarm` / `arena` | adversarial or multi-model review of a change |
 | `create-verification-skill` / `maintain-verification-skill` | the project's scripted UI verification (already exists as tests + layout sweep) |
 | `show-me-your-work` | long unattended runs — keep a decision log |
+| `learn-from-corrections` | user corrections get saved as skills (standing rule 6) |
 | `unslop` | any writing: docs, commit messages, PR text |
 
 C project, so `typescript-best-practices` and other TS-specific skills don't
