@@ -38,7 +38,7 @@ int main(void) {
     initializeENet();
     GameState *gameState = createGameState();
     Settings *settings = gameState->settings;
-    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "silly");
+    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
     apInit();
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
@@ -314,9 +314,9 @@ int main(void) {
             if (IsKeyPressed(KEY_F3)) dbgToggleOverlay();
             {
                 static int shotFrame = 0;
-                const char *shotsDir = getenv("TETRISU_SHOTS");
-                const char *statePath = getenv("TETRISU_STATE");
-                const char *maxTime = getenv("TETRISU_MAXTIME");
+                const char *shotsDir = getenv("TETORISU_SHOTS");
+                const char *statePath = getenv("TETORISU_STATE");
+                const char *maxTime = getenv("TETORISU_MAXTIME");
                 if (shotsDir && shotFrame++ % 30 == 0) {
                     char path[512];
                     snprintf(path, sizeof(path), "%s/frame_%05d.png", shotsDir, shotFrame / 30);

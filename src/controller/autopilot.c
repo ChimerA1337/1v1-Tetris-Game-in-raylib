@@ -60,7 +60,7 @@ static int mapActionKey(GameState *gs, int key) {
 bool apActive(void) { return active; }
 
 void apInit(void) {
-    const char *path = getenv("TETRISU_SCENARIO");
+    const char *path = getenv("TETORISU_SCENARIO");
     if (!path) return;
     FILE *f = fopen(path, "r");
     if (!f) { fprintf(stderr, "autopilot: cannot open %s\n", path); return; }
