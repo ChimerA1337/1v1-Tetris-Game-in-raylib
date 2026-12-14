@@ -444,7 +444,7 @@ bool isLocationLegalGhost(GameState *gameState) {
 }
 bool isDownLegal(GameState *gameState) {
     Mino *mino = gameState->mino;
-    int gridHeight = gameState->settings->GridHeight;
+    int gridHeight = gameState->boards->leftBoard->yBlocks;
     if(!isLocationLegal(gameState)) return false;
     if(
         mino->anchor->y >= gridHeight ||
@@ -456,7 +456,7 @@ bool isDownLegal(GameState *gameState) {
 }
 bool isDownLegalGhost(GameState *gameState) {
     Mino *mino = gameState->ghostMino;
-    int gridHeight = gameState->settings->GridHeight;
+    int gridHeight = gameState->boards->leftBoard->yBlocks;
     if(!isLocationLegalGhost(gameState)) return false;
     if(
         mino->anchor->y >= gridHeight ||
@@ -479,7 +479,7 @@ bool isLeftLegal(GameState *gameState) {
 }
 bool isRightLegal(GameState *gameState) {
     Mino *mino = gameState->mino;
-    int gridWidth = gameState->settings->GridWidth;
+    int gridWidth = gameState->boards->leftBoard->xBlocks;
     if(!isLocationLegal(gameState)) return false;
     if(
         mino->anchor->x >= gridWidth ||
@@ -492,9 +492,9 @@ bool isRightLegal(GameState *gameState) {
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
-    int width = gameState->settings->GridWidth;
+    int width = board->xBlocks;
     Color boardColor = gameState->settings->BoardColor;
-    for(int i = BUFFER_ROWS; i < gameState->settings->GridHeight; i++) {
+    for(int i = BUFFER_ROWS; i < board->yBlocks; i++) {
         if(!isLineFull(board, width, i)) continue;
         if (gameState->zoneActive) {
             bool resting = false;

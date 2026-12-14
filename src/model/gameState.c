@@ -12,6 +12,7 @@
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
+    gameState->characterId = 0;
     gameState->botMode = 0;
     gameState->botWeights.landingHeight = -4.500158825;
     gameState->botWeights.linesCleared = 3.418126810;
@@ -112,4 +113,19 @@ void freeGameState(GameState *gameState) {
     freeNetworkState(gameState->networkState);
     freeSettings(gameState->settings);
     free(gameState);
+}
+
+void rebuildBoardLayouts(GameState *gameState) {
+    Settings *settings = gameState->settings;
+    freeBoards(gameState->boards);
+    gameState->boards = createBoards(settings);
+    freePreviewCol(gameState->previewCol);
+    gameState->previewCol = createPreviewCol(settings);
+    freePreviewCol(gameState->rightPreviewCol);
+    gameState->rightPreviewCol = createRightPreviewCol(settings);
+    free(gameState->hold);
+    gameState->hold = createHold(settings);
+    free(gameState->rightHold);
+    gameState->rightHold = createHold(settings);
+    gameState->baseStartX = settings->StartX;
 }

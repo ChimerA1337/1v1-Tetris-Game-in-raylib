@@ -106,6 +106,7 @@ void hold(GameState *gameState) {
     MinoType newMino = hold->minoType;
     hold->minoType = gameState->mino->minoType;
     freeMino(gameState->mino);
+    gameState->mino = NULL;
     switch(newMino) {
         case MinoI:
             gameState->mino = spawnI(gameState->boards->leftBoard);
@@ -129,7 +130,7 @@ void hold(GameState *gameState) {
             gameState->mino = spawnZ(gameState->boards->leftBoard);
             break;
         default:
-            printf("\nbag gave a mino out of scope. ");
+            gameState->mino = spawnT(gameState->boards->leftBoard);
     }
     if (gameState->mino != NULL)
         gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
@@ -144,7 +145,13 @@ void holdNoMino(GameState *gameState) {
     gameState->hold->minoType = gameState->mino->minoType;
     gameState->hold->hasMino = true;
     freeMino(gameState->mino);
-    switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
+    gameState->mino = NULL;
+    int next = getNextMino(gameState->bags->bag1, gameState->bags->size);
+    if (next == 0) {
+        refreshBags(gameState->bags);
+        next = getNextMino(gameState->bags->bag1, gameState->bags->size);
+    }
+    switch(next) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
             break;
@@ -167,7 +174,7 @@ void holdNoMino(GameState *gameState) {
             gameState->mino = spawnZ(gameState->boards->leftBoard);
             break;
         default:
-            printf("\nbag gave a mino out of scope. ");
+            gameState->mino = spawnT(gameState->boards->leftBoard);
     }
     if (gameState->mino != NULL)
         gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);

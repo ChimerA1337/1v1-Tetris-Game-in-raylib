@@ -2,6 +2,7 @@
 #define NETWORK_H
 #include <enet/enet.h>
 #include <stdint.h>
+#include <stdbool.h>
 typedef struct NetworkState NetworkState;
 typedef struct GameState GameState;
 typedef enum MessageType {
@@ -64,7 +65,7 @@ struct NetworkState {
 };
 void initializeENet();
 NetworkState *createNetworkState();
-void createHost(NetworkState *networkState);
+bool createHost(NetworkState *networkState);
 void createClient(NetworkState *networkState, const char *ipString);
 void pollNetworkEvents(GameState *gameState);
 void freeNetworkState(NetworkState *network);

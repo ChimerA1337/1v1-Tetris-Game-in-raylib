@@ -1,11 +1,11 @@
 StartX=350
 StartY=70
 OpponentStartX=800
-ScreenWidth=1600
-ScreenHeight=900
+ScreenWidth=2560
+ScreenHeight=1440
 FrameRate=240
-GridWidth=10
-GridHeight=24
+GridWidth=40
+GridHeight=40
 PreviewMinoCount=5
 BoardOutlineThickness=1.57
 BoardlineThickness=2.87

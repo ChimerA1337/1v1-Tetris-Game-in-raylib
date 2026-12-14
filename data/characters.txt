@@ -1,6 +1,6 @@
 [character]
-name=asd
-lookahead=5
+name=asdNewName123
+lookahead=8
 staminaMax=150.80
 staminaRegen=58.61
 garbageInterval=10.01
@@ -53,3 +53,36 @@ allowHold=1
 damageMultiplier=1.0000
 defenceMultiplier=0.5000
 characterId=2
+[character]
+name=Char 6
+lookahead=5
+staminaMax=100.00
+staminaRegen=40.00
+garbageInterval=5.00
+garbageDrainInterval=5.00
+allowHold=1
+damageMultiplier=1.0000
+defenceMultiplier=1.0000
+characterId=0
+[character]
+name=Char 7
+lookahead=5
+staminaMax=100.00
+staminaRegen=40.00
+garbageInterval=5.00
+garbageDrainInterval=5.00
+allowHold=1
+damageMultiplier=1.0000
+defenceMultiplier=1.0000
+characterId=0
+[character]
+name=Char 8
+lookahead=5
+staminaMax=100.00
+staminaRegen=40.00
+garbageInterval=5.00
+garbageDrainInterval=5.00
+allowHold=1
+damageMultiplier=1.0000
+defenceMultiplier=1.0000
+characterId=0

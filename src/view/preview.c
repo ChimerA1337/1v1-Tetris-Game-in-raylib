@@ -48,6 +48,7 @@ Preview createPreview(Settings *settings, int i) {
     preview.rect.y = settings->StartY - 2*outline + (3*blockSize + outline) * i;
     preview.rect.width = 3*blockSize;
     preview.rect.height = 3*blockSize;
+    preview.minoType = MinoT;
     return preview;
 }
 Preview createRightPreview(Settings *settings, int i) {

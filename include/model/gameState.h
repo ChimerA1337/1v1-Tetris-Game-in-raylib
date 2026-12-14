@@ -134,5 +134,6 @@ typedef struct GameState {
     int remoteGhostCells[4][2];
 } GameState;
 GameState *createGameState();
+void rebuildBoardLayouts(GameState *gameState);
 void freeGameState(GameState *gameState);
 #endif

@@ -658,10 +658,13 @@ void handleMenus(MenuState *menuState) {
                 if(oMenu->exit->isMouseOnTop(oMenu->exit))
                     menuState->whichMenu = mainMenu;
                 if(oMenu->host->button->isMouseOnTop(oMenu->host->button)) {
-                    menuState->promptHost = true;
-                    menuState->isHosting = true;
-                    menuState->whichMenu = lobbyMenu;
-                    createHost(menuState->gameState->networkState);
+                    if (createHost(menuState->gameState->networkState)) {
+                        menuState->promptHost = true;
+                        menuState->isHosting = true;
+                        menuState->whichMenu = lobbyMenu;
+                    } else {
+                        dbgLog("host failed: port bind");
+                    }
                 }
                 if(oMenu->join->button->isMouseOnTop(oMenu->join->button)) {
                     menuState->promptJoin = true;
@@ -706,6 +709,7 @@ void handleMenus(MenuState *menuState) {
                     dbgLog("settings saved");
                     saveSettings(menuState->settings, "data/settings.txt");
                     loadSettings(menuState->settings, "data/settings.txt");
+                    rebuildBoardLayouts(menuState->gameState);
                     break;
                 }
             }
@@ -1762,15 +1766,16 @@ void promptBindingListen(MenuState *menuState) {
 }
 void promptHost(MenuState *menuState) {
     if(!menuState->promptHost) return;
-    menuState->gameState->networkState->hostUsername = menuState->onlineMenu->username;
+    snprintf(menuState->gameState->networkState->hostUsername, 25, "%s", menuState->onlineMenu->username);
     Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
     DrawRectangleRec(rec, DARKPURPLE_TRANSPARENT);
     DrawRectangleLinesEx(rec, 1.5, PURPLE);
     char hostname[128];
-    char hostnameString[128] = "Hosting at: ";
+    char hostnameString[160];
     char hostIp[20];
     gethostname(hostname, sizeof(hostname));
-    strcat(hostnameString, hostname);
+    hostname[sizeof(hostname) - 1] = '\0';
+    snprintf(hostnameString, sizeof(hostnameString), "Hosting at: %s", hostname);
     ENetAddress addr;
     enet_address_set_host(&addr, hostname);
     enet_address_get_host_ip(&addr, hostIp, 20);
@@ -1806,7 +1811,7 @@ void promptJoin(MenuState *menuState) {
         createClient(network, menuState->joinIpBuffer);
         menuState->promptJoin = false;
         menuState->whichMenu = lobbyMenu;
-        network->clientUsername = menuState->onlineMenu->username;
+        snprintf(network->clientUsername, 25, "%s", menuState->onlineMenu->username);
     }
     if(IsKeyPressed(KEY_ESCAPE)) menuState->promptJoin = false;
 }
@@ -1841,11 +1846,11 @@ void getUsername(MenuState *menu) {
         }
         ch = GetCharPressed();
     }
-    if (IsKeyPressed(KEY_BACKSPACE) && length > 0) {
-        length--;
+    if (IsKeyPressed(KEY_BACKSPACE) && *length > 0) {
+        (*length)--;
         username[*length] = '\0';
     }
-    if (IsKeyPressed(KEY_ENTER) && length > 0) {
+    if (IsKeyPressed(KEY_ENTER) && *length > 0) {
         menu->getUser = false;
     }
     if (IsKeyPressed(KEY_ESCAPE)) menu->getUser = false;

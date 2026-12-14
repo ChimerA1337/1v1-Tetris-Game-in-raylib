@@ -36,16 +36,17 @@ NetworkState *createNetworkState() {
     networkState->lastStateSend = 0;
     return networkState;
 }
-void createHost(NetworkState *networkState) {
+bool createHost(NetworkState *networkState) {
     networkState->player = server;
     ENetAddress address;
     address.host = ENET_HOST_ANY;
     address.port = 9000;
     networkState->host = enet_host_create(&address, 1, 2, 0, 0);
     if (networkState->host == NULL) {
-        fprintf(stderr, "FAILED: enet_host_create() returned NULL\n");
-        exit(1);
+        fprintf(stderr, "FAILED: enet_host_create() returned NULL (port in use?)\n");
+        return false;
     }
+    return true;
 }
 void createClient(NetworkState *networkState, const char *ipString) {
     networkState->player = client;
@@ -119,6 +120,8 @@ static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
     gameState->rightHold->hasMino = state->holdHasMino != 0;
     gameState->rightHold->minoType = (MinoType)state->holdMinoType;
     int previewCount = state->previewCount;
+    int maxPreviews = (int)(sizeof(state->previewTypes) / sizeof(state->previewTypes[0]));
+    if (previewCount > maxPreviews) previewCount = maxPreviews;
     if (previewCount > gameState->rightPreviewCol->size) previewCount = gameState->rightPreviewCol->size;
     for (int i = 0; i < previewCount; i++) {
         getPreview(gameState->rightPreviewCol, i)->minoType = (MinoType)state->previewTypes[i];
@@ -134,7 +137,7 @@ static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
 }
 static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const char *payload) {
     Board *rightBoard = gameState->boards->rightBoard;
-    int width = gameState->settings->GridWidth;
+    int width = rightBoard->xBlocks;
     for (uint32_t i = 0; i < snapshot->cellCount && i < (uint32_t)(rightBoard->xBlocks * rightBoard->yBlocks); i++) {
         Block *block = getBlock(rightBoard, i % width, i / width);
         block->occupied = payload[i * CELL_STRIDE] != 0;
@@ -142,7 +145,7 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
     }
     gameState->linesToRecieve = snapshot->linesToRecieve;
 }
-static void handleMessage(GameState *gameState, NetMessage *message, char *payload) {
+static void handleMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
     NetworkState *network = gameState->networkState;
     switch (message->type) {
         case MSG_START: {
@@ -152,7 +155,9 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             gameState->menuState->whichMenu = multiplayerMenu;
             gameState->countdown = 3.0f;
             gameState->countdownStage = 0;
-            gameState->bags = createBags();
+            if (gameState->bags != NULL) freeBags(gameState->bags);
+            if (gameState->bags != NULL) freeBags(gameState->bags);
+    gameState->bags = createBags();
             spawnMinoNoDelete(gameState);
             spawnGhostMinoNoDelete(gameState);
             updatePreviewCol(gameState->previewCol, gameState->bags);
@@ -166,12 +171,18 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             break;
         }
         case MSG_STATE: {
+            if (payloadLen < sizeof(StateUpdate)) break;
             applyStateUpdate(gameState, (const StateUpdate *)payload);
             break;
         }
         case MSG_SNAPSHOT: {
+            if (payloadLen < sizeof(Snapshot)) break;
             Snapshot *snapshot = (Snapshot *)payload;
             char *cells = payload + sizeof(Snapshot);
+            uint32_t boardCells = (uint32_t)(gameState->boards->rightBoard->xBlocks * gameState->boards->rightBoard->yBlocks);
+            if (snapshot->cellCount > boardCells) snapshot->cellCount = boardCells;
+            uint32_t avail = (uint32_t)((payloadLen - sizeof(Snapshot)) / CELL_STRIDE);
+            if (snapshot->cellCount > avail) snapshot->cellCount = avail;
             uint32_t actual = checksumCells((const uint8_t *)cells, snapshot->cellCount);
             if (actual != snapshot->checksum) {
                 printf("Snapshot checksum mismatch (got %u, want %u)\n", actual, snapshot->checksum);
@@ -216,7 +227,7 @@ void pollNetworkEvents(GameState *gameState) {
                 if (packet->dataLength >= sizeof(NetMessage)) {
                     NetMessage *message = (NetMessage *)packet->data;
                     char *payload = (char *)packet->data + sizeof(NetMessage);
-                    handleMessage(gameState, message, payload);
+                    handleMessage(gameState, message, payload, packet->dataLength - sizeof(NetMessage));
                 }
                 enet_packet_destroy(packet);
                 break;
@@ -256,6 +267,7 @@ void sendStart(GameState *gameState) {
     NetMessage header = { MSG_START, sizeof(uint32_t) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, &rngSeed, sizeof(uint32_t));
     srand(rngSeed);
+    if (gameState->bags != NULL) freeBags(gameState->bags);
     gameState->bags = createBags();
     spawnMinoNoDelete(gameState);
     spawnGhostMinoNoDelete(gameState);

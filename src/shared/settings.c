@@ -12,6 +12,9 @@ Settings *createSettingsStruct() {
 void freeSettings(Settings *settings) {
     free(settings);
 }
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 void loadSettings(Settings *settings, const char *filename) {
     setDefaultSettings(settings);
     FILE *file = fopen(filename, "r");
@@ -106,6 +109,16 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
     }
     fclose(file);
+    settings->GridWidth = clampi(settings->GridWidth, 4, 40);
+    settings->GridHeight = clampi(settings->GridHeight, 4, 40);
+    settings->BlockSize = clampi(settings->BlockSize, 5, 100);
+    settings->PreviewMinoCount = clampi(settings->PreviewMinoCount, 1, 8);
+    settings->ScreenWidth = clampi(settings->ScreenWidth, 320, 7680);
+    settings->ScreenHeight = clampi(settings->ScreenHeight, 240, 4320);
+    settings->BloomScale = clampf(settings->BloomScale, 0.0f, 2.0f);
+    settings->ShakeScale = clampf(settings->ShakeScale, 0.0f, 2.0f);
+    settings->VignetteStrength = clampf(settings->VignetteStrength, 0.0f, 1.0f);
+    settings->ParticleScale = clampf(settings->ParticleScale, 0.0f, 2.0f);
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveSettings(Settings *settings, const char *filename) {

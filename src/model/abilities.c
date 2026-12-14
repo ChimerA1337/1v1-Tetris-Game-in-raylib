@@ -185,7 +185,8 @@ static void computeRandomPiece(Board *board, int *typeOut, int *anchorXOut,
     int type = rand() % 7;
     Mino *mino = spawnMinoOfType(board, type);
     int width = board->xBlocks;
-    moveMinoX(mino, (rand() % (width - 3)) - mino->anchor->x);
+    int range = width - 3;
+    moveMinoX(mino, (range > 0 ? rand() % range : 0) - mino->anchor->x);
     while (mino->anchor->x < 0 || mino->block1->x < 0 || mino->block2->x < 0 || mino->block3->x < 0)
         moveMinoX(mino, 1);
     while (mino->anchor->x >= width || mino->block1->x >= width ||
