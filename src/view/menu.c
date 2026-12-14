@@ -1813,12 +1813,17 @@ void drawButton(MenuButton *button) {
     );
 }
 
+#define HOVER_FADE_TIME 0.25f // seconds for the hover highlight to fade in/out
+
 bool isMouseOnTop(MenuButton *button) {
     bool hovered =
         GetMouseX() > button->rect.x &&
         GetMouseX() < button->rect.x + button->rect.width &&
         GetMouseY() > button->rect.y &&
         GetMouseY() < button->rect.y + button->rect.height;
+    float k = GetFrameTime() / HOVER_FADE_TIME;
+    if (k > 1.0f) k = 1.0f;
+    button->hoverAnim += ((hovered ? 1.0f : 0.0f) - button->hoverAnim) * k;
     if (hovered && !button->wasHovered) playSfx(SFX_HOVER);
     button->wasHovered = hovered;
     static bool clickLatch = false; // one click sound per mouse press, any button
@@ -1831,7 +1836,11 @@ bool isMouseOnTop(MenuButton *button) {
 }
 
 void highlightButton(MenuButton *button) {
-    if(button->isMouseOnTop(button)) DrawRectangleRec(button->rect, TRANSPARENT_WHITE);
+    if (button->isMouseOnTop(button) && button->hoverAnim > 0.01f) {
+        Color c = TRANSPARENT_WHITE;
+        c.a = (unsigned char)(c.a * button->hoverAnim);
+        DrawRectangleRec(button->rect, c);
+    }
 }
 
 void extendButton(MenuButtonExtend *extendButton) {

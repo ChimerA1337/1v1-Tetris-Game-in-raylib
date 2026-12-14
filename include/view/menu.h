@@ -35,6 +35,7 @@ typedef struct MenuButton {
     float spacing;
 
     bool wasHovered; // edge detection for the hover sound
+    float hoverAnim; // 0..1 eased hover-highlight fade (HOVER_FADE_TIME seconds)
 
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
