@@ -81,11 +81,15 @@ void test_character_descriptions_exist_and_fit(void) {
 void test_popup_clamped_to_screen_on_right_board(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    s->StartX = s->OpponentStartX; // bot board on the right side
+    // board so far right that the unclamped panel (x = StartX-40) would
+    // overflow: this makes the test fail if the clamp in endPopupPanel is removed
+    s->StartX = s->ScreenWidth - 100;
     const char *sub = "click anywhere or press Enter to restart";
     Rectangle panel = endPopupPanel(s, "YOU WIN!", sub);
     CHECK(panel.x >= 0);
     CHECK(panel.x + panel.width <= s->ScreenWidth); // never off the right edge
+    CHECK(panel.x < s->StartX - 40); // clamp actually moved the panel left
+    CHECK(panel.x == s->ScreenWidth - panel.width); // clamped flush to the right edge
     freeSettings(s);
 }
 

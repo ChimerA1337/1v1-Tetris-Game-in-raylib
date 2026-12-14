@@ -1821,9 +1821,13 @@ bool isMouseOnTop(MenuButton *button) {
         GetMouseX() < button->rect.x + button->rect.width &&
         GetMouseY() > button->rect.y &&
         GetMouseY() < button->rect.y + button->rect.height;
-    float k = GetFrameTime() / HOVER_FADE_TIME;
-    if (k > 1.0f) k = 1.0f;
-    button->hoverAnim += ((hovered ? 1.0f : 0.0f) - button->hoverAnim) * k;
+    double now = GetTime();
+    if (now - button->hoverClock >= GetFrameTime()) { // advance the fade at most once per frame, not per call
+        button->hoverClock = now;
+        float k = GetFrameTime() / HOVER_FADE_TIME;
+        if (k > 1.0f) k = 1.0f;
+        button->hoverAnim += ((hovered ? 1.0f : 0.0f) - button->hoverAnim) * k;
+    }
     if (hovered && !button->wasHovered) playSfx(SFX_HOVER);
     button->wasHovered = hovered;
     static bool clickLatch = false; // one click sound per mouse press, any button

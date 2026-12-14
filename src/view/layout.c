@@ -11,7 +11,10 @@
 #define STATS_PANEL_H 270
 
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
-    if (count >= max) return count;
+    if (count >= max) {
+        fprintf(stderr, "layout: element '%s' dropped, buffer full (%d)\n", name, max);
+        return count;
+    }
     out[count].rect = rect;
     out[count].name = name;
     return count + 1;
@@ -202,8 +205,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
 }
 
 int checkLayoutOverlaps(GameState *gameState) {
-    LayoutElement elements[32];
-    int count = collectLayoutElements(gameState, elements, 32);
+    LayoutElement elements[160]; // same cap as the permanent sweep test
+    int count = collectLayoutElements(gameState, elements, 160);
     int overlaps = 0;
     for (int i = 0; i < count; i++) {
         for (int j = i + 1; j < count; j++) {

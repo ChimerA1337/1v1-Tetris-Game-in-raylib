@@ -36,6 +36,7 @@ typedef struct MenuButton {
 
     bool wasHovered; // edge detection for the hover sound
     float hoverAnim; // 0..1 eased hover-highlight fade (HOVER_FADE_TIME seconds)
+    double hoverClock; // GetTime() of the last hoverAnim advance (at most once per frame)
 
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
