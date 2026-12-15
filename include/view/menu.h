@@ -294,6 +294,8 @@ void drawDeathPopup(GameState *gameState);
 void drawWinPopup(GameState *gameState);
 // conservative upper-bound text width (headless-testable; real font is narrower)
 float textWidthUpper(const char *s, float fontSize);
+// display label for a key binding; explicit for letters/digits so wasm builds never show blanks
+const char *keyDisplayName(int key);
 Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);

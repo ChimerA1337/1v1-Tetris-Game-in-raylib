@@ -138,3 +138,37 @@ void test_layout_no_overlaps_any_menu(void) {
     CHECK(totalBad == 0);
     freeGameState(gs);
 }
+
+// Regression: in the wasm build GetKeyName() returns "" for letter keys, which
+// made the Controls rows blank. Every default binding must get a real label.
+void test_key_display_names_nonempty_for_defaults(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    int bindings[] = { s->HardDrop, s->SoftDrop, s->MoveLeft, s->MoveRight,
+                       s->RotateLeft, s->RotateRight, s->Rotate180, s->Hold };
+    for (int i = 0; i < 8; i++) {
+        const char *name = keyDisplayName(bindings[i]);
+        CHECK(name != NULL && name[0] != '\0');
+    }
+    CHECK(strcmp(keyDisplayName(s->RotateLeft), "Z") == 0);
+    CHECK(strcmp(keyDisplayName(s->RotateRight), "X") == 0);
+    CHECK(strcmp(keyDisplayName(s->Rotate180), "V") == 0);
+    CHECK(strcmp(keyDisplayName(s->Hold), "C") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_SPACE), "Space") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_LEFT), "ArrowLeft") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_RIGHT), "ArrowRight") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_DOWN), "ArrowDown") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_UP), "ArrowUp") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_ENTER), "Enter") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_ESCAPE), "Esc") == 0);
+    // every letter and digit key has an explicit single-char label
+    for (int k = KEY_A; k <= KEY_Z; k++) {
+        const char *name = keyDisplayName(k);
+        CHECK(name != NULL && name[0] != '\0' && name[1] == '\0');
+    }
+    for (int k = KEY_ZERO; k <= KEY_NINE; k++) {
+        const char *name = keyDisplayName(k);
+        CHECK(name != NULL && name[0] != '\0' && name[1] == '\0');
+    }
+    freeSettings(s);
+}

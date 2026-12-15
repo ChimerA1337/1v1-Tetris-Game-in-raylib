@@ -935,7 +935,9 @@ void loadSettingsMenuFont(SettingsMenu *menu) {
 static const int RESOLUTIONS[4][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
 static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080", "2560x1440" };
 
-static const char *keyDisplayName(int key) {
+// Display label for a key binding. Letters/digits get explicit labels because
+// GetKeyName() returns an empty string for them in the wasm/browser build.
+const char *keyDisplayName(int key) {
     switch (key) {
         case KEY_UP: return "ArrowUp";
         case KEY_DOWN: return "ArrowDown";
@@ -946,6 +948,48 @@ static const char *keyDisplayName(int key) {
         case KEY_ESCAPE: return "Esc";
         case KEY_BACKSPACE: return "Backspace";
         case KEY_TAB: return "Tab";
+        case KEY_ZERO: return "0";
+        case KEY_ONE: return "1";
+        case KEY_TWO: return "2";
+        case KEY_THREE: return "3";
+        case KEY_FOUR: return "4";
+        case KEY_FIVE: return "5";
+        case KEY_SIX: return "6";
+        case KEY_SEVEN: return "7";
+        case KEY_EIGHT: return "8";
+        case KEY_NINE: return "9";
+        case KEY_A: return "A";
+        case KEY_B: return "B";
+        case KEY_C: return "C";
+        case KEY_D: return "D";
+        case KEY_E: return "E";
+        case KEY_F: return "F";
+        case KEY_G: return "G";
+        case KEY_H: return "H";
+        case KEY_I: return "I";
+        case KEY_J: return "J";
+        case KEY_K: return "K";
+        case KEY_L: return "L";
+        case KEY_M: return "M";
+        case KEY_N: return "N";
+        case KEY_O: return "O";
+        case KEY_P: return "P";
+        case KEY_Q: return "Q";
+        case KEY_R: return "R";
+        case KEY_S: return "S";
+        case KEY_T: return "T";
+        case KEY_U: return "U";
+        case KEY_V: return "V";
+        case KEY_W: return "W";
+        case KEY_X: return "X";
+        case KEY_Y: return "Y";
+        case KEY_Z: return "Z";
+        case KEY_LEFT_SHIFT:
+        case KEY_RIGHT_SHIFT: return "Shift";
+        case KEY_LEFT_CONTROL:
+        case KEY_RIGHT_CONTROL: return "Ctrl";
+        case KEY_LEFT_ALT:
+        case KEY_RIGHT_ALT: return "Alt";
         default: return GetKeyName(key);
     }
 }
