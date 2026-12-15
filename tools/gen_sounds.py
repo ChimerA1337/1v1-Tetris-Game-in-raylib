@@ -8,6 +8,7 @@ detuned second sine for warmth. Run from the repo root:
 """
 import math
 import os
+import random
 import struct
 import wave
 
@@ -137,7 +138,128 @@ def main():
         s = 2.4 * lp + 0.8 * math.sin(2 * math.pi * (110 - 55 * (i / n)) * t)
         rumble.append(0.6 * env * s)
     write_wav(f"{d}/thunder.wav", rumble)
+    gen_feature_gaps(d)
+    gen_spells(d)
     print("wrote", len(os.listdir(d)), "wav files to", d)
+
+
+def stable_seed(*parts):
+    h = 2166136261
+    for p in parts:
+        for ch in str(p):
+            h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    return h
+
+
+VOWELS = {
+    "a": (730.0, 1090.0, 2440.0),
+    "e": (530.0, 1840.0, 2480.0),
+    "i": (270.0, 2290.0, 3010.0),
+    "o": (570.0, 840.0, 2410.0),
+    "u": (300.0, 870.0, 2240.0),
+}
+
+VOICE_PROFILES = {
+    1: {"pitch": 145.0, "spread": 1.30, "fscale": 0.85, "syll": (2, 3), "vib": 0.012, "dur": 0.50},
+    2: {"pitch": 215.0, "spread": 1.45, "fscale": 1.15, "syll": (3, 4), "vib": 0.020, "dur": 0.45},
+}
+DEFAULT_VOICE_PROFILE = {"pitch": 180.0, "spread": 1.35, "fscale": 1.0, "syll": (2, 3), "vib": 0.015, "dur": 0.45}
+
+
+def formant_yell(profile, seed):
+    """Pitched formant-synth shout: harmonics of a gliding pitch shaped by vowel formants."""
+    rng = random.Random(seed)
+    dur = profile["dur"]
+    n = int(SR * dur)
+    out = [0.0] * n
+    nsyll = rng.randint(*profile["syll"])
+    weights = [rng.uniform(0.6, 1.4) for _ in range(nsyll)]
+    total = sum(weights)
+    gap = 0.018
+    pos = 0
+    for si in range(nsyll):
+        sd = (dur - gap * (nsyll - 1)) * weights[si] / total
+        ns = int(SR * sd)
+        vowel = VOWELS[rng.choice("aeiou")]
+        f0a = profile["pitch"] * rng.uniform(0.9, profile["spread"])
+        f0b = profile["pitch"] * rng.uniform(0.8, 1.15)
+        forms = [fv * profile["fscale"] * rng.uniform(0.95, 1.06) for fv in vowel]
+        bw = 190.0
+        phase = 0.0
+        for j in range(ns):
+            t = j / SR
+            f0 = f0a + (f0b - f0a) * (j / ns)
+            f0 *= 1.0 + profile["vib"] * math.sin(2 * math.pi * 6.0 * t)
+            phase += 2 * math.pi * f0 / SR
+            env = min(1.0, t / 0.018) * math.exp(-t / (sd * 0.45))
+            s = 0.0
+            for h in range(1, 11):
+                hf = h * f0
+                a = 0.0
+                for fv in forms:
+                    d = (hf - fv) / bw
+                    a += math.exp(-d * d)
+                s += a * math.sin(h * phase) / h
+            s += 0.06 * rng.uniform(-1, 1)
+            out[pos + j] += 0.5 * env * s
+        pos += ns + int(SR * gap)
+    peak = max(1e-6, max(abs(x) for x in out))
+    return [x / peak * 0.85 for x in out]
+
+
+def load_spells(path):
+    spells = []
+    cur = None
+    with open(path, "r") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line:
+                continue
+            if line.startswith("[") and "spell" in line:
+                if cur is not None:
+                    spells.append(cur)
+                cur = {}
+                continue
+            if cur is None or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            cur[k.strip()] = v.strip()
+    if cur is not None:
+        spells.append(cur)
+    return spells
+
+
+def gen_spells(d):
+    for sp in load_spells("data/spells.txt"):
+        cid = int(sp.get("characterId", "0"))
+        event = sp.get("event", "single")
+        name = sp.get("name", event)
+        sfx = sp.get("sfx", f"spell_c{cid}_{event}.wav")
+        profile = VOICE_PROFILES.get(cid, DEFAULT_VOICE_PROFILE)
+        seed = stable_seed(cid, event, name)
+        write_wav(f"{d}/{sfx}", formant_yell(profile, seed))
+
+
+def gen_feature_gaps(d):
+    rng = random.Random(2024)
+    n = int(SR * 0.22)
+    parry = []
+    for i in range(n):
+        t = i / SR
+        env = math.exp(-t / 0.045)
+        s = sum(math.sin(2 * math.pi * f * t) / k
+                for k, f in enumerate([1244, 1866, 2793, 3520, 4698], start=1))
+        s += 0.5 * rng.uniform(-1, 1) * math.exp(-t / 0.008)
+        parry.append(0.5 * env * s * (1.0 - 0.6 * i / n))
+    write_wav(f"{d}/parry.wav", parry)
+    write_wav(f"{d}/laststand.wav", concat(
+        tone(392, 0.16, 0.42, slide_to=370, decay_tau=0.10),
+        tone(466, 0.16, 0.42, slide_to=440, decay_tau=0.10),
+        tone(587, 0.34, 0.45, slide_to=523, attack=0.01, decay_tau=0.18)))
+    write_wav(f"{d}/emote.wav", concat(
+        tone(990, 0.07, 0.35, slide_to=1320, attack=0.004, decay_tau=0.04),
+        silence(0.03),
+        tone(1320, 0.09, 0.35, slide_to=1760, attack=0.004, decay_tau=0.05)))
 
 
 if __name__ == "__main__":

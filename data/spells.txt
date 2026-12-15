@@ -1,0 +1,96 @@
+[spell]
+characterId=1
+event=single
+name=Gale Sigil
+rarity=common
+sfx=spell_c1_single.wav
+[spell]
+characterId=1
+event=double
+name=Twin Lotus
+rarity=common
+sfx=spell_c1_double.wav
+[spell]
+characterId=1
+event=triple
+name=Triple Bloom
+rarity=rare
+sfx=spell_c1_triple.wav
+[spell]
+characterId=1
+event=tetris
+name=Skyfall Mantra
+rarity=epic
+sfx=spell_c1_tetris.wav
+[spell]
+characterId=1
+event=tspin
+name=Cyclone Palm
+rarity=rare
+sfx=spell_c1_tspin.wav
+[spell]
+characterId=1
+event=perfect_clear
+name=Samsara Purge
+rarity=legendary
+sfx=spell_c1_perfect_clear.wav
+[spell]
+characterId=1
+event=parry
+name=Iron Will Ward
+rarity=rare
+sfx=spell_c1_parry.wav
+[spell]
+characterId=1
+event=ult
+name=Zenith Nova
+rarity=legendary
+sfx=spell_c1_ult.wav
+[spell]
+characterId=2
+event=single
+name=Spark Bolt
+rarity=common
+sfx=spell_c2_single.wav
+[spell]
+characterId=2
+event=double
+name=Double Flare
+rarity=common
+sfx=spell_c2_double.wav
+[spell]
+characterId=2
+event=triple
+name=Triple Ember
+rarity=rare
+sfx=spell_c2_triple.wav
+[spell]
+characterId=2
+event=tetris
+name=Meteor Barrage
+rarity=epic
+sfx=spell_c2_tetris.wav
+[spell]
+characterId=2
+event=tspin
+name=Vortex Needle
+rarity=rare
+sfx=spell_c2_tspin.wav
+[spell]
+characterId=2
+event=perfect_clear
+name=Starfall Cascade
+rarity=legendary
+sfx=spell_c2_perfect_clear.wav
+[spell]
+characterId=2
+event=parry
+name=Mirror Shield
+rarity=rare
+sfx=spell_c2_parry.wav
+[spell]
+characterId=2
+event=ult
+name=Arcane Reset
+rarity=legendary
+sfx=spell_c2_ult.wav
