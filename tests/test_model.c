@@ -1639,3 +1639,15 @@ void test_bag_refreshes_after_seven_pieces(void) {
     CHECK(gs->piecesPlaced == 20);
     freeGame(gs);
 }
+void test_remote_lines_sent_delta(void) {
+    GameState *gs = makeGame();
+    gs->linesToRecieve = 0;
+    gs->networkState->lastRemoteLinesSent = 0;
+    applyRemoteLinesSent(gs, 4);
+    CHECK(gs->linesToRecieve == 4);
+    applyRemoteLinesSent(gs, 4);
+    CHECK(gs->linesToRecieve == 4);
+    applyRemoteLinesSent(gs, 9);
+    CHECK(gs->linesToRecieve == 9);
+    freeGame(gs);
+}

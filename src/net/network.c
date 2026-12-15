@@ -61,6 +61,7 @@ NetworkState *createNetworkState() {
     networkState->peerConnected = false;
     networkState->player = client;
     networkState->tick = 0;
+    networkState->lastRemoteLinesSent = 0;
     networkState->lastStateSend = 0;
     return networkState;
 }
@@ -119,6 +120,7 @@ static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
 }
 static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *state) {
     state->tick = tick;
+    state->linesSent = (uint32_t)gameState->linesSent;
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -159,7 +161,18 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
         }
     }
 }
+void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
+    NetworkState *network = gameState->networkState;
+    if (remoteLinesSent < network->lastRemoteLinesSent) {
+        network->lastRemoteLinesSent = remoteLinesSent;
+        return;
+    }
+    uint32_t delta = remoteLinesSent - network->lastRemoteLinesSent;
+    if (delta > 0) gameState->linesToRecieve += (int)delta;
+    network->lastRemoteLinesSent = remoteLinesSent;
+}
 static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
+    applyRemoteLinesSent(gameState, state->linesSent);
     gameState->rightHold->hasMino = state->holdHasMino != 0;
     gameState->rightHold->minoType = (MinoType)state->holdMinoType;
     int previewCount = state->previewCount;
@@ -186,7 +199,6 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
         block->occupied = payload[i * CELL_STRIDE] != 0;
         memcpy(&block->color, payload + i * CELL_STRIDE + 1, sizeof(Color));
     }
-    gameState->linesToRecieve = snapshot->linesToRecieve;
 }
 static void handleMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
     NetworkState *network = gameState->networkState;
@@ -196,6 +208,7 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             uint32_t seed;
             memcpy(&seed, payload, sizeof(uint32_t));
             srand(seed);
+            network->lastRemoteLinesSent = 0;
             {
                 CharacterDef cd;
                 getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
@@ -387,6 +400,7 @@ void sendReady(GameState *gameState) {
 void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     uint32_t rngSeed = (uint32_t)time(NULL);
+    network->lastRemoteLinesSent = 0;
     {
         CharacterDef cd;
         getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
@@ -428,7 +442,6 @@ void sendSnapshot(GameState *gameState) {
     char *payload = malloc(sizeof(Snapshot) + cellsSize);
     Snapshot *snapshot = (Snapshot *)payload;
     snapshot->tick = network->tick;
-    snapshot->linesToRecieve = gameState->linesToRecieve;
     snapshot->cellCount = cellCount;
     char *cells = payload + sizeof(Snapshot);
     for (uint32_t i = 0; i < cellCount; i++) {

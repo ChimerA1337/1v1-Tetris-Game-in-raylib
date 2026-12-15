@@ -44,6 +44,7 @@ typedef struct InputEvent {
 } InputEvent;
 typedef struct StateUpdate {
     uint32_t tick;
+    uint32_t linesSent;
     uint8_t hasMino;
     uint8_t minoType;
     int16_t minoCells[4][2];
@@ -56,7 +57,6 @@ typedef struct StateUpdate {
 typedef struct Snapshot {
     uint32_t tick;
     uint32_t checksum;
-    int32_t linesToRecieve;
     uint32_t cellCount;
 } Snapshot;
 typedef enum Player {
@@ -72,6 +72,7 @@ struct NetworkState {
     bool peerConnected;
     Player player;
     uint32_t tick;
+    uint32_t lastRemoteLinesSent;
     double lastStateSend;
 };
 void initializeENet();
@@ -88,4 +89,5 @@ void sendHello(GameState *gameState);
 void sendCharSelect(GameState *gameState);
 void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
+void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 #endif

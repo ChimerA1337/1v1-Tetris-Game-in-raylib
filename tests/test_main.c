@@ -74,6 +74,7 @@ void test_buffered_press_expires(void);
 void test_das_runs_at_fixed_step_to_wall(void);
 void test_graphics_presets_apply_expected_values(void);
 void test_bag_refreshes_after_seven_pieces(void);
+void test_remote_lines_sent_delta(void);
 void test_prop_finesse_bounded_and_das_free(void);
 void test_prop_arr_steps_one_cell_per_interval(void);
 void test_prop_no_perfect_clear_at_start(void);
@@ -198,6 +199,7 @@ int main(void) {
     RUN_TEST(test_das_runs_at_fixed_step_to_wall);
     RUN_TEST(test_graphics_presets_apply_expected_values);
     RUN_TEST(test_bag_refreshes_after_seven_pieces);
+    RUN_TEST(test_remote_lines_sent_delta);
     RUN_TEST(test_prop_finesse_bounded_and_das_free);
     RUN_TEST(test_prop_arr_steps_one_cell_per_interval);
     RUN_TEST(test_prop_no_perfect_clear_at_start);
