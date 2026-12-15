@@ -233,7 +233,7 @@ def gen_spells(d):
     for sp in load_spells("data/spells.txt"):
         cid = int(sp.get("characterId", "0"))
         event = sp.get("event", "single")
-        name = sp.get("name", event)
+        name = sp.get("spellName", event)
         sfx = sp.get("sfx", f"spell_c{cid}_{event}.wav")
         profile = VOICE_PROFILES.get(cid, DEFAULT_VOICE_PROFILE)
         seed = stable_seed(cid, event, name)

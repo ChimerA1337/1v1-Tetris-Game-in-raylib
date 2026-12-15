@@ -7,7 +7,7 @@ character clears lines or fires an ability, they "yell" a made-up spell name.
 
 Three parts, all wired through one data file:
 
-1. **Action-text splash** — the spell `name` replaces/augments the W-22 action
+1. **Action-text splash** — the spell `spellName` replaces/augments the W-22 action
    text left of the board, styled by `rarity` (styling values in §4; the UI
    wiring itself is game code, out of sound-designer scope).
 2. **Voice-ish yell wav** — `data/sounds/<sfx>`, synthesized per character by
@@ -39,7 +39,7 @@ lines, no comments. Keys:
 |---|---|---|
 | `characterId` | int | 1 = Jiawei, 2 = Lisa (matches roster ids in `src/shared/characters.c`) |
 | `event` | string | One of the event vocabulary below; this is the lookup key |
-| `name` | string | Spell name shown as action text. No `=`, no newline, ≤ 24 chars (`actionText` is `char[48]`) |
+| `spellName` | string | Spell name shown as action text. No `=`, no newline, ≤ 24 chars (`actionText` is `char[48]`) |
 | `rarity` | enum | `common` \| `rare` \| `epic` \| `legendary` — drives splash styling (§4) |
 | `sfx` | filename | Wav inside `data/sounds/`; convention `spell_c<characterId>_<event>.wav` |
 
@@ -108,7 +108,7 @@ Per-character identity comes from `VOICE_PROFILES` keyed by `characterId`:
 | other/0 | 180 Hz | 1.00 | 2–3 | 1.5% | 0.45 s |
 
 Per-spell variation comes from a deterministic seed
-(`stable_seed(characterId, event, name)`, FNV-1a), so each spell name gets its
+(`stable_seed(characterId, event, spellName)`, FNV-1a), so each spell name gets its
 own syllable pattern and pitch contour while the character's voice stays
 consistent. Adding a character = one `VOICE_PROFILES` entry + its `[spell]`
 blocks; rerun the script.
