@@ -6,6 +6,7 @@
 #include "model/board.h"
 #include "model/lineSends.h"
 #include "model/parry.h"
+#include "model/abilities.h"
 #include "model/bot.h"
 #include "view/block.h"
 #include "view/preview.h"
@@ -372,4 +373,71 @@ void test_msg_start_carries_series_format_and_charge(void) {
     CHECK(gs3->cooldownS == 3.0f);
     freeMenuState(gs3->menuState);
     freeGame(gs3);
+}
+static int countOcc(Board *board) {
+    int n = 0;
+    for (int x = 0; x < board->xBlocks; x++)
+        for (int y = 0; y < board->yBlocks; y++)
+            if (getBlock(board, x, y)->occupied) n++;
+    return n;
+}
+void test_forget_the_theory_only_own_board(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->botState = makeGame();
+    Board *opp = gs->botState->boards->leftBoard;
+    int oppBefore = countOcc(opp);
+    int ownBefore = countOcc(gs->boards->leftBoard);
+    applyForgetTheTheory(gs);
+    CHECK(gs->theoryFxCount == FORGET_THEORY_PIECES);
+    for (int i = 0; i < gs->theoryFxCount; i++)
+        CHECK(gs->theoryFxBoard[i] == 0);
+    CHECK(gs->botState->theoryFxCount == 0);
+    CHECK(countOcc(opp) == oppBefore);
+    tickCharacterAbilities(gs, THEORY_FX_DURATION + 0.01f);
+    CHECK(countOcc(gs->boards->leftBoard) > ownBefore);
+    freeGame(gs->botState);
+    freeGame(gs);
+}
+void test_garbage_timer_default_3s_and_characters(void) {
+    CHECK(GARBAGE_INTERVAL == 3.0f);
+    GameState *gs = makeGame();
+    CHECK(gs->garbageInterval == 3.0f);
+    CHECK(gs->garbageTimer == 3.0f);
+    freeGame(gs);
+    CharacterDef j, l;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &j);
+    getPredefinedCharacter(CHARACTER_LISA, &l);
+    CHECK(j.garbageInterval == 3.0f);
+    CHECK(l.garbageInterval == 3.0f);
+}
+void test_garbage_edge_glow_and_siren_flags_final_second(void) {
+    GameState *gs = makeGame();
+    gs->garbageInterval = 3.0f;
+    gs->linesToRecieve = 4;
+    gs->garbageTimer = 1.5f;
+    tickGarbageTimer(gs, 0.6f);
+    CHECK(gs->garbageEdgeGlow);
+    CHECK(gs->garbageSiren);
+    gs->linesToRecieve = 2;
+    gs->garbageTimer = 2.0f;
+    tickGarbageTimer(gs, 0.5f);
+    CHECK(!gs->garbageEdgeGlow);
+    CHECK(!gs->garbageSiren);
+    gs->linesToRecieve = 0;
+    gs->garbageTimer = 2.5f;
+    tickGarbageTimer(gs, 0.1f);
+    CHECK(!gs->garbageEdgeGlow);
+    freeGame(gs);
+}
+void test_garbage_push_anim_set_on_receive(void) {
+    GameState *gs = makeGame();
+    spawnTestMino(gs);
+    gs->linesToRecieve = 2;
+    recieveLines(gs);
+    CHECK(gs->boards->leftBoard->pushAnim > 0.14f);
+    CHECK(gs->boards->leftBoard->pushAnim <= GARBAGE_PUSH_DURATION + 0.001f);
+    resetGame(gs);
+    CHECK(gs->boards->leftBoard->pushAnim == 0);
+    freeGame(gs);
 }

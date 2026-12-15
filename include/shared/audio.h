@@ -29,6 +29,7 @@ typedef enum SfxId {
     SFX_PARRY_WHIFF,
     SFX_HEARTBEAT,
     SFX_LASTSTAND,
+    SFX_GARBAGE_SIREN,
     SFX_NUM
 } SfxId;
 typedef enum MusicId {

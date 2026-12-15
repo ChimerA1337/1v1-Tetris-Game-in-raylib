@@ -150,6 +150,8 @@ typedef struct GameState {
     float timeScale;
     float remoteParryFlash;
     float remoteLastStandFx;
+    bool garbageEdgeGlow;
+    bool garbageSiren;
     char combatTicker[4][72];
     float combatTickerAge[4];
     uint8_t combatTickerEvent[4];

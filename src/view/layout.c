@@ -204,6 +204,10 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements, gameState->previewCol->previews[i].rect, "preview");
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->StartX, settings->StartY, boardW, boardH }, "player board");
+    if (gameState->garbageEdgeGlow)
+        count = addElement(out, count, maxElements,
+            (Rectangle){ settings->StartX - 5, settings->StartY - 5, boardW + 10, boardH + 10 },
+            "garbage edge glow");
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->StartX, settings->StartY - 36, boardW, 12 }, "stamina bar");
     count = addElement(out, count, maxElements,

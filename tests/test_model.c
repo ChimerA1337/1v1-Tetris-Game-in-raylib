@@ -588,19 +588,19 @@ void test_predefined_jiawei_roster(void) {
     CHECK(fabsf(j.defenceMultiplier - 1.2f) < 0.001f);
     CHECK(fabsf(j.damageMultiplier - 0.8f) < 0.001f);
     CHECK(fabsf(j.staminaMax - 60.0f) < 0.001f && fabsf(j.staminaRegen - 60.0f) < 0.001f);
-    CHECK(fabsf(j.garbageInterval - 5.0f) < 0.001f && fabsf(j.garbageDrainInterval - 2.5f) < 0.001f);
+    CHECK(fabsf(j.garbageInterval - 3.0f) < 0.001f && fabsf(j.garbageDrainInterval - 2.5f) < 0.001f);
     CharacterDef chars[MAX_CHARACTERS];
     int n = loadCharacters(chars, MAX_CHARACTERS);
     bool found = false;
     for (int i = 0; i < n; i++) if (chars[i].characterId == CHARACTER_JIAWEI) found = true;
     CHECK(found);
 }
-void test_forget_the_theory_places_three_pieces_per_board(void) {
+void test_forget_the_theory_places_three_pieces_on_own_board_only(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
     resetGame(gs);
     CHECK(gs->theoryFxActive);
-    CHECK(gs->theoryFxCount == FORGET_THEORY_PIECES * 2);
+    CHECK(gs->theoryFxCount == FORGET_THEORY_PIECES);
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     tickCharacterAbilities(gs, THEORY_FX_DURATION / 2);
     CHECK(gs->theoryFxActive);
@@ -608,7 +608,7 @@ void test_forget_the_theory_places_three_pieces_per_board(void) {
     tickCharacterAbilities(gs, THEORY_FX_DURATION);
     CHECK(!gs->theoryFxActive);
     CHECK(countOccupied(gs->boards->leftBoard) == FORGET_THEORY_PIECES * 4);
-    CHECK(countOccupied(gs->boards->rightBoard) == FORGET_THEORY_PIECES * 4);
+    CHECK(countOccupied(gs->boards->rightBoard) == 0);
     freeGame(gs);
     gs = makeGame();
     resetGame(gs);
@@ -795,7 +795,7 @@ void test_predefined_lisa_roster(void) {
     CHECK(fabsf(l.defenceMultiplier - 0.5f) < 0.001f);
     CHECK(fabsf(l.damageMultiplier - 1.0f) < 0.001f);
     CHECK(fabsf(l.staminaMax - 100.0f) < 0.001f && fabsf(l.staminaRegen - 40.0f) < 0.001f);
-    CHECK(fabsf(l.garbageInterval - 7.0f) < 0.001f && fabsf(l.garbageDrainInterval - 5.0f) < 0.001f);
+    CHECK(fabsf(l.garbageInterval - 3.0f) < 0.001f && fabsf(l.garbageDrainInterval - 5.0f) < 0.001f);
 }
 void test_lisa_double_t_bag(void) {
     Bags *bags = createBagsDoubleT(true);
@@ -1141,10 +1141,10 @@ void test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled(void
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
     CHECK(garbageBarFraction(gs) == 0);
     gs->linesToRecieve = 4;
-    tickGarbageTimer(gs, 2.5f);
-    CHECK(gs->garbageTimer == 2.5f);
+    tickGarbageTimer(gs, 1.5f);
+    CHECK(gs->garbageTimer == 1.5f);
     CHECK(garbageBarFraction(gs) == 0.5f);
-    tickGarbageTimer(gs, 2.5f);
+    tickGarbageTimer(gs, 1.5f);
     CHECK(gs->garbageTimer == 0);
     CHECK(garbageBarFraction(gs) == 1.0f);
     gs->linesToRecieve = 0;

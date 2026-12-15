@@ -54,6 +54,8 @@ GameState *createGameState() {
     gameState->networkState = createNetworkState();
     gameState->botCharacterId = 0;
     gameState->parryCooldown = 0;
+    gameState->garbageEdgeGlow = false;
+    gameState->garbageSiren = false;
     gameState->parryWindow = 1.0f;
     gameState->parryCounter = 2;
     gameState->parryFlashTimer = 0;

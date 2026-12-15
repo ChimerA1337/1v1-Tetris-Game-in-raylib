@@ -10,6 +10,7 @@ typedef struct Board {
     int yBlocks;
     int startX;
     int startY;
+    float pushAnim;
     Block *blocks;
 } Board;
 typedef struct Boards {

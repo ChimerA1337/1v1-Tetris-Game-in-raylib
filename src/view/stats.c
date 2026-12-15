@@ -268,6 +268,14 @@ void drawGarbageWarning(GameState *gameState) {
                 if (y > bottom) bottom = y;
             }
     float boardRight = board->startX + board->xBlocks * settings->BlockSize;
+    if (gameState->garbageEdgeGlow) {
+        float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 8.0f);
+        Rectangle edge = { board->startX - 5, board->startY - 5,
+                            board->xBlocks * settings->BlockSize + 10,
+                            board->yBlocks * settings->BlockSize + 10 };
+        DrawRectangleLinesEx(edge, 3.0f + 2.0f * pulse,
+                             (Color){ 255, 45, 45, (unsigned char)(140 + 100 * pulse) });
+    }
     if (bottom >= 0) {
         int row = bottom - gameState->linesToRecieve;
         if (row < 0) row = 0;

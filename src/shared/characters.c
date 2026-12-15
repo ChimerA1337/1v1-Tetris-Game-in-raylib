@@ -43,7 +43,7 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->parryCounter = 2;
         out->staminaMax = 60.0f;
         out->staminaRegen = 60.0f;
-        out->garbageInterval = 5.0f;
+        out->garbageInterval = 3.0f;
         out->garbageDrainInterval = 2.5f;
         out->characterId = CHARACTER_JIAWEI;
         out->policy.useA = 1;
@@ -65,7 +65,7 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->parryCounter = 3;
         out->staminaMax = 100.0f;
         out->staminaRegen = 40.0f;
-        out->garbageInterval = 7.0f;
+        out->garbageInterval = 3.0f;
         out->garbageDrainInterval = 5.0f;
         out->characterId = CHARACTER_LISA;
         out->policy.useA = 1;

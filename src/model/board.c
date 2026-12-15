@@ -11,6 +11,7 @@ Board *createBoard(Settings *settings) {
     board->yBlocks = settings->GridHeight;
     board->startX = settings->StartX;
     board->startY = settings->StartY;
+    board->pushAnim = 0;
     board->blocks = blocks;
     Block *block;
     for(int i = 0; i < settings->GridWidth; i++) {
@@ -28,6 +29,7 @@ Board *createRightBoard(Settings *settings) {
     board->yBlocks = settings->GridHeight;
     board->startX = settings->StartX+800;
     board->startY = settings->StartY;
+    board->pushAnim = 0;
     board->blocks = blocks;
     Block *block;
     for(int i = 0; i < settings->GridWidth; i++) {
@@ -63,17 +65,30 @@ void applyBufferTint(Board *board, Settings *settings) {
     }
 }
 void drawBoard(Board *board, Settings *settings) {
+    float push = 0.0f;
+    if (board->pushAnim > 0) {
+        float t = board->pushAnim / GARBAGE_PUSH_DURATION;
+        if (t > 1.0f) t = 1.0f;
+        push = t * t * settings->BlockSize;
+        board->pushAnim -= GetFrameTime();
+        if (board->pushAnim < 0) board->pushAnim = 0;
+    }
     for(int i = 0; i < board->xBlocks; i++)
-        for (int j = 0; j < board->yBlocks; j++)
-            drawBlock(getBlock(board, i, j), settings);
+        for (int j = 0; j < board->yBlocks; j++) {
+            Block *b = getBlock(board, i, j);
+            float oldY = b->rect.y;
+            b->rect.y += push;
+            drawBlock(b, settings);
+            b->rect.y = oldY;
+        }
     Rectangle boardOutline = {
         board->startX - settings->BoardlineThickness,
-        board->startY - settings->BoardlineThickness,
+        board->startY - settings->BoardlineThickness + push,
         settings->BlockSize * board->xBlocks + 2*settings->BoardlineThickness,
         settings->BlockSize * board->yBlocks + 2*settings->BoardlineThickness
     };
     DrawRectangleLinesEx(boardOutline, settings->BoardlineThickness, settings->BoardEdgeColor);
-    float barY = board->startY + BUFFER_ROWS * settings->BlockSize;
+    float barY = board->startY + BUFFER_ROWS * settings->BlockSize + push;
     DrawLineEx(
         (Vector2){ board->startX, barY },
         (Vector2){ board->startX + settings->BlockSize * board->xBlocks, barY },

@@ -21,6 +21,7 @@ void recieveLines(GameState *gameState) {
     printf("The ignored col: %d\n", ignoredColumn);
     playSfx(SFX_GARBAGE);
     spawnGarbagePuff(gameState);
+    gameState->boards->leftBoard->pushAnim = GARBAGE_PUSH_DURATION;
     gameState->linesToRecieve = 0;
     Board *board = gameState->boards->leftBoard;
     for (int x = 0; x < board->xBlocks && !gameState->dead; x++)

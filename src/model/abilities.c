@@ -245,14 +245,6 @@ void applyForgetTheTheory(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return;
     for (int i = 0; i < FORGET_THEORY_PIECES; i++)
         setupTheoryPiece(gameState, 0);
-    GameState *opponent = gameState->botState;
-    if (opponent != NULL) {
-        for (int i = 0; i < FORGET_THEORY_PIECES; i++)
-            setupTheoryPiece(opponent, 0);
-    } else {
-        for (int i = 0; i < FORGET_THEORY_PIECES; i++)
-            setupTheoryPiece(gameState, 1);
-    }
 }
 static bool tryTPiece(GameState *gameState) {
     if (gameState->cooldownA > 0 || gameState->abilityCharge < TPIECE_COST) return false;

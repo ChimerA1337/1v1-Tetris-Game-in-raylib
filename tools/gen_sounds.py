@@ -354,6 +354,9 @@ def gen_feature_gaps(d):
         blip(392, 0.14, 0.42, slide_to=370, attack=0.002, decay_tau=0.09),
         blip(466, 0.14, 0.42, slide_to=440, attack=0.002, decay_tau=0.09),
         blip(587, 0.3, 0.45, slide_to=523, attack=0.002, decay_tau=0.18)))
+    write_wav(f"{d}/garbage_siren.wav", concat(
+        blip(494, 0.22, 0.13, slide_to=523, attack=0.03, decay_tau=0.12, harm=(0.3, 0.1, 0.05)),
+        blip(392, 0.3, 0.11, slide_to=415, attack=0.03, decay_tau=0.14, harm=(0.3, 0.1, 0.05))))
     write_wav(f"{d}/emote.wav", concat(
         blip(990, 0.06, 0.35, slide_to=1320, attack=0.001, decay_tau=0.035, snap=0.25),
         silence(0.03),

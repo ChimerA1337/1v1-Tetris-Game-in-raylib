@@ -259,6 +259,10 @@ void tickGarbageTimer(GameState *gameState, float dt) {
         if (gameState->garbageTimer > gameState->garbageInterval)
             gameState->garbageTimer = gameState->garbageInterval;
     }
+    bool finalSecond = gameState->linesToRecieve > 0 && gameState->garbageTimer <= 1.0f;
+    if (finalSecond && !gameState->garbageSiren) playSfx(SFX_GARBAGE_SIREN);
+    gameState->garbageSiren = finalSecond;
+    gameState->garbageEdgeGlow = finalSecond;
 }
 float garbageBarFraction(GameState *gameState) {
     if (gameState->garbageInterval <= 0) return 0;
@@ -305,6 +309,9 @@ void resetGame(GameState *gameState) {
     gameState->slowDropTimer = 0;
     gameState->parryCooldown = 0;
     gameState->parryFlashTimer = 0;
+    gameState->garbageEdgeGlow = false;
+    gameState->garbageSiren = false;
+    gameState->boards->leftBoard->pushAnim = 0;
     gameState->lastStandUsed = false;
     gameState->lastStandActive = false;
     gameState->lastStandTimer = 0;
