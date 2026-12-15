@@ -48,6 +48,7 @@ skills). Most relevant here:
 | `show-me-your-work` | long unattended runs — keep a decision log |
 | `learn-from-corrections` | user corrections get saved as skills (standing rule 6) |
 | `unslop` | any writing: docs, commit messages, PR text |
+| `sfx-style` (project, `.vibe/skills/sfx-style/`) | generating/reviewing SFX: voice callouts must sound human (glottal pulse + resonator formants + jitter), other SFX crispy Puyo Puyo Tetris-style, never 8-bit retro |
 
 C project, so `typescript-best-practices` and other TS-specific skills don't
 apply.

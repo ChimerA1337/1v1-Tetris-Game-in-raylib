@@ -96,22 +96,33 @@ Values for whoever wires the splash in `src/view/` (registered in
 ## 5. Yell synthesis (`tools/gen_sounds.py`)
 
 No TTS binary exists on this box (`espeak`, `espeak-ng`, `flite` all absent), so
-each yell is a pitched formant blip: a gliding pitch with vibrato drives 10
-harmonics whose amplitudes are shaped by three vowel formants (a/e/i/o/u),
-split into 2–4 syllables with short gaps, plus a breath-noise layer.
-Per-character identity comes from `VOICE_PROFILES` keyed by `characterId`:
+each yell is a Klatt-style human voice synth (`voice_yell`): a Rosenberg glottal
+pulse (open quotient ~0.7, jittered) is differentiated (lip radiation) and pushed
+through three cascaded 2-pole formant resonators whose frequencies glide between
+vowels over ~70 ms, so the timbre actually moves like speech. Pitch follows a
+shout contour with per-syllable stress accents plus cycle-to-cycle jitter (~±1%)
+and shimmer (~±6%); a little breath noise is mixed in. 2–4 syllables with short
+closures. Per-character identity comes from `VOICE_PROFILES` keyed by
+`characterId`:
 
-| characterId | base pitch | formant scale | syllables | vibrato | duration |
-|---|---|---|---|---|---|
-| 1 (Jiawei) | 145 Hz | 0.85 (deeper) | 2–3 | 1.2% | 0.50 s |
-| 2 (Lisa) | 215 Hz | 1.15 (brighter) | 3–4 | 2.0% | 0.45 s |
-| other/0 | 180 Hz | 1.00 | 2–3 | 1.5% | 0.45 s |
+| characterId | base pitch | formant scale | syllables | duration |
+|---|---|---|---|---|
+| 1 (Jiawei) | 145 Hz | 0.85 (deeper) | 2–3 | 0.65 s |
+| 2 (Lisa) | 215 Hz | 1.15 (brighter) | 3–4 | 0.60 s |
+| other/0 | 180 Hz | 1.00 | 2–3 | 0.60 s |
 
 Per-spell variation comes from a deterministic seed
 (`stable_seed(characterId, event, spellName)`, FNV-1a), so each spell name gets its
 own syllable pattern and pitch contour while the character's voice stays
 consistent. Adding a character = one `VOICE_PROFILES` entry + its `[spell]`
-blocks; rerun the script.
+blocks; rerun the script. The human-voice bar is encoded as a project skill
+(`.vibe/skills/sfx-style/`): glottal source + resonators + jitter, never a
+static sine stack.
+
+All non-voice SFX use the same file's crisp palette (`blip`/`sweep`/`metal`):
+1–5 ms attacks, an onset noise snap, bright decaying harmonics, resonator noise
+sweeps for whooshes — Puyo Puyo Tetris-inspired, never 8-bit/square-wave retro
+(also encoded in the `sfx-style` skill).
 
 ## 6. Audit: the 35 shipped wavs vs features
 
@@ -143,12 +154,15 @@ exists): Forget-the-Theory cast stinger, Lisa A (T-swap) / S (spike) cast
 stingers, win/lose stingers, and a dedicated `tspin_mini` line (currently
 falls back to `tspin`).
 
-## 7. Verification (this pass)
+## 7. Verification (v2 pass, after the "more human / crisper, never 8-bit" feedback)
 
 - `python3 tools/gen_sounds.py` → `wrote 54 wav files to data/sounds`.
-- All 54 wavs: 22050 Hz, 16-bit, mono; durations 0.07–1.74 s; yells 0.45–0.50 s.
-- All 16 spell wavs are pairwise distinct, peak-normalized to 0.85 (no clipping).
-- Ran twice: all 54 wavs byte-identical across runs; the 35 pre-existing wavs
-  md5-identical to before this change.
-- `bash test.bash` → 1019 checks, 0 failed, sanitizer pass clean.
+- All 54 wavs: 22050 Hz, 16-bit, mono; durations 0.035–1.42 s; yells 0.60–0.65 s.
+- No clipping: every wav peak-normalized, max peak 0.900, none at the int16 rail.
+- All 16 spell wavs pairwise distinct; voiced: max autocorrelation over the
+  90–320 Hz lag range is 0.29–0.75 per yell (periodic glottal source + jitter).
+- Crisp SFX attacks: time to 50% peak is 0.0–1.5 ms on line/tetris/place/click/
+  parry/combo/tspin.
+- Ran twice: all 54 wavs byte-identical across runs (deterministic seeds).
+- `bash test.bash` → 1120 checks, 0 failed, sanitizer pass clean.
 - `bash build.bash` → rc=0, `tetorisu-linux` produced.
