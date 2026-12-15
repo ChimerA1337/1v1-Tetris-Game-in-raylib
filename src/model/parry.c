@@ -21,7 +21,6 @@ bool tryParry(GameState *gameState) {
     int counter = (int)lround(gameState->parryCounter * gameState->damageMultiplier);
     if (counter < 1) counter = 1;
     gameState->linesSent += counter;
-    gameState->comboSent += counter;
     gameState->linesToRecieve = 0;
     gameState->garbageTimer = gameState->garbageInterval;
     gameState->parryFlashTimer = PARRY_FLASH_DURATION;

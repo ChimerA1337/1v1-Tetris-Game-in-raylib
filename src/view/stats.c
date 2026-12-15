@@ -322,9 +322,12 @@ Rectangle duelRecordRect(void) {
     return (Rectangle){ 884, 8, 160, 50 };
 }
 void tickerPush(GameState *gameState, uint8_t event, const char *text) {
+    char clipped[72];
+    snprintf(clipped, sizeof(clipped), "%s", text);
+    if (strlen(clipped) > 24) clipped[24] = '\0';
     if (gameState->combatTickerCount < 4) {
         int i = gameState->combatTickerCount++;
-        snprintf(gameState->combatTicker[i], 72, "%s", text);
+        snprintf(gameState->combatTicker[i], 72, "%s", clipped);
         gameState->combatTickerAge[i] = 0.0f;
         gameState->combatTickerEvent[i] = event;
     } else {
@@ -333,7 +336,7 @@ void tickerPush(GameState *gameState, uint8_t event, const char *text) {
             gameState->combatTickerAge[i] = gameState->combatTickerAge[i + 1];
             gameState->combatTickerEvent[i] = gameState->combatTickerEvent[i + 1];
         }
-        snprintf(gameState->combatTicker[3], 72, "%s", text);
+        snprintf(gameState->combatTicker[3], 72, "%s", clipped);
         gameState->combatTickerAge[3] = 0.0f;
         gameState->combatTickerEvent[3] = event;
     }

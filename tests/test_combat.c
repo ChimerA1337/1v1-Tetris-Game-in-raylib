@@ -16,6 +16,7 @@
 #include "shared/characters.h"
 #include "controller/input.h"
 #include "view/menu.h"
+#include "view/stats.h"
 #include "net/network.h"
 #include <math.h>
 #include <stdlib.h>
@@ -294,15 +295,68 @@ void test_rematch_latch_no_double_start(void) {
     uint8_t one = 1;
     NetMessage msg = { MSG_REMATCH, 1 };
     handleNetMessage(gs, &msg, (char *)&one, 1);
-    CHECK(gs->networkState->startLatched);
-    CHECK(gs->networkState->rematchPeer);
     CHECK(gs->countdown == 3.0f);
     CHECK(gs->networkState->inSeries);
     CHECK(gs->networkState->seriesFormat == 3);
+    CHECK(!gs->networkState->rematchPeer);
+    CHECK(!gs->networkState->startLatched);
     gs->countdown = 0.5f;
     handleNetMessage(gs, &msg, (char *)&one, 1);
     CHECK(gs->countdown == 0.5f);
     freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_bo3_series_three_rounds_start(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    gs->networkState->player = server;
+    gs->networkState->seriesFormat = 3;
+    uint8_t one = 1;
+    NetMessage msg = { MSG_REMATCH, 1 };
+    for (int round = 0; round < 3; round++) {
+        gs->countdown = 0.5f;
+        gs->networkState->rematchSelf = true;
+        handleNetMessage(gs, &msg, (char *)&one, 1);
+        CHECK(gs->countdown == 3.0f);
+        CHECK(gs->networkState->inSeries);
+    }
+    CHECK(gs->networkState->seriesWinsSelf == 0);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_series_death_records_result_and_majority_ends(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    gs->networkState->player = server;
+    gs->networkState->inSeries = true;
+    gs->networkState->seriesFormat = 3;
+    seriesOnMatchEnd(gs, true);
+    CHECK(gs->networkState->seriesWinsSelf == 1);
+    CHECK(gs->networkState->inSeries);
+    seriesOnMatchEnd(gs, true);
+    CHECK(gs->networkState->seriesWinsSelf == 2);
+    CHECK(!gs->networkState->inSeries);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_key_repeat_timer_is_per_field(void) {
+    float t1 = 0.0f, t2 = 0.0f;
+    bool fired = false;
+    for (int i = 0; i < 60; i++)
+        if (keyRepeatTick(true, 0.016f, &t1)) fired = true;
+    CHECK(fired);
+    CHECK(!keyRepeatTick(true, 0.016f, &t2));
+    CHECK(t2 > 0.0f);
+    CHECK(!keyRepeatTick(false, 0.016f, &t1));
+    CHECK(t1 == 0.0f);
+}
+void test_ticker_text_clipped_to_rect(void) {
+    GameState *gs = makeGame();
+    char longText[80];
+    memset(longText, 'W', 70);
+    longText[70] = '\0';
+    tickerPush(gs, BCAST_PARRY, longText);
+    CHECK(strlen(gs->combatTicker[0]) == 24);
     freeGame(gs);
 }
 void test_series_score_counting_and_completion(void) {

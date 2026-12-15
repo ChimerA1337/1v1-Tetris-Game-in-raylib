@@ -560,3 +560,36 @@ void test_otp_login_is_not_guest(void) {
     freeAccountState(a);
     profileSetTransport(NULL);
 }
+
+void test_disconnect_series_tie_is_draw_no_report(void) {
+    profileSetTransport(mockTransport);
+    GameState *gs = createGameState();
+    AccountState *a = gs->account;
+    snprintf(a->config.supabaseUrl, sizeof(a->config.supabaseUrl), "https://example.supabase.co");
+    snprintf(a->config.anonKey, sizeof(a->config.anonKey), "anon-key");
+    a->config.loaded = true;
+    snprintf(a->session.userId, sizeof(a->session.userId), "uid-self");
+    snprintf(a->session.accessToken, sizeof(a->session.accessToken), "AT");
+    a->session.valid = true;
+    snprintf(a->profile.id, sizeof(a->profile.id), "uid-self");
+    a->profile.elo = 1000;
+    a->profileLoaded = true;
+    gs->menuState->whichMenu = multiplayerMenu;
+    snprintf(gs->networkState->peerUserId, sizeof(gs->networkState->peerUserId), "uid-opp");
+    gs->networkState->player = server;
+    gs->networkState->matchReported = false;
+    gs->networkState->peerConnected = true;
+    gs->networkState->peer = (void *)1;
+    gs->networkState->inSeries = true;
+    gs->networkState->seriesFormat = 5;
+    gs->networkState->seriesWinsSelf = 1;
+    gs->networkState->seriesWinsPeer = 1;
+    CHECK(seriesWinnerSelf(gs->networkState) == false);
+    g_callCount = 0;
+    handlePeerLeft(gs);
+    CHECK(gs->networkState->matchReported);
+    CHECK(g_callCount == 0);
+    CHECK(!gs->networkState->inSeries);
+    freeGameState(gs);
+    profileSetTransport(NULL);
+}

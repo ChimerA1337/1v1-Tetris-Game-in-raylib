@@ -126,6 +126,7 @@ static void drawCombatFx(GameState *gameState, Settings *settings) {
     }
 }
 static void frameBody(void) {
+    uiNewFrame();
     GameState *gameState = g_gameState;
     Settings *settings = g_settings;
         if (apActive()) apPoll(gameState);
@@ -318,6 +319,10 @@ static void frameBody(void) {
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     if(gameState->dead) {
                         NetworkState *network = gameState->networkState;
+                        if (!network->deathHandled) {
+                            network->deathHandled = true;
+                            seriesOnMatchEnd(gameState, false);
+                        }
                         if (network->peer != NULL) {
                             MultiplayerMenu *mu = gameState->menuState->multiplayerMenu;
                             mu->rematchAccept->draw(mu->rematchAccept);

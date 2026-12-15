@@ -89,6 +89,7 @@ NetworkState *createNetworkState() {
     networkState->seriesWinsSelf = 0;
     networkState->seriesWinsPeer = 0;
     networkState->inSeries = false;
+    networkState->deathHandled = false;
     return networkState;
 }
 static uint32_t processEntropy(void) {
@@ -270,6 +271,10 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             network->lastRemoteLinesSent = 0;
             network->lastRemoteTick = 0;
             network->matchReported = false;
+            network->rematchSelf = false;
+            network->rematchPeer = false;
+            network->startLatched = false;
+            network->deathHandled = false;
             uint8_t format = payloadLen >= sizeof(uint32_t) + 1 ? (uint8_t)payload[sizeof(uint32_t)] : 0;
             if (format > 0) {
                 if (!network->inSeries) {
@@ -358,6 +363,12 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             char name[25];
             memcpy(name, payload, 25);
             name[24] = '\0';
+            bool nameOk = name[0] != '\0';
+            for (int i = 0; name[i] && nameOk; i++) {
+                unsigned char c = (unsigned char)name[i];
+                if (c < 32 || c > 126) nameOk = false;
+            }
+            if (!nameOk) snprintf(name, sizeof(name), "player");
             if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
             else snprintf(network->hostUsername, 25, "%s", name);
             network->peerUserId[0] = '\0';
@@ -572,8 +583,12 @@ void handlePeerLeft(GameState *gameState) {
     if (wasConnected && gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
         network->matchReported = true;
         if (network->player == server) {
-            bool won = network->inSeries ? seriesWinnerSelf(network) : true;
-            reportMatch(gameState, won);
+            if (network->inSeries) {
+                if (network->seriesWinsSelf > network->seriesWinsPeer) reportMatch(gameState, true);
+                else if (network->seriesWinsSelf < network->seriesWinsPeer) reportMatch(gameState, false);
+            } else {
+                reportMatch(gameState, true);
+            }
         }
     }
     network->inSeries = false;
@@ -663,9 +678,21 @@ void sendStart(GameState *gameState) {
     srand(rngSeed);
     if (gameState->bags != NULL) freeBags(gameState->bags);
     gameState->bags = createBags();
+    if (gameState->mino != NULL) {
+        freeMino(gameState->mino);
+        gameState->mino = NULL;
+    }
+    if (gameState->ghostMino != NULL) {
+        freeMino(gameState->ghostMino);
+        gameState->ghostMino = NULL;
+    }
     spawnMinoNoDelete(gameState);
     spawnGhostMinoNoDelete(gameState);
     updatePreviewCol(gameState->previewCol, gameState->bags);
+    network->rematchSelf = false;
+    network->rematchPeer = false;
+    network->startLatched = false;
+    network->deathHandled = false;
 }
 void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
     char name[25];
@@ -706,7 +733,16 @@ void sendRematch(GameState *gameState, bool accept) {
     sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &flag, 1);
 }
 bool seriesWinnerSelf(NetworkState *network) {
-    return network->seriesWinsSelf >= network->seriesWinsPeer;
+    return network->seriesWinsSelf > network->seriesWinsPeer;
+}
+void seriesOnMatchEnd(GameState *gameState, bool selfWon) {
+    NetworkState *network = gameState->networkState;
+    if (network->inSeries) {
+        seriesRecordResult(gameState, selfWon);
+        sendSeriesState(gameState);
+    }
+    if (network->player == client && network->peer != NULL && !network->matchReported)
+        sendResult(gameState, selfWon);
 }
 void seriesRecordResult(GameState *gameState, bool selfWon) {
     NetworkState *network = gameState->networkState;

@@ -148,8 +148,31 @@ int uiCharPressed(void) {
 bool uiKeyDown(int key) {
     return active ? apHeld(key) : IsKeyDown(key);
 }
+static bool frameDrained = false;
+static int frameKeys[32];
+static int frameKeyCount = 0;
+void uiNewFrame(void) { frameDrained = false; }
+static void drainFrameKeys(void) {
+    if (frameDrained) return;
+    frameDrained = true;
+    frameKeyCount = 0;
+    int k;
+    while ((k = GetKeyPressed()) != 0 && frameKeyCount < 32)
+        frameKeys[frameKeyCount++] = k;
+}
+int uiKeyPressedAny(void) {
+    if (active) return vPressedCount > 0 ? vPressed[0] : 0;
+    drainFrameKeys();
+    return frameKeyCount > 0 ? frameKeys[0] : 0;
+}
 bool uiKeyPressed(int key) {
-    if (!active) return IsKeyPressed(key);
+    if (!active) {
+        drainFrameKeys();
+        if (IsKeyPressed(key)) return true;
+        for (int i = 0; i < frameKeyCount; i++)
+            if (frameKeys[i] == key) return true;
+        return false;
+    }
     for (int i = 0; i < vPressedCount; i++)
         if (vPressed[i] == key) return true;
     return false;

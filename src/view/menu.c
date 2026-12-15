@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+static bool backspaceHit(float *timer);
 #include "controller/autopilot.h"
 #include "shared/characters.h"
 #include <math.h>
@@ -625,7 +626,7 @@ void handleCharMenuInput(MenuState *menuState) {
                 cm->editBuffer[len] = '\0';
             }
         }
-        if (IsKeyPressed(KEY_BACKSPACE) && len > 0) cm->editBuffer[--len] = '\0';
+        if (backspaceHit(&cm->repeatTimer) && len > 0) cm->editBuffer[--len] = '\0';
         if (IsKeyPressed(KEY_ENTER) && cm->selected >= 0) {
             CharacterDef *ch = &cm->chars[cm->selected];
             if (cm->editingField == 0) {
@@ -715,6 +716,7 @@ void handleCharMenuInput(MenuState *menuState) {
                         ch->allowHold = !ch->allowHold;
                     } else {
                         cm->editingField = i;
+                        cm->repeatTimer = 0;
                         float fv; int iv; char nm[CHAR_NAME_LEN];
                         getCharField(&cm->chars[cm->selected], i, &fv, &iv, nm);
                         if (i == 0) snprintf(cm->editBuffer, sizeof(cm->editBuffer), "%s", nm);
@@ -1088,8 +1090,7 @@ static void drawTextField(Rectangle rect, const char *label, const char *value, 
         DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, YELLOW);
     }
 }
-static void loginFieldInput(int maxLen, char *buf, int *len, bool digitsOnly) {
-    static float repeatTimer = 0.0f;
+static void loginFieldInput(int maxLen, char *buf, int *len, bool digitsOnly, float *repeatTimer) {
     int ch = uiCharPressed();
     while (ch > 0) {
         bool ok = ch >= 32 && ch < 127 && (!digitsOnly || (ch >= '0' && ch <= '9'));
@@ -1100,7 +1101,7 @@ static void loginFieldInput(int maxLen, char *buf, int *len, bool digitsOnly) {
         }
         ch = uiCharPressed();
     }
-    if (backspaceHit(&repeatTimer) && *len > 0) {
+    if (backspaceHit(repeatTimer) && *len > 0) {
         (*len)--;
         buf[*len] = '\0';
     }
@@ -1159,8 +1160,13 @@ void handleLoginMenu(MenuState *menuState) {
     DrawText("Enter: send code / verify - Esc: back", 540, 556, 18, GRAY);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
-        if (CheckCollisionPointRec(mouse, menu->emailRect)) menu->activeField = 0;
-        else if (CheckCollisionPointRec(mouse, menu->codeRect)) menu->activeField = 1;
+        if (CheckCollisionPointRec(mouse, menu->emailRect)) {
+            if (menu->activeField != 0) { menu->repeatTimer[0] = 0; menu->repeatTimer[1] = 0; }
+            menu->activeField = 0;
+        } else if (CheckCollisionPointRec(mouse, menu->codeRect)) {
+            if (menu->activeField != 1) { menu->repeatTimer[0] = 0; menu->repeatTimer[1] = 0; }
+            menu->activeField = 1;
+        }
         if (menu->exit->isMouseOnTop(menu->exit)) {
             menuState->whichMenu = mainMenu;
             account->statusMsg[0] = '\0';
@@ -1174,8 +1180,8 @@ void handleLoginMenu(MenuState *menuState) {
             }
         }
     }
-    if (menu->activeField == 0) loginFieldInput(LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen, false);
-    else loginFieldInput(LOGIN_CODE_MAX - 2, menu->code, &menu->codeLen, true);
+    if (menu->activeField == 0) loginFieldInput(LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen, false, &menu->repeatTimer[0]);
+    else loginFieldInput(LOGIN_CODE_MAX - 2, menu->code, &menu->codeLen, true, &menu->repeatTimer[1]);
     if (uiKeyPressed(KEY_ENTER)) {
         if (menu->activeField == 0) loginSendCode(menuState);
         else loginVerify(menuState);
@@ -1216,6 +1222,7 @@ void handleProfileMenu(MenuState *menuState) {
             account->statusMsg[0] = '\0';
         } else if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
             menu->editing = true;
+            menu->repeatTimer = 0;
         } else if (menu->save->isMouseOnTop(menu->save)) {
             if (accountUpdateUsername(account, menu->username) == 0)
                 menuState->leaderboardStale = true;
@@ -1227,7 +1234,6 @@ void handleProfileMenu(MenuState *menuState) {
         }
     }
     if (menu->editing) {
-        static float repeatTimer = 0.0f;
         int ch = uiCharPressed();
         while (ch > 0) {
             if (menu->usernameLen < PROFILE_USERNAME_MAX - 1 &&
@@ -1238,7 +1244,7 @@ void handleProfileMenu(MenuState *menuState) {
             }
             ch = uiCharPressed();
         }
-        if (backspaceHit(&repeatTimer) && menu->usernameLen > 0) {
+        if (backspaceHit(&menu->repeatTimer) && menu->usernameLen > 0) {
             menu->usernameLen--;
             menu->username[menu->usernameLen] = '\0';
         }
@@ -1572,7 +1578,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                 sMenu->editBuffer[len] = '\0';
             }
         }
-        if (IsKeyPressed(KEY_BACKSPACE) && len > 0) {
+        if (backspaceHit(&sMenu->repeatTimer) && len > 0) {
             sMenu->editBuffer[--len] = '\0';
         }
         if (IsKeyPressed(KEY_ENTER)) {
@@ -1649,6 +1655,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                     else
                         snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%d", *(int *)field->target);
                     sMenu->editingField = i;
+                    sMenu->repeatTimer = 0;
                 }
                 return;
             }
@@ -1927,7 +1934,7 @@ void handleBotMenuInput(MenuState *menuState) {
                 menu->editBuffer[len] = '\0';
             }
         }
-        if (IsKeyPressed(KEY_BACKSPACE) && len > 0) menu->editBuffer[--len] = '\0';
+        if (backspaceHit(&menu->repeatTimer) && len > 0) menu->editBuffer[--len] = '\0';
         if (IsKeyPressed(KEY_ENTER)) {
             double value = atof(menu->editBuffer);
             if (value < field->minValue) value = field->minValue;
@@ -1989,6 +1996,7 @@ void handleBotMenuInput(MenuState *menuState) {
                     snprintf(menu->editBuffer, sizeof(menu->editBuffer), "%.2f", *(double *)field->target);
                 }
                 menu->editingField = i;
+                menu->repeatTimer = 0;
                 return;
             }
         }
@@ -2329,7 +2337,7 @@ void promptBindingListen(MenuState *menuState) {
     DrawRectangleRec(rec, (Color){0, 60, 140, 255});
     DrawRectangleLinesEx(rec, 1.5, SKYBLUE);
     DrawText("Enter a key...", 1600/2 - 150 + 20, 900/2 - 150 + 10, 40, SKYBLUE);
-    int key = GetKeyPressed();
+    int key = uiKeyPressedAny();
     if(key == KEY_ESCAPE) menuState->listeningForBind = false;
     if(key != 0) {
         *menuState->bindTarget = key;
@@ -2384,8 +2392,7 @@ void promptHost(MenuState *menuState) {
     if (GetTime() - menuState->copiedAt < 1.5)
         DrawText("copied!", (int)(icon.x + icon.width / 2 - 34), (int)(icon.y + icon.height + 6), 20, GREEN);
 #endif
-    int key = GetKeyPressed();
-    if(key == KEY_ESCAPE) menuState->promptHost = false;
+    if (uiKeyPressed(KEY_ESCAPE)) menuState->promptHost = false;
 }
 void promptJoin(MenuState *menuState) {
     if(!menuState->promptJoin) return;
@@ -2398,7 +2405,6 @@ void promptJoin(MenuState *menuState) {
     DrawText("Enter Host IP: ", 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, YELLOW);
 #endif
     DrawText(menuState->joinIpBuffer, 1600/2 - 300 + 20, 900/2 - 150 + 60, 40, YELLOW);
-    static float joinRepeatTimer = 0.0f;
     int ch = uiCharPressed();
     while (ch > 0) {
 #ifdef WEB_BUILD
@@ -2421,7 +2427,7 @@ void promptJoin(MenuState *menuState) {
 #endif
         ch = uiCharPressed();
     }
-    if (backspaceHit(&joinRepeatTimer) && menuState->joinIpLength > 0) {
+    if (backspaceHit(&menuState->joinRepeatTimer) && menuState->joinIpLength > 0) {
         menuState->joinIpLength--;
         menuState->joinIpBuffer[menuState->joinIpLength] = '\0';
     }

@@ -8,6 +8,25 @@ CFG_KEY=$(python3 -c 'import json,sys; print(json.load(open("data/config.json"))
 if [ -n "$CFG_KEY" ]; then
     echo "baking publishable anon key into wasm build (public by design)"
 fi
+if [ -n "$CFG_KEY" ]; then
+python3 - "$CFG_KEY" <<'PYEOF'
+import sys, json, base64
+key = sys.argv[1] if len(sys.argv) > 1 else ""
+ok = key.startswith("sb_publishable_")
+if not ok and key.count(".") == 2:
+    try:
+        payload = key.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        role = json.loads(base64.urlsafe_b64decode(payload)).get("role", "")
+        ok = role in ("anon", "publishable")
+    except Exception:
+        ok = False
+if not ok:
+    print("ERROR: data/config.json supabaseAnonKey is not an anon/publishable key (refusing to bake a service_role key)")
+    sys.exit(1)
+PYEOF
+[ $? -ne 0 ] && exit 1
+fi
 emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -Iinclude -I"$HOME/Downloads/raylib/raylib/src" -DWEB_BUILD -O2 \
     -DTETORISU_SUPABASE_URL="\"$CFG_URL\"" \
@@ -28,4 +47,9 @@ emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
 if [ -f "$HOME/pwtest/node_modules/trystero/src/torrent.js" ]; then
   npx --prefix "$HOME/pwtest" esbuild "$HOME/pwtest/node_modules/trystero/src/torrent.js" --bundle --format=iife --global-name=trystero --outfile=web/out/trystero-torrent.min.js >/dev/null 2>&1
 fi
+if grep -q sb_secret web/out/tetorisu.data 2>/dev/null; then
+    echo "ERROR: sb_secret found in built bundle - aborting"
+    exit 1
+fi
+echo "bundle check: sb_secret count = $(grep -c sb_secret web/out/tetorisu.data 2>/dev/null || echo 0)"
 echo "built web/out/tetorisu.html (+ .js + .wasm + data/)"

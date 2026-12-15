@@ -111,6 +111,7 @@ struct NetworkState {
     uint8_t seriesWinsSelf;
     uint8_t seriesWinsPeer;
     bool inSeries;
+    bool deathHandled;
 };
 void initializeENet();
 NetworkState *createNetworkState();
@@ -131,6 +132,7 @@ void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines);
 void sendRematch(GameState *gameState, bool accept);
 void sendSeriesState(GameState *gameState);
 void seriesRecordResult(GameState *gameState, bool selfWon);
+void seriesOnMatchEnd(GameState *gameState, bool selfWon);
 bool seriesWinnerSelf(NetworkState *network);
 void applyBroadcast(GameState *gameState, const BroadcastPayload *b);
 void netLeaveMatch(GameState *gameState);

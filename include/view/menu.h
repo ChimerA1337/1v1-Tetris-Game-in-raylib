@@ -91,6 +91,7 @@ typedef struct BotMenu {
     int fieldCount;
     int editingField;
     char editBuffer[32];
+    float repeatTimer;
     MenuButton *presetButtons[BOT_PRESET_COUNT];
     int activePreset;
     MenuButton *charButtons[MAX_CHARACTERS + 1];
@@ -118,6 +119,7 @@ typedef struct LoginMenu {
     Rectangle emailRect;
     Rectangle codeRect;
     int activeField;
+    float repeatTimer[2];
     char email[LOGIN_EMAIL_MAX];
     int emailLen;
     char code[LOGIN_CODE_MAX];
@@ -134,6 +136,7 @@ typedef struct ProfileMenu {
     char username[PROFILE_USERNAME_MAX];
     int usernameLen;
     bool editing;
+    float repeatTimer;
     void (*handle) (struct MenuState *self);
 } ProfileMenu;
 typedef struct LobbyMenu {
@@ -183,6 +186,7 @@ typedef struct SettingsMenu {
     int fieldCount;
     int editingField;
     char editBuffer[32];
+    float repeatTimer;
     float scroll;
     bool colorPickerOpen;
     int colorField;
@@ -216,6 +220,7 @@ typedef struct CharMenu {
     CharacterDef chars[MAX_CHARACTERS];
     int editingField;
     char editBuffer[CHAR_NAME_LEN];
+    float repeatTimer;
     Rectangle fieldRect[CHAR_FIELD_COUNT];
     WhichMenu returnMenu;
     void (*handle) (struct MenuState *self);
@@ -229,6 +234,7 @@ typedef struct MenuState {
     bool listeningForBind;
     bool promptHost;
     bool promptJoin;
+    float joinRepeatTimer;
     bool leaderboardStale;
     bool isHosting;
     double copiedAt;

@@ -265,7 +265,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchAccept, "mp: rematch");
         count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchDecline, "mp: good duel");
         const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
-                                                                : "WWWWWWWW parried 9 lines!";
+                                                                : "WWWWWWWWWWWWWWWWWWWWWWWW";
         count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, 18.0f);
         if (gameState->networkState != NULL && gameState->networkState->inSeries)
             count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", 24.0f);
