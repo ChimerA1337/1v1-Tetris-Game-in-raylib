@@ -164,16 +164,17 @@ void test_advanced_toggle_hides_settings_fields(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
 }
-void test_bot_menu_advanced_toggle(void) {
+void test_bot_menu_always_shows_all_weights(void) {
     GameState *gs = createGameState();
     BotMenu *menu = gs->menuState->botMenu;
     CHECK(menu->fieldCount == 20);
+    CHECK(menu->charButtonCount >= 3);
     gs->settings->Advanced = 0;
     layoutBotFields(menu);
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 3);
+    CHECK(visible == 20);
     gs->settings->Advanced = 1;
     layoutBotFields(menu);
     visible = 0;

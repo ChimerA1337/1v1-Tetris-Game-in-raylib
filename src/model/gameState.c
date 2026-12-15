@@ -51,6 +51,7 @@ GameState *createGameState() {
     gameState->rightHold = createHold(settings);
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
+    gameState->botCharacterId = 0;
     gameState->account = createAccountState();
     accountLoadConfig(gameState->account);
     accountRestoreSession(gameState->account);

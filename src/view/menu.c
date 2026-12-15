@@ -61,6 +61,7 @@ MainMenu *createMainMenu() {
     menu->online = createOnlineButton();
     menu->settings = createSettingsButton();
     menu->create = createLabeledButton("Create", 650);
+    menu->bot = createLabeledButton("Bot", 800);
     menu->handle = handleMainMenu;
     return menu;
 }
@@ -242,6 +243,8 @@ void freeMainMenu(MainMenu *menu) {
     free(menu->settings);
     free(menu->create->button);
     free(menu->create);
+    free(menu->bot->button);
+    free(menu->bot);
     free(menu);
 }
 void freeSoloMenu(SoloMenu *menu) {
@@ -250,12 +253,6 @@ void freeSoloMenu(SoloMenu *menu) {
     free(menu->justMe);
     free(menu->vsBot->button);
     free(menu->vsBot);
-    free(menu);
-}
-void freeBotMenu(BotMenu *menu) {
-    free(menu->exit);
-    free(menu->start);
-    free(menu->fields);
     free(menu);
 }
 void freeOnlineMenu(OnlineMenu *menu) {
@@ -741,6 +738,10 @@ void handleMenus(MenuState *menuState) {
                     menuState->whichMenu = createMenu;
                 if(mMenu->settings->button->isMouseOnTop(mMenu->settings->button))
                     menuState->whichMenu = settingsMenu;
+                if(mMenu->bot->button->isMouseOnTop(mMenu->bot->button)) {
+                    menuState->botMenu->returnMenu = mainMenu;
+                    menuState->whichMenu = botMenu;
+                }
             }
             break;
         case soloMenu:
@@ -934,6 +935,9 @@ void handleMainMenu(MainMenu *menu) {
     menu->create->button->draw(menu->create->button);
     menu->create->button->highlight(menu->create->button);
     menu->create->extend(menu->create);
+    menu->bot->button->draw(menu->bot->button);
+    menu->bot->button->highlight(menu->bot->button);
+    menu->bot->extend(menu->bot);
     menu->settings->button->draw(menu->settings->button);
     menu->settings->button->highlight(menu->settings->button);
     menu->settings->extend(menu->settings);
@@ -1640,7 +1644,7 @@ MenuButtonExtend *createVsBotButton() {
     return menuButtonExtend;
 }
 static void addBotField(BotMenu *menu, int index, const char *label, void *target,
-                        BotFieldKind kind, double minValue, double maxValue, bool enabled, bool advanced) {
+                        BotFieldKind kind, double minValue, double maxValue, bool enabled) {
     BotField *field = &menu->fields[index];
     field->label = label;
     field->target = target;
@@ -1648,7 +1652,6 @@ static void addBotField(BotMenu *menu, int index, const char *label, void *targe
     field->minValue = minValue;
     field->maxValue = maxValue;
     field->enabled = enabled;
-    field->advanced = advanced;
 }
 BotMenu *createBotMenu(GameState *gameState) {
     BotMenu *menu = malloc(sizeof(BotMenu));
@@ -1659,50 +1662,68 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->start->textPos = (Vector2){ 1275, 735 };
     menu->start->fontSize = 24;
     menu->settings = gameState->settings;
+    menu->gameState = gameState;
     menu->fieldCount = 20;
     menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
+    menu->activePreset = -1;
     int i = 0;
-    addBotField(menu, i++, "Landing height", &w->landingHeight, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Lines cleared", &w->linesCleared, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Row transitions", &w->rowTransitions, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Column transitions", &w->colTransitions, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Holes", &w->holes, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Well sums", &w->wellSums, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Bumpiness", &w->bumpiness, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "T-spin bonus", &w->tSpin, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Tetris bonus", &w->tetris, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Combo focus", &w->combo, BOTFIELD_DOUBLE, -20, 20, true, true);
-    addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 8, true, false);
-    addBotField(menu, i++, "Bot speed (PPS)", &w->pps, BOTFIELD_PPS_SLIDER, 0.1, 20, true, false);
-    addBotField(menu, i++, "Bot hold piece", &w->allowHold, BOTFIELD_BOOL, 0, 1, true, false);
-    addBotField(menu, i++, "Stamina max", &w->staminaMax, BOTFIELD_DOUBLE, 20, 300, true, true);
-    addBotField(menu, i++, "Stamina regen/s", &w->staminaRegen, BOTFIELD_DOUBLE, 5, 200, true, true);
-    addBotField(menu, i++, "Garbage timer (s)", &w->garbageInterval, BOTFIELD_DOUBLE, 1, 30, true, true);
-    addBotField(menu, i++, "Garbage drain (s)", &w->garbageDrainInterval, BOTFIELD_DOUBLE, 1, 30, true, true);
-    addBotField(menu, i++, "Damage mult", &w->damageMultiplier, BOTFIELD_DOUBLE, 0, 3, true, true);
-    addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true, true);
+    addBotField(menu, i++, "Landing height", &w->landingHeight, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Lines cleared", &w->linesCleared, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Row transitions", &w->rowTransitions, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Column transitions", &w->colTransitions, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Holes", &w->holes, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Well sums", &w->wellSums, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Bumpiness", &w->bumpiness, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "T-spin bonus", &w->tSpin, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Tetris bonus", &w->tetris, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Combo focus", &w->combo, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 8, true);
+    addBotField(menu, i++, "Bot speed (PPS)", &w->pps, BOTFIELD_PPS_SLIDER, 0.1, 20, true);
+    addBotField(menu, i++, "Bot hold piece", &w->allowHold, BOTFIELD_BOOL, 0, 1, true);
+    addBotField(menu, i++, "Stamina max", &w->staminaMax, BOTFIELD_DOUBLE, 20, 300, true);
+    addBotField(menu, i++, "Stamina regen/s", &w->staminaRegen, BOTFIELD_DOUBLE, 5, 200, true);
+    addBotField(menu, i++, "Garbage timer (s)", &w->garbageInterval, BOTFIELD_DOUBLE, 1, 30, true);
+    addBotField(menu, i++, "Garbage drain (s)", &w->garbageDrainInterval, BOTFIELD_DOUBLE, 1, 30, true);
+    addBotField(menu, i++, "Damage mult", &w->damageMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
+    addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
+    for (int p = 0; p < BOT_PRESET_COUNT; p++)
+        menu->presetButtons[p] = createCharButton(botPresetName(p), 310.0f + p * 226.0f, 138.0f, 218.0f, 36.0f);
+    CharacterDef loaded[MAX_CHARACTERS];
+    int loadedCount = loadCharacters(loaded, MAX_CHARACTERS);
+    menu->charCount = 0;
+    for (int c = 0; c < loadedCount && menu->charCount < MAX_CHARACTERS; c++)
+        if (loaded[c].characterId > 0)
+            menu->chars[menu->charCount++] = loaded[c];
+    menu->charButtonCount = 1 + menu->charCount;
+    menu->charButtons[0] = createCharButton("None", 310.0f, 200.0f, 110.0f, 36.0f);
+    for (int c = 0; c < menu->charCount; c++)
+        menu->charButtons[c + 1] = createCharButton(menu->chars[c].name, 430.0f + c * 150.0f, 200.0f, 140.0f, 36.0f);
+    menu->selectedChar = -1;
+    for (int c = 0; c < menu->charCount; c++)
+        if (menu->chars[c].characterId == gameState->botCharacterId) menu->selectedChar = c;
     menu->returnMenu = soloMenu;
     menu->handle = handleBotMenu;
     return menu;
 }
-#define BOTMENU_TOP 150.0f
-#define BOTMENU_ROW_H 34.0f
+void freeBotMenu(BotMenu *menu) {
+    free(menu->exit);
+    free(menu->start);
+    free(menu->fields);
+    for (int p = 0; p < BOT_PRESET_COUNT; p++) free(menu->presetButtons[p]);
+    for (int c = 0; c < menu->charButtonCount; c++) free(menu->charButtons[c]);
+    free(menu);
+}
+#define BOTMENU_TOP 246.0f
+#define BOTMENU_ROW_H 40.0f
 #define BOTMENU_COLS 2
 #define BOTMENU_COL_W 560.0f
 void layoutBotFields(BotMenu *menu) {
-    bool showAdvanced = menu->settings != NULL && menu->settings->Advanced != 0;
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *f = &menu->fields[i];
-        if (f->advanced && !showAdvanced) {
-            f->rect = (Rectangle){ 0, 0, 0, 0 };
-            f->minusRect = (Rectangle){ 0, 0, 0, 0 };
-            f->plusRect = (Rectangle){ 0, 0, 0, 0 };
-            continue;
-        }
         int col = visible / 10, row = visible % 10;
         float x = 310.0f + col * (BOTMENU_COL_W + 15);
         float y = BOTMENU_TOP + row * BOTMENU_ROW_H;
@@ -1718,11 +1739,24 @@ void handleBotMenu(BotMenu *menu) {
     bool showStart = menu->returnMenu != createMenu;
     DrawRectangleRec((Rectangle){ 300, 60, 1170, 790 }, (Color){24, 24, 34, 255});
     DrawRectangleLinesEx((Rectangle){ 300, 60, 1170, 790 }, 2, SKYBLUE);
-    DrawTextEx(font, "Bot settings", (Vector2){ 320, 75 }, 30, 1, SKYBLUE);
-    DrawTextEx(font, "drag a slider or click a value to type it, Enter confirms",
-               (Vector2){ 320, 118 }, 15, 1, GRAY);
+    DrawTextEx(font, "Bot", (Vector2){ 320, 70 }, 28, 1, SKYBLUE);
+    DrawTextEx(font, "pick a personality preset, then tweak any weight - drag a slider or click a value, Enter confirms",
+               (Vector2){ 320, 104 }, 14, 1, GRAY);
+    DrawTextEx(font, "Preset:", (Vector2){ 310, 120 }, 14, 1, LIGHTGRAY);
+    for (int p = 0; p < BOT_PRESET_COUNT; p++) {
+        menu->presetButtons[p]->draw(menu->presetButtons[p]);
+        menu->presetButtons[p]->highlight(menu->presetButtons[p]);
+        if (p == menu->activePreset) DrawRectangleLinesEx(menu->presetButtons[p]->rect, 3, GREEN);
+    }
+    DrawTextEx(font, "Plays as:", (Vector2){ 310, 182 }, 14, 1, LIGHTGRAY);
+    for (int c = 0; c < menu->charButtonCount; c++) {
+        menu->charButtons[c]->draw(menu->charButtons[c]);
+        menu->charButtons[c]->highlight(menu->charButtons[c]);
+        int sel = c == 0 ? -1 : c - 1;
+        if (sel == menu->selectedChar) DrawRectangleLinesEx(menu->charButtons[c]->rect, 3, GREEN);
+    }
     if (!showStart)
-        DrawTextEx(font, "(configure only - entered from Create menu)", (Vector2){ 320, 140 }, 15, 1, GRAY);
+        DrawTextEx(font, "(configure only - entered from Create menu)", (Vector2){ 320, 700 }, 15, 1, GRAY);
     char valueText[64];
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *field = &menu->fields[i];
@@ -1797,6 +1831,7 @@ void handleBotMenuInput(MenuState *menuState) {
             else if (field->kind == BOTFIELD_PPS_SLIDER) *(float *)field->target = (float)value;
             else *(double *)field->target = value;
             menu->editingField = -1;
+            menu->activePreset = -1;
         }
         if (IsKeyPressed(KEY_ESCAPE)) menu->editingField = -1;
         return;
@@ -1849,6 +1884,23 @@ void handleBotMenuInput(MenuState *menuState) {
                     snprintf(menu->editBuffer, sizeof(menu->editBuffer), "%.2f", *(double *)field->target);
                 }
                 menu->editingField = i;
+                return;
+            }
+        }
+    }
+    if (uiMousePressed()) {
+        for (int p = 0; p < BOT_PRESET_COUNT; p++) {
+            if (menu->presetButtons[p]->isMouseOnTop(menu->presetButtons[p])) {
+                applyBotPreset(menuState->gameState, p);
+                menu->activePreset = p;
+                return;
+            }
+        }
+        for (int c = 0; c < menu->charButtonCount; c++) {
+            if (menu->charButtons[c]->isMouseOnTop(menu->charButtons[c])) {
+                menu->selectedChar = c == 0 ? -1 : c - 1;
+                menuState->gameState->botCharacterId =
+                    menu->selectedChar >= 0 ? menu->chars[menu->selectedChar].characterId : 0;
                 return;
             }
         }

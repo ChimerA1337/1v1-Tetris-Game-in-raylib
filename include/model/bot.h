@@ -8,6 +8,10 @@ void botTick(GameState *gameState);
 void heuristicBotTick(GameState *gameState);
 void botTickAuto(GameState *gameState);
 bool botHasStamina(GameState *gameState);
+int botPresetCount(void);
+const char *botPresetName(int preset);
+void applyBotPreset(GameState *gameState, int preset);
+void botUseAbilities(GameState *gameState);
 void startVsAiGame(GameState *gameState);
 void stopVsAiGame(GameState *gameState);
 #endif

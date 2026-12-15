@@ -38,6 +38,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->create, "main: create");
+            count = addExtendButton(out, count, maxElements, menu->mainMenu->bot, "main: bot");
             return count;
         case createMenu:
             count = addButton(out, count, maxElements, menu->createMenu->exit, "create: back");
@@ -57,6 +58,10 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             for (int i = 0; i < menu->botMenu->fieldCount; i++)
                 if (menu->botMenu->fields[i].rect.height > 0)
                     count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
+            for (int p = 0; p < BOT_PRESET_COUNT; p++)
+                count = addButton(out, count, maxElements, menu->botMenu->presetButtons[p], "bot: preset");
+            for (int c = 0; c < menu->botMenu->charButtonCount; c++)
+                count = addButton(out, count, maxElements, menu->botMenu->charButtons[c], "bot: character");
             return count;
         case onlineMenu:
             count = addButton(out, count, maxElements, menu->onlineMenu->exit, "online: back");

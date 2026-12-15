@@ -51,6 +51,7 @@ typedef struct MainMenu {
     MenuButtonExtend *online;
     MenuButtonExtend *settings;
     MenuButtonExtend *create;
+    MenuButtonExtend *bot;
     void (*handle) (struct MainMenu *self);
 } MainMenu;
 typedef struct CreateMenu {
@@ -77,7 +78,6 @@ typedef struct BotField {
     double minValue;
     double maxValue;
     bool enabled;
-    bool advanced;
     Rectangle rect;
     Rectangle minusRect;
     Rectangle plusRect;
@@ -86,10 +86,18 @@ typedef struct BotMenu {
     MenuButton *exit;
     MenuButton *start;
     Settings *settings;
+    GameState *gameState;
     BotField *fields;
     int fieldCount;
     int editingField;
     char editBuffer[32];
+    MenuButton *presetButtons[BOT_PRESET_COUNT];
+    int activePreset;
+    MenuButton *charButtons[MAX_CHARACTERS + 1];
+    int charButtonCount;
+    int selectedChar;
+    CharacterDef chars[MAX_CHARACTERS];
+    int charCount;
     WhichMenu returnMenu;
     void (*handle) (struct BotMenu *self);
 } BotMenu;

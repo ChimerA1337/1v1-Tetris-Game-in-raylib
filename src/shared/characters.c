@@ -17,6 +17,14 @@ void defaultCharacter(CharacterDef *c, const char *name) {
     c->damageMultiplier = 1.0f;
     c->defenceMultiplier = 1.0f;
     c->characterId = 0;
+    c->policy.useA = 1;
+    c->policy.useS = 1;
+    c->policy.useD = 1;
+    c->policy.chargeA = 0;
+    c->policy.chargeS = 0;
+    c->policy.chargeD = 0;
+    c->policy.dangerRows = 6;
+    c->policy.garbageWindow = 3.0f;
 }
 int predefinedCharacterCount(void) {
     return 2;
@@ -34,6 +42,14 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->garbageInterval = 5.0f;
         out->garbageDrainInterval = 2.5f;
         out->characterId = CHARACTER_JIAWEI;
+        out->policy.useA = 1;
+        out->policy.useS = 0;
+        out->policy.useD = 1;
+        out->policy.chargeA = 0;
+        out->policy.chargeS = 0;
+        out->policy.chargeD = 0;
+        out->policy.dangerRows = 6;
+        out->policy.garbageWindow = 3.0f;
     }
     if (id == CHARACTER_LISA) {
         snprintf(out->name, sizeof(out->name), "Lisa");
@@ -46,7 +62,33 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->garbageInterval = 7.0f;
         out->garbageDrainInterval = 5.0f;
         out->characterId = CHARACTER_LISA;
+        out->policy.useA = 1;
+        out->policy.useS = 1;
+        out->policy.useD = 1;
+        out->policy.chargeA = 0;
+        out->policy.chargeS = 0;
+        out->policy.chargeD = 0;
+        out->policy.dangerRows = 6;
+        out->policy.garbageWindow = 3.0f;
     }
+}
+void getAbilityPolicy(int characterId, AbilityPolicy *out) {
+    CharacterDef cd;
+    getPredefinedCharacter(characterId, &cd);
+    if (characterId <= 0 || cd.characterId != characterId) defaultCharacter(&cd, "?");
+    *out = cd.policy;
+}
+int abilityBaseCost(int characterId, int slot) {
+    if (characterId == CHARACTER_JIAWEI) {
+        if (slot == 2) return ZEN_COST;
+        return 0;
+    }
+    if (characterId == CHARACTER_LISA) {
+        if (slot == 0) return TPIECE_COST;
+        if (slot == 1) return SPIKE_COST;
+        if (slot == 2) return CLEANSTACK_COST;
+    }
+    return 0;
 }
 
 static const char *charactersFilePath = CHARACTERS_FILE;
@@ -87,6 +129,14 @@ int loadCharacters(CharacterDef *out, int max) {
         else if (strcmp(key, "damageMultiplier") == 0) cur.damageMultiplier = (float)atof(val);
         else if (strcmp(key, "defenceMultiplier") == 0) cur.defenceMultiplier = (float)atof(val);
         else if (strcmp(key, "characterId") == 0) cur.characterId = atoi(val);
+        else if (strcmp(key, "policyUseA") == 0) cur.policy.useA = atoi(val);
+        else if (strcmp(key, "policyUseS") == 0) cur.policy.useS = atoi(val);
+        else if (strcmp(key, "policyUseD") == 0) cur.policy.useD = atoi(val);
+        else if (strcmp(key, "policyChargeA") == 0) cur.policy.chargeA = atoi(val);
+        else if (strcmp(key, "policyChargeS") == 0) cur.policy.chargeS = atoi(val);
+        else if (strcmp(key, "policyChargeD") == 0) cur.policy.chargeD = atoi(val);
+        else if (strcmp(key, "policyDangerRows") == 0) cur.policy.dangerRows = atoi(val);
+        else if (strcmp(key, "policyGarbageWindow") == 0) cur.policy.garbageWindow = (float)atof(val);
     }
     if (inChar && count < max) out[count++] = cur;
     fclose(f);
@@ -113,6 +163,14 @@ bool saveCharacters(const CharacterDef *chars, int count) {
         fprintf(f, "damageMultiplier=%.4f\n", c->damageMultiplier);
         fprintf(f, "defenceMultiplier=%.4f\n", c->defenceMultiplier);
         fprintf(f, "characterId=%d\n", c->characterId);
+        fprintf(f, "policyUseA=%d\n", c->policy.useA);
+        fprintf(f, "policyUseS=%d\n", c->policy.useS);
+        fprintf(f, "policyUseD=%d\n", c->policy.useD);
+        fprintf(f, "policyChargeA=%d\n", c->policy.chargeA);
+        fprintf(f, "policyChargeS=%d\n", c->policy.chargeS);
+        fprintf(f, "policyChargeD=%d\n", c->policy.chargeD);
+        fprintf(f, "policyDangerRows=%d\n", c->policy.dangerRows);
+        fprintf(f, "policyGarbageWindow=%.2f\n", c->policy.garbageWindow);
     }
     fclose(f);
     return true;

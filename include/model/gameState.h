@@ -10,6 +10,7 @@ typedef struct NetworkState NetworkState;
 typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
+#define BOT_PRESET_COUNT 5
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -134,6 +135,7 @@ typedef struct GameState {
     int remoteMinoType;
     int remoteMinoCells[4][2];
     int remoteGhostCells[4][2];
+    int botCharacterId;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

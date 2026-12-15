@@ -124,6 +124,9 @@ static GameState *makeGame(void) {
     gs->tSwapStoredType = -1;
     gs->pendingStoredType = -1;
     gs->lastTSpinAnchorX = -1;
+    gs->menuState = NULL;
+    gs->account = NULL;
+    gs->botCharacterId = 0;
     return gs;
 }
 static void freeGame(GameState *gs) {

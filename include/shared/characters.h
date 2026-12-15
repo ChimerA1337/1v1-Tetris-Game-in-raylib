@@ -5,6 +5,16 @@
 #define MAX_CHARACTERS 8
 #define CHAR_NAME_LEN 24
 #define CHARACTERS_FILE "data/characters.txt"
+typedef struct AbilityPolicy {
+    int useA;
+    int useS;
+    int useD;
+    int chargeA;
+    int chargeS;
+    int chargeD;
+    int dangerRows;
+    float garbageWindow;
+} AbilityPolicy;
 typedef struct CharacterDef {
     char name[CHAR_NAME_LEN];
     int lookahead;
@@ -16,6 +26,7 @@ typedef struct CharacterDef {
     float damageMultiplier;
     float defenceMultiplier;
     int characterId;
+    AbilityPolicy policy;
 } CharacterDef;
 #define CHARACTER_JIAWEI 1
 #define CHARACTER_LISA 2
@@ -29,4 +40,6 @@ bool saveCharacters(const CharacterDef *chars, int count);
 void setCharactersFile(const char *path);
 void applyCharacter(GameState *gameState, const CharacterDef *c);
 const char *characterDescription(int characterId);
+void getAbilityPolicy(int characterId, AbilityPolicy *out);
+int abilityBaseCost(int characterId, int slot);
 #endif

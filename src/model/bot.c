@@ -9,10 +9,134 @@
 #include "view/hold.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
+#include "shared/characters.h"
+#include "model/abilities.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
+    "Balanced", "Downstacker", "T-spin Spiker", "Garbage Tank", "Aggro"
+};
+static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
+    { .landingHeight = -4.500158825, .linesCleared = 3.418126810, .rowTransitions = -3.217888286,
+      .colTransitions = -9.348695305, .holes = -7.898265927, .wellSums = -3.385597224,
+      .bumpiness = -0.36, .tSpin = 2.0, .tetris = 3.0, .perfectClear = 5.0, .combo = 1.0,
+      .lookahead = 5, .pps = 1.0f, .allowHold = 1,
+      .damageMultiplier = 1.0, .defenceMultiplier = 1.0 },
+    { .landingHeight = -9.0, .linesCleared = 4.0, .rowTransitions = -4.0,
+      .colTransitions = -6.0, .holes = -6.0, .wellSums = -2.0,
+      .bumpiness = -2.5, .tSpin = 0.5, .tetris = 3.0, .perfectClear = 2.0, .combo = 0.5,
+      .lookahead = 3, .pps = 4.0f, .allowHold = 1,
+      .damageMultiplier = 1.0, .defenceMultiplier = 1.2 },
+    { .landingHeight = -2.0, .linesCleared = 4.0, .rowTransitions = -3.0,
+      .colTransitions = -8.0, .holes = -8.0, .wellSums = 6.0,
+      .bumpiness = -1.0, .tSpin = 12.0, .tetris = 2.0, .perfectClear = 2.0, .combo = 1.5,
+      .lookahead = 4, .pps = 3.0f, .allowHold = 1,
+      .damageMultiplier = 1.2, .defenceMultiplier = 0.8 },
+    { .landingHeight = -6.0, .linesCleared = 5.0, .rowTransitions = -3.0,
+      .colTransitions = -5.0, .holes = -3.0, .wellSums = -2.0,
+      .bumpiness = -2.0, .tSpin = 2.0, .tetris = 6.0, .perfectClear = 4.0, .combo = 2.0,
+      .lookahead = 3, .pps = 2.0f, .allowHold = 1,
+      .damageMultiplier = 1.8, .defenceMultiplier = 1.5 },
+    { .landingHeight = -3.0, .linesCleared = 5.0, .rowTransitions = -2.0,
+      .colTransitions = -4.0, .holes = -4.0, .wellSums = -1.0,
+      .bumpiness = -1.0, .tSpin = 3.0, .tetris = 5.0, .perfectClear = 6.0, .combo = 2.5,
+      .lookahead = 2, .pps = 8.0f, .allowHold = 1,
+      .damageMultiplier = 2.5, .defenceMultiplier = 0.6 },
+};
+int botPresetCount(void) { return BOT_PRESET_COUNT; }
+const char *botPresetName(int preset) {
+    if (preset < 0 || preset >= BOT_PRESET_COUNT) return "?";
+    return PRESET_NAMES[preset];
+}
+void applyBotPreset(GameState *gameState, int preset) {
+    if (preset < 0 || preset >= BOT_PRESET_COUNT) return;
+    const BotWeights *p = &PRESETS[preset];
+    BotWeights *w = &gameState->botWeights;
+    w->landingHeight = p->landingHeight;
+    w->linesCleared = p->linesCleared;
+    w->rowTransitions = p->rowTransitions;
+    w->colTransitions = p->colTransitions;
+    w->holes = p->holes;
+    w->wellSums = p->wellSums;
+    w->bumpiness = p->bumpiness;
+    w->tSpin = p->tSpin;
+    w->tetris = p->tetris;
+    w->perfectClear = p->perfectClear;
+    w->combo = p->combo;
+    w->lookahead = p->lookahead;
+    w->pps = p->pps;
+    w->allowHold = p->allowHold;
+    w->damageMultiplier = p->damageMultiplier;
+    w->defenceMultiplier = p->defenceMultiplier;
+}
+static void boardHeights(Board *board, int width, int heights[10], int *topRow) {
+    *topRow = board->yBlocks;
+    for (int x = 0; x < width; x++) {
+        heights[x] = 0;
+        for (int y = 0; y < board->yBlocks; y++) {
+            if (getBlock(board, x, y)->occupied) {
+                heights[x] = board->yBlocks - y;
+                if (y < *topRow) *topRow = y;
+                break;
+            }
+        }
+    }
+}
+static bool hasTSpinSlot(const int heights[10], int width) {
+    for (int x = 1; x < width - 1; x++) {
+        if (heights[x - 1] > heights[x] && heights[x + 1] > heights[x]) return true;
+    }
+    return false;
+}
+void botUseAbilities(GameState *gameState) {
+    if (gameState == NULL || gameState->characterId <= 0 || gameState->dead || gameState->countdown > 0)
+        return;
+    AbilityPolicy pol;
+    getAbilityPolicy(gameState->characterId, &pol);
+    Board *board = gameState->boards->leftBoard;
+    int width = board->xBlocks;
+    if (width > 10) width = 10;
+    int heights[10] = {0};
+    int topRow = board->yBlocks;
+    boardHeights(board, width, heights, &topRow);
+    bool danger = topRow < BUFFER_ROWS + pol.dangerRows;
+    bool garbageIncoming = gameState->linesToRecieve > 0 &&
+                           gameState->garbageTimer <= pol.garbageWindow;
+    bool panic = danger || garbageIncoming;
+    if (pol.useA && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 0) + pol.chargeA) {
+        if (gameState->characterId == CHARACTER_JIAWEI) {
+            if (panic && gameState->undoCooldown <= 0 && gameState->hasLastPlaced)
+                tryAbility(gameState, 0);
+        } else if (gameState->characterId == CHARACTER_LISA) {
+            if (!panic && gameState->cooldownA <= 0 && !gameState->tSwapActive &&
+                gameState->mino != NULL && gameState->mino->minoType != MinoT &&
+                hasTSpinSlot(heights, width))
+                tryAbility(gameState, 0);
+        }
+    }
+    if (pol.useS && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 1) + pol.chargeS) {
+        if (gameState->characterId == CHARACTER_LISA) {
+            bool tSoon = gameState->mino != NULL && gameState->mino->minoType == MinoT;
+            for (int i = 0; i < 3 && !tSoon; i++)
+                if (peekBag(gameState->bags, i) == MinoT) tSoon = true;
+            if (tSoon && gameState->cooldownS <= 0) tryAbility(gameState, 1);
+        }
+    }
+    if (pol.useD && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 2) + pol.chargeD) {
+        if (!panic) return;
+        if (gameState->characterId == CHARACTER_JIAWEI) {
+            if (gameState->zoneActive) {
+                if (gameState->zoneLines >= 2) tryAbility(gameState, 2);
+            } else if (gameState->abilityCharge >= ZEN_COST + pol.chargeD) {
+                tryAbility(gameState, 2);
+            }
+        } else if (gameState->characterId == CHARACTER_LISA) {
+            tryAbility(gameState, 2);
+        }
+    }
+}
 static const char *minoName(MinoType type) {
     switch (type) {
         case MinoI: return "I";
@@ -302,6 +426,7 @@ void heuristicBotTick(GameState *gameState) {
         }
     }
     applyPlacement(gameState, best);
+    botUseAbilities(gameState);
 }
 void botTickAuto(GameState *gameState) {
     if (gameState->botMode == 2) heuristicBotTick(gameState);
@@ -364,7 +489,13 @@ void startVsAiGame(GameState *gameState) {
     resetGame(gameState);
     if (gameState->botState != NULL) freeGameState(gameState->botState);
     gameState->botState = createGameState();
+    if (gameState->botCharacterId > 0) {
+        CharacterDef cd;
+        getPredefinedCharacter(gameState->botCharacterId, &cd);
+        applyCharacter(gameState->botState, &cd);
+    }
     gameState->botState->botWeights = gameState->botWeights;
+    gameState->botState->allowHold = gameState->botWeights.allowHold;
     gameState->botState->staminaMax = (float)gameState->botWeights.staminaMax;
     gameState->botState->staminaRegen = (float)gameState->botWeights.staminaRegen;
     gameState->botState->garbageInterval = (float)gameState->botWeights.garbageInterval;

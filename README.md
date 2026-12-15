@@ -61,10 +61,10 @@ repo root.
 | Abilities (characters) | A / S / D |
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
-**Characters** (predefined roster), **Settings** (display, graphics, mino colors,
-gameplay toggles, controls — with a live playable preview board; the board layout,
-board colors and DAS/ARR fine-tuning sit behind the **Advanced** toggle, which also
-unlocks the full bot weight list in the bot menu).
+**Characters** (predefined roster), **Bot** (personality screen — see below),
+**Settings** (display, graphics, mino colors, gameplay toggles, controls — with a
+live playable preview board; the board layout, board colors and DAS/ARR fine-tuning
+sit behind the **Advanced** toggle).
 
 ### Graphics presets
 Settings → Graphics → **Preset**: Minimal / Low / Medium / High / Custom. Presets
@@ -83,13 +83,18 @@ Predefined characters only (custom ones are stat-only). Currently:
   plus +3 charge for consecutive same-column t-spins.
 
 ### Bot (single player)
-**Vs Bot** opens a config menu for every evaluation weight (landing height, lines
-cleared, row/column transitions, holes, well sums, bumpiness, t-spin/tetris/
-perfect-clear bonuses), lookahead depth, and bot speed in PPS. The bot is a
-Cold-Clear-style weighted placement search with hold support and t-spin detection;
-clears send garbage to your side (t-spins send 2x). With `MISTRAL_API_KEY` set it
-can instead play via the Mistral API (one piece/sec, falls back to the heuristic
-without a key):
+The main-menu **Bot** screen (also via **Vs Bot**) shows every evaluation weight
+(landing height, lines cleared, row/column transitions, holes, well sums,
+bumpiness, t-spin/tetris/perfect-clear bonuses), lookahead depth, and bot speed in
+PPS — always visible, no Advanced toggle needed. Personality presets (Balanced /
+Downstacker / T-spin Spiker / Garbage Tank / Aggro) set the weights in one click and
+stay fully tweakable afterwards. A character picker lets the bot play as a roster
+character (Jiawei / Lisa): its abilities fire from a per-character policy (undo /
+t-piece / spike on utility conditions, ult only when the stack is in danger). The bot
+is a Cold-Clear-style weighted placement search with hold support and t-spin
+detection; clears send garbage to your side (t-spins send 2x). With
+`MISTRAL_API_KEY` set it can instead play via the Mistral API (one piece/sec, falls
+back to the heuristic without a key):
 ```bash
 export MISTRAL_API_KEY=sk-...   # https://console.mistral.ai
 ```
