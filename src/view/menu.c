@@ -596,7 +596,6 @@ void handleCharMenuInput(MenuState *menuState) {
                 menuState->pendingAction = 0;
                 if (action == 1) startSoloGame(menuState, 0);
                 else if (action == 2) startSoloGame(menuState, 2);
-                else if (action == 3) sendStart(gs);
                 else menuState->whichMenu = cm->returnMenu;
             }
             return;

@@ -93,5 +93,5 @@ void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);
-void generateLobbyCode(char *out);
+void generateLobbyCode(char *out, size_t outSize);
 #endif

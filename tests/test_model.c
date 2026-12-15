@@ -1646,12 +1646,29 @@ void test_msg_start_twice_frees_bags_once(void) {
     CHECK(gs->bags != NULL);
     CHECK(gs->menuState->whichMenu == multiplayerMenu);
     CHECK(gs->countdown == 3.0f);
-    if (gs->mino) { freeMino(gs->mino); gs->mino = NULL; }
-    if (gs->ghostMino) { freeMino(gs->ghostMino); gs->ghostMino = NULL; }
     handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
     CHECK(gs->bags != NULL);
     CHECK(gs->menuState->whichMenu == multiplayerMenu);
     CHECK(gs->countdown == 3.0f);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_msg_start_mid_match_frees_mino_and_clears_board(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    spawnTestO(gs);
+    Board *board = gs->boards->leftBoard;
+    for (int x = 0; x < gs->settings->GridWidth; x++)
+        getBlock(board, x, gs->settings->GridHeight - 1)->occupied = true;
+    CHECK(countOccupied(board) == gs->settings->GridWidth);
+    uint32_t seed = 777;
+    NetMessage msg = { MSG_START, sizeof(uint32_t) };
+    handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
+    CHECK(gs->mino != NULL);
+    CHECK(gs->ghostMino != NULL);
+    CHECK(countOccupied(board) == 0);
+    CHECK(getBlock(board, 0, 0)->color.r == gs->settings->TopRowsColor.r);
+    CHECK(getBlock(board, 0, BUFFER_ROWS)->color.r == gs->settings->BoardColor.r);
     freeMenuState(gs->menuState);
     freeGame(gs);
 }
@@ -1670,17 +1687,31 @@ void test_msg_start_truncated_payload_ignored(void) {
 }
 void test_lobby_codes_stay_in_alphabet(void) {
     static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    srand(12345);
+    char first[8], second[8];
+    generateLobbyCode(first, sizeof(first));
+    generateLobbyCode(second, sizeof(second));
+    CHECK(strcmp(first, second) != 0);
+    srand(42);
+    int before = rand();
+    srand(42);
+    char code[8];
+    generateLobbyCode(code, sizeof(code));
+    CHECK(rand() == before);
     int bad = 0;
     for (int i = 0; i < 2000; i++) {
-        char code[8];
-        generateLobbyCode(code);
+        generateLobbyCode(code, sizeof(code));
         if (strlen(code) != 4) { bad++; continue; }
         for (int k = 0; k < 4; k++) {
             if (code[k] == '\0' || strchr(AL, code[k]) == NULL) { bad++; break; }
         }
     }
     CHECK(bad == 0);
+    char tiny[3];
+    generateLobbyCode(tiny, sizeof(tiny));
+    CHECK(strlen(tiny) == 2);
+    char one[1];
+    generateLobbyCode(one, sizeof(one));
+    CHECK(one[0] == '\0');
 }
 void test_msg_ready_duplicate_does_not_resend_start(void) {
     GameState *gs = makeGame();

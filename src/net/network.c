@@ -19,6 +19,17 @@ EM_JS(int, webnetPoll, (uint8_t *out, int maxLen), {
     HEAPU8.set(msg, out);
     return n;
 });
+EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
+    const buf = new Uint8Array(len);
+    crypto.getRandomValues(buf);
+    HEAPU8.set(buf, out);
+});
+#else
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 #endif
 #include <stdlib.h>
 #include <time.h>
@@ -66,16 +77,44 @@ NetworkState *createNetworkState() {
     networkState->lastStateSend = 0;
     return networkState;
 }
-void generateLobbyCode(char *out) {
+static uint32_t processEntropy(void) {
+#ifdef WEB_BUILD
+    return 0;
+#elif defined(_WIN32)
+    return (uint32_t)_getpid();
+#else
+    return (uint32_t)getpid();
+#endif
+}
+void generateLobbyCode(char *out, size_t outSize) {
     static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     size_t alphabetLen = strlen(AL);
-    for (int i = 0; i < 4; i++) out[i] = AL[rand() % alphabetLen];
-    out[4] = '\0';
+    static uint32_t counter = 0;
+    uint32_t local = 0;
+    uint32_t entropy = (++counter) * 2654435761u;
+    uint32_t rnd = 0;
+#ifdef WEB_BUILD
+    uint8_t bytes[4] = { 0, 0, 0, 0 };
+    webRandomBytes(bytes, 4);
+    rnd = (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) | ((uint32_t)bytes[3] << 24);
+#else
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (f != NULL) {
+        if (fread(&rnd, 1, sizeof(rnd), f) != sizeof(rnd)) rnd = 0;
+        fclose(f);
+    }
+    if (rnd == 0) rnd = processEntropy() ^ (uint32_t)clock() ^ (uint32_t)(uintptr_t)&local;
+#endif
+    entropy ^= rnd ^ processEntropy();
+    size_t n = outSize >= 5 ? 4 : (outSize > 0 ? outSize - 1 : 0);
+    for (size_t i = 0; i < n; i++)
+        out[i] = AL[((entropy >> (i * 8)) & 0xFFu) % alphabetLen];
+    out[n] = '\0';
 }
 bool createHost(NetworkState *networkState) {
     networkState->player = server;
 #ifdef WEB_BUILD
-    generateLobbyCode(networkState->lobbyCode);
+    generateLobbyCode(networkState->lobbyCode, sizeof(networkState->lobbyCode));
     webnetHost(networkState->lobbyCode);
     networkState->peer = (void *)1;
     return true;
@@ -224,11 +263,29 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             gameState->menuState->whichMenu = multiplayerMenu;
             gameState->countdown = 3.0f;
             gameState->countdownStage = 0;
+            {
+                Board *board = gameState->boards->leftBoard;
+                Settings *settings = gameState->settings;
+                for (int x = 0; x < board->xBlocks; x++)
+                    for (int y = 0; y < board->yBlocks; y++) {
+                        Block *block = getBlock(board, x, y);
+                        block->occupied = false;
+                        block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+                    }
+            }
             if (gameState->bags != NULL) {
                 freeBags(gameState->bags);
                 gameState->bags = NULL;
             }
             gameState->bags = createBags();
+            if (gameState->mino != NULL) {
+                freeMino(gameState->mino);
+                gameState->mino = NULL;
+            }
+            if (gameState->ghostMino != NULL) {
+                freeMino(gameState->ghostMino);
+                gameState->ghostMino = NULL;
+            }
             spawnMinoNoDelete(gameState);
             spawnGhostMinoNoDelete(gameState);
             updatePreviewCol(gameState->previewCol, gameState->bags);

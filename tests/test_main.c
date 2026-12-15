@@ -73,6 +73,7 @@ void test_das_runs_at_fixed_step_to_wall(void);
 void test_graphics_presets_apply_expected_values(void);
 void test_remote_lines_sent_delta(void);
 void test_msg_start_twice_frees_bags_once(void);
+void test_msg_start_mid_match_frees_mino_and_clears_board(void);
 void test_msg_start_truncated_payload_ignored(void);
 void test_lobby_codes_stay_in_alphabet(void);
 void test_msg_ready_duplicate_does_not_resend_start(void);
@@ -201,6 +202,7 @@ int main(void) {
     RUN_TEST(test_graphics_presets_apply_expected_values);
     RUN_TEST(test_remote_lines_sent_delta);
     RUN_TEST(test_msg_start_twice_frees_bags_once);
+    RUN_TEST(test_msg_start_mid_match_frees_mino_and_clears_board);
     RUN_TEST(test_msg_start_truncated_payload_ignored);
     RUN_TEST(test_lobby_codes_stay_in_alphabet);
     RUN_TEST(test_msg_ready_duplicate_does_not_resend_start);
