@@ -442,6 +442,17 @@ CharMenu *createCharMenu() {
     for (int i = 0; i < MAX_CHARACTERS; i++)
         menu->charButton[i] = createCharButton("", 60, 150.0f + i * 56, 320, 48);
     menu->charCount = loadCharacters(menu->chars, MAX_CHARACTERS);
+    for (int i = 0; i < menu->charCount; i++) {
+        char path[64];
+        int n = 0;
+        for (const char *p = menu->chars[i].name; *p && n < 50; p++)
+            path[n++] = (char)tolower((unsigned char)*p);
+        snprintf(path + n, sizeof(path) - n, ".png");
+        char full[80];
+        snprintf(full, sizeof(full), "data/chars/%s", path);
+        if (FileExists(full))
+            menu->charTex[i] = LoadTexture(full);
+    }
     menu->selected = -1;
     menu->returnMenu = mainMenu;
     return menu;
@@ -449,8 +460,10 @@ CharMenu *createCharMenu() {
 void freeCharMenu(CharMenu *menu) {
     free(menu->exit);
     free(menu->play);
-    for (int i = 0; i < MAX_CHARACTERS; i++)
+    for (int i = 0; i < MAX_CHARACTERS; i++) {
         free(menu->charButton[i]);
+        if (menu->charTex[i].id != 0) UnloadTexture(menu->charTex[i]);
+    }
     free(menu);
 }
 void handleCharMenu(MenuState *menuState) {
@@ -474,6 +487,17 @@ void handleCharMenu(MenuState *menuState) {
     }
     if (cm->selected >= 0 && cm->selected < cm->charCount) {
         CharacterDef *c = &cm->chars[cm->selected];
+        if (cm->charTex[cm->selected].id != 0) {
+            Texture2D tex = cm->charTex[cm->selected];
+            Rectangle box = { 1100, 160, 420, 420 };
+            float scale = box.width / tex.width;
+            if (box.height / tex.height < scale) scale = box.height / tex.height;
+            Rectangle dest = { box.x + (box.width - tex.width * scale) / 2.0f,
+                               box.y + (box.height - tex.height * scale) / 2.0f,
+                               tex.width * scale, tex.height * scale };
+            DrawTexturePro(tex, (Rectangle){ 0, 0, (float)tex.width, (float)tex.height },
+                           dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
+        }
         const char *desc = characterDescription(c->characterId);
         if (desc != NULL) {
             float dy = 664;
@@ -485,18 +509,18 @@ void handleCharMenu(MenuState *menuState) {
                 if (len > 255) len = 255;
                 memcpy(line, p, len); line[len] = '\0';
                 const char *wp = line;
-                while (textWidthUpper(wp, 16.0f) > 1000.0f) {
+                while (textWidthUpper(wp, 16.0f) > 640.0f) {
                     int cut = (int)strlen(wp);
                     while (cut > 0 && wp[cut] != ' ') cut--;
                     if (cut == 0) cut = (int)strlen(wp);
                     char part[256];
                     memcpy(part, wp, cut); part[cut] = '\0';
-                    DrawTextEx(font, part, (Vector2){ 540, dy }, 16, 1, LIGHTGRAY);
+                    DrawTextEx(font, part, (Vector2){ 420, dy }, 16, 1, LIGHTGRAY);
                     dy += 20;
                     wp += cut;
                     while (*wp == ' ') wp++;
                 }
-                DrawTextEx(font, wp, (Vector2){ 540, dy }, 16, 1, LIGHTGRAY);
+                DrawTextEx(font, wp, (Vector2){ 420, dy }, 16, 1, LIGHTGRAY);
                 dy += 20;
                 p = nl ? nl + 1 : p + len;
             }

@@ -210,6 +210,7 @@ typedef struct CharMenu {
     MenuButton *exit;
     MenuButton *play;
     MenuButton *charButton[MAX_CHARACTERS];
+    Texture2D charTex[MAX_CHARACTERS];
     int charCount;
     int selected;
     CharacterDef chars[MAX_CHARACTERS];

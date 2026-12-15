@@ -47,6 +47,9 @@ void test_character_descriptions_exist_and_fit(void) {
     for (int id = 1; id <= predefinedCharacterCount(); id++) {
         const char *d = characterDescription(id);
         CHECK(d != NULL && d[0] != '\0');
+        CHECK(strstr(d, "A -") != NULL);
+        CHECK(strstr(d, "D -") != NULL);
+        CHECK(strstr(d, "Passive") != NULL);
         int lines = 1;
         float maxw = 0;
         const char *p = d;

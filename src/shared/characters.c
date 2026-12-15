@@ -222,18 +222,18 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     layoutHold(gameState->hold, gameState->settings);
 }
 static const char *JIAWEI_DESC =
-    "Zen artist - grows stronger the longer the game goes.\n"
-    "Passive: +0.05 attack & defence every 30 seconds.\n"
-    "A - Undo (free, 10s cooldown): reverts the last piece you placed.\n"
-    "S - Forget the Theory (passive): 3 random pieces drop in at the start of each game.\n"
-    "D - Zen (70 charge): 20s zone - cleared lines rest on the board, then all detonate at once.";
+    "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.\n"
+    "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever.\n"
+    "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.\n"
+    "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.\n"
+    "D - Zen (70 charge): 20s meditation zone - cleared lines rest, then all detonate at once.";
 static const char *LISA_DESC =
-    "Librarian - clean 6-3 stacker who lives for t-spins.\n"
+    "Lisa, Librarian of Last Chances - a battle-mage who duels with foresight.\n"
     "Passive: after the first 3 bags, the randomizer becomes an 8-bag with an extra T.\n"
-    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your board.\n"
-    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3 seconds.\n"
-    "D - Clean Stacking (50 charge, 120s cooldown): reset board + randomizer (first piece is an I).\n"
-    "Passive: consecutive t-spins in the same column grant +3 charge.";
+    "Passive: consecutive t-spins in the same column grant +3 charge.\n"
+    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your own board.\n"
+    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.\n"
+    "D - Clean Stacking (50 charge, 120s cooldown): resets board + bag; first piece is an I.";
 const char *characterDescription(int characterId) {
     switch (characterId) {
         case CHARACTER_JIAWEI: return JIAWEI_DESC;
