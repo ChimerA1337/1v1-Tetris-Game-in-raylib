@@ -45,22 +45,6 @@ static int keyFromName(const char *name) {
     return -1;
 }
 
-static int mapActionKey(GameState *gs, int key) {
-    Settings *s = gs->settings;
-    if (key == s->HardDrop) return INPUT_HARD_DROP;
-    if (key == s->SoftDrop) return INPUT_SOFT_DROP;
-    if (key == s->Hold) return INPUT_HOLD;
-    if (key == s->MoveLeft) return INPUT_MOVE_LEFT;
-    if (key == s->MoveRight) return INPUT_MOVE_RIGHT;
-    if (key == s->RotateLeft) return INPUT_ROTATE_LEFT;
-    if (key == s->RotateRight) return INPUT_ROTATE_RIGHT;
-    if (key == s->Rotate180) return INPUT_ROTATE_180;
-    if (key == KEY_A) return INPUT_ABILITY_A;
-    if (key == KEY_S) return INPUT_ABILITY_S;
-    if (key == KEY_D) return INPUT_ABILITY_D;
-    return -1;
-}
-
 bool apActive(void) { return active; }
 
 void apInit(void) {
@@ -89,9 +73,8 @@ void apInit(void) {
 
 void apShutdown(void) { active = false; }
 
-static void pressKey(GameState *gs, int key) {
-    int action = mapActionKey(gs, key);
-    if (action >= 0) queuePress(gs, action);
+static void pressKey(int key) {
+    if (vPressedCount < 32) vPressed[vPressedCount++] = key;
 }
 
 void apPoll(GameState *gs) {
@@ -102,10 +85,7 @@ void apPoll(GameState *gs) {
         ApEvent *e = &events[nextEvent++];
         if (!strcmp(e->kind, "key")) {
             int k = keyFromName(e->arg);
-            if (k >= 0) {
-                pressKey(gs, k);
-                if (vPressedCount < 32) vPressed[vPressedCount++] = k;
-            }
+            if (k >= 0) pressKey(k);
         } else if (!strcmp(e->kind, "type")) {
             for (const char *p = e->arg; *p && vCharCount < 128; p++)
                 vChars[vCharCount++] = (unsigned char)*p;

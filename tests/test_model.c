@@ -1580,6 +1580,69 @@ void test_das_runs_at_fixed_step_to_wall(void) {
     CHECK(gs->dasFired);
     freeGame(gs);
 }
+void test_rotate_during_das_applies_within_two_ticks(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.16f;
+    gs->settings->Arr = 0.0f;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    gs->leftHeld = true;
+    int T = 10, rotatedAt = -1;
+    for (int t = 0; t < 240; t++) {
+        if (t == T) queuePress(gs, INPUT_ROTATE_RIGHT);
+        processInputsFixed(gs, FIXED_DT);
+        if (rotatedAt < 0 && gs->mino->rotation != 0) rotatedAt = t;
+    }
+    CHECK(rotatedAt >= T && rotatedAt <= T + 2);
+    freeGame(gs);
+}
+void test_rotate_during_soft_drop_applies_same_tick(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    int yBefore = gs->mino->anchor->y;
+    gs->inputQueue[0] = INPUT_SOFT_DROP;
+    gs->inputQueue[1] = INPUT_ROTATE_RIGHT;
+    gs->inputQueueLen = 2;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->mino->rotation == 1);
+    CHECK(gs->mino->anchor->y > yBefore);
+    freeGame(gs);
+}
+void test_hold_during_das_applies_within_two_ticks(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.16f;
+    gs->settings->Arr = 0.0f;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    gs->leftHeld = true;
+    int T = 10, heldAt = -1;
+    for (int t = 0; t < 240; t++) {
+        if (t == T) queuePress(gs, INPUT_HOLD);
+        processInputsFixed(gs, FIXED_DT);
+        if (heldAt < 0 && gs->hold->hasMino) heldAt = t;
+    }
+    CHECK(heldAt >= T && heldAt <= T + 2);
+    freeGame(gs);
+}
+void test_rotate_during_countdown_is_buffered_then_fires(void) {
+    GameState *gs = makeGame();
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    gs->countdown = 0.05f;
+    gs->inputQueue[0] = INPUT_ROTATE_RIGHT;
+    gs->inputQueueLen = 1;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->mino->rotation == 0);
+    CHECK(gs->inputBufferLen == 1);
+    for (int i = 0; i < 60 && gs->mino->rotation == 0; i++) {
+        gs->countdown = 0.0f;
+        processInputsFixed(gs, FIXED_DT);
+    }
+    CHECK(gs->mino->rotation == 1);
+    CHECK(gs->inputBufferLen == 0);
+    freeGame(gs);
+}
 void test_graphics_presets_apply_expected_values(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);

@@ -171,13 +171,15 @@ static void frameBody(void) {
         }
         updateParticles(GetFrameTime());
         if(gameState->menuState->running) {
-            if (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight()) {
+            bool glow = settings->GlowEnabled != 0;
+            if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
                 UnloadRenderTexture(g_target);
                 UnloadRenderTexture(g_bloomTex);
                 g_target = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
                 g_bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
             }
-            BeginTextureMode(g_target);
+            if (glow) BeginTextureMode(g_target);
+            else { BeginDrawing(); ClearBackground(BLACK); }
             {
                 float bt = (float)GetTime();
                 Color bgTop = { (unsigned char)fmaxf(0, 16 + 5 * sinf(bt * 0.23f)),
@@ -335,9 +337,9 @@ static void frameBody(void) {
             if (g_menuFade > 0)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),
                               (Color){ 0, 0, 0, (unsigned char)(g_menuFade / 0.3f * 255) });
-            EndTextureMode();
-            Rectangle srcRec = { 0, 0, (float)g_target.texture.width, -(float)g_target.texture.height };
-            if (settings->GlowEnabled) {
+            if (glow) {
+                EndTextureMode();
+                Rectangle srcRec = { 0, 0, (float)g_target.texture.width, -(float)g_target.texture.height };
                 BeginTextureMode(g_bloomTex);
                 ClearBackground(BLACK);
                 BeginShaderMode(g_blurShader);
@@ -353,11 +355,9 @@ static void frameBody(void) {
                                (Vector2){ 0, 0 }, ColorAlpha(WHITE, fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f)));
                 EndBlendMode();
                 EndTextureMode();
-            }
-            BeginDrawing();
-            ClearBackground(BLACK);
-            float shake = settings->ShakeEnabled ? currentShake() * settings->ShakeScale : 0.0f;
-            if (settings->GlowEnabled) {
+                BeginDrawing();
+                ClearBackground(BLACK);
+                float shake = settings->ShakeEnabled ? currentShake() * settings->ShakeScale : 0.0f;
                 SetShaderValue(g_postShader, g_locRes, (float[2]){ (float)g_target.texture.width, (float)g_target.texture.height }, SHADER_UNIFORM_VEC2);
                 SetShaderValue(g_postShader, g_locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
                 SetShaderValue(g_postShader, g_locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
@@ -365,8 +365,6 @@ static void frameBody(void) {
                 BeginShaderMode(g_postShader);
                 DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();
-            } else {
-                DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
             }
             if (IsKeyPressed(KEY_F3)) dbgToggleOverlay();
             {

@@ -26,7 +26,17 @@ static void bufferPress(GameState *gameState, InputAction action) {
 static bool hardDropLegal(GameState *gameState) {
     return gameState->countdown <= 0 && gameState->stamina >= STAMINA_COST && !gameState->dead;
 }
+static bool pressBlocked(GameState *gameState, InputAction ev) {
+    if (ev == INPUT_HARD_DROP) return !hardDropLegal(gameState);
+    if (ev >= INPUT_ABILITY_A) return false;
+    if (gameState->countdown > 0 || gameState->dead || gameState->mino == NULL) return true;
+    return false;
+}
 static void applyPress(GameState *gameState, InputAction ev) {
+    if (pressBlocked(gameState, ev)) {
+        bufferPress(gameState, ev);
+        return;
+    }
     switch (ev) {
         case INPUT_MOVE_LEFT:
             applyAndLogInput(gameState, moveLeft, FINESSE_LEFT, true);
@@ -58,12 +68,8 @@ static void applyPress(GameState *gameState, InputAction ev) {
             sendInput(gameState, ev);
             break;
         case INPUT_HARD_DROP:
-            if (hardDropLegal(gameState)) {
-                spawnMino(gameState);
-                sendInput(gameState, ev);
-            } else {
-                bufferPress(gameState, ev);
-            }
+            spawnMino(gameState);
+            sendInput(gameState, ev);
             break;
         case INPUT_ABILITY_A: tryAbility(gameState, 0); break;
         case INPUT_ABILITY_S: tryAbility(gameState, 1); break;
@@ -73,29 +79,22 @@ static void applyPress(GameState *gameState, InputAction ev) {
 }
 void pollInputEvents(GameState *gameState) {
     Settings *settings = gameState->settings;
-    if (apActive()) {
-        gameState->leftHeld = apHeld(settings->MoveLeft);
-        gameState->rightHeld = apHeld(settings->MoveRight);
-        gameState->softHeld = apHeld(settings->SoftDrop);
-        gameState->shiftHeld = apHeld(KEY_LEFT_SHIFT) || apHeld(KEY_RIGHT_SHIFT);
-    } else {
-    gameState->leftHeld = IsKeyDown(settings->MoveLeft);
-    gameState->rightHeld = IsKeyDown(settings->MoveRight);
-    gameState->softHeld = IsKeyDown(settings->SoftDrop);
-    gameState->shiftHeld = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-    }
-    if (IsKeyPressed(settings->HardDrop)) queuePress(gameState, INPUT_HARD_DROP);
-    if (IsKeyPressed(settings->SoftDrop) && !gameState->shiftHeld) queuePress(gameState, INPUT_SOFT_DROP);
-    if (IsKeyPressed(settings->Hold) && gameState->allowHold) queuePress(gameState, INPUT_HOLD);
-    if (IsKeyPressed(settings->MoveLeft)) queuePress(gameState, INPUT_MOVE_LEFT);
-    if (IsKeyPressed(settings->MoveRight)) queuePress(gameState, INPUT_MOVE_RIGHT);
-    if (IsKeyPressed(settings->RotateLeft)) queuePress(gameState, INPUT_ROTATE_LEFT);
-    if (IsKeyPressed(settings->RotateRight)) queuePress(gameState, INPUT_ROTATE_RIGHT);
-    if (IsKeyPressed(settings->Rotate180)) queuePress(gameState, INPUT_ROTATE_180);
+    gameState->leftHeld = uiKeyDown(settings->MoveLeft);
+    gameState->rightHeld = uiKeyDown(settings->MoveRight);
+    gameState->softHeld = uiKeyDown(settings->SoftDrop);
+    gameState->shiftHeld = uiKeyDown(KEY_LEFT_SHIFT) || uiKeyDown(KEY_RIGHT_SHIFT);
+    if (uiKeyPressed(settings->HardDrop)) queuePress(gameState, INPUT_HARD_DROP);
+    if (uiKeyPressed(settings->SoftDrop) && !gameState->shiftHeld) queuePress(gameState, INPUT_SOFT_DROP);
+    if (uiKeyPressed(settings->Hold) && gameState->allowHold) queuePress(gameState, INPUT_HOLD);
+    if (uiKeyPressed(settings->MoveLeft)) queuePress(gameState, INPUT_MOVE_LEFT);
+    if (uiKeyPressed(settings->MoveRight)) queuePress(gameState, INPUT_MOVE_RIGHT);
+    if (uiKeyPressed(settings->RotateLeft)) queuePress(gameState, INPUT_ROTATE_LEFT);
+    if (uiKeyPressed(settings->RotateRight)) queuePress(gameState, INPUT_ROTATE_RIGHT);
+    if (uiKeyPressed(settings->Rotate180)) queuePress(gameState, INPUT_ROTATE_180);
     if (gameState->characterId != 0 && gameState->countdown <= 0 && !gameState->dead) {
-        if (IsKeyPressed(KEY_A)) queuePress(gameState, INPUT_ABILITY_A);
-        if (IsKeyPressed(KEY_S)) queuePress(gameState, INPUT_ABILITY_S);
-        if (IsKeyPressed(KEY_D)) queuePress(gameState, INPUT_ABILITY_D);
+        if (uiKeyPressed(KEY_A)) queuePress(gameState, INPUT_ABILITY_A);
+        if (uiKeyPressed(KEY_S)) queuePress(gameState, INPUT_ABILITY_S);
+        if (uiKeyPressed(KEY_D)) queuePress(gameState, INPUT_ABILITY_D);
     }
 }
 void processInputsFixed(GameState *gameState, float dt) {
@@ -106,9 +105,8 @@ void processInputsFixed(GameState *gameState, float dt) {
         gameState->inputBufferAge[i] += dt;
         bool expired = gameState->inputBufferAge[i] > INPUT_BUFFER_MAX_AGE;
         bool fired = false;
-        if (!expired && gameState->inputBuffer[i] == INPUT_HARD_DROP && hardDropLegal(gameState)) {
-            spawnMino(gameState);
-            sendInput(gameState, INPUT_HARD_DROP);
+        if (!expired && !pressBlocked(gameState, gameState->inputBuffer[i])) {
+            applyPress(gameState, gameState->inputBuffer[i]);
             fired = true;
         }
         if (expired || fired) {

@@ -40,6 +40,9 @@ void loadSettings(Settings *settings, const char *filename) {
 #endif
     if (!file) {
         setDefaultSettings(settings);
+#ifdef WEB_BUILD
+        applyGraphicsPreset(settings, 0);
+#endif
         return;
     }
     char key[64];

@@ -52,6 +52,10 @@
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
   });
+  var canvas = document.getElementById('canvas');
+  document.addEventListener('pointerdown', function () { canvas.focus(); });
+  window.addEventListener('load', function () { canvas.focus(); });
+  canvas.focus();
   function fitCanvas() {
     const holder = document.getElementById('canvasHolder');
     const area = document.getElementById('gameArea');
