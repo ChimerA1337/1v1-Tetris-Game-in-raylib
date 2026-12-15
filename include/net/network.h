@@ -14,7 +14,11 @@ typedef enum MessageType {
     MSG_START = 1,
     MSG_INPUT,
     MSG_STATE,
-    MSG_SNAPSHOT
+    MSG_SNAPSHOT,
+    MSG_HELLO,
+    MSG_CHARSELECT,
+    MSG_CHAR_PICK,
+    MSG_READY
 } MessageType;
 typedef enum InputAction {
     INPUT_NONE = 0,
@@ -65,6 +69,7 @@ struct NetworkState {
     char *hostUsername;
     char lobbyCode[8];
     char *clientUsername;
+    bool peerConnected;
     Player player;
     uint32_t tick;
     double lastStateSend;
@@ -79,4 +84,8 @@ void sendStart(GameState *gameState);
 void sendInput(GameState *gameState, InputAction action);
 void sendState(GameState *gameState);
 void sendSnapshot(GameState *gameState);
+void sendHello(GameState *gameState);
+void sendCharSelect(GameState *gameState);
+void sendCharPick(GameState *gameState, int characterId);
+void sendReady(GameState *gameState);
 #endif

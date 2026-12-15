@@ -40,6 +40,14 @@ static void stepPlayerInputs(GameState *gameState, float frameDt) {
     }
 }
 static GameState *g_gameState;
+#ifdef WEB_BUILD
+EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
+    NetworkState *n = g_gameState->networkState;
+    n->peerConnected = joined != 0;
+    dbgLog(joined ? "peer connected: %s" : "peer left: %s", peerId);
+    if (joined) sendHello(g_gameState);
+}
+#endif
 static Settings *g_settings;
 static Shader g_postShader;
 static int g_locRes, g_locTime, g_locShake, g_locVignette;

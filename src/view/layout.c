@@ -132,6 +132,14 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 count = addElement(out, count, maxElements, (Rectangle){ 540, 660, 1000, 150 }, "char: description");
             return count;
         }
+        case mpCharMenu: {
+            MpCharMenu *mcm = menu->mpCharMenu;
+            count = addButton(out, count, maxElements, mcm->exit, "mpchar: back");
+            count = addButton(out, count, maxElements, mcm->lisa, "mpchar: lisa");
+            count = addButton(out, count, maxElements, mcm->jiawei, "mpchar: jiawei");
+            count = addButton(out, count, maxElements, mcm->ready, "mpchar: ready");
+            return count;
+        }
         case gamingMenu:
         case multiplayerMenu:
             break;

@@ -42,6 +42,7 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->botMenu = createBotMenu(gameState);
     menuState->onlineMenu = createOnlineMenu();
     menuState->lobbyMenu = createLobbyMenu();
+    menuState->mpCharMenu = createMpCharMenu();
     menuState->settingsMenu = createSettingsMenu(menuState->settings, gameState);
     menuState->gamingMenu = createGamingMenu();
     menuState->multiplayerMenu = createMultiplayerMenu();
@@ -177,6 +178,7 @@ void freeMenuState(MenuState *menuState) {
     freeBotMenu(menuState->botMenu);
     freeOnlineMenu(menuState->onlineMenu);
     freeLobbyMenu(menuState->lobbyMenu);
+    freeMpCharMenu(menuState->mpCharMenu);
     freeSettingsMenu(menuState->settingsMenu);
     freeGamingMenu(menuState->gamingMenu);
     freeMultiplayerMenu(menuState->multiplayerMenu);
@@ -222,6 +224,75 @@ void freeLobbyMenu(LobbyMenu *menu) {
     free(menu->exit);
     free(menu->start);
     free(menu);
+}
+MpCharMenu *createMpCharMenu() {
+    MpCharMenu *menu = malloc(sizeof(MpCharMenu));
+    menu->exit = createExitButton();
+    menu->lisa = createMpCharButton("Lisa", 380, 400);
+    menu->jiawei = createMpCharButton("Jiawei", 820, 400);
+    menu->ready = createReadyButton();
+    menu->selfChar = 0;
+    menu->peerChar = 0;
+    menu->selfReady = false;
+    menu->peerReady = false;
+    menu->handle = handleMpCharMenu;
+    return menu;
+}
+void freeMpCharMenu(MpCharMenu *menu) {
+    free(menu->exit);
+    free(menu->lisa);
+    free(menu->jiawei);
+    free(menu->ready);
+    free(menu);
+}
+void enterMpCharMenu(MenuState *menuState) {
+    MpCharMenu *m = menuState->mpCharMenu;
+    m->selfChar = 0;
+    m->peerChar = 0;
+    m->selfReady = false;
+    m->peerReady = false;
+    sendHello(menuState->gameState);
+    menuState->whichMenu = mpCharMenu;
+}
+void handleMpCharMenu(MenuState *menuState) {
+    MpCharMenu *m = menuState->mpCharMenu;
+    m->exit->draw(m->exit);
+    m->exit->highlight(m->exit);
+    m->lisa->draw(m->lisa);
+    m->lisa->highlight(m->lisa);
+    m->jiawei->draw(m->jiawei);
+    m->jiawei->highlight(m->jiawei);
+    m->ready->draw(m->ready);
+    m->ready->highlight(m->ready);
+    DrawText("Pick your character", 1600/2 - 190, 280, 40, LIGHTGRAY);
+    if (m->selfChar == CHARACTER_LISA) DrawRectangleLinesEx(m->lisa->rect, 4, GREEN);
+    if (m->selfChar == CHARACTER_JIAWEI) DrawRectangleLinesEx(m->jiawei->rect, 4, GREEN);
+    const char *peerName = m->peerChar == CHARACTER_LISA ? "Lisa" : m->peerChar == CHARACTER_JIAWEI ? "Jiawei" : "none";
+    char statusLine[96];
+    snprintf(statusLine, sizeof(statusLine), "opponent: %s %s", peerName, m->peerReady ? "(ready)" : "(not ready)");
+    DrawText(statusLine, 1600/2 - 190, 540, 24, m->peerReady ? GREEN : GRAY);
+    if (m->selfReady) DrawText("you are ready", 1600/2 - 190, 660, 24, GREEN);
+    if (uiMousePressed()) {
+        if (m->exit->isMouseOnTop(m->exit)) {
+            menuState->whichMenu = lobbyMenu;
+            return;
+        }
+        if (m->lisa->isMouseOnTop(m->lisa)) {
+            m->selfChar = CHARACTER_LISA;
+            sendCharPick(menuState->gameState, m->selfChar);
+            return;
+        }
+        if (m->jiawei->isMouseOnTop(m->jiawei)) {
+            m->selfChar = CHARACTER_JIAWEI;
+            sendCharPick(menuState->gameState, m->selfChar);
+            return;
+        }
+        if (m->ready->isMouseOnTop(m->ready) && m->selfChar != 0) {
+            m->selfReady = true;
+            sendReady(menuState->gameState);
+            if (m->peerReady && menuState->isHosting) sendStart(menuState->gameState);
+        }
+    }
 }
 void freeSettingsMenu(SettingsMenu *menu) {
     free(menu->exit);
@@ -684,11 +755,13 @@ void handleMenus(MenuState *menuState) {
             }
             if(uiMousePressed()) {
                 if(lMenu->start->isMouseOnTop(lMenu->start) && menuState->isHosting) {
-                    menuState->pendingAction = 3;
-                    menuState->charMenu->returnMenu = lobbyMenu;
-                    menuState->whichMenu = charMenu;
+                    sendCharSelect(menuState->gameState);
+                    enterMpCharMenu(menuState);
                 }
             }
+            break;
+        case mpCharMenu:
+            handleMpCharMenu(menuState);
             break;
         case settingsMenu: {
             GameState *gs = menuState->gameState;
@@ -1628,6 +1701,42 @@ MenuButtonExtend *createJoinButton() {
     menuButtonExtend->extend = extendButton;
     return menuButtonExtend;
 }
+MenuButton *createMpCharButton(const char *text, float x, float y) {
+    MenuButton *button = calloc(1, sizeof(MenuButton));
+    button->color = DARKGRAY_TRANSPARENT;
+    button->rect.x = x;
+    button->rect.y = y;
+    button->rect.width = 400;
+    button->rect.height = 120;
+    button->textPos = (Vector2) {x + 20, y + 30};
+    button->font = GetFontDefault();
+    button->fontSize = 50;
+    button->textColor = LIGHTGRAY;
+    button->text = text;
+    button->spacing = 5;
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+    return button;
+}
+MenuButton *createReadyButton() {
+    MenuButton *button = calloc(1, sizeof(MenuButton));
+    button->color = MAROON_TRANSPARENT;
+    button->rect.x = 600;
+    button->rect.y = 700;
+    button->rect.width = 400;
+    button->rect.height = 80;
+    button->textPos = (Vector2) {620, 720};
+    button->font = GetFontDefault();
+    button->fontSize = 40;
+    button->textColor = RED;
+    button->text = "Ready";
+    button->spacing = 5;
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+    return button;
+}
 MenuButton *createStartButton() {
     MenuButton *button = calloc(1, sizeof(MenuButton));
     button->color = MAROON_TRANSPARENT;
@@ -1875,8 +1984,11 @@ void drawLobby(MenuState *menu) {
     DrawRectangleLinesEx(recClient, 1.5, YELLOW);
     DrawRectangleRec(recChat, DARKGRAY_TRANSPARENT);
     DrawRectangleLinesEx(recChat, 1.5, GRAY);
-    DrawText("testr", 100+20, 150+10, 30, SKYBLUE);
-    DrawText("tost", (float) 1600/2 + 100+20, 150+10, 30, YELLOW);
+    NetworkState *network = menu->gameState->networkState;
+    const char *hostName = network->hostUsername[0] ? network->hostUsername : "host";
+    const char *clientName = (network->peerConnected && network->clientUsername[0]) ? network->clientUsername : "(open slot)";
+    DrawText(hostName, 100+20, 150+10, 30, SKYBLUE);
+    DrawText(clientName, (float) 1600/2 + 100+20, 150+10, 30, YELLOW);
 }
 void getUsername(MenuState *menu) {
     if(!menu->getUser) return;

@@ -19,7 +19,8 @@ typedef enum WhichMenu {
     gamingMenu,
     multiplayerMenu,
     charMenu,
-    createMenu
+    createMenu,
+    mpCharMenu
 } WhichMenu;
 typedef struct MenuButton {
     Rectangle rect;
@@ -100,6 +101,17 @@ typedef struct LobbyMenu {
     MenuButton *start;
     void (*handle) (struct MenuState *self);
 } LobbyMenu;
+typedef struct MpCharMenu {
+    MenuButton *exit;
+    MenuButton *lisa;
+    MenuButton *jiawei;
+    MenuButton *ready;
+    int selfChar;
+    int peerChar;
+    bool selfReady;
+    bool peerReady;
+    void (*handle) (struct MenuState *self);
+} MpCharMenu;
 typedef enum SettingType {
     SETTING_INT,
     SETTING_FLOAT,
@@ -183,6 +195,7 @@ typedef struct MenuState {
     BotMenu *botMenu;
     OnlineMenu *onlineMenu;
     LobbyMenu *lobbyMenu;
+    MpCharMenu *mpCharMenu;
     SettingsMenu *settingsMenu;
     GamingMenu *gamingMenu;
     MultiplayerMenu *multiplayerMenu;
@@ -216,6 +229,12 @@ void handleCharMenuInput(MenuState *menuState);
         MenuButtonExtend *createJoinButton();
         void getUsername(MenuState *menu);
     LobbyMenu *createLobbyMenu();
+    MpCharMenu *createMpCharMenu();
+    void freeMpCharMenu(MpCharMenu *menu);
+    void handleMpCharMenu(MenuState *menuState);
+    void enterMpCharMenu(MenuState *menuState);
+    MenuButton *createMpCharButton(const char *text, float x, float y);
+    MenuButton *createReadyButton();
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
     SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState);

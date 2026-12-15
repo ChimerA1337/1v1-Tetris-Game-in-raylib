@@ -13,6 +13,7 @@ emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -s ALLOW_MEMORY_GROWTH=1 \
     -s ASYNCIFY=0 \
     -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
+    -s EXPORTED_FUNCTIONS=_main,_webnetPeerEvent \
     -s EXPORT_ES6=0 -s MODULARIZE=0 \
     "$RAYLIB_WASM/libraylib.web.a" \
     -s USE_PTHREADS=0 \

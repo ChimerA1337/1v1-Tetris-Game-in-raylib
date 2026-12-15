@@ -30,6 +30,8 @@ EM_JS(int, webnetPoll, (uint8_t *out, int maxLen), {
 #include "model/tetrisLogic.h"
 #include "view/preview.h"
 #include "shared/definitions.h"
+#include "shared/debug.h"
+#include "shared/characters.h"
 #include "shared/settings.h"
 #include "view/block.h"
 #include "view/hold.h"
@@ -56,6 +58,7 @@ NetworkState *createNetworkState() {
     networkState->hostUsername[0] = '\0';
     networkState->lobbyCode[0] = '\0';
     networkState->clientUsername[0] = '\0';
+    networkState->peerConnected = false;
     networkState->player = client;
     networkState->tick = 0;
     networkState->lastStateSend = 0;
@@ -187,11 +190,17 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
 }
 static void handleMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
     NetworkState *network = gameState->networkState;
+    dbgLog("net msg type=%d len=%u", (int)message->type, (unsigned)payloadLen);
     switch (message->type) {
         case MSG_START: {
             uint32_t seed;
             memcpy(&seed, payload, sizeof(uint32_t));
             srand(seed);
+            {
+                CharacterDef cd;
+                getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
+                applyCharacter(gameState, &cd);
+            }
             gameState->menuState->whichMenu = multiplayerMenu;
             gameState->countdown = 3.0f;
             gameState->countdownStage = 0;
@@ -230,13 +239,40 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             applySnapshot(gameState, snapshot, cells);
             break;
         }
+        case MSG_HELLO: {
+            if (payloadLen < 25) break;
+            char name[25];
+            memcpy(name, payload, 25);
+            name[24] = '\0';
+            if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
+            else snprintf(network->hostUsername, 25, "%s", name);
+            dbgLog("peer hello, name=%s", name);
+            break;
+        }
+        case MSG_CHARSELECT: {
+            enterMpCharMenu(gameState->menuState);
+            break;
+        }
+        case MSG_CHAR_PICK: {
+            if (payloadLen < 1) break;
+            gameState->menuState->mpCharMenu->peerChar = (int)payload[0];
+            break;
+        }
+        case MSG_READY: {
+            MpCharMenu *mcm = gameState->menuState->mpCharMenu;
+            mcm->peerReady = true;
+            if (mcm->selfReady && network->player == server) sendStart(gameState);
+            break;
+        }
         default:
             printf("Unknown message type: %d\n", message->type);
     }
 }
 void pollNetworkEvents(GameState *gameState) {
     NetworkState *network = gameState->networkState;
+#ifndef WEB_BUILD
     if (network->host == NULL) return;
+#endif
     network->tick++;
     if (network->peer != NULL) {
         double now = GetTime();
@@ -264,11 +300,16 @@ void pollNetworkEvents(GameState *gameState) {
         switch (event.type) {
             case ENET_EVENT_TYPE_CONNECT:
                 printf("Peer connected on channel: %d\n", event.channelID);
+                dbgLog("peer connected (enet)");
                 network->peer = event.peer;
+                network->peerConnected = true;
+                sendHello(gameState);
                 break;
             case ENET_EVENT_TYPE_DISCONNECT:
                 printf("Peer disconnected\n");
+                dbgLog("peer disconnected (enet)");
                 network->peer = NULL;
+                network->peerConnected = false;
                 if (gameState->menuState->whichMenu == multiplayerMenu) {
                     gameState->menuState->whichMenu = onlineMenu;
                 }
@@ -324,9 +365,33 @@ static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *heade
     free(packet);
 #endif
 }
+void sendHello(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    const char *name = network->player == server ? network->hostUsername : network->clientUsername;
+    NetMessage header = { MSG_HELLO, 25 };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, name, 25);
+}
+void sendCharSelect(GameState *gameState) {
+    NetMessage header = { MSG_CHARSELECT, 0 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, NULL, 0);
+}
+void sendCharPick(GameState *gameState, int characterId) {
+    uint8_t id = (uint8_t)characterId;
+    NetMessage header = { MSG_CHAR_PICK, 1 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &id, 1);
+}
+void sendReady(GameState *gameState) {
+    NetMessage header = { MSG_READY, 0 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, NULL, 0);
+}
 void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     uint32_t rngSeed = (uint32_t)time(NULL);
+    {
+        CharacterDef cd;
+        getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
+        applyCharacter(gameState, &cd);
+    }
     gameState->menuState->whichMenu = multiplayerMenu;
     gameState->countdown = 3.0f;
     gameState->countdownStage = 0;

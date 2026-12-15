@@ -46,6 +46,8 @@
     const [send, get] = room.makeAction('data');
     sendData = send;
     get((data, peerId) => { inbox.push(new Uint8Array(data)); });
+    room.onPeerJoin(id => { try { Module.ccall('webnetPeerEvent', null, ['number', 'string'], [1, String(id)]); } catch (e) {} });
+    room.onPeerLeave(id => { try { Module.ccall('webnetPeerEvent', null, ['number', 'string'], [0, String(id)]); } catch (e) {} });
   }
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
