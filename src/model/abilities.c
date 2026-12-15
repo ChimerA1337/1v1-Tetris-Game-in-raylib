@@ -6,6 +6,7 @@
 #include "shared/characters.h"
 #include "shared/definitions.h"
 #include "shared/audio.h"
+#include "shared/spells.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -162,6 +163,7 @@ void detonateZone(GameState *gameState) {
     else snprintf(text, sizeof(text), "zen %s", clearName);
     setActionText(gameState, text);
     playSfx(SFX_ZEN_SHATTER);
+    spellYell(gameState, "ult");
 }
 bool tryZen(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
@@ -304,18 +306,19 @@ static bool tryCleanStack(GameState *gameState) {
     gameState->cooldownD = CLEANSTACK_COOLDOWN;
     setActionText(gameState, "clean stacking");
     playSfx(SFX_TETRIS);
+    spellYell(gameState, "ult");
     return true;
 }
 bool tryAbility(GameState *gameState, int slot) {
+    bool ok = false;
     if (gameState->characterId == CHARACTER_JIAWEI) {
-        if (slot == 0) return tryUndo(gameState);
-        if (slot == 2) return tryZen(gameState);
-        return false;
+        if (slot == 0) ok = tryUndo(gameState);
+        else if (slot == 2) ok = tryZen(gameState);
+    } else if (gameState->characterId == CHARACTER_LISA) {
+        if (slot == 0) ok = tryTPiece(gameState);
+        else if (slot == 1) ok = trySpike(gameState);
+        else if (slot == 2) ok = tryCleanStack(gameState);
     }
-    if (gameState->characterId == CHARACTER_LISA) {
-        if (slot == 0) return tryTPiece(gameState);
-        if (slot == 1) return trySpike(gameState);
-        if (slot == 2) return tryCleanStack(gameState);
-    }
-    return false;
+    if (ok && slot != 2) spellYell(gameState, "ability");
+    return ok;
 }

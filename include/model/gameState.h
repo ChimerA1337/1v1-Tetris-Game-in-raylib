@@ -120,6 +120,7 @@ typedef struct GameState {
     float zenTimer;
     char actionText[48];
     float actionTextAge;
+    int actionTextRarity;
     bool lockFxActive;
     float lockFxTimer;
     int lockFxCells[4][2];

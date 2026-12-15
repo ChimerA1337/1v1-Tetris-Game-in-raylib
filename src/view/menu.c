@@ -145,7 +145,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 44;
+    menu->fieldCount = 45;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -194,6 +194,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2, true);
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1, false);
     addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1, false);
+    addField(menu, i++, "Gameplay", "Music volume", SETTING_SLIDER, &settings->MusicVolume, 0, 1, false);
     addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0, false);
     addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0, false);
     addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0, false);
@@ -2182,9 +2183,13 @@ void drawActionText(GameState *gameState) {
     float alpha = age < 0.15f ? age / 0.15f : (age > 0.9f ? (1.2f - age) / 0.3f : 1.0f);
     if (alpha <= 0) return;
     Settings *settings = gameState->settings;
-    Color color = ColorAlpha(YELLOW, alpha);
+    static const Color rarityColors[4] = { WHITE, SKYBLUE, PURPLE, GOLD };
+    static const float rarityScale[4] = { 1.0f, 1.1f, 1.2f, 1.35f };
+    int rarity = gameState->actionTextRarity;
+    if (rarity < 0 || rarity > 3) rarity = 0;
+    Color color = ColorAlpha(rarity == 0 ? YELLOW : rarityColors[rarity], alpha);
     Font font = gameState->menuState->settingsMenu->smallFont;
-    float scale = 1.0f + 0.6f * expf(-age * 8.0f);
+    float scale = (1.0f + 0.6f * expf(-age * 8.0f)) * rarityScale[rarity];
     DrawTextEx(font, gameState->actionText,
         (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
         30 * scale, 1, color);

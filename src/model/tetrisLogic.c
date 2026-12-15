@@ -13,6 +13,7 @@
 #include "model/abilities.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
+#include "shared/spells.h"
 #include "view/particles.h"
 #include <math.h>
 void spawnMinoNoDelete(GameState *gameState) {
@@ -61,6 +62,7 @@ void spawnMinoNoDelete(GameState *gameState) {
 void setActionText(GameState *gameState, const char *text) {
     snprintf(gameState->actionText, sizeof(gameState->actionText), "%s", text);
     gameState->actionTextAge = 0;
+    gameState->actionTextRarity = 0;
 }
 void spawnMino(GameState *gameState) {
     hardDrop(gameState);
@@ -540,6 +542,7 @@ int clearLines(GameState *gameState) {
             gameState->comboSent += sent;
             gameState->abilityCharge += sent;
         }
+        bool parried = false;
         {
             int cancel;
             if (gameState->pendingSpinType >= 0)
@@ -549,7 +552,10 @@ int clearLines(GameState *gameState) {
             else
                 cancel = lineCount;
             if (cancel > gameState->linesToRecieve) cancel = gameState->linesToRecieve;
-            if (cancel == gameState->linesToRecieve && cancel > 0) playSfx(SFX_CANCEL);
+            if (cancel == gameState->linesToRecieve && cancel > 0) {
+                playSfx(SFX_CANCEL);
+                parried = true;
+            }
             gameState->linesToRecieve -= cancel;
         }
         applyBufferTint(board, gameState->settings);
@@ -583,6 +589,11 @@ int clearLines(GameState *gameState) {
             }
         }
         setActionText(gameState, text);
+        if (gameState->characterId > 0) {
+            bool tspin = gameState->pendingSpinType >= 0;
+            spellYell(gameState, spellEventForClear(lineCount, tspin, gameState->spinTier == 1, perfectClear));
+            if (parried) spellYell(gameState, "parry");
+        }
         spawnClearBurst(gameState, lineCount, perfectClear);
         gameState->pendingSpinType = -1;
     } else if (gameState->characterId == CHARACTER_LISA) {

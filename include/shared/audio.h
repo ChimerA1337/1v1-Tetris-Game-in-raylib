@@ -1,5 +1,6 @@
 #ifndef AUDIO_H
 #define AUDIO_H
+#include <stdbool.h>
 typedef enum SfxId {
     SFX_HOVER = 0,
     SFX_CLICK,
@@ -26,8 +27,24 @@ typedef enum SfxId {
     SFX_THUNDER,
     SFX_NUM
 } SfxId;
+typedef enum MusicId {
+    MUSIC_TITLE = 0,
+    MUSIC_BATTLE,
+    MUSIC_STORY,
+    MUSIC_VICTORY,
+    MUSIC_DEFEAT,
+    MUSIC_LASTSTAND,
+    MUSIC_COUNT
+} MusicId;
 void initAudio(void);
 void freeAudio(void);
 void playSfx(SfxId id);
 void playComboSfx(int combo);
+void playSpellSfx(const char *filename);
+void initMusic(void);
+void freeMusic(void);
+void playMusic(MusicId id, bool loop);
+void stopMusic(void);
+void updateMusic(void);
+void setMusicVolume(float volume);
 #endif

@@ -10,6 +10,7 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "shared/characters.h"
+#include "shared/spells.h"
 #include "model/abilities.h"
 #include "model/lineSends.h"
 #include "controller/input.h"
@@ -68,6 +69,7 @@ static GameState *makeGame(void) {
     gs->dead = false;
     gs->actionText[0] = '\0';
     gs->actionTextAge = 0;
+    gs->actionTextRarity = 0;
     gs->lockFxActive = false;
     gs->lockFxTimer = 0;
     memset(gs->lockFxCells, 0, sizeof(gs->lockFxCells));
@@ -701,7 +703,9 @@ void test_zen_zone_stores_then_detonates(void) {
     CHECK(countOccupied(board) == 0);
     CHECK(gs->linesSent == sentBefore + (int)lround(1 * 0.8));
     CHECK(gs->abilityCharge == (float)lround(1 * 0.8));
-    CHECK(strstr(gs->actionText, "zen") != NULL);
+    SpellDef ult;
+    CHECK(findSpell(CHARACTER_JIAWEI, "ult", &ult));
+    CHECK(strcmp(gs->actionText, ult.spellName) == 0);
     freeGame(gs);
 }
 void test_zen_flash_expires(void) {

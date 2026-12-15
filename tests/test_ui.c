@@ -11,7 +11,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 44);
+    CHECK(menu->fieldCount == 45);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -147,20 +147,20 @@ void test_advanced_toggle_hides_settings_fields(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 44);
+    CHECK(menu->fieldCount == 45);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     s->Advanced = 0;
     layoutFields(menu);
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 28);
+    CHECK(visible == 29);
     s->Advanced = 1;
     layoutFields(menu);
     visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 44);
+    CHECK(visible == 45);
     freeSettingsMenu(menu);
     freeSettings(s);
 }

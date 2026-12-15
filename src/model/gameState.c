@@ -87,6 +87,7 @@ GameState *createGameState() {
     gameState->linesSent = 0;
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
+    gameState->actionTextRarity = 0;
     gameState->pendingSpinType = -1;
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;

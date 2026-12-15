@@ -1,5 +1,7 @@
 #include "shared/audio.h"
 #include "raylib.h"
+#include <string.h>
+#include <stdio.h>
 static Sound sounds[SFX_NUM];
 static bool audioReady = false;
 static const char *soundFiles[SFX_NUM] = {
@@ -40,8 +42,113 @@ void initAudio(void) {
     }
     audioReady = true;
 }
+#define SPELL_SFX_CACHE 24
+static Sound spellSounds[SPELL_SFX_CACHE];
+static char spellNames[SPELL_SFX_CACHE][64];
+static int spellCount = 0;
+void playSpellSfx(const char *filename) {
+    if (!audioReady || filename == NULL || filename[0] == '\0') return;
+    if (strchr(filename, '/') != NULL || strstr(filename, "..") != NULL) return;
+    int slot = -1;
+    for (int i = 0; i < spellCount; i++)
+        if (strcmp(spellNames[i], filename) == 0) { slot = i; break; }
+    if (slot < 0) {
+        char path[128];
+        snprintf(path, sizeof(path), "data/sounds/%s", filename);
+        Sound s = LoadSound(path);
+        if (!IsSoundValid(s)) return;
+        if (spellCount < SPELL_SFX_CACHE) {
+            slot = spellCount++;
+        } else {
+            slot = SPELL_SFX_CACHE - 1;
+            if (IsSoundValid(spellSounds[slot])) UnloadSound(spellSounds[slot]);
+        }
+        spellSounds[slot] = s;
+        snprintf(spellNames[slot], sizeof(spellNames[slot]), "%s", filename);
+    }
+    PlaySound(spellSounds[slot]);
+}
+static void freeSpellSfx(void) {
+    if (!audioReady) return;
+    for (int i = 0; i < spellCount; i++)
+        if (IsSoundValid(spellSounds[i])) UnloadSound(spellSounds[i]);
+    spellCount = 0;
+}
+static const char *musicFiles[MUSIC_COUNT] = {
+    "data/music/title.wav",
+    "data/music/battle.wav",
+    "data/music/story.wav",
+    "data/music/victory.wav",
+    "data/music/defeat.wav",
+    "data/music/laststand.wav"
+};
+static Music music[MUSIC_COUNT];
+static bool musicLoaded[MUSIC_COUNT];
+static int currentMusic = -1;
+static bool currentLoop = false;
+static float musicVolume = 1.0f;
+void initMusic(void) {
+    if (!audioReady) return;
+    for (int i = 0; i < MUSIC_COUNT; i++) musicLoaded[i] = false;
+    currentMusic = -1;
+}
+static void ensureMusic(int id) {
+    if (!audioReady || musicLoaded[id]) return;
+    music[id] = LoadMusicStream(musicFiles[id]);
+    if (IsMusicValid(music[id])) {
+        musicLoaded[id] = true;
+        SetMusicVolume(music[id], musicVolume * 100.0f);
+    }
+}
+void playMusic(MusicId id, bool loop) {
+    if (!audioReady || id < 0 || id >= MUSIC_COUNT) return;
+    if (currentMusic == (int)id) {
+        if (currentLoop == loop &&
+            (loop || (musicLoaded[id] && IsMusicValid(music[id]) && IsMusicStreamPlaying(music[id]))))
+            return;
+        currentLoop = loop;
+    } else {
+        stopMusic();
+        currentMusic = (int)id;
+        currentLoop = loop;
+    }
+    ensureMusic((int)id);
+    if (musicLoaded[id] && IsMusicValid(music[id])) {
+        music[id].looping = loop;
+        PlayMusicStream(music[id]);
+    }
+}
+void stopMusic(void) {
+    if (currentMusic >= 0 && currentMusic < MUSIC_COUNT &&
+        musicLoaded[currentMusic] && IsMusicValid(music[currentMusic]))
+        StopMusicStream(music[currentMusic]);
+    currentMusic = -1;
+}
+void updateMusic(void) {
+    if (!audioReady) return;
+    if (currentMusic >= 0 && currentMusic < MUSIC_COUNT &&
+        musicLoaded[currentMusic] && IsMusicValid(music[currentMusic]))
+        UpdateMusicStream(music[currentMusic]);
+}
+void setMusicVolume(float volume) {
+    if (volume < 0.0f) volume = 0.0f;
+    if (volume > 1.0f) volume = 1.0f;
+    musicVolume = volume;
+    if (!audioReady) return;
+    for (int i = 0; i < MUSIC_COUNT; i++)
+        if (musicLoaded[i] && IsMusicValid(music[i]))
+            SetMusicVolume(music[i], musicVolume * 100.0f);
+}
+void freeMusic(void) {
+    if (!audioReady) return;
+    for (int i = 0; i < MUSIC_COUNT; i++)
+        if (musicLoaded[i] && IsMusicValid(music[i])) UnloadMusicStream(music[i]);
+    currentMusic = -1;
+}
 void freeAudio(void) {
     if (!audioReady) return;
+    freeSpellSfx();
+    freeMusic();
     for (int i = 0; i < SFX_NUM; i++)
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
     CloseAudioDevice();

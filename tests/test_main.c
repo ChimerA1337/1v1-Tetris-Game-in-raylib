@@ -144,6 +144,10 @@ void test_msg_hello_hostile_userid(void);
 void test_report_match_escapes_ids(void);
 void test_session_file_private_and_atomic(void);
 void test_msg_result_host_authoritative(void);
+void test_spells_parse_round_trip(void);
+void test_spell_event_for_clear_and_rarity(void);
+void test_spell_yell_sets_action_text(void);
+void test_music_volume_setting_round_trip(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -291,6 +295,10 @@ int main(void) {
     RUN_TEST(test_report_match_escapes_ids);
     RUN_TEST(test_session_file_private_and_atomic);
     RUN_TEST(test_msg_result_host_authoritative);
+    RUN_TEST(test_spells_parse_round_trip);
+    RUN_TEST(test_spell_event_for_clear_and_rarity);
+    RUN_TEST(test_spell_yell_sets_action_text);
+    RUN_TEST(test_music_volume_setting_round_trip);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

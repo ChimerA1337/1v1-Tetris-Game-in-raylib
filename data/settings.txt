@@ -80,3 +80,4 @@ RotateLeft=90
 RotateRight=88
 Rotate180=86
 Hold=67
+MusicVolume=1.0000
