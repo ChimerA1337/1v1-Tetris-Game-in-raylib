@@ -1,10 +1,13 @@
 """Generate tetorisu's music as 16-bit mono WAVs in data/music/.
 
-Pure stdlib (wave + math + array), no samples, no network. Chiptune palette
-fitting the neon-bloom look: pulse/triangle/sine voices, additive-saw pads,
-noise drums. All note data (melody/chord/bass/drums) is declared below as Python
-data. Loop tracks are rendered with wraparound placement so the loop point is
-seamless. Run from the repo root:
+Pure stdlib (wave + math + array), no samples, no network. Anime-OST palette
+per the studio art-direction rule (no chiptune identity): 5-voice supersaw +
+FM-sparkle melodic leads, FM bells, filter-swept plucks, lush detuned string
+pads, reese bass with sub, layered acoustic-ish drums. All note data
+(melody/chord/bass/drums) is declared below as Python data. Loop tracks are
+rendered with wraparound placement so the loop point is seamless; every track
+also exports as a standard MIDI file to .audit/midi/ for DAW production.
+Run from the repo root:
     python3 tools/gen_music.py
 """
 import math
@@ -97,7 +100,7 @@ def kick(dur, vol):
         t = i / SR
         phase += (46.0 + 90.0 * math.exp(-t / 0.028)) / SR
         click = 0.5 * RNG.uniform(-1.0, 1.0) if t < 0.004 else 0.0
-        out[i] = vol * (math.exp(-t / 0.085) * math.sin(2.0 * math.pi * phase) + click * math.exp(-t / 0.002))
+        out[i] = vol * (math.exp(-t / 0.12) * math.sin(2.0 * math.pi * phase) + click * math.exp(-t / 0.002))
     return out
 
 
@@ -292,6 +295,31 @@ def amen(dur, vol):
     return out
 
 
+def strings(f, dur, vol):
+    n = max(1, int(SR * dur))
+    out = [0.0] * n
+    tp = 2.0 * math.pi
+    dets = (-6.0, 6.0)
+    phases = [0.0, 0.0]
+    for i in range(n):
+        t = i / SR
+        vib_env = min(1.0, max(0.0, (t - 0.18) / 0.35))
+        vib = 2.0 ** (vib_env * 18.0 * math.sin(tp * 4.8 * t) / 1200.0)
+        s = 0.0
+        for j in range(2):
+            phases[j] += f * vib * (2.0 ** (dets[j] / 1200.0)) / SR
+            ph = phases[j] - math.floor(phases[j])
+            for k in range(1, 5):
+                s += math.sin(tp * k * ph) / k
+        env = 1.0
+        if t < 0.12:
+            env = t / 0.12
+        if dur - t < 0.25:
+            env *= max(0.0, (dur - t) / 0.25)
+        out[i] = vol * env * s * 0.6 / 2.0
+    return out
+
+
 def voice(kind, f, dur, vol):
     if kind == "kick":
         a = kick(dur, vol)
@@ -311,9 +339,11 @@ def voice(kind, f, dur, vol):
         a = osc("saw", f, dur, vol * 0.5, attack=0.08, release=0.15, harmonics=6)
         b = osc("saw", f, dur, vol * 0.5, attack=0.08, release=0.15, harmonics=6, detune_cents=7.0)
         return [x + y for x, y in zip(a, b)]
+    if kind == "strings":
+        return strings(f, dur, vol)
     if kind == "lead":
         a = supersaw(f, dur, vol * 0.5)
-        b = fm(f, dur, vol * 0.45, index=2.4, index_decay=0.6)
+        b = fm(f * 2.0, dur, vol * 0.18, index=1.8, index_decay=0.5)
         return [x + y for x, y in zip(a, b)]
     if kind == "stab":
         return supersaw(f, dur, vol, attack=0.004, release=0.09, vib_hz=0.0)
@@ -442,8 +472,9 @@ def build(song):
             if ph.get("arp"):
                 events += arp_events(chord, bar, ph.get("arp_oct", 24), ph.get("arp_every", 2), ph.get("arp_vol", 0.2), ph.get("arp_updown", False))
             if ph.get("pad"):
+                pad_kind = ph.get("pad_kind", "pad")
                 for note in chord:
-                    events.append((bar * STEPS, note, STEPS, "pad", ph.get("pad_vol", 0.15)))
+                    events.append((bar * STEPS, note, STEPS, pad_kind, ph.get("pad_vol", 0.15)))
             if ph.get("drone"):
                 events.append((bar * STEPS, ph["drone"], STEPS, "pad", ph.get("drone_vol", 0.07)))
             bar += 1
@@ -565,48 +596,51 @@ BATTLE_CHORDS = [CH_DM, CH_DM, CH_BB, CH_BB, CH_F, CH_C, CH_GM, CH_A]
 BATTLE_ROOTS = ["D2", "D2", "Bb1", "Bb1", "F2", "C3", "G2", "A2"]
 
 BATTLE = {
-    "bpm": 150,
+    "bpm": 158,
     "loop": True,
-    "swing": 0.045, "pump": 0.3, "echo": 0.22,
+    "swing": 0.045, "pump": 0.3, "echo": 0.22, "grit": 0.2,
     "form": ["A", "A", "B", "B", "C", "B", "A", "B", "C", "B"],
     "phrases": {
         "A": {
             "bars": 8,
             "chords": BATTLE_CHORDS,
             "melody": [
-                "D5 . . . F5 . . . A5 . . . G5 . . .",
-                "A4 . . . G4 . . . F4 . . . E4 D4 . .",
-                "F5 . . . D5 . . . F5 . . . G5 . A5 .",
-                "A5 . . G5 . . F5 . . D5 . . . . . .",
-                "A5 . . . C6 . . . A5 . . G5 . F5 .",
-                "G5 . . E5 . . . G5 . . A5 . G5 . .",
-                "D5 . . . F5 . . . D5 . . Bb4 . . .",
-                "A5 . . . C#5 . . . E5 . . A5 . . .",
+                "D5 . . . . . . . F5 . . . . . . .",
+                "A4 . . . . . . . G4 . . . F4 . .",
+                "F5 . . . . . . . D5 . . . . . . .",
+                "A4 . . G4 . . F4 . . D4 . . . . .",
+                "A4 . . . . . . . C5 . . . . . . .",
+                "G4 . . E4 . . . G4 . . A4 . . . .",
+                "D5 . . . . . . . F5 . . . . . . .",
+                "A4 . . . C#5 . . . E5 . . A5 . . .",
             ],
             "melody_vol": 0.42,
             "bass": [bass8(r) for r in BATTLE_ROOTS],
             "drums": ["x...x...x...x...", "....o.......o...", "-.-.-.-.-.-.-.-."],
             "drum_vol": 0.9,
+            "crash_bars": [0],
+            "roll_bars": [7],
             "arp": True, "arp_every": 2, "arp_vol": 0.16,
         },
         "B": {
             "bars": 8,
             "chords": BATTLE_CHORDS,
             "melody": [
-                "D5 D5 . D5 F5 . F5 . A5 . A5 . G5 . . .",
-                "F5 . E5 D5 E5 . D5 . C5 . D5 . . . .",
-                "D5 . D5 . F5 . F5 . G5 . G5 . A5 . .",
-                "A5 . G5 . F5 . D5 . F5 . G5 . A5 . .",
-                "C6 . C6 . A5 . A5 . G5 . F5 . E5 . .",
-                "E5 . G5 . G5 . A5 . G5 . E5 . D5 . .",
-                "F5 . F5 . D5 . D5 . Bb4 . D5 . F5 . .",
-                "E5 . C#5 . A4 . A4 . C#5 . E5 . A5 . .",
+                "D5 . . . F5 . . . A5 . . . G5 . .",
+                "F5 . . E5 . D5 . . . C5 . D5 . . .",
+                "D5 . . . F5 . . . G5 . A5 . . . .",
+                "A5 . G5 . F5 . . D5 . . . . . . .",
+                "C6 . . . A5 . . . G5 . F5 . . . .",
+                "E5 . . G5 . A5 . . G5 . E5 . . .",
+                "F5 . . . D5 . . . Bb4 . D5 . F5 .",
+                "E5 . . C#5 . . . A5 . . . . . . .",
             ],
             "melody_vol": 0.5,
             "bass": [bass8(r) for r in BATTLE_ROOTS],
             "drums": ["x...x...x...x...", "....o.......o...", "----------------"],
             "drum_vol": 1.0,
             "crash_bars": [0],
+            "roll_bars": [7],
             "arp": True, "arp_every": 1, "arp_updown": True, "arp_vol": 0.2,
         },
         "C": {
@@ -629,7 +663,7 @@ BATTLE = {
             "drum_vol": 0.9,
             "crash_bars": [0],
             "riser_bars": [7],
-            "pad": True, "pad_vol": 0.13,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.13,
         },
     },
 }
@@ -637,7 +671,7 @@ BATTLE = {
 TITLE = {
     "bpm": 112,
     "loop": True,
-    "swing": 0.07, "pump": 0.12, "echo": 0.3,
+    "swing": 0.07, "pump": 0.12, "echo": 0.3, "grit": 0.15,
     "form": ["P"],
     "phrases": {
         "P": {
@@ -668,7 +702,7 @@ TITLE = {
             "drums": ["x.......x.......", "-.-.-.-.-.-.-.-."],
             "drum_vol": 0.5,
             "arp": True, "arp_every": 2, "arp_oct": 24, "arp_vol": 0.12,
-            "pad": True, "pad_vol": 0.1,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.1,
         },
     },
 }
@@ -676,7 +710,7 @@ TITLE = {
 STORY = {
     "bpm": 72,
     "loop": True,
-    "pump": 0.08, "echo": 0.35,
+    "pump": 0.08, "echo": 0.35, "grit": 0.1,
     "form": ["S"],
     "phrases": {
         "S": {
@@ -707,7 +741,7 @@ STORY = {
             "drums": ["x..............."],
             "drum_vol": 0.5,
             "arp": True, "arp_every": 4, "arp_oct": 24, "arp_vol": 0.1,
-            "pad": True, "pad_vol": 0.12,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.12,
         },
     },
 }
@@ -715,7 +749,7 @@ STORY = {
 VICTORY = {
     "bpm": 132,
     "loop": False,
-    "pump": 0.25, "echo": 0.22,
+    "pump": 0.25, "echo": 0.22, "grit": 0.2,
     "form": ["V"],
     "phrases": {
         "V": {
@@ -739,7 +773,7 @@ VICTORY = {
                 (3, 0, 16, ["C3", "E3", "G3", "C4"], 12),
             ],
             "arp": True, "arp_every": 2, "arp_vol": 0.18,
-            "pad": True, "pad_vol": 0.12,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.12,
         },
     },
 }
@@ -747,7 +781,7 @@ VICTORY = {
 DEFEAT = {
     "bpm": 100,
     "loop": False,
-    "pump": 0.15, "echo": 0.3,
+    "pump": 0.15, "echo": 0.3, "grit": 0.15,
     "form": ["D"],
     "phrases": {
         "D": {
@@ -763,7 +797,7 @@ DEFEAT = {
             "bass_vol": 0.45,
             "drums": ["x..............."],
             "drum_vol": 0.9,
-            "pad": True, "pad_vol": 0.12,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.12,
         },
     },
 }
@@ -795,7 +829,7 @@ LASTSTAND = {
             "crash_bars": [0],
             "roll_bars": [6, 7],
             "riser_bars": [7],
-            "pad": True, "pad_vol": 0.12,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.12,
             "drone": "Bb1", "drone_vol": 0.07,
         },
         "T2": {
@@ -818,7 +852,7 @@ LASTSTAND = {
             "drum_vol": 0.9,
             "roll_bars": [6, 7],
             "riser_bars": [7],
-            "pad": True, "pad_vol": 0.12,
+            "pad": True, "pad_kind": "strings", "pad_vol": 0.12,
             "drone": "Bb1", "drone_vol": 0.07,
             "arp": True, "arp_every": 4, "arp_vol": 0.08,
         },
@@ -875,7 +909,7 @@ NEURO = {
     "bpm": 172,
     "loop": True,
     "sr": 44100,
-    "pump": 0.45, "echo": 0.28, "grit": 0.5,
+    "pump": 0.45, "echo": 0.28, "grit": 0.3,
     "form": ["N"],
     "phrases": {
         "N": {
@@ -910,7 +944,7 @@ BREAKCORE = {
     "bpm": 190,
     "loop": True,
     "sr": 44100,
-    "pump": 0.5, "echo": 0.2, "grit": 0.8,
+    "pump": 0.5, "echo": 0.2, "grit": 0.5,
     "form": ["B"],
     "phrases": {
         "B": {
@@ -968,6 +1002,53 @@ SAMPLES = [
 ]
 
 
+def vlq(n):
+    out = [n & 0x7F]
+    n >>= 7
+    while n > 0:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    return bytes(reversed(out))
+
+
+def write_midi(path, song):
+    events, bars = build(song)
+    ppq = 480
+    items = []
+    tempo = int(round(60000000.0 / song["bpm"]))
+    items.append((0, 0, b"\xff\x51\x03" + tempo.to_bytes(3, "big")))
+    items.append((0, 1, b"\xff\x03\x08tetorisu"))
+    ch_map = {"lead": 0, "bell": 1, "pad": 2, "strings": 2, "arp": 3, "bass": 4, "reese": 4, "stab": 5, "hoover": 5, "pluck": 5}
+    prog = {0: 81, 1: 89, 2: 49, 3: 81, 4: 38, 5: 81}
+    for ch, p in prog.items():
+        items.append((0, 2, bytes([0xC0 | ch, p])))
+    drums = {"kick": 36, "snare": 38, "hat": 42, "crash": 49, "riser": 55}
+    for (st, note, ln, kind, vol) in events:
+        t0 = st * (ppq // 4)
+        t1 = max((st + ln) * (ppq // 4), t0 + 1)
+        vel = max(1, min(127, int(110 * min(1.0, vol))))
+        if kind in drums:
+            items.append((t0, 3, bytes([0x99, drums[kind], vel])))
+            items.append((t1, 4, bytes([0x89, drums[kind], 0])))
+        else:
+            ch = ch_map.get(kind, 6)
+            m = note_to_midi(note) if isinstance(note, str) else 60
+            items.append((t0, 3, bytes([0x90 | ch, m, vel])))
+            items.append((t1, 4, bytes([0x80 | ch, m, 0])))
+    items.sort(key=lambda x: (x[0], x[1]))
+    data = bytearray()
+    last = 0
+    for (tick, order, b) in items:
+        data += vlq(tick - last)
+        data += b
+        last = tick
+    data += vlq(0) + b"\xff\x2f\x00"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"MThd" + (6).to_bytes(4, "big") + (0).to_bytes(2, "big") + (1).to_bytes(2, "big") + ppq.to_bytes(2, "big"))
+        f.write(b"MTrk" + len(data).to_bytes(4, "big") + bytes(data))
+
+
 def main():
     d = "data/music"
     for name, song in TRACKS:
@@ -998,7 +1079,9 @@ def main():
                                     echo=song.get("echo", 0.0), grit=song.get("grit", 0.0))
             write_wav_master(os.path.join(".audit", "hires", name + ".wav"), samples, 48000)
             print("master %-12s %5.2fs  48 kHz 24-bit stereo -> .audit/hires" % (name + ".wav", total / 48000))
-    print("wrote", len(os.listdir(d)), "wav files to", d)
+    for name, song in TRACKS:
+        write_midi(os.path.join(".audit", "midi", name + ".mid"), song)
+    print("wrote", len(os.listdir(d)), "wav files to", d, "+", len(TRACKS), "midi files to .audit/midi")
 
 
 if __name__ == "__main__":
