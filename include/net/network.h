@@ -20,8 +20,26 @@ typedef enum MessageType {
     MSG_CHARSELECT,
     MSG_CHAR_PICK,
     MSG_READY,
-    MSG_RESULT
+    MSG_RESULT,
+    MSG_BROADCAST,
+    MSG_REMATCH,
+    MSG_SERIES
 } MessageType;
+#define BCAST_PARRY 1
+#define BCAST_LASTSTAND 2
+#define BCAST_EMOTE 3
+typedef struct BroadcastPayload {
+    uint32_t seq;
+    uint8_t event;
+    uint8_t lines;
+    char name[25];
+} BroadcastPayload;
+typedef struct SeriesPayload {
+    uint8_t format;
+    uint8_t hostWins;
+    uint8_t clientWins;
+    uint8_t lastWinner;
+} SeriesPayload;
 typedef enum InputAction {
     INPUT_NONE = 0,
     INPUT_MOVE_LEFT,
@@ -84,6 +102,15 @@ struct NetworkState {
     uint32_t lastRemoteLinesSent;
     uint32_t lastRemoteTick;
     double lastStateSend;
+    uint32_t broadcastSeq;
+    uint32_t lastBroadcastSeq;
+    bool rematchSelf;
+    bool rematchPeer;
+    bool startLatched;
+    uint8_t seriesFormat;
+    uint8_t seriesWinsSelf;
+    uint8_t seriesWinsPeer;
+    bool inSeries;
 };
 void initializeENet();
 NetworkState *createNetworkState();
@@ -100,6 +127,12 @@ void sendCharSelect(GameState *gameState);
 void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
 void sendResult(GameState *gameState, bool winnerIsSender);
+void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines);
+void sendRematch(GameState *gameState, bool accept);
+void sendSeriesState(GameState *gameState);
+void seriesRecordResult(GameState *gameState, bool selfWon);
+bool seriesWinnerSelf(NetworkState *network);
+void applyBroadcast(GameState *gameState, const BroadcastPayload *b);
 void netLeaveMatch(GameState *gameState);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);

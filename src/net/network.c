@@ -35,6 +35,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include <time.h>
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "net/network.h"
 #include "model/gameState.h"
 #include "view/menu.h"
@@ -49,6 +50,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "view/hold.h"
 #include "model/minos.h"
 #include "model/lineSends.h"
+#include "view/stats.h"
 #define NET_SNAPSHOT_INTERVAL 60
 void initializeENet() {
 #ifdef WEB_BUILD
@@ -78,6 +80,15 @@ NetworkState *createNetworkState() {
     networkState->lastRemoteLinesSent = 0;
     networkState->lastRemoteTick = 0;
     networkState->lastStateSend = 0;
+    networkState->broadcastSeq = 0;
+    networkState->lastBroadcastSeq = 0;
+    networkState->rematchSelf = false;
+    networkState->rematchPeer = false;
+    networkState->startLatched = false;
+    networkState->seriesFormat = 0;
+    networkState->seriesWinsSelf = 0;
+    networkState->seriesWinsPeer = 0;
+    networkState->inSeries = false;
     return networkState;
 }
 static uint32_t processEntropy(void) {
@@ -259,10 +270,27 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             network->lastRemoteLinesSent = 0;
             network->lastRemoteTick = 0;
             network->matchReported = false;
+            uint8_t format = payloadLen >= sizeof(uint32_t) + 1 ? (uint8_t)payload[sizeof(uint32_t)] : 0;
+            if (format > 0) {
+                if (!network->inSeries) {
+                    network->seriesWinsSelf = 0;
+                    network->seriesWinsPeer = 0;
+                }
+                network->seriesFormat = format;
+                network->inSeries = true;
+            }
+            float savedCharge = gameState->abilityCharge;
+            float savedCdA = gameState->cooldownA, savedCdS = gameState->cooldownS, savedCdD = gameState->cooldownD;
             {
                 CharacterDef cd;
                 getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
                 applyCharacter(gameState, &cd);
+            }
+            if (network->inSeries) {
+                gameState->abilityCharge = fminf(100.0f, savedCharge * 0.9f);
+                gameState->cooldownA = savedCdA;
+                gameState->cooldownS = savedCdS;
+                gameState->cooldownD = savedCdD;
             }
             gameState->menuState->whichMenu = multiplayerMenu;
             gameState->countdown = 3.0f;
@@ -365,6 +393,50 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
                     accountReportMatchResult(account, network->peerUserId, !senderWon);
                     dbgLog("match reported via MSG_RESULT: %s", account->statusMsg);
                 }
+                seriesRecordResult(gameState, !senderWon);
+                sendSeriesState(gameState);
+            }
+            break;
+        }
+        case MSG_BROADCAST: {
+            if (payloadLen < sizeof(BroadcastPayload)) break;
+            BroadcastPayload *b = (BroadcastPayload *)payload;
+            if (b->seq <= network->lastBroadcastSeq) break;
+            network->lastBroadcastSeq = b->seq;
+            applyBroadcast(gameState, b);
+            break;
+        }
+        case MSG_REMATCH: {
+            if (payloadLen < 1) break;
+            bool accept = payload[0] != 0;
+            bool wasBoth = network->rematchSelf && network->rematchPeer;
+            network->rematchPeer = accept;
+            if (!accept && network->rematchSelf) sendBroadcast(gameState, BCAST_EMOTE, 0);
+            if (accept && network->rematchSelf && !wasBoth && network->player == server &&
+                !network->startLatched) {
+                network->startLatched = true;
+                sendSeriesState(gameState);
+                sendStart(gameState);
+            }
+            break;
+        }
+        case MSG_SERIES: {
+            if (payloadLen < sizeof(SeriesPayload)) break;
+            SeriesPayload *sp = (SeriesPayload *)payload;
+            if (sp->format > 0) {
+                if (!network->inSeries) {
+                    network->seriesWinsSelf = 0;
+                    network->seriesWinsPeer = 0;
+                }
+                network->seriesFormat = sp->format;
+                network->inSeries = true;
+            }
+            if (network->player == server) {
+                network->seriesWinsSelf = sp->hostWins;
+                network->seriesWinsPeer = sp->clientWins;
+            } else {
+                network->seriesWinsSelf = sp->clientWins;
+                network->seriesWinsPeer = sp->hostWins;
             }
             break;
         }
@@ -497,8 +569,15 @@ void handlePeerLeft(GameState *gameState) {
     network->peerConnected = false;
     if (wasConnected && gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
         network->matchReported = true;
-        if (network->player == server) reportMatch(gameState, true);
+        if (network->player == server) {
+            bool won = network->inSeries ? seriesWinnerSelf(network) : true;
+            reportMatch(gameState, won);
+        }
     }
+    network->inSeries = false;
+    network->rematchSelf = false;
+    network->rematchPeer = false;
+    network->startLatched = false;
     if (gameState->menuState->whichMenu == multiplayerMenu) {
         gameState->menuState->whichMenu = onlineMenu;
         gameState->menuState->leaderboardStale = true;
@@ -511,6 +590,10 @@ void sendResult(GameState *gameState, bool winnerIsSender) {
 }
 void netLeaveMatch(GameState *gameState) {
     NetworkState *network = gameState->networkState;
+    network->rematchSelf = false;
+    network->rematchPeer = false;
+    network->startLatched = false;
+    network->inSeries = false;
     if (network->peer == NULL || network->matchReported) return;
     if (gameState->menuState->whichMenu != multiplayerMenu) return;
     network->matchReported = true;
@@ -547,22 +630,100 @@ void sendStart(GameState *gameState) {
     network->lastRemoteLinesSent = 0;
     network->lastRemoteTick = 0;
     network->matchReported = false;
+    if (network->seriesFormat > 0) {
+        if (!network->inSeries) {
+            network->seriesWinsSelf = 0;
+            network->seriesWinsPeer = 0;
+        }
+        network->inSeries = true;
+    }
+    float savedCharge = gameState->abilityCharge;
+    float savedCdA = gameState->cooldownA, savedCdS = gameState->cooldownS, savedCdD = gameState->cooldownD;
     {
         CharacterDef cd;
         getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
         applyCharacter(gameState, &cd);
     }
+    if (network->inSeries) {
+        gameState->abilityCharge = fminf(100.0f, savedCharge * 0.9f);
+        gameState->cooldownA = savedCdA;
+        gameState->cooldownS = savedCdS;
+        gameState->cooldownD = savedCdD;
+    }
     gameState->menuState->whichMenu = multiplayerMenu;
     gameState->countdown = 3.0f;
     gameState->countdownStage = 0;
-    NetMessage header = { MSG_START, sizeof(uint32_t) };
-    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &rngSeed, sizeof(uint32_t));
+    uint8_t payload[sizeof(uint32_t) + 1];
+    memcpy(payload, &rngSeed, sizeof(uint32_t));
+    payload[sizeof(uint32_t)] = network->seriesFormat;
+    NetMessage header = { MSG_START, sizeof(payload) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, payload, sizeof(payload));
     srand(rngSeed);
     if (gameState->bags != NULL) freeBags(gameState->bags);
     gameState->bags = createBags();
     spawnMinoNoDelete(gameState);
     spawnGhostMinoNoDelete(gameState);
     updatePreviewCol(gameState->previewCol, gameState->bags);
+}
+void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
+    char name[25];
+    memcpy(name, b->name, 25);
+    name[24] = '\0';
+    char text[72];
+    if (b->event == BCAST_PARRY) {
+        snprintf(text, sizeof(text), "%s parried %d lines!", name, (int)b->lines);
+        gameState->remoteParryFlash = 0.6f;
+        tickerPush(gameState, BCAST_PARRY, text);
+    } else if (b->event == BCAST_LASTSTAND) {
+        snprintf(text, sizeof(text), "%s - LAST STAND", name);
+        gameState->remoteLastStandFx = LASTSTAND_DURATION;
+        tickerPush(gameState, BCAST_LASTSTAND, text);
+    } else {
+        snprintf(text, sizeof(text), "%s: good duel", name);
+        tickerPush(gameState, BCAST_EMOTE, text);
+    }
+}
+void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines) {
+    NetworkState *network = gameState->networkState;
+    BroadcastPayload b;
+    memset(&b, 0, sizeof(b));
+    b.seq = ++network->broadcastSeq;
+    b.event = event;
+    b.lines = lines;
+    const char *name = network->player == server ? network->hostUsername : network->clientUsername;
+    snprintf(b.name, sizeof(b.name), "%s", name != NULL ? name : "player");
+    network->lastBroadcastSeq = b.seq;
+    applyBroadcast(gameState, &b);
+    if (network->peer == NULL) return;
+    NetMessage header = { MSG_BROADCAST, sizeof(BroadcastPayload) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &b, sizeof(BroadcastPayload));
+}
+void sendRematch(GameState *gameState, bool accept) {
+    uint8_t flag = accept ? 1 : 0;
+    NetMessage header = { MSG_REMATCH, 1 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &flag, 1);
+}
+bool seriesWinnerSelf(NetworkState *network) {
+    return network->seriesWinsSelf >= network->seriesWinsPeer;
+}
+void seriesRecordResult(GameState *gameState, bool selfWon) {
+    NetworkState *network = gameState->networkState;
+    if (!network->inSeries || network->seriesFormat == 0) return;
+    if (selfWon) network->seriesWinsSelf++;
+    else network->seriesWinsPeer++;
+    if (network->seriesWinsSelf * 2 > network->seriesFormat ||
+        network->seriesWinsPeer * 2 > network->seriesFormat)
+        network->inSeries = false;
+}
+void sendSeriesState(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    SeriesPayload sp;
+    sp.format = network->seriesFormat;
+    sp.hostWins = network->player == server ? network->seriesWinsSelf : network->seriesWinsPeer;
+    sp.clientWins = network->player == server ? network->seriesWinsPeer : network->seriesWinsSelf;
+    sp.lastWinner = 0;
+    NetMessage header = { MSG_SERIES, sizeof(SeriesPayload) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &sp, sizeof(SeriesPayload));
 }
 void sendInput(GameState *gameState, InputAction action) {
     NetworkState *network = gameState->networkState;

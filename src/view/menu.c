@@ -214,9 +214,26 @@ GamingMenu *createGamingMenu() {
     menu->handle = handleGamingMenu;
     return menu;
 }
+static MenuButton *createSmallButton(const char *text, float x, float y, Color c) {
+    MenuButton *button = calloc(1, sizeof(MenuButton));
+    button->color = c;
+    button->rect = (Rectangle){ x, y, 140, 50 };
+    button->textPos = (Vector2){ x + 18, y + 14 };
+    button->font = GetFontDefault();
+    button->fontSize = 22;
+    button->textColor = WHITE;
+    button->text = text;
+    button->spacing = 2;
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+    return button;
+}
 MultiplayerMenu *createMultiplayerMenu() {
     MultiplayerMenu *menu = malloc(sizeof(MultiplayerMenu));
     menu->exit = createExitButton();
+    menu->rematchAccept = createSmallButton("Rematch", 680, 740, DARKPURPLE_TRANSPARENT);
+    menu->rematchDecline = createSmallButton("Good duel", 840, 740, DARKGRAY_TRANSPARENT);
     menu->handle = handleMultiplayerMenu;
     return menu;
 }
@@ -279,6 +296,8 @@ MpCharMenu *createMpCharMenu() {
     menu->lisa = createMpCharButton("Lisa", 380, 400);
     menu->jiawei = createMpCharButton("Jiawei", 820, 400);
     menu->ready = createReadyButton();
+    menu->bo3 = createSmallButton("Bo3", 560, 600, DARKGRAY_TRANSPARENT);
+    menu->bo5 = createSmallButton("Bo5", 720, 600, DARKGRAY_TRANSPARENT);
     menu->selfChar = 0;
     menu->peerChar = 0;
     menu->selfReady = false;
@@ -291,6 +310,8 @@ void freeMpCharMenu(MpCharMenu *menu) {
     free(menu->lisa);
     free(menu->jiawei);
     free(menu->ready);
+    free(menu->bo3);
+    free(menu->bo5);
     free(menu);
 }
 void enterMpCharMenu(MenuState *menuState) {
@@ -312,7 +333,16 @@ void handleMpCharMenu(MenuState *menuState) {
     m->jiawei->highlight(m->jiawei);
     m->ready->draw(m->ready);
     m->ready->highlight(m->ready);
+    m->bo3->draw(m->bo3);
+    m->bo3->highlight(m->bo3);
+    m->bo5->draw(m->bo5);
+    m->bo5->highlight(m->bo5);
     DrawText("Pick your character", 1600/2 - 190, 280, 40, LIGHTGRAY);
+    DrawText("series format (host):", 1600/2 - 190, 566, 20, GRAY);
+    if (menuState->gameState->networkState->seriesFormat == 3)
+        DrawRectangleLinesEx(m->bo3->rect, 4, GREEN);
+    if (menuState->gameState->networkState->seriesFormat == 5)
+        DrawRectangleLinesEx(m->bo5->rect, 4, GREEN);
     if (m->selfChar == CHARACTER_LISA) DrawRectangleLinesEx(m->lisa->rect, 4, GREEN);
     if (m->selfChar == CHARACTER_JIAWEI) DrawRectangleLinesEx(m->jiawei->rect, 4, GREEN);
     const char *peerName = m->peerChar == CHARACTER_LISA ? "Lisa" : m->peerChar == CHARACTER_JIAWEI ? "Jiawei" : "none";
@@ -333,6 +363,14 @@ void handleMpCharMenu(MenuState *menuState) {
         if (m->jiawei->isMouseOnTop(m->jiawei)) {
             m->selfChar = CHARACTER_JIAWEI;
             sendCharPick(menuState->gameState, m->selfChar);
+            return;
+        }
+        if (m->bo3->isMouseOnTop(m->bo3)) {
+            menuState->gameState->networkState->seriesFormat = 3;
+            return;
+        }
+        if (m->bo5->isMouseOnTop(m->bo5)) {
+            menuState->gameState->networkState->seriesFormat = 5;
             return;
         }
         if (m->ready->isMouseOnTop(m->ready) && m->selfChar != 0 && !m->selfReady) {
@@ -356,6 +394,8 @@ void freeGamingMenu(GamingMenu *menu) {
 }
 void freeMultiplayerMenu(MultiplayerMenu *menu) {
     free(menu->exit);
+    free(menu->rematchAccept);
+    free(menu->rematchDecline);
     free(menu);
 }
 static void startSoloGame(MenuState *menuState, int botMode) {

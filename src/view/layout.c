@@ -5,6 +5,8 @@
 #include "view/hold.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
+#include "view/stats.h"
+#include "net/network.h"
 #include <stdio.h>
 #define STATS_PANEL_W 260
 #define STATS_PANEL_H 270
@@ -185,6 +187,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, mcm->lisa, "mpchar: lisa");
             count = addButton(out, count, maxElements, mcm->jiawei, "mpchar: jiawei");
             count = addButton(out, count, maxElements, mcm->ready, "mpchar: ready");
+            count = addButton(out, count, maxElements, mcm->bo3, "mpchar: bo3");
+            count = addButton(out, count, maxElements, mcm->bo5, "mpchar: bo5");
             return count;
         }
         case gamingMenu:
@@ -253,6 +257,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements,
             (Rectangle){ rightX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
             "opponent stats");
+        count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchAccept, "mp: rematch");
+        count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchDecline, "mp: good duel");
+        const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
+                                                                : "WWWWWWWW parried 9 lines!";
+        count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, 18.0f);
+        if (gameState->networkState != NULL && gameState->networkState->inSeries)
+            count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", 24.0f);
     }
     return count;
 }

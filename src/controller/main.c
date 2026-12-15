@@ -317,7 +317,24 @@ static void frameBody(void) {
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     if(gameState->dead) {
-                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
+                        NetworkState *network = gameState->networkState;
+                        if (network->peer != NULL) {
+                            MultiplayerMenu *mu = gameState->menuState->multiplayerMenu;
+                            mu->rematchAccept->draw(mu->rematchAccept);
+                            mu->rematchAccept->highlight(mu->rematchAccept);
+                            mu->rematchDecline->draw(mu->rematchDecline);
+                            mu->rematchDecline->highlight(mu->rematchDecline);
+                            if (uiMousePressed()) {
+                                if (mu->rematchAccept->isMouseOnTop(mu->rematchAccept) && !network->rematchSelf) {
+                                    network->rematchSelf = true;
+                                    sendRematch(gameState, true);
+                                } else if (mu->rematchDecline->isMouseOnTop(mu->rematchDecline)) {
+                                    sendRematch(gameState, false);
+                                    sendBroadcast(gameState, BCAST_EMOTE, 0);
+                                    netLeaveMatch(gameState);
+                                }
+                            }
+                        } else if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
                             resetGame(gameState);
                             gameState->countdown = 3.0f;
                             gameState->countdownStage = 0;
@@ -346,6 +363,31 @@ static void frameBody(void) {
                     drawActionText(gameState);
                     drawCombatFx(gameState, settings);
                     Font uiFont = gameState->menuState->settingsMenu->smallFont;
+                    drawCombatTicker(gameState, uiFont);
+                    {
+                        float rightX = gameState->boards->rightBoard->startX;
+                        float bw = settings->GridWidth * settings->BlockSize;
+                        float bh = settings->GridHeight * settings->BlockSize;
+                        if (gameState->remoteParryFlash > 0)
+                            DrawRectangleRec((Rectangle){ rightX, settings->StartY, bw, bh },
+                                             ColorAlpha(WHITE, gameState->remoteParryFlash / 0.6f * 0.5f));
+                        if (gameState->remoteLastStandFx > 0) {
+                            float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
+                            DrawRectangleLinesEx((Rectangle){ rightX - 4, settings->StartY - 4, bw + 8, bh + 8 },
+                                                 3.0f + 2.0f * pulse, ColorAlpha(RED, 0.5f + 0.4f * pulse));
+                        }
+                    }
+                    if (gameState->networkState->inSeries) {
+                        Rectangle dr = duelRecordRect();
+                        DrawRectangleRounded(dr, 0.3f, 8, (Color){ 60, 20, 30, 230 });
+                        DrawRectangleRoundedLinesEx(dr, 0.3f, 8, 2.0f, GOLD);
+                        char rec[24];
+                        snprintf(rec, sizeof(rec), "%d - %d  Bo%d",
+                                 gameState->networkState->seriesWinsSelf,
+                                 gameState->networkState->seriesWinsPeer,
+                                 gameState->networkState->seriesFormat);
+                        DrawTextEx(uiFont, rec, (Vector2){ dr.x + 14, dr.y + 13 }, 24, 1, GOLD);
+                    }
                     drawStatsPanel(gameState, settings->StartX, "YOU", true, uiFont);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false, uiFont);
                     drawGameTimer(gameState);

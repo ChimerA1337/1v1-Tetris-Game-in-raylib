@@ -7,6 +7,7 @@
 #include "shared/audio.h"
 #include "shared/spells.h"
 #include "shared/definitions.h"
+#include "net/network.h"
 #include <math.h>
 bool tryParry(GameState *gameState) {
     if (gameState->dead || gameState->countdown > 0) return false;
@@ -27,6 +28,7 @@ bool tryParry(GameState *gameState) {
     shakeScreen(8.0f);
     setActionText(gameState, "PARRY!");
     playSfx(SFX_PARRY);
+    sendBroadcast(gameState, BCAST_PARRY, (uint8_t)counter);
     if (gameState->characterId > 0) spellYell(gameState, "parry");
     spawnClearBurst(gameState, 2, false);
     return true;
@@ -65,6 +67,9 @@ void tickCombat(GameState *gameState, float dt) {
         if (gameState->parryCooldown < 0) gameState->parryCooldown = 0;
     }
     if (gameState->parryFlashTimer > 0) gameState->parryFlashTimer -= dt;
+    if (gameState->remoteParryFlash > 0) gameState->remoteParryFlash -= dt;
+    if (gameState->remoteLastStandFx > 0) gameState->remoteLastStandFx -= dt;
+    for (int i = 0; i < gameState->combatTickerCount; i++) gameState->combatTickerAge[i] += dt;
     if (gameState->lastStandActive) {
         gameState->lastStandTimer -= dt;
         int stage = (int)ceilf(gameState->lastStandTimer);
@@ -80,5 +85,6 @@ void tickCombat(GameState *gameState, float dt) {
         gameState->lastStandHeartbeatStage = (int)LASTSTAND_DURATION + 1;
         gameState->timeScale = LASTSTAND_TIMESCALE;
         playSfx(SFX_LASTSTAND);
+        sendBroadcast(gameState, BCAST_LASTSTAND, 0);
     }
 }

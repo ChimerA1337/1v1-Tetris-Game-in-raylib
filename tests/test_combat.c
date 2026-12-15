@@ -14,6 +14,7 @@
 #include "shared/definitions.h"
 #include "shared/characters.h"
 #include "controller/input.h"
+#include "view/menu.h"
 #include "net/network.h"
 #include <math.h>
 #include <stdlib.h>
@@ -253,4 +254,122 @@ void test_bot_parry_weight_gated(void) {
     CHECK(gs->linesToRecieve == 0);
     CHECK(gs->linesSent == 2);
     freeGame(gs);
+}
+void test_broadcast_fires_once_per_transition(void) {
+    GameState *gs = makeGame();
+    BroadcastPayload b;
+    memset(&b, 0, sizeof(b));
+    b.seq = 1;
+    b.event = BCAST_PARRY;
+    b.lines = 4;
+    snprintf(b.name, sizeof(b.name), "Jiawei");
+    NetMessage msg = { MSG_BROADCAST, sizeof(BroadcastPayload) };
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
+    CHECK(gs->combatTickerCount == 1);
+    CHECK(gs->remoteParryFlash > 0);
+    CHECK(strstr(gs->combatTicker[0], "parried 4 lines") != NULL);
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
+    CHECK(gs->combatTickerCount == 1);
+    b.seq = 2;
+    b.event = BCAST_LASTSTAND;
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
+    CHECK(gs->combatTickerCount == 2);
+    CHECK(gs->remoteLastStandFx > 0);
+    CHECK(strstr(gs->combatTicker[1], "LAST STAND") != NULL);
+    NetMessage bad = { MSG_BROADCAST, 3 };
+    handleNetMessage(gs, &bad, (char *)&b, 3);
+    CHECK(gs->combatTickerCount == 2);
+    sendBroadcast(gs, BCAST_EMOTE, 0);
+    CHECK(gs->combatTickerCount == 3);
+    CHECK(strstr(gs->combatTicker[2], "good duel") != NULL);
+    freeGame(gs);
+}
+void test_rematch_latch_no_double_start(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    gs->networkState->player = server;
+    gs->networkState->seriesFormat = 3;
+    gs->networkState->rematchSelf = true;
+    uint8_t one = 1;
+    NetMessage msg = { MSG_REMATCH, 1 };
+    handleNetMessage(gs, &msg, (char *)&one, 1);
+    CHECK(gs->networkState->startLatched);
+    CHECK(gs->networkState->rematchPeer);
+    CHECK(gs->countdown == 3.0f);
+    CHECK(gs->networkState->inSeries);
+    CHECK(gs->networkState->seriesFormat == 3);
+    gs->countdown = 0.5f;
+    handleNetMessage(gs, &msg, (char *)&one, 1);
+    CHECK(gs->countdown == 0.5f);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_series_score_counting_and_completion(void) {
+    GameState *gs = makeGame();
+    NetworkState *net = gs->networkState;
+    net->inSeries = true;
+    net->seriesFormat = 3;
+    seriesRecordResult(gs, true);
+    CHECK(net->seriesWinsSelf == 1);
+    CHECK(net->inSeries);
+    seriesRecordResult(gs, true);
+    CHECK(net->seriesWinsSelf == 2);
+    CHECK(!net->inSeries);
+    net->inSeries = true;
+    net->seriesFormat = 5;
+    net->seriesWinsSelf = 0;
+    net->seriesWinsPeer = 0;
+    seriesRecordResult(gs, false);
+    seriesRecordResult(gs, false);
+    CHECK(net->seriesWinsPeer == 2);
+    CHECK(net->inSeries);
+    CHECK(seriesWinnerSelf(net) == false);
+    freeGame(gs);
+}
+void test_charge_carryover_series_decay(void) {
+    GameState *gs = makeGame();
+    gs->networkState->inSeries = true;
+    gs->abilityCharge = 100.0f;
+    gs->cooldownA = 7.0f;
+    resetGame(gs);
+    CHECK(gs->abilityCharge == 90.0f);
+    CHECK(gs->cooldownA == 7.0f);
+    gs->networkState->inSeries = false;
+    gs->abilityCharge = 100.0f;
+    gs->cooldownA = 7.0f;
+    resetGame(gs);
+    CHECK(gs->abilityCharge == 0);
+    CHECK(gs->cooldownA == 0);
+    freeGame(gs);
+}
+void test_msg_start_carries_series_format_and_charge(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    uint8_t payload[5];
+    uint32_t seed = 99;
+    memcpy(payload, &seed, sizeof(uint32_t));
+    payload[4] = 5;
+    NetMessage msg = { MSG_START, 5 };
+    handleNetMessage(gs, &msg, (char *)payload, 5);
+    CHECK(gs->networkState->seriesFormat == 5);
+    CHECK(gs->networkState->inSeries);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+    GameState *gs2 = makeGame();
+    gs2->menuState = createMenuState(gs2);
+    NetMessage msg2 = { MSG_START, 4 };
+    handleNetMessage(gs2, &msg2, (char *)&seed, 4);
+    CHECK(!gs2->networkState->inSeries);
+    freeMenuState(gs2->menuState);
+    freeGame(gs2);
+    GameState *gs3 = makeGame();
+    gs3->menuState = createMenuState(gs3);
+    gs3->networkState->inSeries = true;
+    gs3->abilityCharge = 100.0f;
+    gs3->cooldownS = 3.0f;
+    handleNetMessage(gs3, &msg, (char *)payload, 5);
+    CHECK(gs3->abilityCharge == 90.0f);
+    CHECK(gs3->cooldownS == 3.0f);
+    freeMenuState(gs3->menuState);
+    freeGame(gs3);
 }

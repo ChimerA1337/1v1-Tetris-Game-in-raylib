@@ -3,6 +3,7 @@
 #include "model/board.h"
 #include "model/randomizer.h"
 #include <stdbool.h>
+#include <stdint.h>
 typedef struct Tetrimino Mino;
 typedef struct Settings Settings;
 typedef struct MenuState MenuState;
@@ -147,6 +148,12 @@ typedef struct GameState {
     float lastStandTimer;
     int lastStandHeartbeatStage;
     float timeScale;
+    float remoteParryFlash;
+    float remoteLastStandFx;
+    char combatTicker[4][72];
+    float combatTickerAge[4];
+    uint8_t combatTickerEvent[4];
+    int combatTickerCount;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

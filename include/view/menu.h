@@ -145,6 +145,8 @@ typedef struct MpCharMenu {
     MenuButton *lisa;
     MenuButton *jiawei;
     MenuButton *ready;
+    MenuButton *bo3;
+    MenuButton *bo5;
     int selfChar;
     int peerChar;
     bool selfReady;
@@ -196,6 +198,8 @@ typedef struct GamingMenu {
 } GamingMenu;
 struct MultiplayerMenu {
     MenuButton *exit;
+    MenuButton *rematchAccept;
+    MenuButton *rematchDecline;
     void (*handle) (struct MultiplayerMenu *self);
 };
 #define CHAR_FIELD_COUNT 9

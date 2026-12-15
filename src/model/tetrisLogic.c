@@ -12,6 +12,7 @@
 #include "model/lineSends.h"
 #include "model/abilities.h"
 #include "model/parry.h"
+#include "net/network.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
 #include "shared/spells.h"
@@ -309,7 +310,12 @@ void resetGame(GameState *gameState) {
     gameState->lastStandTimer = 0;
     gameState->lastStandHeartbeatStage = 0;
     gameState->timeScale = 1.0f;
-    gameState->abilityCharge = 0;
+    if (gameState->networkState != NULL && gameState->networkState->inSeries) {
+        gameState->abilityCharge = fminf(100.0f, gameState->abilityCharge * 0.9f);
+    } else {
+        gameState->abilityCharge = 0;
+        gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    }
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
     gameState->undoFxTimer = 0;
@@ -323,7 +329,6 @@ void resetGame(GameState *gameState) {
     gameState->theoryFxActive = false;
     gameState->theoryFxTimer = 0;
     gameState->theoryFxCount = 0;
-    gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     gameState->spikeTimer = 0;
     gameState->tSwapActive = false;
     gameState->pendingStoredType = -1;

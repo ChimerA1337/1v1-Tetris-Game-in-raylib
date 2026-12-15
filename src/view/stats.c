@@ -7,6 +7,7 @@
 #include "model/tetrisLogic.h"
 #include "model/minos.h"
 #include "shared/characters.h"
+#include "net/network.h"
 #include <stdio.h>
 #include <math.h>
 static void formatTime(float seconds, char *out, size_t outSize) {
@@ -304,5 +305,41 @@ void drawGarbageWarning(GameState *gameState) {
             DrawRectangleRec(b->rect, red);
             DrawRectangleRec(b->rect, white);
         }
+    }
+}
+Rectangle combatTickerRect(void) {
+    return (Rectangle){ 750, 64, 300, 92 };
+}
+Rectangle duelRecordRect(void) {
+    return (Rectangle){ 884, 8, 160, 50 };
+}
+void tickerPush(GameState *gameState, uint8_t event, const char *text) {
+    if (gameState->combatTickerCount < 4) {
+        int i = gameState->combatTickerCount++;
+        snprintf(gameState->combatTicker[i], 72, "%s", text);
+        gameState->combatTickerAge[i] = 0.0f;
+        gameState->combatTickerEvent[i] = event;
+    } else {
+        for (int i = 0; i < 3; i++) {
+            memcpy(gameState->combatTicker[i], gameState->combatTicker[i + 1], 72);
+            gameState->combatTickerAge[i] = gameState->combatTickerAge[i + 1];
+            gameState->combatTickerEvent[i] = gameState->combatTickerEvent[i + 1];
+        }
+        snprintf(gameState->combatTicker[3], 72, "%s", text);
+        gameState->combatTickerAge[3] = 0.0f;
+        gameState->combatTickerEvent[3] = event;
+    }
+}
+void drawCombatTicker(GameState *gameState, Font font) {
+    Rectangle r = combatTickerRect();
+    for (int i = 0; i < gameState->combatTickerCount; i++) {
+        float age = gameState->combatTickerAge[i];
+        float alpha = age < 0.2f ? age / 0.2f : (age > 3.4f ? (4.0f - age) / 0.6f : 1.0f);
+        if (alpha <= 0) continue;
+        uint8_t ev = gameState->combatTickerEvent[i];
+        Color c = ev == BCAST_PARRY ? GOLD : ev == BCAST_LASTSTAND ? RED : SKYBLUE;
+        float y = r.y + 4 + i * 23;
+        DrawTextEx(font, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, 18, 1, ColorAlpha(BLACK, alpha * 0.7f));
+        DrawTextEx(font, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, 18, 1, ColorAlpha(c, alpha));
     }
 }
