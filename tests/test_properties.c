@@ -196,8 +196,15 @@ void test_prop_bag_permutation_and_no_exhaustion(void) {
 // --- Bug: character persistence (session 30) ---------------------------------
 // Property: save -> load round-trips every character field exactly.
 void test_prop_character_round_trip(void) {
-    // back up the real roster file (a past bug had a test delete it), restore after
-    rename("data/characters.txt", "/tmp/prop_chars_backup.txt");
+    // Snapshot the real roster so we can prove this test never modifies it.
+    // (A past bug deleted it via rename() to /tmp, which fails with EXDEV
+    // across filesystems and left the file truncated/empty.)
+    char orig[8192];
+    size_t origLen = 0;
+    FILE *f = fopen(CHARACTERS_FILE, "rb");
+    if (f) { origLen = fread(orig, 1, sizeof(orig), f); fclose(f); }
+    // Run the round trip against a temp file, not the real roster.
+    setCharactersFile("/tmp/tetorisu_prop_chars.txt");
     for (int iter = 0; iter < 10; iter++) {
         CharacterDef c;
         memset(&c, 0, sizeof(c));
@@ -211,7 +218,6 @@ void test_prop_character_round_trip(void) {
         c.damageMultiplier = 0.5f + rngRange(0, 100) / 50.0f;
         c.defenceMultiplier = 0.5f + rngRange(0, 100) / 50.0f;
         c.characterId = 0;
-        // save to the real file (backed up first, restored after the loop)
         CharacterDef loaded[MAX_CHARACTERS];
         CHECK(saveCharacters(&c, 1));
         int n = loadCharacters(loaded, MAX_CHARACTERS);
@@ -225,8 +231,14 @@ void test_prop_character_round_trip(void) {
         CHECK(fabsf(loaded[idx].damageMultiplier - c.damageMultiplier) < 0.001f);
         CHECK(loaded[idx].allowHold == c.allowHold);
     }
-    remove("data/characters.txt");
-    rename("/tmp/prop_chars_backup.txt", "data/characters.txt");
+    setCharactersFile(NULL); // back to CHARACTERS_FILE
+    remove("/tmp/tetorisu_prop_chars.txt");
+    // Regression guard: the real roster file must be byte-identical afterwards.
+    char after[8192];
+    size_t afterLen = 0;
+    f = fopen(CHARACTERS_FILE, "rb");
+    if (f) { afterLen = fread(after, 1, sizeof(after), f); fclose(f); }
+    CHECK(afterLen == origLen && (origLen == 0 || memcmp(orig, after, origLen) == 0));
 }
 
 // --- Bug: settings round-trip / corruption fallback (sessions 30, data tests) -

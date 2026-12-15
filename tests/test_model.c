@@ -1269,14 +1269,10 @@ void test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled(void
 }
 
 void test_character_save_load_round_trip(void) {
-    // preserve any real characters file: back it up and restore afterwards
-    FILE *orig = fopen(CHARACTERS_FILE, "rb");
-    char backup[4096];
-    size_t backupLen = 0;
-    if (orig) {
-        backupLen = fread(backup, 1, sizeof(backup), orig);
-        fclose(orig);
-    }
+    // Use a temp file: the real roster in CHARACTERS_FILE must stay untouched
+    // (a past bug truncated it via rename() to /tmp, which fails with EXDEV
+    // across filesystems, leaving an empty file behind).
+    setCharactersFile("/tmp/tetorisu_test_chars.txt");
     CharacterDef chars[2];
     defaultCharacter(&chars[0], "Alpha");
     chars[0].lookahead = 3;
@@ -1300,14 +1296,8 @@ void test_character_save_load_round_trip(void) {
     CHECK(loaded[0].damageMultiplier == 1.5f);
     CHECK(loaded[0].defenceMultiplier == 1.0f); // missing in old saves -> default
     CHECK(loaded[1].lookahead == 8);
-    // restore the original file
-    FILE *out = fopen(CHARACTERS_FILE, "wb");
-    if (out) {
-        if (backupLen > 0) fwrite(backup, 1, backupLen, out);
-        fclose(out);
-    } else {
-        remove(CHARACTERS_FILE);
-    }
+    setCharactersFile(NULL); // back to CHARACTERS_FILE
+    remove("/tmp/tetorisu_test_chars.txt");
 }
 
 void test_apply_character_sets_stats_and_preview_size(void) {

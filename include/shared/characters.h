@@ -32,6 +32,9 @@ void getPredefinedCharacter(int id, CharacterDef *out); // id must be 1..predefi
 void defaultCharacter(CharacterDef *c, const char *name);
 int loadCharacters(CharacterDef *out, int max);          // returns count (0 if none/invalid)
 bool saveCharacters(const CharacterDef *chars, int count);
+// Redirect save/load to another file; NULL restores CHARACTERS_FILE. Tests use
+// this to run against a temp file so the real roster is never modified.
+void setCharactersFile(const char *path);
 void applyCharacter(GameState *gameState, const CharacterDef *c);
 // Multi-line ability/lore text for predefined characters (NULL for custom ones).
 const char *characterDescription(int characterId);

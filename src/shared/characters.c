@@ -55,8 +55,14 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
     }
 }
 
+static const char *charactersFilePath = CHARACTERS_FILE;
+
+void setCharactersFile(const char *path) {
+    charactersFilePath = (path && path[0] != '\0') ? path : CHARACTERS_FILE;
+}
+
 int loadCharacters(CharacterDef *out, int max) {
-    FILE *f = fopen(CHARACTERS_FILE, "r");
+    FILE *f = fopen(charactersFilePath, "r");
     if (!f) return 0;
     int count = 0;
     CharacterDef cur;
@@ -100,7 +106,7 @@ int loadCharacters(CharacterDef *out, int max) {
 }
 
 bool saveCharacters(const CharacterDef *chars, int count) {
-    FILE *f = fopen(CHARACTERS_FILE, "w");
+    FILE *f = fopen(charactersFilePath, "w");
     if (!f) return false;
     for (int i = 0; i < count; i++) {
         const CharacterDef *c = &chars[i];
