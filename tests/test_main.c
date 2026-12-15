@@ -140,6 +140,10 @@ void test_mock_login_profile_leaderboard_report(void);
 void test_mock_signup_creates_profile_with_uniquified_name(void);
 void test_mock_transport_failure_and_bad_auth(void);
 void test_msg_hello_carries_user_id(void);
+void test_msg_hello_hostile_userid(void);
+void test_report_match_escapes_ids(void);
+void test_session_file_private_and_atomic(void);
+void test_msg_result_host_authoritative(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -283,6 +287,10 @@ int main(void) {
     RUN_TEST(test_mock_signup_creates_profile_with_uniquified_name);
     RUN_TEST(test_mock_transport_failure_and_bad_auth);
     RUN_TEST(test_msg_hello_carries_user_id);
+    RUN_TEST(test_msg_hello_hostile_userid);
+    RUN_TEST(test_report_match_escapes_ids);
+    RUN_TEST(test_session_file_private_and_atomic);
+    RUN_TEST(test_msg_result_host_authoritative);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

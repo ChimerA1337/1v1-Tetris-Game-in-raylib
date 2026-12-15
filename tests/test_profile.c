@@ -2,9 +2,12 @@
 #include "net/profile.h"
 #include "net/network.h"
 #include "model/gameState.h"
+#include "view/menu.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 static char g_bodies[24][1024];
 static char g_methods[24][16];
 static char g_urls[24][1024];
@@ -38,19 +41,17 @@ static int mockTransport(const HttpRequest *req, char *resp, size_t respSize, lo
         snprintf(resp, respSize, "[{\"username\":\"alice\",\"elo\":1500},{\"username\":\"bob\",\"elo\":1200}]");
         return 0;
     }
-    if (strstr(req->url, "/rest/v1/profiles") && strcmp(req->method, "GET") == 0 && strstr(req->url, "id=eq.uid-self")) {
-        *status = 200;
-        snprintf(resp, respSize, "[{\"id\":\"uid-self\",\"username\":\"neo\",\"elo\":1000,\"wins\":3,\"losses\":1}]");
-        return 0;
-    }
-    if (strstr(req->url, "/rest/v1/profiles") && strcmp(req->method, "GET") == 0 && strstr(req->url, "id=eq.uid-opp")) {
-        *status = 200;
-        snprintf(resp, respSize, "[{\"id\":\"uid-opp\",\"username\":\"smith\",\"elo\":1000,\"wins\":0,\"losses\":0}]");
-        return 0;
-    }
-    if (strstr(req->url, "/rest/v1/profiles") && strcmp(req->method, "GET") == 0 && strstr(req->url, "id=eq.uid-new")) {
-        *status = 200;
-        snprintf(resp, respSize, "[]");
+    if (strstr(req->url, "/rest/v1/profiles") && strcmp(req->method, "GET") == 0) {
+        if (strstr(req->url, "id=eq.uid-new")) {
+            *status = 200;
+            snprintf(resp, respSize, "[]");
+        } else if (strstr(req->url, "id=eq.uid-self")) {
+            *status = 200;
+            snprintf(resp, respSize, "[{\"id\":\"uid-self\",\"username\":\"neo\",\"elo\":1000,\"wins\":3,\"losses\":1}]");
+        } else {
+            *status = 200;
+            snprintf(resp, respSize, "[{\"id\":\"uid-opp\",\"username\":\"smith\",\"elo\":1000,\"wins\":0,\"losses\":0}]");
+        }
         return 0;
     }
     if (strstr(req->url, "/rest/v1/profiles") && strcmp(req->method, "POST") == 0) {
@@ -259,11 +260,11 @@ void test_msg_hello_carries_user_id(void) {
     HelloPayload hello;
     memset(&hello, 0, sizeof(hello));
     snprintf(hello.name, sizeof(hello.name), "neo");
-    snprintf(hello.userId, sizeof(hello.userId), "uid-opp");
+    snprintf(hello.userId, sizeof(hello.userId), "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
     NetMessage msg = { MSG_HELLO, sizeof(HelloPayload) };
     handleNetMessage(gs, &msg, (char *)&hello, sizeof(HelloPayload));
     CHECK(strcmp(gs->networkState->hostUsername, "neo") == 0);
-    CHECK(strcmp(gs->networkState->peerUserId, "uid-opp") == 0);
+    CHECK(strcmp(gs->networkState->peerUserId, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee") == 0);
     char legacy[25];
     memset(legacy, 0, sizeof(legacy));
     snprintf(legacy, sizeof(legacy), "old");
@@ -272,4 +273,127 @@ void test_msg_hello_carries_user_id(void) {
     CHECK(strcmp(gs->networkState->hostUsername, "old") == 0);
     CHECK(gs->networkState->peerUserId[0] == '\0');
     freeGameState(gs);
+}
+void test_msg_hello_hostile_userid(void) {
+    GameState *gs = createGameState();
+    HelloPayload hello;
+    memset(&hello, 0, sizeof(hello));
+    snprintf(hello.name, sizeof(hello.name), "neo");
+    NetMessage msg = { MSG_HELLO, sizeof(HelloPayload) };
+    snprintf(hello.userId, sizeof(hello.userId), "123e4567-e89b-12d3-a456-426614174000");
+    handleNetMessage(gs, &msg, (char *)&hello, sizeof(HelloPayload));
+    CHECK(strcmp(gs->networkState->peerUserId, "123e4567-e89b-12d3-a456-426614174000") == 0);
+    memset(hello.userId, 'G', 64);
+    handleNetMessage(gs, &msg, (char *)&hello, sizeof(HelloPayload));
+    CHECK(gs->networkState->peerUserId[0] == '\0');
+    memset(hello.userId, 'A', 64);
+    handleNetMessage(gs, &msg, (char *)&hello, sizeof(HelloPayload));
+    CHECK(strlen(gs->networkState->peerUserId) == 63);
+    CHECK(gs->networkState->peerUserId[63] == '\0');
+    char shortPayload[33];
+    memset(shortPayload, 'Z', sizeof(shortPayload));
+    NetMessage msg2 = { MSG_HELLO, 33 };
+    handleNetMessage(gs, &msg2, shortPayload, 33);
+    CHECK(gs->networkState->peerUserId[0] == '\0');
+    freeGameState(gs);
+}
+void test_report_match_escapes_ids(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    AccountState *a = mockAccount();
+    snprintf(a->session.userId, sizeof(a->session.userId), "x\" OR 1=1 --");
+    snprintf(a->session.accessToken, sizeof(a->session.accessToken), "AT");
+    a->session.valid = true;
+    snprintf(a->profile.id, sizeof(a->profile.id), "x\" OR 1=1 --");
+    a->profile.elo = 1000;
+    a->profileLoaded = true;
+    CHECK(accountReportMatchResult(a, "bobby\"; DROP TABLE profiles;--", true) == 0);
+    bool foundEncSelf = false, foundEncOpp = false, foundBody = false, foundWinner = false;
+    for (int i = 0; i < g_callCount && i < 24; i++) {
+        if (strstr(g_urls[i], "id=eq.x%22%20OR%201%3D1%20--")) foundEncSelf = true;
+        if (strstr(g_urls[i], "id=eq.bobby%22%3B%20DROP")) foundEncOpp = true;
+        if (strstr(g_bodies[i], "\"b\":\"bobby\\\"; DROP TABLE profiles;--\"")) foundBody = true;
+        if (strstr(g_bodies[i], "\"winner\":\"x\\\" OR 1=1 --\"")) foundWinner = true;
+    }
+    CHECK(foundEncSelf);
+    CHECK(foundEncOpp);
+    CHECK(foundBody);
+    CHECK(foundWinner);
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}
+void test_session_file_private_and_atomic(void) {
+    Session s;
+    memset(&s, 0, sizeof(s));
+    snprintf(s.accessToken, sizeof(s.accessToken), "AT");
+    snprintf(s.refreshToken, sizeof(s.refreshToken), "RT");
+    snprintf(s.userId, sizeof(s.userId), "uid-1");
+    snprintf(s.email, sizeof(s.email), "a@b.c");
+    s.valid = true;
+    remove("/tmp/test_session_sec.txt");
+    CHECK(saveSessionFile(&s, "/tmp/test_session_sec.txt"));
+    struct stat st;
+    CHECK(stat("/tmp/test_session_sec.txt", &st) == 0);
+    CHECK((st.st_mode & 0777) == 0600);
+    CHECK(access("/tmp/test_session_sec.txt.tmp", F_OK) != 0);
+    Session s2;
+    CHECK(loadSessionFile(&s2, "/tmp/test_session_sec.txt"));
+    CHECK(strcmp(s2.accessToken, "AT") == 0);
+    CHECK(strcmp(s2.userId, "uid-1") == 0);
+}
+void test_msg_result_host_authoritative(void) {
+    profileSetTransport(mockTransport);
+    GameState *gs = createGameState();
+    AccountState *a = gs->account;
+    snprintf(a->config.supabaseUrl, sizeof(a->config.supabaseUrl), "https://example.supabase.co");
+    snprintf(a->config.anonKey, sizeof(a->config.anonKey), "anon-key");
+    a->config.loaded = true;
+    snprintf(a->session.userId, sizeof(a->session.userId), "uid-self");
+    snprintf(a->session.accessToken, sizeof(a->session.accessToken), "AT");
+    a->session.valid = true;
+    snprintf(a->profile.id, sizeof(a->profile.id), "uid-self");
+    a->profile.elo = 1000;
+    a->profileLoaded = true;
+    gs->menuState->whichMenu = multiplayerMenu;
+    snprintf(gs->networkState->peerUserId, sizeof(gs->networkState->peerUserId), "uid-opp");
+    gs->networkState->player = server;
+    gs->networkState->matchReported = false;
+    g_callCount = 0;
+    uint8_t flag = 0;
+    NetMessage msg = { MSG_RESULT, 1 };
+    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    CHECK(gs->networkState->matchReported);
+    int afterFirst = g_callCount;
+    CHECK(afterFirst > 0);
+    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    CHECK(g_callCount == afterFirst);
+    gs->networkState->player = client;
+    gs->networkState->matchReported = false;
+    g_callCount = 0;
+    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    CHECK(!gs->networkState->matchReported);
+    CHECK(g_callCount == 0);
+    gs->networkState->player = server;
+    gs->networkState->matchReported = false;
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->networkState->peerConnected = true;
+    gs->networkState->peer = (void *)1;
+    g_callCount = 0;
+    handlePeerLeft(gs);
+    CHECK(gs->networkState->matchReported);
+    CHECK(g_callCount > 0);
+    CHECK(gs->menuState->whichMenu == onlineMenu);
+    gs->networkState->player = client;
+    gs->networkState->matchReported = false;
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->networkState->peerConnected = true;
+    gs->networkState->peer = (void *)1;
+    g_callCount = 0;
+    handlePeerLeft(gs);
+    CHECK(gs->networkState->matchReported);
+    CHECK(g_callCount == 0);
+    CHECK(gs->menuState->whichMenu == onlineMenu);
+    freeGameState(gs);
+    profileSetTransport(NULL);
 }

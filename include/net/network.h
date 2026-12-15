@@ -19,7 +19,8 @@ typedef enum MessageType {
     MSG_HELLO,
     MSG_CHARSELECT,
     MSG_CHAR_PICK,
-    MSG_READY
+    MSG_READY,
+    MSG_RESULT
 } MessageType;
 typedef enum InputAction {
     INPUT_NONE = 0,
@@ -97,6 +98,8 @@ void sendHello(GameState *gameState);
 void sendCharSelect(GameState *gameState);
 void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
+void sendResult(GameState *gameState, bool winnerIsSender);
+void netLeaveMatch(GameState *gameState);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);
 void handlePeerLeft(GameState *gameState);

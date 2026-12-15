@@ -4,6 +4,9 @@
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+#ifndef WEB_BUILD
+#include <sys/stat.h>
+#endif
 #ifdef WEB_BUILD
 #include <emscripten.h>
 EM_JS(int, webHttp, (const char *method, const char *url, const char *headers, const char *body, char *out, int outSize), {
@@ -15,6 +18,7 @@ EM_JS(int, webHttp, (const char *method, const char *url, const char *headers, c
             const i = h.indexOf(':');
             if (i > 0) xhr.setRequestHeader(h.substring(0, i).trim(), h.substring(i + 1).trim());
         }
+        xhr.timeout = 15000;
         xhr.send(body ? UTF8ToString(body) : null);
         const bytes = new TextEncoder().encode(xhr.responseText || "");
         const n = Math.min(bytes.length, outSize - 1);
@@ -276,6 +280,22 @@ static void jsonEscape(const char *in, char *out, size_t outSize) {
     }
     out[n] = '\0';
 }
+static void urlEncode(const char *in, char *out, size_t outSize) {
+    static const char *hex = "0123456789ABCDEF";
+    size_t n = 0;
+    for (const char *p = in; *p && n + 3 < outSize; p++) {
+        unsigned char c = (unsigned char)*p;
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '-' || c == '_' || c == '.' || c == '~') {
+            out[n++] = (char)c;
+        } else {
+            out[n++] = '%';
+            out[n++] = hex[c >> 4];
+            out[n++] = hex[c & 15];
+        }
+    }
+    out[n] = '\0';
+}
 static bool readTextFile(const char *path, char *out, size_t outSize) {
 #ifdef WEB_BUILD
     int n = webFetchText(path, out, (int)outSize);
@@ -305,11 +325,20 @@ void accountLoadConfig(AccountState *account) {
     loadNetConfig(&account->config, CONFIG_FILE);
 }
 bool saveSessionFile(const Session *session, const char *path) {
-    FILE *f = fopen(path, "w");
+    char tmp[320];
+    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    FILE *f = fopen(tmp, "w");
     if (!f) return false;
     fprintf(f, "access_token=%s\nrefresh_token=%s\nuser_id=%s\nemail=%s\n",
             session->accessToken, session->refreshToken, session->userId, session->email);
     fclose(f);
+#ifndef WEB_BUILD
+    chmod(tmp, 0600);
+#endif
+    if (rename(tmp, path) != 0) {
+        remove(tmp);
+        return false;
+    }
     return true;
 }
 bool loadSessionFile(Session *session, const char *path) {
@@ -511,9 +540,11 @@ int accountFetchProfile(AccountState *a) {
         snprintf(a->statusMsg, sizeof(a->statusMsg), "not logged in");
         return 3;
     }
-    char url[PROFILE_URL_MAX + 128];
+    char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];
+    char encId[PROFILE_ID_MAX * 3];
+    urlEncode(a->session.userId, encId, sizeof(encId));
     snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s&select=id,username,elo,wins,losses",
-             a->config.supabaseUrl, a->session.userId);
+             a->config.supabaseUrl, encId);
     char resp[8192];
     long status = 0;
     if (supabaseRequest(a, "GET", url, NULL, NULL, resp, sizeof(resp), &status) != 0) {
@@ -544,8 +575,10 @@ int accountFetchProfile(AccountState *a) {
         for (int attempt = 0; attempt < 20; attempt++) {
             char username[PROFILE_USERNAME_MAX];
             uniquifyUsername(base, attempt, username, sizeof(username));
+            char escId[PROFILE_ID_MAX * 2];
+            jsonEscape(a->session.userId, escId, sizeof(escId));
             char body[512];
-            snprintf(body, sizeof(body), "{\"id\":\"%s\",\"username\":\"%s\"}", a->session.userId, username);
+            snprintf(body, sizeof(body), "{\"id\":\"%s\",\"username\":\"%s\"}", escId, username);
             char cresp[8192];
             long cstatus = 0;
             if (supabaseRequest(a, "POST", createUrl, "Content-Type: application/json\nPrefer: return=representation",
@@ -579,8 +612,10 @@ int accountUpdateUsername(AccountState *a, const char *username) {
     }
     char body[256];
     snprintf(body, sizeof(body), "{\"username\":\"%s\"}", clean);
-    char url[PROFILE_URL_MAX + 128];
-    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, a->session.userId);
+    char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];
+    char encId[PROFILE_ID_MAX * 3];
+    urlEncode(a->session.userId, encId, sizeof(encId));
+    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, encId);
     char resp[2048];
     long status = 0;
     if (supabaseRequest(a, "PATCH", url, "Content-Type: application/json\nPrefer: return=representation",
@@ -605,7 +640,7 @@ int accountFetchLeaderboard(AccountState *a) {
         snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
         return 2;
     }
-    char url[PROFILE_URL_MAX + 128];
+    char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];
     snprintf(url, sizeof(url), "%s/rest/v1/profiles?select=username,elo&order=elo.desc&limit=%d",
              a->config.supabaseUrl, LEADERBOARD_MAX);
     char resp[16384];
@@ -629,9 +664,13 @@ int accountFetchLeaderboard(AccountState *a) {
 int accountReportMatchResult(AccountState *a, const char *opponentId, bool won) {
     if (!a->config.loaded || !a->session.valid || !a->profileLoaded ||
         opponentId == NULL || opponentId[0] == '\0') return 3;
-    char url[PROFILE_URL_MAX + 128];
+    char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];
+    char encOpp[PROFILE_ID_MAX * 3];
+    char encId[PROFILE_ID_MAX * 3];
+    urlEncode(opponentId, encOpp, sizeof(encOpp));
+    urlEncode(a->session.userId, encId, sizeof(encId));
     snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s&select=id,username,elo,wins,losses",
-             a->config.supabaseUrl, opponentId);
+             a->config.supabaseUrl, encOpp);
     char resp[8192];
     long status = 0;
     if (supabaseRequest(a, "GET", url, NULL, NULL, resp, sizeof(resp), &status) != 0) {
@@ -648,9 +687,13 @@ int accountReportMatchResult(AccountState *a, const char *opponentId, bool won) 
     const char *winnerId = won ? a->session.userId : opponentId;
     int newSelf = eloNewRating(selfElo, oppElo, won ? 1.0 : 0.0, ELO_K);
     int newOpp = eloNewRating(oppElo, selfElo, won ? 0.0 : 1.0, ELO_K);
-    char body[512];
+    char escSelf[PROFILE_ID_MAX * 2], escOppBody[PROFILE_ID_MAX * 2], escWin[PROFILE_ID_MAX * 2];
+    jsonEscape(a->session.userId, escSelf, sizeof(escSelf));
+    jsonEscape(opponentId, escOppBody, sizeof(escOppBody));
+    jsonEscape(winnerId, escWin, sizeof(escWin));
+    char body[768];
     snprintf(body, sizeof(body), "{\"a\":\"%s\",\"b\":\"%s\",\"winner\":\"%s\",\"a_elo\":%d,\"b_elo\":%d}",
-             a->session.userId, opponentId, winnerId, selfElo, oppElo);
+             escSelf, escOppBody, escWin, selfElo, oppElo);
     char matchUrl[PROFILE_URL_MAX + 32];
     snprintf(matchUrl, sizeof(matchUrl), "%s/rest/v1/matches", a->config.supabaseUrl);
     char mresp[2048];
@@ -669,12 +712,12 @@ int accountReportMatchResult(AccountState *a, const char *opponentId, bool won) 
     long pstatus = 0;
     snprintf(pbody, sizeof(pbody), "{\"elo\":%d,\"wins\":%d,\"losses\":%d}",
              newSelf, a->profile.wins + (won ? 1 : 0), a->profile.losses + (won ? 0 : 1));
-    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, a->session.userId);
+    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, encId);
     supabaseRequest(a, "PATCH", url, "Content-Type: application/json\nPrefer: return=minimal",
                     pbody, presp, sizeof(presp), &pstatus);
     snprintf(pbody, sizeof(pbody), "{\"elo\":%d,\"wins\":%d,\"losses\":%d}",
              newOpp, opp.wins + (won ? 0 : 1), opp.losses + (won ? 1 : 0));
-    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, opponentId);
+    snprintf(url, sizeof(url), "%s/rest/v1/profiles?id=eq.%s", a->config.supabaseUrl, encOpp);
     supabaseRequest(a, "PATCH", url, "Content-Type: application/json\nPrefer: return=minimal",
                     pbody, presp, sizeof(presp), &pstatus);
     a->profile.elo = newSelf;

@@ -333,11 +333,39 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
             else snprintf(network->hostUsername, 25, "%s", name);
             network->peerUserId[0] = '\0';
-            if (payloadLen >= sizeof(HelloPayload)) {
-                const HelloPayload *hello = (const HelloPayload *)payload;
-                snprintf(network->peerUserId, sizeof(network->peerUserId), "%s", hello->userId);
+            if (payloadLen >= 25 + 8) {
+                size_t off = offsetof(HelloPayload, userId);
+                size_t avail = payloadLen > off ? payloadLen - off : 0;
+                size_t n = avail < 63 ? avail : 63;
+                char uid[64];
+                memcpy(uid, payload + off, n);
+                uid[n] = '\0';
+                size_t ulen = strnlen(uid, n);
+                bool valid = ulen >= 8;
+                for (size_t i = 0; i < ulen && valid; i++) {
+                    char c = uid[i];
+                    bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+                              (c >= 'A' && c <= 'F') || c == '-';
+                    if (!ok) valid = false;
+                }
+                if (valid) snprintf(network->peerUserId, sizeof(network->peerUserId), "%s", uid);
             }
             dbgLog("peer hello, name=%s", name);
+            break;
+        }
+        case MSG_RESULT: {
+            if (payloadLen < 1) break;
+            bool senderWon = payload[0] != 0;
+            if (network->player == server &&
+                gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
+                network->matchReported = true;
+                AccountState *account = gameState->account;
+                if (account != NULL && account->session.valid && account->profileLoaded &&
+                    network->peerUserId[0] != '\0') {
+                    accountReportMatchResult(account, network->peerUserId, !senderWon);
+                    dbgLog("match reported via MSG_RESULT: %s", account->statusMsg);
+                }
+            }
             break;
         }
         case MSG_CHARSELECT: {
@@ -453,6 +481,15 @@ static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *heade
     free(packet);
 #endif
 }
+static void reportMatch(GameState *gameState, bool won) {
+    NetworkState *network = gameState->networkState;
+    AccountState *account = gameState->account;
+    if (account != NULL && account->session.valid && account->profileLoaded &&
+        network->peerUserId[0] != '\0') {
+        accountReportMatchResult(account, network->peerUserId, won);
+        dbgLog("match reported: %s", account->statusMsg);
+    }
+}
 void handlePeerLeft(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     bool wasConnected = network->peerConnected || network->peer != NULL;
@@ -460,16 +497,25 @@ void handlePeerLeft(GameState *gameState) {
     network->peerConnected = false;
     if (wasConnected && gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
         network->matchReported = true;
-        AccountState *account = gameState->account;
-        if (account != NULL && account->session.valid && account->profileLoaded && network->peerUserId[0] != '\0') {
-            accountReportMatchResult(account, network->peerUserId, true);
-            dbgLog("match reported: %s", account->statusMsg);
-        }
+        if (network->player == server) reportMatch(gameState, true);
     }
     if (gameState->menuState->whichMenu == multiplayerMenu) {
         gameState->menuState->whichMenu = onlineMenu;
         gameState->menuState->leaderboardStale = true;
     }
+}
+void sendResult(GameState *gameState, bool winnerIsSender) {
+    uint8_t flag = winnerIsSender ? 1 : 0;
+    NetMessage header = { MSG_RESULT, 1 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &flag, 1);
+}
+void netLeaveMatch(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->peer == NULL || network->matchReported) return;
+    if (gameState->menuState->whichMenu != multiplayerMenu) return;
+    network->matchReported = true;
+    if (network->player == server) reportMatch(gameState, false);
+    else sendResult(gameState, false);
 }
 void sendHello(GameState *gameState) {
     NetworkState *network = gameState->networkState;

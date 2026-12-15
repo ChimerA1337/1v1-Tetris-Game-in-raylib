@@ -883,8 +883,10 @@ void handleMenus(MenuState *menuState) {
         case multiplayerMenu:
             handleMultiplayerMenu(muMenu);
             if(uiMousePressed()) {
-                if(muMenu->exit->isMouseOnTop(muMenu->exit))
+                if(muMenu->exit->isMouseOnTop(muMenu->exit)) {
+                    netLeaveMatch(menuState->gameState);
                     menuState->whichMenu = lobbyMenu;
+                }
             }
             break;
         case createMenu: {
