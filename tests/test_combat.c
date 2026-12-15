@@ -493,3 +493,32 @@ void test_garbage_push_anim_set_on_receive(void) {
     CHECK(gs->boards->leftBoard->pushAnim == 0);
     freeGame(gs);
 }
+void test_combat_ticker_initialized_and_hostile_broadcast_safe(void) {
+    GameState *gs = createGameState();
+    CHECK(gs->combatTickerCount == 0);
+    CHECK(gs->remoteParryFlash == 0);
+    CHECK(gs->remoteLastStandFx == 0);
+    BroadcastPayload b;
+    memset(&b, 0xFF, sizeof(b));
+    NetMessage msg = { MSG_BROADCAST, (uint16_t)sizeof(BroadcastPayload) };
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(b));
+    CHECK(gs->combatTickerCount >= 0 && gs->combatTickerCount <= 4);
+    for (int i = 0; i < 10; i++) tickerPush(gs, BCAST_PARRY, "hostile peer parried 9 lines!");
+    CHECK(gs->combatTickerCount == 4);
+    resetGame(gs);
+    CHECK(gs->combatTickerCount == 0);
+    freeGameState(gs);
+}
+void test_recieve_lines_zero_defence_no_trap(void) {
+    GameState *gs = makeGame();
+    spawnTestMino(gs);
+    gs->defenceMultiplier = 0.0f;
+    gs->linesToRecieve = 5;
+    recieveLines(gs);
+    CHECK(gs->linesToRecieve == 0);
+    gs->defenceMultiplier = 0.0f;
+    gs->linesToRecieve = 100000;
+    recieveLines(gs);
+    CHECK(gs->linesToRecieve == 0);
+    freeGame(gs);
+}

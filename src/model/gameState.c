@@ -67,6 +67,9 @@ GameState *createGameState() {
     gameState->lastStandTimer = 0;
     gameState->lastStandHeartbeatStage = 0;
     gameState->timeScale = 1.0f;
+    gameState->remoteParryFlash = 0;
+    gameState->remoteLastStandFx = 0;
+    gameState->combatTickerCount = 0;
     gameState->account = createAccountState();
     accountLoadConfig(gameState->account);
     accountRestoreSession(gameState->account);

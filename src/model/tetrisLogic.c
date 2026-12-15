@@ -300,6 +300,9 @@ void resetGame(GameState *gameState) {
     gameState->lastStandTimer = 0;
     gameState->lastStandHeartbeatStage = 0;
     gameState->timeScale = 1.0f;
+    gameState->remoteParryFlash = 0;
+    gameState->remoteLastStandFx = 0;
+    gameState->combatTickerCount = 0;
     if (gameState->networkState != NULL && gameState->networkState->inSeries) {
         gameState->abilityCharge = fminf(100.0f, gameState->abilityCharge * 0.9f);
     } else {

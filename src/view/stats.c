@@ -325,6 +325,8 @@ void tickerPush(GameState *gameState, uint8_t event, const char *text) {
     char clipped[72];
     snprintf(clipped, sizeof(clipped), "%s", text);
     if (strlen(clipped) > 24) clipped[24] = '\0';
+    if (gameState->combatTickerCount < 0 || gameState->combatTickerCount > 4)
+        gameState->combatTickerCount = 0;
     if (gameState->combatTickerCount < 4) {
         int i = gameState->combatTickerCount++;
         snprintf(gameState->combatTicker[i], 72, "%s", clipped);

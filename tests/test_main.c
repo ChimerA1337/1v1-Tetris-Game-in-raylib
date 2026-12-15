@@ -84,6 +84,8 @@ void test_last_stand_reset_on_rematch(void);
 void test_last_stand_regen_mult(void);
 void test_bot_parry_weight_gated(void);
 void test_broadcast_fires_once_per_transition(void);
+void test_combat_ticker_initialized_and_hostile_broadcast_safe(void);
+void test_recieve_lines_zero_defence_no_trap(void);
 void test_rematch_latch_no_double_start(void);
 void test_series_score_counting_and_completion(void);
 void test_charge_carryover_series_decay(void);
@@ -308,6 +310,8 @@ int main(void) {
     RUN_TEST(test_garbage_timer_default_3s_and_characters);
     RUN_TEST(test_garbage_edge_glow_and_siren_flags_final_second);
     RUN_TEST(test_garbage_push_anim_set_on_receive);
+    RUN_TEST(test_combat_ticker_initialized_and_hostile_broadcast_safe);
+    RUN_TEST(test_recieve_lines_zero_defence_no_trap);
     RUN_TEST(test_graphics_presets_apply_expected_values);
     RUN_TEST(test_remote_lines_sent_delta);
     RUN_TEST(test_msg_start_twice_frees_bags_once);

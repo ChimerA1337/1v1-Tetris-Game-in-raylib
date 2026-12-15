@@ -12,8 +12,11 @@
 #include <math.h>
 void recieveLines(GameState *gameState) {
     if (gameState->linesToRecieve <= 0) return;
-    int count = (int)lround(gameState->linesToRecieve / gameState->defenceMultiplier);
+    float def = gameState->defenceMultiplier;
+    if (def < 0.01f) def = 0.01f;
+    int count = (int)lround(gameState->linesToRecieve / def);
     if (count < 0) count = 0;
+    if (count > 512) count = 512;
     int ignoredColumn = rand() % gameState->boards->leftBoard->xBlocks;
     for(int i = 0; i < count; i++) {
         recieveLine(gameState, ignoredColumn);

@@ -227,6 +227,7 @@ void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
         return;
     }
     uint32_t delta = remoteLinesSent - network->lastRemoteLinesSent;
+    if (delta > 4096) delta = 4096;
     if (delta > 0) gameState->linesToRecieve += (int)delta;
     network->lastRemoteLinesSent = remoteLinesSent;
 }
