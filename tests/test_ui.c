@@ -81,12 +81,17 @@ static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     gs->menuState->whichMenu = whichMenu;
     LayoutElement els[160];
     int n = collectLayoutElements(gs, els, 160);
+    CHECK(n > 0);
     int bad = 0;
     Settings *s = gs->settings;
     for (int a = 0; a < n; a++) {
         if (els[a].rect.x < 0 || els[a].rect.y < 0 ||
             els[a].rect.x + els[a].rect.width > s->ScreenWidth ||
             els[a].rect.y + els[a].rect.height > s->ScreenHeight) bad++;
+        if (els[a].text != NULL) {
+            float w = measureTextWidth(GetFontDefault(), els[a].text, els[a].fontSize);
+            if (w > els[a].rect.width + 0.5f) bad++;
+        }
         if (!pairwise) continue;
         for (int b = a + 1; b < n; b++) {
             Rectangle r1 = els[a].rect, r2 = els[b].rect;
@@ -163,6 +168,31 @@ void test_advanced_toggle_hides_settings_fields(void) {
     CHECK(visible == 45);
     freeSettingsMenu(menu);
     freeSettings(s);
+}
+void test_caret_x_matches_measured_width(void) {
+    Rectangle field = { 540, 226, 520, 46 };
+    const char *text = "alice@example.com";
+    float cx = caretX(field, text, 24.0f);
+    CHECK(cx == field.x + 12.0f + measureTextWidth(GetFontDefault(), text, 24.0f));
+    CHECK(cx == field.x + 12.0f + textWidthUpper(text, 24.0f));
+    CHECK(cx > field.x + 12.0f);
+    CHECK(cx < field.x + field.width);
+    CHECK(caretX(field, "", 24.0f) == field.x + 12.0f);
+}
+void test_key_repeat_tick(void) {
+    float timer = 0.0f;
+    int early = 0;
+    for (int i = 0; i < 27; i++)
+        if (keyRepeatTick(true, 0.016f, &timer)) early++;
+    CHECK(early == 0);
+    int total = early;
+    for (int i = 0; i < 200; i++)
+        if (keyRepeatTick(true, 0.016f, &timer)) total++;
+    CHECK(total > 40 && total < 70);
+    CHECK(!keyRepeatTick(false, 0.016f, &timer));
+    CHECK(timer == 0.0f);
+    float t2 = 0.0f;
+    CHECK(!keyRepeatTick(true, 0.016f, &t2));
 }
 void test_bot_menu_always_shows_all_weights(void) {
     GameState *gs = createGameState();

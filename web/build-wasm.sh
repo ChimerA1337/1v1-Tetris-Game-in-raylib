@@ -3,8 +3,15 @@ cd "$(dirname "$0")/.."
 source ~/emsdk/emsdk_env.sh >/dev/null 2>&1 || { echo "emsdk not found; run emsdk install first"; exit 1; }
 RAYLIB_WASM=~/Downloads/raylib/raylib/src
 mkdir -p web/out
+CFG_URL=$(python3 -c 'import json,sys; print(json.load(open("data/config.json"))["supabaseUrl"])' 2>/dev/null)
+CFG_KEY=$(python3 -c 'import json,sys; print(json.load(open("data/config.json"))["supabaseAnonKey"])' 2>/dev/null)
+if [ -n "$CFG_KEY" ]; then
+    echo "baking publishable anon key into wasm build (public by design)"
+fi
 emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -Iinclude -I"$HOME/Downloads/raylib/raylib/src" -DWEB_BUILD -O2 \
+    -DTETORISU_SUPABASE_URL="\"$CFG_URL\"" \
+    -DTETORISU_SUPABASE_ANON_KEY="\"$CFG_KEY\"" \
     -o web/out/tetorisu.html \
     --shell-file web/shell.html \
     --preload-file data@data \

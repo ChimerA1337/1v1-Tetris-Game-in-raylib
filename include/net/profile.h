@@ -77,6 +77,8 @@ bool jsonGetString(const char *json, const char *key, char *out, size_t outSize)
 bool jsonGetInt(const char *json, const char *key, long *out);
 int accountLogin(AccountState *account, const char *email, const char *password);
 int accountSignup(AccountState *account, const char *email, const char *password);
+int accountSendOtp(AccountState *account, const char *email);
+int accountVerifyOtp(AccountState *account, const char *email, const char *code);
 int accountFetchProfile(AccountState *account);
 int accountUpdateUsername(AccountState *account, const char *username);
 int accountFetchLeaderboard(AccountState *account);

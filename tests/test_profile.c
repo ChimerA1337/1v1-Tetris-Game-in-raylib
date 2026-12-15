@@ -26,6 +26,21 @@ static int mockTransport(const HttpRequest *req, char *resp, size_t respSize, lo
     }
     g_callCount++;
     if (g_failNext) { g_failNext = 0; return -1; }
+    if (strstr(req->url, "/auth/v1/otp")) {
+        *status = 200;
+        snprintf(resp, respSize, "{}");
+        return 0;
+    }
+    if (strstr(req->url, "/auth/v1/verify")) {
+        if (strstr(req->body, "\"token\":\"654321\"")) {
+            *status = 200;
+            snprintf(resp, respSize, "{\"access_token\":\"AT-OTP\",\"refresh_token\":\"RT-OTP\",\"user\":{\"id\":\"uid-otp\",\"email\":\"otp@matrix.io\"}}");
+        } else {
+            *status = 400;
+            snprintf(resp, respSize, "{\"error_code\":\"invalid_otp\",\"msg\":\"Invalid login code\"}");
+        }
+        return 0;
+    }
     if (strstr(req->url, "/auth/v1/token")) {
         *status = 200;
         snprintf(resp, respSize, "{\"access_token\":\"AT\",\"refresh_token\":\"RT\",\"user\":{\"id\":\"uid-self\",\"email\":\"neo@matrix.io\"}}");
@@ -395,5 +410,33 @@ void test_msg_result_host_authoritative(void) {
     CHECK(g_callCount == 0);
     CHECK(gs->menuState->whichMenu == onlineMenu);
     freeGameState(gs);
+    profileSetTransport(NULL);
+}
+void test_passwordless_otp_flow(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    AccountState *a = mockAccount();
+    CHECK(accountSendOtp(a, "otp@matrix.io") == 0);
+    CHECK(strstr(g_urls[0], "/auth/v1/otp") != NULL);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"otp@matrix.io\",\"type\":\"email\"}") == 0);
+    CHECK(strstr(a->statusMsg, "code sent") != NULL);
+    CHECK(accountVerifyOtp(a, "otp@matrix.io", "000000") == 3);
+    CHECK(strstr(a->statusMsg, "Invalid login code") != NULL);
+    CHECK(!a->session.valid);
+    CHECK(accountVerifyOtp(a, "otp@matrix.io", "654321") == 0);
+    CHECK(a->session.valid);
+    CHECK(strcmp(a->session.userId, "uid-otp") == 0);
+    CHECK(strcmp(a->session.accessToken, "AT-OTP") == 0);
+    CHECK(strcmp(a->session.email, "otp@matrix.io") == 0);
+    bool verifyBody = false;
+    for (int i = 0; i < g_callCount && i < 24; i++)
+        if (strstr(g_urls[i], "/auth/v1/verify") &&
+            strstr(g_bodies[i], "\"type\":\"email\"") &&
+            strstr(g_bodies[i], "\"email\":\"otp@matrix.io\"") &&
+            strstr(g_bodies[i], "\"token\":\"654321\""))
+            verifyBody = true;
+    CHECK(verifyBody);
+    freeAccountState(a);
     profileSetTransport(NULL);
 }

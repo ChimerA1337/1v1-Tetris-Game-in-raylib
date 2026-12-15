@@ -148,6 +148,9 @@ void test_spells_parse_round_trip(void);
 void test_spell_event_for_clear_and_rarity(void);
 void test_spell_yell_sets_action_text(void);
 void test_music_volume_setting_round_trip(void);
+void test_caret_x_matches_measured_width(void);
+void test_key_repeat_tick(void);
+void test_passwordless_otp_flow(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -299,6 +302,9 @@ int main(void) {
     RUN_TEST(test_spell_event_for_clear_and_rarity);
     RUN_TEST(test_spell_yell_sets_action_text);
     RUN_TEST(test_music_volume_setting_round_trip);
+    RUN_TEST(test_caret_x_matches_measured_width);
+    RUN_TEST(test_key_repeat_tick);
+    RUN_TEST(test_passwordless_otp_flow);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

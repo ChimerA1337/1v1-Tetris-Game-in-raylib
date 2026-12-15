@@ -15,13 +15,28 @@ static int addElement(LayoutElement *out, int count, int max, Rectangle rect, co
     }
     out[count].rect = rect;
     out[count].name = name;
+    out[count].text = NULL;
+    out[count].fontSize = 0.0f;
     return count + 1;
 }
+static int addTextElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name, const char *text, float fontSize) {
+    count = addElement(out, count, max, rect, name);
+    if (count > 0 && out[count - 1].name == name) {
+        out[count - 1].text = text;
+        out[count - 1].fontSize = fontSize;
+    }
+    return count;
+}
 static int addButton(LayoutElement *out, int count, int max, MenuButton *button, const char *name) {
-    return addElement(out, count, max, button->rect, name);
+    count = addElement(out, count, max, button->rect, name);
+    if (count > 0 && out[count - 1].name == name) {
+        out[count - 1].text = button->text;
+        out[count - 1].fontSize = button->fontSize;
+    }
+    return count;
 }
 static int addExtendButton(LayoutElement *out, int count, int max, MenuButtonExtend *button, const char *name) {
-    return addElement(out, count, max, button->button->rect, name);
+    return addButton(out, count, max, button->button, name);
 }
 int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxElements) {
     Settings *settings = gameState->settings;
@@ -57,7 +72,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             layoutBotFields(menu->botMenu);
             for (int i = 0; i < menu->botMenu->fieldCount; i++)
                 if (menu->botMenu->fields[i].rect.height > 0)
-                    count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
+                    count = addTextElement(out, count, maxElements, menu->botMenu->fields[i].rect,
+                                           menu->botMenu->fields[i].label, menu->botMenu->fields[i].label, 18.0f);
             for (int p = 0; p < BOT_PRESET_COUNT; p++)
                 count = addButton(out, count, maxElements, menu->botMenu->presetButtons[p], "bot: preset");
             for (int c = 0; c < menu->botMenu->charButtonCount; c++)
@@ -76,17 +92,24 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             return count;
         case loginMenu:
             count = addButton(out, count, maxElements, menu->loginMenu->exit, "login: back");
-            count = addButton(out, count, maxElements, menu->loginMenu->login, "login: login");
-            count = addButton(out, count, maxElements, menu->loginMenu->signup, "login: signup");
+            count = addButton(out, count, maxElements, menu->loginMenu->sendCode, "login: send code");
+            count = addButton(out, count, maxElements, menu->loginMenu->verify, "login: verify");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 126, 440, 40 }, "login: title", "tetorisu online", 36.0f);
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 172, 520, 22 }, "login: subtitle", "passwordless: we email you a 6-digit code", 18.0f);
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 200, 120, 20 }, "login: email label", "Email", 18.0f);
             count = addElement(out, count, maxElements, menu->loginMenu->emailRect, "login: email field");
-            count = addElement(out, count, maxElements, menu->loginMenu->passwordRect, "login: password field");
-            count = addElement(out, count, maxElements, (Rectangle){ 540, 508, 520, 32 }, "login: error line");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 282, 120, 20 }, "login: code label", "Code", 18.0f);
+            count = addElement(out, count, maxElements, menu->loginMenu->codeRect, "login: code field");
+            count = addElement(out, count, maxElements, (Rectangle){ 540, 470, 520, 28 }, "login: error line");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 512, 520, 22 }, "login: hint", "Enter: send code / verify - Esc: back", 18.0f);
             return count;
         case profileMenu:
             count = addButton(out, count, maxElements, menu->profileMenu->exit, "profile: back");
             count = addButton(out, count, maxElements, menu->profileMenu->save, "profile: save");
             count = addButton(out, count, maxElements, menu->profileMenu->logout, "profile: logout");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 500, 146, 300, 44 }, "profile: title", "Profile", 40.0f);
             count = addElement(out, count, maxElements, menu->profileMenu->statsRect, "profile: stats");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 500, 302, 340, 22 }, "profile: username label", "Username (3-16 chars)", 18.0f);
             count = addElement(out, count, maxElements, menu->profileMenu->usernameRect, "profile: username field");
             count = addElement(out, count, maxElements, (Rectangle){ 500, 494, 600, 32 }, "profile: status line");
             return count;
@@ -118,7 +141,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                     r.width = x2 - r.x;
                     r.height = y2 - r.y;
                     if (r.width > 0 && r.height > 0)
-                        count = addElement(out, count, maxElements, r, menu->settingsMenu->fields[i].label);
+                        count = addTextElement(out, count, maxElements, r, menu->settingsMenu->fields[i].label,
+                                               menu->settingsMenu->fields[i].label, 18.0f);
+
                 }
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1050, settings->StartY, boardW, boardH }, "settings: preview board");

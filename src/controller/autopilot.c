@@ -24,6 +24,10 @@ static int vMouseX = 0, vMouseY = 0;
 static bool vMouseDown = false, vMousePressed = false;
 static int vHeld[16];
 static int vHeldCount = 0;
+static int vChars[128];
+static int vCharHead = 0, vCharCount = 0;
+static int vPressed[32];
+static int vPressedCount = 0;
 
 static int keyFromName(const char *name) {
     if (!strcmp(name, "SPACE")) return KEY_SPACE;
@@ -93,11 +97,18 @@ static void pressKey(GameState *gs, int key) {
 void apPoll(GameState *gs) {
     double now = GetTime() - startTime;
     vMousePressed = false;
+    vPressedCount = 0;
     while (nextEvent < eventCount && events[nextEvent].t <= now) {
         ApEvent *e = &events[nextEvent++];
         if (!strcmp(e->kind, "key")) {
             int k = keyFromName(e->arg);
-            if (k >= 0) pressKey(gs, k);
+            if (k >= 0) {
+                pressKey(gs, k);
+                if (vPressedCount < 32) vPressed[vPressedCount++] = k;
+            }
+        } else if (!strcmp(e->kind, "type")) {
+            for (const char *p = e->arg; *p && vCharCount < 128; p++)
+                vChars[vCharCount++] = (unsigned char)*p;
         } else if (!strcmp(e->kind, "keydown")) {
             int k = keyFromName(e->arg);
             if (k >= 0 && vHeldCount < 16) vHeld[vHeldCount++] = k;
@@ -147,6 +158,20 @@ void apPoll(GameState *gs) {
 
 bool apHeld(int key) {
     for (int i = 0; i < vHeldCount; i++) if (vHeld[i] == key) return true;
+    return false;
+}
+int uiCharPressed(void) {
+    if (!active) return GetCharPressed();
+    if (vCharHead < vCharCount) return vChars[vCharHead++];
+    return 0;
+}
+bool uiKeyDown(int key) {
+    return active ? apHeld(key) : IsKeyDown(key);
+}
+bool uiKeyPressed(int key) {
+    if (!active) return IsKeyPressed(key);
+    for (int i = 0; i < vPressedCount; i++)
+        if (vPressed[i] == key) return true;
     return false;
 }
 

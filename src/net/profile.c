@@ -1,4 +1,10 @@
 #include "net/profile.h"
+#ifndef TETORISU_SUPABASE_URL
+#define TETORISU_SUPABASE_URL ""
+#endif
+#ifndef TETORISU_SUPABASE_ANON_KEY
+#define TETORISU_SUPABASE_ANON_KEY ""
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -323,6 +329,15 @@ bool loadNetConfig(NetConfig *cfg, const char *path) {
 }
 void accountLoadConfig(AccountState *account) {
     loadNetConfig(&account->config, CONFIG_FILE);
+    if (!account->config.loaded && TETORISU_SUPABASE_ANON_KEY[0] != '\0') {
+        snprintf(account->config.supabaseUrl, sizeof(account->config.supabaseUrl), "%s", TETORISU_SUPABASE_URL);
+        snprintf(account->config.anonKey, sizeof(account->config.anonKey), "%s", TETORISU_SUPABASE_ANON_KEY);
+        size_t len = strlen(account->config.supabaseUrl);
+        while (len > 0 && account->config.supabaseUrl[len - 1] == '/')
+            account->config.supabaseUrl[--len] = '\0';
+        account->config.loaded = account->config.supabaseUrl[0] != '\0' &&
+                                 account->config.anonKey[0] != '\0';
+    }
 }
 bool saveSessionFile(const Session *session, const char *path) {
     char tmp[320];
@@ -530,6 +545,72 @@ int accountLogin(AccountState *a, const char *email, const char *password) {
 }
 int accountSignup(AccountState *a, const char *email, const char *password) {
     return authRequest(a, "/auth/v1/signup", email, password, false);
+}
+static int extractErrorMsg(const char *resp, char *out, size_t outSize, long status) {
+    char msg[128];
+    if (jsonGetString(resp, "error_description", msg, sizeof(msg)) ||
+        jsonGetString(resp, "msg", msg, sizeof(msg)) ||
+        jsonGetString(resp, "message", msg, sizeof(msg))) {
+        snprintf(out, outSize, "%s", msg);
+    } else {
+        snprintf(out, outSize, "request failed (HTTP %ld)", status);
+    }
+    return 0;
+}
+int accountSendOtp(AccountState *a, const char *email) {
+    if (!a->config.loaded) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
+        return 2;
+    }
+    char escEmail[PROFILE_EMAIL_MAX * 2];
+    jsonEscape(email, escEmail, sizeof(escEmail));
+    char body[512];
+    snprintf(body, sizeof(body), "{\"email\":\"%s\",\"type\":\"email\"}", escEmail);
+    char url[PROFILE_URL_MAX + 64];
+    snprintf(url, sizeof(url), "%s/auth/v1/otp", a->config.supabaseUrl);
+    char resp[2048];
+    long status = 0;
+    if (supabaseRequest(a, "POST", url, "Content-Type: application/json", body, resp, sizeof(resp), &status) != 0) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "network error");
+        return 1;
+    }
+    if (status < 200 || status >= 300) {
+        extractErrorMsg(resp, a->statusMsg, sizeof(a->statusMsg), status);
+        return 3;
+    }
+    snprintf(a->statusMsg, sizeof(a->statusMsg), "code sent - check your email");
+    return 0;
+}
+int accountVerifyOtp(AccountState *a, const char *email, const char *code) {
+    if (!a->config.loaded) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
+        return 2;
+    }
+    char escEmail[PROFILE_EMAIL_MAX * 2], escCode[32];
+    jsonEscape(email, escEmail, sizeof(escEmail));
+    jsonEscape(code, escCode, sizeof(escCode));
+    char body[640];
+    snprintf(body, sizeof(body), "{\"type\":\"email\",\"email\":\"%s\",\"token\":\"%s\"}", escEmail, escCode);
+    char url[PROFILE_URL_MAX + 64];
+    snprintf(url, sizeof(url), "%s/auth/v1/verify", a->config.supabaseUrl);
+    char resp[8192];
+    long status = 0;
+    if (supabaseRequest(a, "POST", url, "Content-Type: application/json", body, resp, sizeof(resp), &status) != 0) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "network error");
+        return 1;
+    }
+    if (status < 200 || status >= 300) {
+        extractErrorMsg(resp, a->statusMsg, sizeof(a->statusMsg), status);
+        return 3;
+    }
+    Session s;
+    if (!parseAuthJson(resp, &s)) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "no session in response");
+        return 3;
+    }
+    a->session = s;
+    accountSaveSession(a);
+    return 0;
 }
 int accountFetchProfile(AccountState *a) {
     if (!a->config.loaded) {

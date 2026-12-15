@@ -109,18 +109,19 @@ typedef struct OnlineMenu {
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
 #define LOGIN_EMAIL_MAX 96
-#define LOGIN_PASSWORD_MAX 64
+#define LOGIN_CODE_MAX 8
 typedef struct LoginMenu {
     MenuButton *exit;
-    MenuButton *login;
-    MenuButton *signup;
+    MenuButton *sendCode;
+    MenuButton *verify;
     Rectangle emailRect;
-    Rectangle passwordRect;
+    Rectangle codeRect;
     int activeField;
     char email[LOGIN_EMAIL_MAX];
     int emailLen;
-    char password[LOGIN_PASSWORD_MAX];
-    int passwordLen;
+    char code[LOGIN_CODE_MAX];
+    int codeLen;
+    bool codeSent;
     void (*handle) (struct MenuState *self);
 } LoginMenu;
 typedef struct ProfileMenu {
@@ -326,4 +327,9 @@ void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);
 Rectangle lobbyCodeCopyRect(MenuState *menuState);
+float measureTextWidth(Font font, const char *text, float fontSize);
+float caretX(Rectangle field, const char *text, float fontSize);
+bool keyRepeatTick(bool held, float dt, float *timer);
+#define KEY_REPEAT_DELAY 0.45f
+#define KEY_REPEAT_RATE 0.05f
 #endif

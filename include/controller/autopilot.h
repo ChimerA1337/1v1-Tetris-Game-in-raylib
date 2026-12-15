@@ -11,4 +11,7 @@ int uiMouseX(void);
 int uiMouseY(void);
 bool uiMousePressed(void);
 bool uiMouseDown(void);
+int uiCharPressed(void);
+bool uiKeyDown(int key);
+bool uiKeyPressed(int key);
 #endif
