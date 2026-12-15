@@ -99,9 +99,10 @@ static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
 void test_layout_no_overlaps_any_menu(void) {
     GameState *gs = createGameState();
     int menus[] = { mainMenu, soloMenu, botMenu, settingsMenu, gamingMenu,
-                    multiplayerMenu, lobbyMenu, onlineMenu, charMenu, createMenu, mpCharMenu };
+                    multiplayerMenu, lobbyMenu, onlineMenu, charMenu, createMenu, mpCharMenu,
+                    loginMenu, profileMenu };
     int totalBad = 0;
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < 13; i++) {
         if (menus[i] == settingsMenu || menus[i] == gamingMenu) resetGame(gs);
         if (menus[i] == gamingMenu || menus[i] == multiplayerMenu) gs->characterId = 1;
         if (menus[i] == charMenu) {
@@ -112,9 +113,6 @@ void test_layout_no_overlaps_any_menu(void) {
         totalBad += sweepMenu(gs, menus[i], true);
     }
     gs->menuState->whichMenu = onlineMenu;
-    gs->menuState->getUser = true;
-    totalBad += sweepMenu(gs, onlineMenu, false);
-    gs->menuState->getUser = false;
     gs->menuState->promptJoin = true;
     totalBad += sweepMenu(gs, onlineMenu, false);
     gs->menuState->promptJoin = false;

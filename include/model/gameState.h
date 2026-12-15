@@ -7,6 +7,7 @@ typedef struct Tetrimino Mino;
 typedef struct Settings Settings;
 typedef struct MenuState MenuState;
 typedef struct NetworkState NetworkState;
+typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
 typedef struct BotWeights {
@@ -48,6 +49,7 @@ typedef struct GameState {
     Hold *rightHold;
     MenuState *menuState;
     NetworkState *networkState;
+    AccountState *account;
     Settings *settings;
     int linesToRecieve;
     int combo;

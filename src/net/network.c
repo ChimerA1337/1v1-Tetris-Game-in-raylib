@@ -44,6 +44,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "shared/debug.h"
 #include "shared/characters.h"
 #include "shared/settings.h"
+#include "net/profile.h"
 #include "view/block.h"
 #include "view/hold.h"
 #include "model/minos.h"
@@ -69,6 +70,8 @@ NetworkState *createNetworkState() {
     networkState->hostUsername[0] = '\0';
     networkState->lobbyCode[0] = '\0';
     networkState->clientUsername[0] = '\0';
+    networkState->peerUserId[0] = '\0';
+    networkState->matchReported = false;
     networkState->peerConnected = false;
     networkState->player = client;
     networkState->tick = 0;
@@ -255,6 +258,7 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             srand(seed);
             network->lastRemoteLinesSent = 0;
             network->lastRemoteTick = 0;
+            network->matchReported = false;
             {
                 CharacterDef cd;
                 getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
@@ -328,6 +332,11 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             name[24] = '\0';
             if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
             else snprintf(network->hostUsername, 25, "%s", name);
+            network->peerUserId[0] = '\0';
+            if (payloadLen >= sizeof(HelloPayload)) {
+                const HelloPayload *hello = (const HelloPayload *)payload;
+                snprintf(network->peerUserId, sizeof(network->peerUserId), "%s", hello->userId);
+            }
             dbgLog("peer hello, name=%s", name);
             break;
         }
@@ -391,11 +400,7 @@ void pollNetworkEvents(GameState *gameState) {
             case ENET_EVENT_TYPE_DISCONNECT:
                 printf("Peer disconnected\n");
                 dbgLog("peer disconnected (enet)");
-                network->peer = NULL;
-                network->peerConnected = false;
-                if (gameState->menuState->whichMenu == multiplayerMenu) {
-                    gameState->menuState->whichMenu = onlineMenu;
-                }
+                handlePeerLeft(gameState);
                 break;
             case ENET_EVENT_TYPE_RECEIVE: {
                 ENetPacket *packet = event.packet;
@@ -448,11 +453,34 @@ static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *heade
     free(packet);
 #endif
 }
+void handlePeerLeft(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    bool wasConnected = network->peerConnected || network->peer != NULL;
+    network->peer = NULL;
+    network->peerConnected = false;
+    if (wasConnected && gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
+        network->matchReported = true;
+        AccountState *account = gameState->account;
+        if (account != NULL && account->session.valid && account->profileLoaded && network->peerUserId[0] != '\0') {
+            accountReportMatchResult(account, network->peerUserId, true);
+            dbgLog("match reported: %s", account->statusMsg);
+        }
+    }
+    if (gameState->menuState->whichMenu == multiplayerMenu) {
+        gameState->menuState->whichMenu = onlineMenu;
+        gameState->menuState->leaderboardStale = true;
+    }
+}
 void sendHello(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     const char *name = network->player == server ? network->hostUsername : network->clientUsername;
-    NetMessage header = { MSG_HELLO, 25 };
-    sendPacket(network, NET_CHANNEL_RELIABLE, &header, name, 25);
+    HelloPayload hello;
+    memset(&hello, 0, sizeof(hello));
+    snprintf(hello.name, sizeof(hello.name), "%s", name);
+    if (gameState->account != NULL)
+        snprintf(hello.userId, sizeof(hello.userId), "%s", gameState->account->session.userId);
+    NetMessage header = { MSG_HELLO, sizeof(HelloPayload) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &hello, sizeof(HelloPayload));
 }
 void sendCharSelect(GameState *gameState) {
     NetMessage header = { MSG_CHARSELECT, 0 };
@@ -472,6 +500,7 @@ void sendStart(GameState *gameState) {
     uint32_t rngSeed = (uint32_t)time(NULL);
     network->lastRemoteLinesSent = 0;
     network->lastRemoteTick = 0;
+    network->matchReported = false;
     {
         CharacterDef cd;
         getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);

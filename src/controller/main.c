@@ -43,9 +43,13 @@ static GameState *g_gameState;
 #ifdef WEB_BUILD
 EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
     NetworkState *n = g_gameState->networkState;
-    n->peerConnected = joined != 0;
     dbgLog(joined ? "peer connected: %s" : "peer left: %s", peerId);
-    if (joined) sendHello(g_gameState);
+    if (joined) {
+        n->peerConnected = true;
+        sendHello(g_gameState);
+    } else {
+        handlePeerLeft(g_gameState);
+    }
 }
 #endif
 static Settings *g_settings;

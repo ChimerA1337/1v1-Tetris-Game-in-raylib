@@ -125,6 +125,16 @@ void test_key_display_names_nonempty_for_defaults(void);
 void test_advanced_toggle_hides_settings_fields(void);
 void test_bot_menu_advanced_toggle(void);
 void test_committed_characters_file_is_roster_only(void);
+void test_elo_literal_values(void);
+void test_username_sanitize_and_uniquify(void);
+void test_session_round_trip(void);
+void test_profile_and_auth_json_parse(void);
+void test_leaderboard_json_parse(void);
+void test_config_loader(void);
+void test_mock_login_profile_leaderboard_report(void);
+void test_mock_signup_creates_profile_with_uniquified_name(void);
+void test_mock_transport_failure_and_bad_auth(void);
+void test_msg_hello_carries_user_id(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -253,6 +263,16 @@ int main(void) {
     RUN_TEST(test_advanced_toggle_hides_settings_fields);
     RUN_TEST(test_bot_menu_advanced_toggle);
     RUN_TEST(test_committed_characters_file_is_roster_only);
+    RUN_TEST(test_elo_literal_values);
+    RUN_TEST(test_username_sanitize_and_uniquify);
+    RUN_TEST(test_session_round_trip);
+    RUN_TEST(test_profile_and_auth_json_parse);
+    RUN_TEST(test_leaderboard_json_parse);
+    RUN_TEST(test_config_loader);
+    RUN_TEST(test_mock_login_profile_leaderboard_report);
+    RUN_TEST(test_mock_signup_creates_profile_with_uniquified_name);
+    RUN_TEST(test_mock_transport_failure_and_bad_auth);
+    RUN_TEST(test_msg_hello_carries_user_id);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

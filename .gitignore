@@ -11,3 +11,5 @@ tetorisu
 tetorisu-linux
 runs/
 web/out/
+data/config.json
+data/session.txt

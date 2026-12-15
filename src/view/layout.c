@@ -62,12 +62,28 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->onlineMenu->exit, "online: back");
             count = addExtendButton(out, count, maxElements, menu->onlineMenu->host, "online: host");
             count = addExtendButton(out, count, maxElements, menu->onlineMenu->join, "online: join");
-            if (menu->getUser)
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "online: username prompt");
+            count = addExtendButton(out, count, maxElements, menu->onlineMenu->profile, "online: profile");
+            count = addElement(out, count, maxElements, onlineAccountRect(), "online: account info");
+            count = addElement(out, count, maxElements, onlineLeaderboardRect(), "online: leaderboard");
             if (menu->promptJoin)
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "online: join prompt");
+            return count;
+        case loginMenu:
+            count = addButton(out, count, maxElements, menu->loginMenu->exit, "login: back");
+            count = addButton(out, count, maxElements, menu->loginMenu->login, "login: login");
+            count = addButton(out, count, maxElements, menu->loginMenu->signup, "login: signup");
+            count = addElement(out, count, maxElements, menu->loginMenu->emailRect, "login: email field");
+            count = addElement(out, count, maxElements, menu->loginMenu->passwordRect, "login: password field");
+            count = addElement(out, count, maxElements, (Rectangle){ 540, 508, 520, 32 }, "login: error line");
+            return count;
+        case profileMenu:
+            count = addButton(out, count, maxElements, menu->profileMenu->exit, "profile: back");
+            count = addButton(out, count, maxElements, menu->profileMenu->save, "profile: save");
+            count = addButton(out, count, maxElements, menu->profileMenu->logout, "profile: logout");
+            count = addElement(out, count, maxElements, menu->profileMenu->statsRect, "profile: stats");
+            count = addElement(out, count, maxElements, menu->profileMenu->usernameRect, "profile: username field");
+            count = addElement(out, count, maxElements, (Rectangle){ 500, 494, 600, 32 }, "profile: status line");
             return count;
         case lobbyMenu:
             count = addButton(out, count, maxElements, menu->lobbyMenu->exit, "lobby: back");

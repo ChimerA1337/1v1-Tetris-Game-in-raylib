@@ -60,6 +60,10 @@ typedef struct Snapshot {
     uint32_t checksum;
     uint32_t cellCount;
 } Snapshot;
+typedef struct HelloPayload {
+    char name[25];
+    char userId[64];
+} HelloPayload;
 typedef enum Player {
     server,
     client
@@ -70,6 +74,8 @@ struct NetworkState {
     char *hostUsername;
     char lobbyCode[8];
     char *clientUsername;
+    char peerUserId[64];
+    bool matchReported;
     bool peerConnected;
     Player player;
     uint32_t tick;
@@ -93,5 +99,6 @@ void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);
+void handlePeerLeft(GameState *gameState);
 void generateLobbyCode(char *out, size_t outSize);
 #endif

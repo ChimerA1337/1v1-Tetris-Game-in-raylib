@@ -2,6 +2,7 @@
 #define MENU_H
 #include "model/board.h"
 #include "net/network.h"
+#include "net/profile.h"
 #include "shared/characters.h"
 #ifndef WEB_BUILD
 #include <enet/enet.h>
@@ -20,7 +21,9 @@ typedef enum WhichMenu {
     multiplayerMenu,
     charMenu,
     createMenu,
-    mpCharMenu
+    mpCharMenu,
+    loginMenu,
+    profileMenu
 } WhichMenu;
 typedef struct MenuButton {
     Rectangle rect;
@@ -94,10 +97,35 @@ typedef struct OnlineMenu {
     MenuButton *exit;
     MenuButtonExtend *host;
     MenuButtonExtend *join;
-    char username[25];
-    int userLen;
+    MenuButtonExtend *profile;
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
+#define LOGIN_EMAIL_MAX 96
+#define LOGIN_PASSWORD_MAX 64
+typedef struct LoginMenu {
+    MenuButton *exit;
+    MenuButton *login;
+    MenuButton *signup;
+    Rectangle emailRect;
+    Rectangle passwordRect;
+    int activeField;
+    char email[LOGIN_EMAIL_MAX];
+    int emailLen;
+    char password[LOGIN_PASSWORD_MAX];
+    int passwordLen;
+    void (*handle) (struct MenuState *self);
+} LoginMenu;
+typedef struct ProfileMenu {
+    MenuButton *exit;
+    MenuButton *save;
+    MenuButton *logout;
+    Rectangle usernameRect;
+    Rectangle statsRect;
+    char username[PROFILE_USERNAME_MAX];
+    int usernameLen;
+    bool editing;
+    void (*handle) (struct MenuState *self);
+} ProfileMenu;
 typedef struct LobbyMenu {
     MenuButton *exit;
     MenuButton *start;
@@ -187,7 +215,7 @@ typedef struct MenuState {
     bool listeningForBind;
     bool promptHost;
     bool promptJoin;
-    bool getUser;
+    bool leaderboardStale;
     bool isHosting;
     double copiedAt;
     int *bindTarget;
@@ -197,6 +225,8 @@ typedef struct MenuState {
     SoloMenu *soloMenu;
     BotMenu *botMenu;
     OnlineMenu *onlineMenu;
+    LoginMenu *loginMenu;
+    ProfileMenu *profileMenu;
     LobbyMenu *lobbyMenu;
     MpCharMenu *mpCharMenu;
     SettingsMenu *settingsMenu;
@@ -230,7 +260,16 @@ void handleCharMenuInput(MenuState *menuState);
     OnlineMenu *createOnlineMenu();
         MenuButtonExtend *createHostButton();
         MenuButtonExtend *createJoinButton();
-        void getUsername(MenuState *menu);
+        MenuButtonExtend *createProfileButton();
+    LoginMenu *createLoginMenu();
+    void freeLoginMenu(LoginMenu *menu);
+    void handleLoginMenu(MenuState *menuState);
+    ProfileMenu *createProfileMenu();
+    void freeProfileMenu(ProfileMenu *menu);
+    void handleProfileMenu(MenuState *menuState);
+    void drawOnlineExtras(MenuState *menuState);
+    Rectangle onlineAccountRect(void);
+    Rectangle onlineLeaderboardRect(void);
     LobbyMenu *createLobbyMenu();
     MpCharMenu *createMpCharMenu();
     void freeMpCharMenu(MpCharMenu *menu);

@@ -21,6 +21,7 @@
 #include "view/block.h"
 #include "view/preview.h"
 #include "view/hold.h"
+static MenuButton *createCharButton(const char *text, float x, float y, float w, float h);
 MenuState *createMenuState(GameState *gameState) {
     MenuState *menuState = malloc(sizeof(MenuState));
     menuState->running = true;
@@ -30,10 +31,10 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->listeningForBind = false;
     menuState->promptHost = false;
     menuState->promptJoin = false;
+    menuState->leaderboardStale = false;
     menuState->bindTarget = NULL;
     menuState->joinIpBuffer[0] = '\0';
     menuState->joinIpLength = 0;
-    menuState->getUser = false;
     menuState->isHosting = false;
     menuState->copiedAt = -10.0;
     menuState->pendingAction = 0;
@@ -41,6 +42,8 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->soloMenu = createSoloMenu();
     menuState->botMenu = createBotMenu(gameState);
     menuState->onlineMenu = createOnlineMenu();
+    menuState->loginMenu = createLoginMenu();
+    menuState->profileMenu = createProfileMenu();
     menuState->lobbyMenu = createLobbyMenu();
     menuState->mpCharMenu = createMpCharMenu();
     menuState->settingsMenu = createSettingsMenu(menuState->settings, gameState);
@@ -74,10 +77,49 @@ OnlineMenu *createOnlineMenu() {
     menu->exit = createExitButton();
     menu->host = createHostButton();
     menu->join = createJoinButton();
-    menu->username[0] = '\0';
-    menu->userLen = 0;
+    menu->profile = createProfileButton();
     menu->handle = handleOnlineMenu;
     return menu;
+}
+LoginMenu *createLoginMenu() {
+    LoginMenu *menu = calloc(1, sizeof(LoginMenu));
+    menu->exit = createExitButton();
+    menu->login = createCharButton("Login", 540, 430, 250, 60);
+    menu->signup = createCharButton("Sign up", 810, 430, 250, 60);
+    menu->emailRect = (Rectangle){ 540, 220, 520, 50 };
+    menu->passwordRect = (Rectangle){ 540, 320, 520, 50 };
+    menu->activeField = 0;
+    menu->email[0] = '\0';
+    menu->emailLen = 0;
+    menu->password[0] = '\0';
+    menu->passwordLen = 0;
+    menu->handle = handleLoginMenu;
+    return menu;
+}
+void freeLoginMenu(LoginMenu *menu) {
+    free(menu->exit);
+    free(menu->login);
+    free(menu->signup);
+    free(menu);
+}
+ProfileMenu *createProfileMenu() {
+    ProfileMenu *menu = calloc(1, sizeof(ProfileMenu));
+    menu->exit = createExitButton();
+    menu->save = createCharButton("Save", 500, 410, 200, 60);
+    menu->logout = createCharButton("Log out", 720, 410, 200, 60);
+    menu->usernameRect = (Rectangle){ 500, 330, 600, 50 };
+    menu->statsRect = (Rectangle){ 500, 140, 600, 160 };
+    menu->username[0] = '\0';
+    menu->usernameLen = 0;
+    menu->editing = false;
+    menu->handle = handleProfileMenu;
+    return menu;
+}
+void freeProfileMenu(ProfileMenu *menu) {
+    free(menu->exit);
+    free(menu->save);
+    free(menu->logout);
+    free(menu);
 }
 LobbyMenu *createLobbyMenu() {
     LobbyMenu *menu = malloc(sizeof(LobbyMenu));
@@ -179,6 +221,8 @@ void freeMenuState(MenuState *menuState) {
     freeSoloMenu(menuState->soloMenu);
     freeBotMenu(menuState->botMenu);
     freeOnlineMenu(menuState->onlineMenu);
+    freeLoginMenu(menuState->loginMenu);
+    freeProfileMenu(menuState->profileMenu);
     freeLobbyMenu(menuState->lobbyMenu);
     freeMpCharMenu(menuState->mpCharMenu);
     freeSettingsMenu(menuState->settingsMenu);
@@ -220,6 +264,8 @@ void freeOnlineMenu(OnlineMenu *menu) {
     free(menu->host);
     free(menu->join->button);
     free(menu->join);
+    free(menu->profile->button);
+    free(menu->profile);
     free(menu);
 }
 void freeLobbyMenu(LobbyMenu *menu) {
@@ -682,8 +728,14 @@ void handleMenus(MenuState *menuState) {
                     menuState->whichMenu = soloMenu;
                 }
                 if(mMenu->online->button->isMouseOnTop(mMenu->online->button)) {
-                    menuState->whichMenu = onlineMenu;
-                    menuState->getUser = true;
+                    AccountState *account = menuState->gameState->account;
+                    if (account->session.valid) {
+                        if (!account->profileLoaded) accountFetchProfile(account);
+                        menuState->whichMenu = account->profileLoaded ? onlineMenu : loginMenu;
+                        menuState->leaderboardStale = true;
+                    } else {
+                        menuState->whichMenu = loginMenu;
+                    }
                 }
                 if(mMenu->create->button->isMouseOnTop(mMenu->create->button))
                     menuState->whichMenu = createMenu;
@@ -725,9 +777,16 @@ void handleMenus(MenuState *menuState) {
             break;
         }
         case onlineMenu:
+            if (menuState->leaderboardStale) {
+                AccountState *account = menuState->gameState->account;
+                if (account->session.valid && account->profileLoaded) {
+                    menuState->leaderboardStale = false;
+                    accountFetchLeaderboard(account);
+                }
+            }
             handleOnlineMenu(oMenu);
+            drawOnlineExtras(menuState);
             promptJoin(menuState);
-            getUsername(menuState);
             if(uiMousePressed()) {
                 if(oMenu->exit->isMouseOnTop(oMenu->exit))
                     menuState->whichMenu = mainMenu;
@@ -744,7 +803,22 @@ void handleMenus(MenuState *menuState) {
                     menuState->promptJoin = true;
                     menuState->isHosting = false;
                 }
+                if(oMenu->profile->button->isMouseOnTop(oMenu->profile->button)) {
+                    AccountState *account = menuState->gameState->account;
+                    ProfileMenu *pm = menuState->profileMenu;
+                    snprintf(pm->username, sizeof(pm->username), "%s", account->profile.username);
+                    pm->usernameLen = (int)strlen(pm->username);
+                    pm->editing = false;
+                    account->statusMsg[0] = '\0';
+                    menuState->whichMenu = profileMenu;
+                }
             }
+            break;
+        case loginMenu:
+            handleLoginMenu(menuState);
+            break;
+        case profileMenu:
+            handleProfileMenu(menuState);
             break;
         case lobbyMenu:
             handleLobbyMenu(menuState);
@@ -883,6 +957,188 @@ void handleOnlineMenu(OnlineMenu *menu) {
     menu->join->button->draw(menu->join->button);
     menu->join->button->highlight(menu->join->button);
     menu->join->extend(menu->join);
+    menu->profile->button->draw(menu->profile->button);
+    menu->profile->button->highlight(menu->profile->button);
+    menu->profile->extend(menu->profile);
+}
+Rectangle onlineAccountRect(void) {
+    return (Rectangle){ 600, 140, 980, 50 };
+}
+Rectangle onlineLeaderboardRect(void) {
+    return (Rectangle){ 40, 150, 350, 700 };
+}
+void drawOnlineExtras(MenuState *menuState) {
+    AccountState *account = menuState->gameState->account;
+    Rectangle info = onlineAccountRect();
+    DrawRectangleRec(info, DARKGRAY_TRANSPARENT);
+    DrawRectangleLinesEx(info, 1.5, GRAY);
+    char line[256];
+    snprintf(line, sizeof(line), "%s  -  ELO %d  -  %dW / %dL",
+             account->profile.username[0] ? account->profile.username : "(no profile)",
+             account->profile.elo, account->profile.wins, account->profile.losses);
+    DrawText(line, (int)info.x + 16, (int)info.y + 12, 24, LIGHTGRAY);
+    Rectangle board = onlineLeaderboardRect();
+    DrawRectangleRec(board, BLUE_TRANSPARENT);
+    DrawRectangleLinesEx(board, 1.5, SKYBLUE);
+    DrawText("Leaderboard", (int)board.x + 16, (int)board.y + 12, 28, SKYBLUE);
+    for (int i = 0; i < account->leaderboardCount && i < LEADERBOARD_MAX; i++) {
+        char row[64];
+        snprintf(row, sizeof(row), "%2d. %-16s %d", i + 1, account->leaderboard[i].username, account->leaderboard[i].elo);
+        DrawText(row, (int)board.x + 12, (int)board.y + 56 + i * 30, 18,
+                 i < 3 ? YELLOW : LIGHTGRAY);
+    }
+    if (account->leaderboardCount == 0)
+        DrawText("(no ranked players yet)", (int)board.x + 16, (int)board.y + 60, 18, GRAY);
+}
+static void drawTextField(Rectangle rect, const char *label, const char *value, bool masked, bool active) {
+    DrawText(label, (int)rect.x, (int)rect.y - 28, 24, LIGHTGRAY);
+    DrawRectangleRec(rect, (Color){ 20, 20, 30, 255 });
+    DrawRectangleLinesEx(rect, active ? 3 : 1.5, active ? YELLOW : GRAY);
+    char shown[LOGIN_EMAIL_MAX + 1];
+    if (masked) {
+        size_t n = strlen(value);
+        if (n > LOGIN_EMAIL_MAX) n = LOGIN_EMAIL_MAX;
+        for (size_t i = 0; i < n; i++) shown[i] = '*';
+        shown[n] = '\0';
+    } else {
+        snprintf(shown, sizeof(shown), "%s", value);
+    }
+    DrawText(shown, (int)rect.x + 12, (int)rect.y + 12, 24, WHITE);
+    if (active && (int)(GetTime() * 2) % 2 == 0) {
+        float w = textWidthUpper(shown, 24.0f);
+        DrawLineEx((Vector2){ rect.x + 14 + w, rect.y + 10 }, (Vector2){ rect.x + 14 + w, rect.y + rect.height - 10 }, 2, YELLOW);
+    }
+}
+static void loginFieldInput(LoginMenu *menu, int maxLen, char *buf, int *len) {
+    int ch = GetCharPressed();
+    while (ch > 0) {
+        if (*len < maxLen && ch >= 32 && ch < 127) {
+            buf[*len] = (char)ch;
+            (*len)++;
+            buf[*len] = '\0';
+        }
+        ch = GetCharPressed();
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && *len > 0) {
+        (*len)--;
+        buf[*len] = '\0';
+    }
+}
+void handleLoginMenu(MenuState *menuState) {
+    LoginMenu *menu = menuState->loginMenu;
+    AccountState *account = menuState->gameState->account;
+    menu->exit->draw(menu->exit);
+    menu->exit->highlight(menu->exit);
+    menu->login->draw(menu->login);
+    menu->login->highlight(menu->login);
+    menu->signup->draw(menu->signup);
+    menu->signup->highlight(menu->signup);
+    Rectangle panel = { 480, 110, 640, 640 };
+    DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
+    DrawRectangleLinesEx(panel, 2, SKYBLUE);
+    DrawText("tetorisu online", 540, 150, 40, SKYBLUE);
+    DrawText("sign in or create an account", 540, 196, 20, GRAY);
+    drawTextField(menu->emailRect, "Email", menu->email, false, menu->activeField == 0);
+    drawTextField(menu->passwordRect, "Password", menu->password, true, menu->activeField == 1);
+    if (account->statusMsg[0] != '\0')
+        DrawText(account->statusMsg, 540, 516, 20, RED);
+    DrawText("Enter = login    Esc = back", 540, 700, 20, GRAY);
+    if (uiMousePressed()) {
+        Vector2 mouse = GetMousePosition();
+        if (CheckCollisionPointRec(mouse, menu->emailRect)) menu->activeField = 0;
+        else if (CheckCollisionPointRec(mouse, menu->passwordRect)) menu->activeField = 1;
+        if (menu->exit->isMouseOnTop(menu->exit)) {
+            menuState->whichMenu = mainMenu;
+            account->statusMsg[0] = '\0';
+        }
+    }
+    if (menu->activeField == 0) loginFieldInput(menu, LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen);
+    else loginFieldInput(menu, LOGIN_PASSWORD_MAX - 1, menu->password, &menu->passwordLen);
+    bool submit = IsKeyPressed(KEY_ENTER);
+    if (uiMousePressed()) {
+        if (menu->login->isMouseOnTop(menu->login)) submit = true;
+        if (menu->signup->isMouseOnTop(menu->signup)) {
+            if (strchr(menu->email, '@') && menu->passwordLen >= 6) {
+                accountSignup(account, menu->email, menu->password);
+                if (account->session.valid && accountFetchProfile(account) == 0) {
+                    menuState->whichMenu = onlineMenu;
+                    menuState->leaderboardStale = true;
+                }
+            } else if (!strchr(menu->email, '@')) {
+                snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+            } else {
+                snprintf(account->statusMsg, sizeof(account->statusMsg), "password needs 6+ chars");
+            }
+        }
+    }
+    if (submit && strchr(menu->email, '@') && menu->passwordLen >= 6) {
+        account->statusMsg[0] = '\0';
+        if (accountLogin(account, menu->email, menu->password) == 0 &&
+            accountFetchProfile(account) == 0) {
+            menuState->whichMenu = onlineMenu;
+            menuState->leaderboardStale = true;
+        }
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        menuState->whichMenu = mainMenu;
+        account->statusMsg[0] = '\0';
+    }
+}
+void handleProfileMenu(MenuState *menuState) {
+    ProfileMenu *menu = menuState->profileMenu;
+    AccountState *account = menuState->gameState->account;
+    menu->exit->draw(menu->exit);
+    menu->exit->highlight(menu->exit);
+    menu->save->draw(menu->save);
+    menu->save->highlight(menu->save);
+    menu->logout->draw(menu->logout);
+    menu->logout->highlight(menu->logout);
+    Rectangle panel = { 460, 110, 680, 560 };
+    DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
+    DrawRectangleLinesEx(panel, 2, PURPLE);
+    DrawText("Profile", 500, 150, 40, PURPLE);
+    char stats[256];
+    snprintf(stats, sizeof(stats), "ELO %d    %d wins / %d losses    id %s",
+             account->profile.elo, account->profile.wins, account->profile.losses, account->session.userId);
+    DrawText(stats, 500, 200, 20, LIGHTGRAY);
+    drawTextField(menu->usernameRect, "Username (3-16 chars)", menu->username, false, menu->editing);
+    if (account->statusMsg[0] != '\0')
+        DrawText(account->statusMsg, 500, 500, 20,
+                 strncmp(account->statusMsg, "username saved", 14) == 0 ? GREEN : RED);
+    if (uiMousePressed()) {
+        Vector2 mouse = GetMousePosition();
+        if (menu->exit->isMouseOnTop(menu->exit)) {
+            menuState->whichMenu = onlineMenu;
+            account->statusMsg[0] = '\0';
+        } else if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
+            menu->editing = true;
+        } else if (menu->save->isMouseOnTop(menu->save)) {
+            if (accountUpdateUsername(account, menu->username) == 0)
+                menuState->leaderboardStale = true;
+        } else if (menu->logout->isMouseOnTop(menu->logout)) {
+            accountClearSession(account);
+            menuState->whichMenu = loginMenu;
+        } else {
+            menu->editing = false;
+        }
+    }
+    if (menu->editing) {
+        int ch = GetCharPressed();
+        while (ch > 0) {
+            if (menu->usernameLen < PROFILE_USERNAME_MAX - 1 &&
+                (isalnum(ch) || ch == '_')) {
+                menu->username[menu->usernameLen] = (char)tolower(ch);
+                menu->usernameLen++;
+                menu->username[menu->usernameLen] = '\0';
+            }
+            ch = GetCharPressed();
+        }
+        if (IsKeyPressed(KEY_BACKSPACE) && menu->usernameLen > 0) {
+            menu->usernameLen--;
+            menu->username[menu->usernameLen] = '\0';
+        }
+        if (IsKeyPressed(KEY_ENTER)) menu->editing = false;
+    }
 }
 void handleLobbyMenu(MenuState *menu) {
     NetworkState *network = menu->gameState->networkState;
@@ -1724,6 +1980,27 @@ MenuButtonExtend *createJoinButton() {
     menuButtonExtend->extend = extendButton;
     return menuButtonExtend;
 }
+MenuButtonExtend *createProfileButton() {
+    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
+    MenuButton *button = calloc(1, sizeof(MenuButton));
+    button->color = DARKGRAY_TRANSPARENT;
+    button->rect.x = 600;
+    button->rect.y = 650;
+    button->rect.width = 980;
+    button->rect.height = 100;
+    button->textPos = (Vector2) {600 + 20, 650 + 20};
+    button->font = GetFontDefault();
+    button->fontSize = 50;
+    button->textColor = LIGHTGRAY;
+    button->text = "Profile";
+    button->spacing = 5;
+    button->draw = drawButton;
+    button->isMouseOnTop = isMouseOnTop;
+    button->highlight = highlightButton;
+    menuButtonExtend->button = button;
+    menuButtonExtend->extend = extendButton;
+    return menuButtonExtend;
+}
 MenuButton *createMpCharButton(const char *text, float x, float y) {
     MenuButton *button = calloc(1, sizeof(MenuButton));
     button->color = DARKGRAY_TRANSPARENT;
@@ -1905,7 +2182,9 @@ Rectangle lobbyCodeCopyRect(MenuState *menuState) {
 }
 void promptHost(MenuState *menuState) {
     if(!menuState->promptHost) return;
-    snprintf(menuState->gameState->networkState->hostUsername, 25, "%s", menuState->onlineMenu->username);
+    AccountState *account = menuState->gameState->account;
+    snprintf(menuState->gameState->networkState->hostUsername, 25, "%s",
+             account->profile.username[0] ? account->profile.username : "player");
     Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
     DrawRectangleRec(rec, DARKPURPLE_TRANSPARENT);
     DrawRectangleLinesEx(rec, 1.5, PURPLE);
@@ -1993,7 +2272,9 @@ void promptJoin(MenuState *menuState) {
         createClient(network, menuState->joinIpBuffer);
         menuState->promptJoin = false;
         menuState->whichMenu = lobbyMenu;
-        snprintf(network->clientUsername, 25, "%s", menuState->onlineMenu->username);
+        AccountState *account = menuState->gameState->account;
+        snprintf(network->clientUsername, 25, "%s",
+                 account->profile.username[0] ? account->profile.username : "player");
     }
     if(IsKeyPressed(KEY_ESCAPE)) menuState->promptJoin = false;
 }
@@ -2013,30 +2294,4 @@ void drawLobby(MenuState *menu) {
     DrawText(hostName, 100+20, 150+10, 30, SKYBLUE);
     DrawText(clientName, (float) 1600/2 + 100+20, 150+10, 30, YELLOW);
 }
-void getUsername(MenuState *menu) {
-    if(!menu->getUser) return;
-    char *username = menu->onlineMenu->username;
-    int *length = &menu->onlineMenu->userLen;
-    Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
-    DrawRectangleRec(rec, ORANGE_TRANSPARENT);
-    DrawRectangleLinesEx(rec, 1.5, YELLOW);
-    DrawText("Enter username: ", 1600/2 - 300 + 20, 900/2 - 150 + 10, 40, YELLOW);
-    DrawText(menu->onlineMenu->username, 1600/2 - 300 + 20, 900/2 - 150 + 60, 40, YELLOW);
-    int ch = GetCharPressed();
-    while (ch > 0) {
-        if (*length < 15) {
-            username[*length] = (char)ch;
-            (*length)++;
-            username[*length] = '\0';
-        }
-        ch = GetCharPressed();
-    }
-    if (IsKeyPressed(KEY_BACKSPACE) && *length > 0) {
-        (*length)--;
-        username[*length] = '\0';
-    }
-    if (IsKeyPressed(KEY_ENTER) && *length > 0) {
-        menu->getUser = false;
-    }
-    if (IsKeyPressed(KEY_ESCAPE)) menu->getUser = false;
-}
+

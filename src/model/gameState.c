@@ -9,6 +9,7 @@
 #include "view/preview.h"
 #include "view/hold.h"
 #include "view/menu.h"
+#include "net/profile.h"
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
@@ -50,6 +51,9 @@ GameState *createGameState() {
     gameState->rightHold = createHold(settings);
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
+    gameState->account = createAccountState();
+    accountLoadConfig(gameState->account);
+    accountRestoreSession(gameState->account);
     gameState->linesToRecieve = 0;
     gameState->combo = 0;
     gameState->comboSent = 0;
@@ -111,6 +115,7 @@ void freeGameState(GameState *gameState) {
     free(gameState->rightHold);
     freeMenuState(gameState->menuState);
     freeNetworkState(gameState->networkState);
+    freeAccountState(gameState->account);
     freeSettings(gameState->settings);
     free(gameState);
 }
