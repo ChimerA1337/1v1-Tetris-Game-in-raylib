@@ -8,6 +8,7 @@ typedef void ENetPeer;
 #endif
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 typedef struct NetworkState NetworkState;
 typedef struct GameState GameState;
 typedef enum MessageType {
@@ -73,6 +74,7 @@ struct NetworkState {
     Player player;
     uint32_t tick;
     uint32_t lastRemoteLinesSent;
+    uint32_t lastRemoteTick;
     double lastStateSend;
 };
 void initializeENet();
@@ -90,4 +92,6 @@ void sendCharSelect(GameState *gameState);
 void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
+void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);
+void generateLobbyCode(char *out);
 #endif

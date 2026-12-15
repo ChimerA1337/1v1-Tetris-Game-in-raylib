@@ -14,6 +14,7 @@
 #include "model/lineSends.h"
 #include "controller/input.h"
 #include "net/network.h"
+#include "view/menu.h"
 #include "view/particles.h"
 #include <math.h>
 #include <stdlib.h>
@@ -1610,5 +1611,94 @@ void test_remote_lines_sent_delta(void) {
     CHECK(gs->linesToRecieve == 4);
     applyRemoteLinesSent(gs, 9);
     CHECK(gs->linesToRecieve == 9);
+    gs->linesToRecieve = 0;
+    gs->networkState->lastRemoteLinesSent = 0;
+    gs->networkState->lastRemoteTick = 0;
+    StateUpdate su;
+    memset(&su, 0, sizeof(su));
+    NetMessage msg = { MSG_STATE, sizeof(StateUpdate) };
+    su.tick = 5; su.linesSent = 5;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 5);
+    su.tick = 3; su.linesSent = 3;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 5);
+    su.tick = 5; su.linesSent = 5;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 5);
+    su.tick = 6; su.linesSent = 7;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 7);
+    CHECK(gs->networkState->lastRemoteTick == 6);
+    char shortPayload[3] = { 1, 2, 3 };
+    NetMessage shortMsg = { MSG_STATE, sizeof(shortPayload) };
+    handleNetMessage(gs, &shortMsg, shortPayload, sizeof(shortPayload));
+    CHECK(gs->linesToRecieve == 7);
+    CHECK(gs->networkState->lastRemoteTick == 6);
+    freeGame(gs);
+}
+void test_msg_start_twice_frees_bags_once(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    uint32_t seed = 424242;
+    NetMessage msg = { MSG_START, sizeof(uint32_t) };
+    handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
+    CHECK(gs->bags != NULL);
+    CHECK(gs->menuState->whichMenu == multiplayerMenu);
+    CHECK(gs->countdown == 3.0f);
+    if (gs->mino) { freeMino(gs->mino); gs->mino = NULL; }
+    if (gs->ghostMino) { freeMino(gs->ghostMino); gs->ghostMino = NULL; }
+    handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
+    CHECK(gs->bags != NULL);
+    CHECK(gs->menuState->whichMenu == multiplayerMenu);
+    CHECK(gs->countdown == 3.0f);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_msg_start_truncated_payload_ignored(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    Bags *bagsBefore = gs->bags;
+    NetMessage msg = { MSG_START, 2 };
+    char payload[2] = { 0xAA, 0xBB };
+    handleNetMessage(gs, &msg, payload, sizeof(payload));
+    CHECK(gs->bags == bagsBefore);
+    CHECK(gs->menuState->whichMenu == mainMenu);
+    CHECK(gs->countdown == 0.0f);
+    freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+void test_lobby_codes_stay_in_alphabet(void) {
+    static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    srand(12345);
+    int bad = 0;
+    for (int i = 0; i < 2000; i++) {
+        char code[8];
+        generateLobbyCode(code);
+        if (strlen(code) != 4) { bad++; continue; }
+        for (int k = 0; k < 4; k++) {
+            if (code[k] == '\0' || strchr(AL, code[k]) == NULL) { bad++; break; }
+        }
+    }
+    CHECK(bad == 0);
+}
+void test_msg_ready_duplicate_does_not_resend_start(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    gs->networkState->player = server;
+    MpCharMenu *mcm = gs->menuState->mpCharMenu;
+    mcm->selfChar = CHARACTER_JIAWEI;
+    mcm->selfReady = true;
+    mcm->peerReady = false;
+    NetMessage msg = { MSG_READY, 0 };
+    handleNetMessage(gs, &msg, NULL, 0);
+    CHECK(mcm->peerReady == true);
+    CHECK(gs->countdown == 3.0f);
+    CHECK(gs->menuState->whichMenu == multiplayerMenu);
+    gs->countdown = 0.5f;
+    handleNetMessage(gs, &msg, NULL, 0);
+    CHECK(mcm->peerReady == true);
+    CHECK(gs->countdown == 0.5f);
+    freeMenuState(gs->menuState);
     freeGame(gs);
 }

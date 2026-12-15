@@ -62,15 +62,20 @@ NetworkState *createNetworkState() {
     networkState->player = client;
     networkState->tick = 0;
     networkState->lastRemoteLinesSent = 0;
+    networkState->lastRemoteTick = 0;
     networkState->lastStateSend = 0;
     return networkState;
+}
+void generateLobbyCode(char *out) {
+    static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    size_t alphabetLen = strlen(AL);
+    for (int i = 0; i < 4; i++) out[i] = AL[rand() % alphabetLen];
+    out[4] = '\0';
 }
 bool createHost(NetworkState *networkState) {
     networkState->player = server;
 #ifdef WEB_BUILD
-    static const char *AL = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    for (int i = 0; i < 4; i++) networkState->lobbyCode[i] = AL[rand() % 32];
-    networkState->lobbyCode[4] = '\0';
+    generateLobbyCode(networkState->lobbyCode);
     webnetHost(networkState->lobbyCode);
     networkState->peer = (void *)1;
     return true;
@@ -200,15 +205,17 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
         memcpy(&block->color, payload + i * CELL_STRIDE + 1, sizeof(Color));
     }
 }
-static void handleMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
+void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
     NetworkState *network = gameState->networkState;
     dbgLog("net msg type=%d len=%u", (int)message->type, (unsigned)payloadLen);
     switch (message->type) {
         case MSG_START: {
+            if (payloadLen < sizeof(uint32_t)) break;
             uint32_t seed;
             memcpy(&seed, payload, sizeof(uint32_t));
             srand(seed);
             network->lastRemoteLinesSent = 0;
+            network->lastRemoteTick = 0;
             {
                 CharacterDef cd;
                 getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
@@ -217,9 +224,11 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
             gameState->menuState->whichMenu = multiplayerMenu;
             gameState->countdown = 3.0f;
             gameState->countdownStage = 0;
-            if (gameState->bags != NULL) freeBags(gameState->bags);
-            if (gameState->bags != NULL) freeBags(gameState->bags);
-    gameState->bags = createBags();
+            if (gameState->bags != NULL) {
+                freeBags(gameState->bags);
+                gameState->bags = NULL;
+            }
+            gameState->bags = createBags();
             spawnMinoNoDelete(gameState);
             spawnGhostMinoNoDelete(gameState);
             updatePreviewCol(gameState->previewCol, gameState->bags);
@@ -234,7 +243,10 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
         }
         case MSG_STATE: {
             if (payloadLen < sizeof(StateUpdate)) break;
-            applyStateUpdate(gameState, (const StateUpdate *)payload);
+            const StateUpdate *state = (const StateUpdate *)payload;
+            if (state->tick <= network->lastRemoteTick) break;
+            network->lastRemoteTick = state->tick;
+            applyStateUpdate(gameState, state);
             break;
         }
         case MSG_SNAPSHOT: {
@@ -273,8 +285,9 @@ static void handleMessage(GameState *gameState, NetMessage *message, char *paylo
         }
         case MSG_READY: {
             MpCharMenu *mcm = gameState->menuState->mpCharMenu;
+            bool wasReady = mcm->peerReady;
             mcm->peerReady = true;
-            if (mcm->selfReady && network->player == server) sendStart(gameState);
+            if (!wasReady && mcm->selfReady && network->player == server) sendStart(gameState);
             break;
         }
         default:
@@ -303,7 +316,7 @@ void pollNetworkEvents(GameState *gameState) {
     while ((n = webnetPoll((uint8_t *)pkt, sizeof(pkt))) > 0) {
         if (n >= (int)sizeof(NetMessage)) {
             NetMessage *message = (NetMessage *)pkt;
-            handleMessage(gameState, message, pkt + sizeof(NetMessage), n - sizeof(NetMessage));
+            handleNetMessage(gameState, message, pkt + sizeof(NetMessage), n - sizeof(NetMessage));
         }
     }
     return;
@@ -332,7 +345,7 @@ void pollNetworkEvents(GameState *gameState) {
                 if (packet->dataLength >= sizeof(NetMessage)) {
                     NetMessage *message = (NetMessage *)packet->data;
                     char *payload = (char *)packet->data + sizeof(NetMessage);
-                    handleMessage(gameState, message, payload, packet->dataLength - sizeof(NetMessage));
+                    handleNetMessage(gameState, message, payload, packet->dataLength - sizeof(NetMessage));
                 }
                 enet_packet_destroy(packet);
                 break;
@@ -401,6 +414,7 @@ void sendStart(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     uint32_t rngSeed = (uint32_t)time(NULL);
     network->lastRemoteLinesSent = 0;
+    network->lastRemoteTick = 0;
     {
         CharacterDef cd;
         getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);

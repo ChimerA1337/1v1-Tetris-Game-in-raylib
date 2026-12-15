@@ -287,7 +287,7 @@ void handleMpCharMenu(MenuState *menuState) {
             sendCharPick(menuState->gameState, m->selfChar);
             return;
         }
-        if (m->ready->isMouseOnTop(m->ready) && m->selfChar != 0) {
+        if (m->ready->isMouseOnTop(m->ready) && m->selfChar != 0 && !m->selfReady) {
             m->selfReady = true;
             sendReady(menuState->gameState);
             if (m->peerReady && menuState->isHosting) sendStart(menuState->gameState);
