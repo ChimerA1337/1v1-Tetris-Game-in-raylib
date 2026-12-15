@@ -154,6 +154,15 @@ exists): Forget-the-Theory cast stinger, Lisa A (T-swap) / S (spike) cast
 stingers, win/lose stingers, and a dedicated `tspin_mini` line (currently
 falls back to `tspin`).
 
+Art-direction compliance (standing `art-direction` rule: anime/Touhou/Puyo,
+retro/8-bit banned): audited against `tools/gen_sounds.py` — no square/saw
+waveforms anywhere (grep-clean); the 16 yells are voiced glottal-pulse shouts
+(autocorr r 0.22–0.62, Jiawei f0 ≈ 113–220 Hz vs Lisa ≈ 168–324 Hz) and the 38
+other wavs are bright punchy impacts (attack-to-50% 0.0–16.9 ms, spectral
+centroid 219–5651 Hz, all peaks ≤ 0.90, none clipped, regen byte-identical).
+`data/music/` chiptune rework is the Musician's task per the same rule; the
+sounds/spells side is compliant.
+
 ## 7. Verification (v2 pass, after the "more human / crisper, never 8-bit" feedback)
 
 - `python3 tools/gen_sounds.py` → `wrote 54 wav files to data/sounds`.

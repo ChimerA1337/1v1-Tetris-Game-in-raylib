@@ -5,6 +5,10 @@ description: Load whenever generating, reviewing, or approving sound effects in 
 
 # tetorisu SFX style
 
+Governed by the standing `art-direction` skill (anime / Touhou / Puyo Puyo
+Tetris; 80s/90s retro and chiptune-as-identity banned in every direction).
+This skill adds the audio-specific rules below.
+
 1. Voice-like sounds (spell yells, character callouts) must sound human, not robotic:
    - glottal pulse source (Rosenberg-style) through cascaded 2-pole formant
      resonators, with formant frequencies gliding between vowels (~70 ms
