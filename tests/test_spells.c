@@ -9,7 +9,7 @@
 void test_spells_parse_round_trip(void) {
     SpellDef table[MAX_SPELLS];
     int n = loadSpells(table, MAX_SPELLS);
-    CHECK(n == 16);
+    CHECK(n == 17);
     SpellDef s;
     CHECK(findSpell(CHARACTER_JIAWEI, "tetris", &s));
     CHECK(strcmp(s.spellName, "Skyfall Mantra") == 0);

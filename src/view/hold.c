@@ -97,7 +97,6 @@ void hold(GameState *gameState) {
     gameState->lastActionWasRotation = false;
     Hold *hold = gameState->hold;
     if (gameState->mino == NULL || gameState->bags == NULL) return;
-    if (gameState->tSwapActive) return;
     gameState->holdFxTimer = 0.2f;
     if(!hold->hasMino) {
         holdNoMino(gameState);

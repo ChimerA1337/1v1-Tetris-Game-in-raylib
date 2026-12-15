@@ -95,29 +95,25 @@ void test_bot_policy_jiawei_undo_and_zen_on_danger(void) {
     CHECK(gs->abilityCharge == 30.0f);
     freeGameState(gs);
 }
-void test_bot_policy_lisa_tpiece_spike_cleanstack(void) {
+void test_bot_policy_lisa_spike_cleanstack(void) {
     GameState *gs = createGameState();
     CharacterDef lisa;
     getPredefinedCharacter(CHARACTER_LISA, &lisa);
     applyCharacter(gs, &lisa);
     resetGame(gs);
     freeMino(gs->mino);
-    gs->mino = spawnI(gs->boards->leftBoard);
+    gs->mino = spawnT(gs->boards->leftBoard);
     freeMino(gs->ghostMino);
     gs->ghostMino = copyMino(gs->mino);
     fillColumn(gs, 0, 8);
-    fillColumn(gs, 1, 8);
-    fillColumn(gs, 3, 8);
-    fillColumn(gs, 4, 8);
     gs->abilityCharge = 100;
     gs->cooldownA = 0;
     gs->cooldownS = 0;
     gs->cooldownD = 0;
     botUseAbilities(gs);
-    CHECK(gs->tSwapActive);
-    CHECK(gs->mino != NULL && gs->mino->minoType == MinoT);
+    CHECK(!gs->foresightActive);
     CHECK(gs->spikeTimer > 0);
-    CHECK(gs->abilityCharge == 100 - TPIECE_COST - SPIKE_COST);
+    CHECK(gs->abilityCharge == 100 - SPIKE_COST);
     freeGameState(gs);
     GameState *gs2 = createGameState();
     applyCharacter(gs2, &lisa);
@@ -183,7 +179,8 @@ void test_ability_policy_round_trip_and_costs(void) {
     CHECK(pol.garbageWindow == 3.0f);
     getAbilityPolicy(CHARACTER_JIAWEI, &pol);
     CHECK(pol.useA == 1 && pol.useS == 0 && pol.useD == 1);
-    CHECK(abilityBaseCost(CHARACTER_LISA, 0) == TPIECE_COST);
+    CHECK(abilityBaseCost(CHARACTER_LISA, 0) == FORESIGHT_COST);
+    CHECK(abilityBaseCost(CHARACTER_LISA, 0) == 8);
     CHECK(abilityBaseCost(CHARACTER_LISA, 1) == SPIKE_COST);
     CHECK(abilityBaseCost(CHARACTER_LISA, 2) == CLEANSTACK_COST);
     CHECK(abilityBaseCost(CHARACTER_JIAWEI, 0) == 0);

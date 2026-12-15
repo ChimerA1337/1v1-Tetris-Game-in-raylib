@@ -2,6 +2,7 @@
 #define GAMESTATE_H
 #include "model/board.h"
 #include "model/randomizer.h"
+#include "shared/definitions.h"
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct Tetrimino Mino;
@@ -107,9 +108,10 @@ typedef struct GameState {
     bool doubleTBag;
     float cooldownA, cooldownS, cooldownD;
     float spikeTimer;
-    bool tSwapActive;
-    int tSwapStoredType;
-    int pendingStoredType;
+    bool foresightActive;
+    int foresightCellCount;
+    int foresightCells[FORESIGHT_MAX_CELLS][2];
+    int foresightLines;
     int lastTSpinAnchorX;
     bool theoryFxActive;
     float theoryFxTimer;

@@ -55,8 +55,6 @@ static GameState *makeGame(void) {
     gs->pendingSpinType = -1;
     gs->lastKickTest = -1;
     gs->lastTSpinAnchorX = -1;
-    gs->tSwapStoredType = -1;
-    gs->pendingStoredType = -1;
     return gs;
 }
 static void freeGame(GameState *gs) {

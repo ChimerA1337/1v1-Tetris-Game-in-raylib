@@ -112,9 +112,7 @@ void botUseAbilities(GameState *gameState) {
             if (panic && gameState->undoCooldown <= 0 && gameState->hasLastPlaced)
                 tryAbility(gameState, 0);
         } else if (gameState->characterId == CHARACTER_LISA) {
-            if (!panic && gameState->cooldownA <= 0 && !gameState->tSwapActive &&
-                gameState->mino != NULL && gameState->mino->minoType != MinoT &&
-                hasTSpinSlot(heights, width))
+            if (!panic && gameState->cooldownA <= 0 && hasTSpinSlot(heights, width))
                 tryAbility(gameState, 0);
         }
     }
@@ -180,7 +178,7 @@ bool parseBotResponse(const char *json, int *column, int *rotations) {
     *rotations = (int)strtol(rot + 1, NULL, 10);
     return *column >= 0 && *column < 10 && *rotations >= 0 && *rotations < 4;
 }
-static void pieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
+void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
     Board *scratch = createBoard(gameState->settings);
     Mino *m;
     switch (type) {
@@ -212,9 +210,9 @@ static void pieceCells(GameState *gameState, MinoType type, int rotation, int ce
     freeMino(m);
     freeBoard(scratch);
 }
-static double evaluateGrid(bool occ[10][24], int width, int height,
-                           int linesCleared, int landingHeight, bool tSpin,
-                           int combo, const BotWeights *wt) {
+double botEvaluateGrid(bool occ[10][24], int width, int height,
+                       int linesCleared, int landingHeight, bool tSpin,
+                       int combo, const BotWeights *wt) {
     int holes = 0, rowTransitions = 0, colTransitions = 0, wellSums = 0;
     int heights[10] = {0};
     for (int x = 0; x < width; x++) {
@@ -272,9 +270,9 @@ static double evaluateGrid(bool occ[10][24], int width, int height,
            + (perfectClear ? wt->perfectClear : 0.0)
            + wt->combo * combo;
 }
-static bool simulatePlacement(bool occ[10][24], int width, int height,
-                              const int cells[4][2], int anchorX, bool isT,
-                              int *linesCleared, int *landingHeight, bool *tSpin) {
+bool botSimulatePlacement(bool occ[10][24], int width, int height,
+                         const int cells[4][2], int anchorX, bool isT,
+                         int *linesCleared, int *landingHeight, bool *tSpin, int *restYOut) {
     int minY = 0, maxY = 0;
     for (int i = 0; i < 4; i++) {
         if (cells[i][1] < minY) minY = cells[i][1];
@@ -301,6 +299,7 @@ static bool simulatePlacement(bool occ[10][24], int width, int height,
         occ[x][ny] = true;
     }
     *landingHeight = height - (y + maxY);
+    if (restYOut != NULL) *restYOut = y;
     *tSpin = false;
     if (isT) {
         int dx[4] = {-1, 1, -1, 1}, dy[4] = {-1, -1, 1, 1};
@@ -343,16 +342,16 @@ static double beamSearch(GameState *gameState, bool occ[10][24],
     int n = 0;
     for (int r = 0; r < 4; r++) {
         int cells[4][2];
-        pieceCells(gameState, (MinoType)type, r, cells);
+        botPieceCells(gameState, (MinoType)type, r, cells);
         for (int c = 0; c < width; c++) {
             bool sim[10][24];
             memcpy(sim, occ, sizeof(sim));
             int lines = 0, landing = 0;
             bool tSpin = false;
-            if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
-                                   &lines, &landing, &tSpin)) continue;
+            if (!botSimulatePlacement(sim, width, height, cells, c, type == MinoT,
+                                      &lines, &landing, &tSpin, NULL)) continue;
             int comboAfter = lines > 0 ? combo + 1 : 0;
-            nodes[n].score = evaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
+            nodes[n].score = botEvaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
             nodes[n].comboAfter = comboAfter;
             memcpy(nodes[n].sim, sim, sizeof(sim));
             n++;
@@ -377,16 +376,16 @@ static Placement searchBestPlacement(GameState *gameState, bool occ[10][24],
     Placement best = { -1e18, 0, width / 2 };
     for (int r = 0; r < 4; r++) {
         int cells[4][2];
-        pieceCells(gameState, type, r, cells);
+        botPieceCells(gameState, type, r, cells);
         for (int c = 0; c < width; c++) {
             bool sim[10][24];
             memcpy(sim, occ, sizeof(sim));
             int lines = 0, landing = 0;
             bool tSpin = false;
-            if (!simulatePlacement(sim, width, height, cells, c, type == MinoT,
-                                   &lines, &landing, &tSpin)) continue;
+            if (!botSimulatePlacement(sim, width, height, cells, c, type == MinoT,
+                                      &lines, &landing, &tSpin, NULL)) continue;
             int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
-            double score = evaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
+            double score = botEvaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
             if (wt->lookahead > 1)
                 score += beamSearch(gameState, sim, width, height, 1, comboAfter, wt);
             if (score > best.score) { best.score = score; best.rot = r; best.col = c; }

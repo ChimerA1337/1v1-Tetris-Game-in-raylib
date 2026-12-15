@@ -90,7 +90,7 @@ int abilityBaseCost(int characterId, int slot) {
         return 0;
     }
     if (characterId == CHARACTER_LISA) {
-        if (slot == 0) return TPIECE_COST;
+        if (slot == 0) return FORESIGHT_COST;
         if (slot == 1) return SPIKE_COST;
         if (slot == 2) return CLEANSTACK_COST;
     }
@@ -190,9 +190,6 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->doubleTBag = (c->characterId == CHARACTER_LISA);
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     gameState->spikeTimer = 0;
-    gameState->tSwapActive = false;
-    gameState->tSwapStoredType = -1;
-    gameState->pendingStoredType = -1;
     gameState->lastTSpinAnchorX = -1;
     gameState->abilityCharge = 0;
     gameState->undoCooldown = 0;
@@ -205,6 +202,9 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->zenTimer = 0;
     gameState->theoryFxActive = false;
     gameState->theoryFxCount = 0;
+    gameState->foresightActive = false;
+    gameState->foresightCellCount = 0;
+    gameState->foresightLines = 0;
     gameState->hasLastPlaced = false;
     gameState->staminaMax = c->staminaMax;
     gameState->staminaRegen = c->staminaRegen;
@@ -230,7 +230,7 @@ static const char *JIAWEI_DESC =
 static const char *LISA_DESC =
     "Librarian - clean 6-3 stacker who lives for t-spins.\n"
     "Passive: after the first 3 bags, the randomizer becomes an 8-bag with an extra T.\n"
-    "A - T-Piece (10 charge, 20s cooldown): swap the current piece for a T; the old piece returns after.\n"
+    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your board.\n"
     "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3 seconds.\n"
     "D - Clean Stacking (50 charge, 120s cooldown): reset board + randomizer (first piece is an I).\n"
     "Passive: consecutive t-spins in the same column grant +3 charge.";

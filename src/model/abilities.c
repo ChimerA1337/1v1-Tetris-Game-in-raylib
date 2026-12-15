@@ -1,4 +1,5 @@
 #include "model/abilities.h"
+#include "model/foresight.h"
 #include "model/tetrisLogic.h"
 #include "model/minos.h"
 #include "model/board.h"
@@ -246,22 +247,52 @@ void applyForgetTheTheory(GameState *gameState) {
     for (int i = 0; i < FORGET_THEORY_PIECES; i++)
         setupTheoryPiece(gameState, 0);
 }
-static bool tryTPiece(GameState *gameState) {
-    if (gameState->cooldownA > 0 || gameState->abilityCharge < TPIECE_COST) return false;
-    if (gameState->mino == NULL || gameState->tSwapActive) return false;
-    gameState->tSwapStoredType = gameState->mino->minoType;
-    freeMino(gameState->mino);
-    gameState->mino = spawnT(gameState->boards->leftBoard);
-    gameState->mino->color = getMinoColor(gameState->settings, MinoT);
-    if (gameState->ghostMino != NULL) {
-        copyMinoPosition(gameState->mino, gameState->ghostMino);
-        softDropGhost(gameState);
+static void storeForesightOutline(GameState *gameState, const ForesightSolution *sol) {
+    bool seen[10][24];
+    int count = 0;
+    memset(seen, 0, sizeof(seen));
+    for (int p = 0; p < sol->depth; p++)
+        for (int c = 0; c < 4; c++) {
+            int x = sol->cells[p][c][0];
+            int y = sol->cells[p][c][1];
+            if (x < 0 || x >= gameState->boards->leftBoard->xBlocks) continue;
+            if (y < 0 || y >= gameState->boards->leftBoard->yBlocks) continue;
+            if (!seen[x][y]) {
+                seen[x][y] = true;
+                gameState->foresightCells[count][0] = x;
+                gameState->foresightCells[count][1] = y;
+                count++;
+            }
+        }
+    for (int i = 0; i < count; i++)
+        for (int j = i + 1; j < count; j++) {
+            int ai = gameState->foresightCells[i][1] * 10 + gameState->foresightCells[i][0];
+            int aj = gameState->foresightCells[j][1] * 10 + gameState->foresightCells[j][0];
+            if (aj < ai) {
+                int tx = gameState->foresightCells[i][0], ty = gameState->foresightCells[i][1];
+                gameState->foresightCells[i][0] = gameState->foresightCells[j][0];
+                gameState->foresightCells[i][1] = gameState->foresightCells[j][1];
+                gameState->foresightCells[j][0] = tx;
+                gameState->foresightCells[j][1] = ty;
+            }
+        }
+    gameState->foresightCellCount = count;
+    gameState->foresightLines = sol->lines;
+    gameState->foresightActive = true;
+}
+static bool tryForesight(GameState *gameState) {
+    if (gameState->cooldownA > 0 || gameState->abilityCharge < FORESIGHT_COST) return false;
+    ForesightSolution sol;
+    if (!foresightSearch(gameState, &sol)) {
+        setActionText(gameState, "no t-spin in sight");
+        playSfx(SFX_PARRY_WHIFF);
+        return false;
     }
-    gameState->tSwapActive = true;
-    gameState->abilityCharge -= TPIECE_COST;
-    gameState->cooldownA = TPIECE_COOLDOWN;
-    beginMinoTracking(gameState);
-    setActionText(gameState, "t-piece");
+    gameState->abilityCharge -= FORESIGHT_COST;
+    gameState->cooldownA = FORESIGHT_COOLDOWN;
+    storeForesightOutline(gameState, &sol);
+    setActionText(gameState, "foresight");
+    playSfx(SFX_TSPIN);
     return true;
 }
 static bool trySpike(GameState *gameState) {
@@ -286,8 +317,6 @@ static bool tryCleanStack(GameState *gameState) {
     gameState->bags = createBagsDoubleT(gameState->doubleTBag);
     forceFirstMino(gameState->bags, I_MINO);
     if (gameState->mino != NULL) freeMino(gameState->mino);
-    gameState->tSwapActive = false;
-    gameState->pendingStoredType = -1;
     gameState->hasLastPlaced = false;
     spawnMinoNoDelete(gameState);
     if (gameState->ghostMino != NULL) {
@@ -307,7 +336,7 @@ bool tryAbility(GameState *gameState, int slot) {
         if (slot == 0) ok = tryUndo(gameState);
         else if (slot == 2) ok = tryZen(gameState);
     } else if (gameState->characterId == CHARACTER_LISA) {
-        if (slot == 0) ok = tryTPiece(gameState);
+        if (slot == 0) ok = tryForesight(gameState);
         else if (slot == 1) ok = trySpike(gameState);
         else if (slot == 2) ok = tryCleanStack(gameState);
     }

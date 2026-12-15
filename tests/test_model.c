@@ -122,9 +122,6 @@ static GameState *makeGame(void) {
     gs->doubleTBag = false;
     gs->cooldownA = gs->cooldownS = gs->cooldownD = 0;
     gs->spikeTimer = 0;
-    gs->tSwapActive = false;
-    gs->tSwapStoredType = -1;
-    gs->pendingStoredType = -1;
     gs->lastTSpinAnchorX = -1;
     gs->menuState = NULL;
     gs->account = NULL;
@@ -820,26 +817,6 @@ void test_lisa_double_t_bag(void) {
     refreshBags(bags);
     CHECK(bags->size == BAG_SIZE);
     freeBags(bags);
-}
-void test_lisa_tpiece_swap_and_return(void) {
-    GameState *gs = makeGame();
-    gs->characterId = CHARACTER_LISA;
-    gs->mino = spawnO(gs->boards->leftBoard);
-    gs->ghostMino = copyMino(gs->mino);
-    gs->abilityCharge = 10.0f;
-    CHECK(tryAbility(gs, 0));
-    CHECK(gs->mino->minoType == MinoT);
-    CHECK(gs->tSwapActive && gs->tSwapStoredType == MinoO);
-    CHECK(gs->abilityCharge == 0.0f && gs->cooldownA == TPIECE_COOLDOWN);
-    CHECK(!tryAbility(gs, 0));
-    hold(gs);
-    CHECK(!gs->hold->hasMino);
-    commitMinoToBoard(gs);
-    CHECK(gs->pendingStoredType == MinoO && !gs->tSwapActive);
-    freeMino(gs->mino);
-    spawnMinoNoDelete(gs);
-    CHECK(gs->mino->minoType == MinoO && gs->pendingStoredType == -1);
-    freeGame(gs);
 }
 void test_lisa_spike_boosts_tspin_only(void) {
     GameState *gs = makeGame();

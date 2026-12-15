@@ -65,8 +65,8 @@ void drawAbilityBar(GameState *gameState) {
         if (ready > 1) ready = 1;
         fracs[2] = 1.0f - ready;
     } else if (gameState->characterId == CHARACTER_LISA) {
-        if (gameState->cooldownA > 0) fracs[0] = gameState->cooldownA / TPIECE_COOLDOWN;
-        else { float r = gameState->abilityCharge / TPIECE_COST; if (r > 1) r = 1; fracs[0] = 1.0f - r; }
+        if (gameState->cooldownA > 0) fracs[0] = gameState->cooldownA / FORESIGHT_COOLDOWN;
+        else { float r = gameState->abilityCharge / FORESIGHT_COST; if (r > 1) r = 1; fracs[0] = 1.0f - r; }
         if (gameState->cooldownS > 0) fracs[1] = gameState->cooldownS / SPIKE_COOLDOWN;
         else { float r = gameState->abilityCharge / SPIKE_COST; if (r > 1) r = 1; fracs[1] = 1.0f - r; }
         if (gameState->cooldownD > 0) fracs[2] = gameState->cooldownD / CLEANSTACK_COOLDOWN;

@@ -19,20 +19,7 @@
 #include "view/particles.h"
 #include <math.h>
 void spawnMinoNoDelete(GameState *gameState) {
-    if (gameState->pendingStoredType >= 0) {
-        int stored = gameState->pendingStoredType;
-        gameState->pendingStoredType = -1;
-        switch (stored) {
-            case MinoI: gameState->mino = spawnI(gameState->boards->leftBoard); break;
-            case MinoO: gameState->mino = spawnO(gameState->boards->leftBoard); break;
-            case MinoT: gameState->mino = spawnT(gameState->boards->leftBoard); break;
-            case MinoL: gameState->mino = spawnL(gameState->boards->leftBoard); break;
-            case MinoJ: gameState->mino = spawnJ(gameState->boards->leftBoard); break;
-            case MinoS: gameState->mino = spawnS(gameState->boards->leftBoard); break;
-            case MinoZ: gameState->mino = spawnZ(gameState->boards->leftBoard); break;
-            default: gameState->mino = spawnT(gameState->boards->leftBoard); break;
-        }
-    } else switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
+    switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
             break;
@@ -222,10 +209,6 @@ void commitMinoToBoard(GameState *gameState) {
     getBlock(board, mino->block2->x, mino->block2->y)->occupied = true;
     getBlock(board, mino->block3->x, mino->block3->y)->occupied = true;
     gameState->piecesPlaced++;
-    if (gameState->tSwapActive && mino->minoType == MinoT) {
-        gameState->pendingStoredType = gameState->tSwapStoredType;
-        gameState->tSwapActive = false;
-    }
     gameState->hasLastPlaced = true;
     gameState->lastPlacedType = mino->minoType;
     gameState->lastPlacedCells[0][0] = mino->anchor->x;  gameState->lastPlacedCells[0][1] = mino->anchor->y;
@@ -337,8 +320,9 @@ void resetGame(GameState *gameState) {
     gameState->theoryFxTimer = 0;
     gameState->theoryFxCount = 0;
     gameState->spikeTimer = 0;
-    gameState->tSwapActive = false;
-    gameState->pendingStoredType = -1;
+    gameState->foresightActive = false;
+    gameState->foresightCellCount = 0;
+    gameState->foresightLines = 0;
     gameState->lastTSpinAnchorX = -1;
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;

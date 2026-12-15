@@ -146,6 +146,19 @@ void test_layout_no_overlaps_any_menu(void) {
     resetGame(gs);
     totalBad += sweepMenu(gs, gamingMenu, true);
     CHECK(totalBad == 0);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->characterId = 2;
+    gs->foresightActive = true;
+    gs->foresightCellCount = 4;
+    {
+        LayoutElement els[160];
+        int n = collectLayoutElements(gs, els, 160);
+        bool found = false;
+        for (int i = 0; i < n; i++)
+            if (strcmp(els[i].name, "foresight outline") == 0) found = true;
+        CHECK(found);
+    }
+    gs->foresightActive = false;
     freeGameState(gs);
 }
 void test_advanced_toggle_hides_settings_fields(void) {

@@ -293,6 +293,7 @@ static void frameBody(void) {
                     drawMino(gameState->mino, settings);
                     drawActiveMinoFx(gameState);
                     drawGhostMinoPulsing(gameState);
+                    if (gameState->foresightActive) drawForesightOutline(gameState);
                     if(bot != NULL) {
                         drawMino(bot->mino, bot->settings);
                         drawActiveMinoFx(bot);
@@ -366,6 +367,7 @@ static void frameBody(void) {
                     drawMino(gameState->mino, settings);
                     drawActiveMinoFx(gameState);
                     drawGhostMinoPulsing(gameState);
+                    if (gameState->foresightActive) drawForesightOutline(gameState);
                     drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
                     drawCombatFx(gameState, settings);

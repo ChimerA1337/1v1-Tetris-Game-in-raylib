@@ -90,6 +90,12 @@ rarity=rare
 sfx=spell_c2_parry.wav
 [spell]
 characterId=2
+event=ability
+spellName=Foresight
+rarity=epic
+sfx=spell_c2_tspin.wav
+[spell]
+characterId=2
 event=ult
 spellName=Arcane Reset
 rarity=legendary

@@ -6,6 +6,7 @@
 #include "model/board.h"
 #include "model/lineSends.h"
 #include "model/abilities.h"
+#include "model/foresight.h"
 #include "view/block.h"
 #include "view/preview.h"
 #include "view/hold.h"
@@ -68,7 +69,6 @@ static GameState *makePropGame(void) {
     gs->pendingSpinType = -1;
     gs->lastKickTest = -1;
     gs->lastTSpinAnchorX = -1;
-    gs->pendingStoredType = -1;
     return gs;
 }
 static void freePropGame(GameState *gs) {
@@ -360,6 +360,56 @@ void test_prop_garbage_count_and_autolose(void) {
             for (int y = 0; y < BUFFER_ROWS; y++)
                 if (getBlock(board, x, y)->occupied) { topOccupied = true; break; }
         CHECK(gs->dead == topOccupied);
+        freePropGame(gs);
+    }
+}
+
+static Mino *propSpawnOfType(Board *board, int type) {
+    switch (type) {
+        case MinoI: return spawnI(board);
+        case MinoO: return spawnO(board);
+        case MinoT: return spawnT(board);
+        case MinoL: return spawnL(board);
+        case MinoJ: return spawnJ(board);
+        case MinoS: return spawnS(board);
+        default: return spawnZ(board);
+    }
+}
+void test_foresight_deterministic_same_state(void) {
+    for (int iter = 0; iter < 25; iter++) {
+        GameState *gs = makePropGame();
+        CharacterDef lisa;
+        getPredefinedCharacter(CHARACTER_LISA, &lisa);
+        applyCharacter(gs, &lisa);
+        resetGame(gs);
+        Board *b = gs->boards->leftBoard;
+        for (int x = 0; x < b->xBlocks; x++)
+            for (int y = b->yBlocks - 1; y >= b->yBlocks - 8; y--)
+                if (rngNext() % 3 == 0) {
+                    Block *bl = getBlock(b, x, y);
+                    bl->occupied = true;
+                    bl->color = gs->settings->GarbageColor;
+                }
+        int types[5];
+        for (int i = 0; i < 5; i++) types[i] = rngRange(0, 6);
+        for (int i = 0; i < gs->bags->size; i++) {
+            gs->bags->bag1[i] = 0;
+            gs->bags->bag2[i] = 0;
+        }
+        for (int i = 0; i < 5; i++) gs->bags->bag1[i] = types[i] + 1;
+        if (gs->mino != NULL) freeMino(gs->mino);
+        gs->mino = propSpawnOfType(gs->boards->leftBoard, rngRange(0, 6));
+        ForesightSolution a, b2;
+        bool fa = foresightSearch(gs, &a);
+        bool fb = foresightSearch(gs, &b2);
+        CHECK(fa == fb);
+        if (fa && fb) {
+            CHECK(a.depth == b2.depth);
+            CHECK(a.lines == b2.lines);
+            CHECK(memcmp(a.cells, b2.cells, sizeof(a.cells)) == 0);
+            CHECK(memcmp(a.rot, b2.rot, sizeof(a.rot)) == 0);
+            CHECK(memcmp(a.col, b2.col, sizeof(a.col)) == 0);
+        }
         freePropGame(gs);
     }
 }

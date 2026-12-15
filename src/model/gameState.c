@@ -53,6 +53,9 @@ GameState *createGameState() {
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
     gameState->botCharacterId = 0;
+    gameState->foresightActive = false;
+    gameState->foresightCellCount = 0;
+    gameState->foresightLines = 0;
     gameState->parryCooldown = 0;
     gameState->garbageEdgeGlow = false;
     gameState->garbageSiren = false;
@@ -107,9 +110,6 @@ GameState *createGameState() {
     gameState->doubleTBag = false;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     gameState->spikeTimer = 0;
-    gameState->tSwapActive = false;
-    gameState->tSwapStoredType = -1;
-    gameState->pendingStoredType = -1;
     gameState->lastTSpinAnchorX = -1;
     gameState->hasRemoteMino = false;
     gameState->remoteMinoType = 0;
