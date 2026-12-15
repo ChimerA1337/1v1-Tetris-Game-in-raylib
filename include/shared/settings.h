@@ -34,6 +34,7 @@ typedef struct Settings {
     int ParticlesEnabled;
     float ParticleScale;
     int GraphicsPreset;
+    int Advanced;
     int BotEnabled;
     int HardDrop;
     int SoftDrop;

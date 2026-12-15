@@ -74,6 +74,7 @@ typedef struct BotField {
     double minValue;
     double maxValue;
     bool enabled;
+    bool advanced;
     Rectangle rect;
     Rectangle minusRect;
     Rectangle plusRect;
@@ -81,6 +82,7 @@ typedef struct BotField {
 typedef struct BotMenu {
     MenuButton *exit;
     MenuButton *start;
+    Settings *settings;
     BotField *fields;
     int fieldCount;
     int editingField;
@@ -129,6 +131,7 @@ typedef struct SettingField {
     void *target;
     float minValue;
     float maxValue;
+    bool advanced;
     Rectangle rect;
 } SettingField;
 typedef struct SettingsMenu {

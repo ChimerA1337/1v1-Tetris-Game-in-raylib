@@ -61,8 +61,10 @@ repo root.
 | Abilities (characters) | A / S / D |
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
-**Characters** (predefined roster), **Settings** (display, board, colors, mino
-colors, gameplay, graphics, controls — with a live playable preview board).
+**Characters** (predefined roster), **Settings** (display, graphics, mino colors,
+gameplay toggles, controls — with a live playable preview board; the board layout,
+board colors and DAS/ARR fine-tuning sit behind the **Advanced** toggle, which also
+unlocks the full bot weight list in the bot menu).
 
 ### Graphics presets
 Settings → Graphics → **Preset**: Minimal / Low / Medium / High / Custom. Presets

@@ -55,7 +55,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 count = addButton(out, count, maxElements, menu->botMenu->start, "bot: start");
             layoutBotFields(menu->botMenu);
             for (int i = 0; i < menu->botMenu->fieldCount; i++)
-                count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
+                if (menu->botMenu->fields[i].rect.height > 0)
+                    count = addElement(out, count, maxElements, menu->botMenu->fields[i].rect, menu->botMenu->fields[i].label);
             return count;
         case onlineMenu:
             count = addButton(out, count, maxElements, menu->onlineMenu->exit, "online: back");

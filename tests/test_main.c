@@ -121,6 +121,9 @@ void test_character_descriptions_exist_and_fit(void);
 void test_popup_clamped_to_screen_on_right_board(void);
 void test_layout_no_overlaps_any_menu(void);
 void test_key_display_names_nonempty_for_defaults(void);
+void test_advanced_toggle_hides_settings_fields(void);
+void test_bot_menu_advanced_toggle(void);
+void test_committed_characters_file_is_roster_only(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -245,6 +248,9 @@ int main(void) {
     RUN_TEST(test_popup_clamped_to_screen_on_right_board);
     RUN_TEST(test_layout_no_overlaps_any_menu);
     RUN_TEST(test_key_display_names_nonempty_for_defaults);
+    RUN_TEST(test_advanced_toggle_hides_settings_fields);
+    RUN_TEST(test_bot_menu_advanced_toggle);
+    RUN_TEST(test_committed_characters_file_is_roster_only);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

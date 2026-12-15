@@ -11,7 +11,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 43);
+    CHECK(menu->fieldCount == 44);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -77,7 +77,7 @@ void test_popup_clamped_to_screen_on_right_board(void) {
     CHECK(panel.x == s->ScreenWidth - panel.width);
     freeSettings(s);
 }
-static int sweepMenu(GameState *gs, int whichMenu) {
+static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     gs->menuState->whichMenu = whichMenu;
     LayoutElement els[160];
     int n = collectLayoutElements(gs, els, 160);
@@ -87,6 +87,7 @@ static int sweepMenu(GameState *gs, int whichMenu) {
         if (els[a].rect.x < 0 || els[a].rect.y < 0 ||
             els[a].rect.x + els[a].rect.width > s->ScreenWidth ||
             els[a].rect.y + els[a].rect.height > s->ScreenHeight) bad++;
+        if (!pairwise) continue;
         for (int b = a + 1; b < n; b++) {
             Rectangle r1 = els[a].rect, r2 = els[b].rect;
             if (r1.x < r2.x + r2.width && r2.x < r1.x + r1.width &&
@@ -98,9 +99,9 @@ static int sweepMenu(GameState *gs, int whichMenu) {
 void test_layout_no_overlaps_any_menu(void) {
     GameState *gs = createGameState();
     int menus[] = { mainMenu, soloMenu, botMenu, settingsMenu, gamingMenu,
-                    multiplayerMenu, lobbyMenu, onlineMenu, charMenu, createMenu };
+                    multiplayerMenu, lobbyMenu, onlineMenu, charMenu, createMenu, mpCharMenu };
     int totalBad = 0;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 11; i++) {
         if (menus[i] == settingsMenu || menus[i] == gamingMenu) resetGame(gs);
         if (menus[i] == gamingMenu || menus[i] == multiplayerMenu) gs->characterId = 1;
         if (menus[i] == charMenu) {
@@ -108,14 +109,79 @@ void test_layout_no_overlaps_any_menu(void) {
                 if (gs->menuState->charMenu->chars[c].characterId == CHARACTER_JIAWEI)
                     gs->menuState->charMenu->selected = c;
         }
-        totalBad += sweepMenu(gs, menus[i]);
+        totalBad += sweepMenu(gs, menus[i], true);
     }
+    gs->menuState->whichMenu = onlineMenu;
+    gs->menuState->getUser = true;
+    totalBad += sweepMenu(gs, onlineMenu, false);
+    gs->menuState->getUser = false;
+    gs->menuState->promptJoin = true;
+    totalBad += sweepMenu(gs, onlineMenu, false);
+    gs->menuState->promptJoin = false;
+    gs->menuState->whichMenu = lobbyMenu;
+    gs->menuState->isHosting = true;
+    gs->menuState->promptHost = true;
+    totalBad += sweepMenu(gs, lobbyMenu, false);
+    gs->menuState->isHosting = false;
+    gs->menuState->promptHost = false;
+    resetGame(gs);
+    gs->menuState->settingsMenu->colorPickerOpen = true;
+    gs->menuState->settingsMenu->colorField = 18;
+    totalBad += sweepMenu(gs, settingsMenu, true);
+    gs->menuState->settingsMenu->colorPickerOpen = false;
+    gs->menuState->listeningForBind = true;
+    totalBad += sweepMenu(gs, settingsMenu, false);
+    gs->menuState->listeningForBind = false;
+    gs->settings->Advanced = 1;
+    resetGame(gs);
+    totalBad += sweepMenu(gs, settingsMenu, true);
+    totalBad += sweepMenu(gs, botMenu, true);
+    gs->settings->Advanced = 0;
     startVsAiGame(gs);
     gs->menuState->whichMenu = gamingMenu;
     gs->characterId = 1;
     resetGame(gs);
-    totalBad += sweepMenu(gs, gamingMenu);
+    totalBad += sweepMenu(gs, gamingMenu, true);
     CHECK(totalBad == 0);
+    freeGameState(gs);
+}
+void test_advanced_toggle_hides_settings_fields(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    CHECK(menu->fieldCount == 44);
+    CHECK(menu->fields[0].type == SETTING_RESOLUTION);
+    s->Advanced = 0;
+    layoutFields(menu);
+    int visible = 0;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->fields[i].rect.height > 0) visible++;
+    CHECK(visible == 28);
+    s->Advanced = 1;
+    layoutFields(menu);
+    visible = 0;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->fields[i].rect.height > 0) visible++;
+    CHECK(visible == 44);
+    freeSettingsMenu(menu);
+    freeSettings(s);
+}
+void test_bot_menu_advanced_toggle(void) {
+    GameState *gs = createGameState();
+    BotMenu *menu = gs->menuState->botMenu;
+    CHECK(menu->fieldCount == 20);
+    gs->settings->Advanced = 0;
+    layoutBotFields(menu);
+    int visible = 0;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->fields[i].rect.height > 0) visible++;
+    CHECK(visible == 3);
+    gs->settings->Advanced = 1;
+    layoutBotFields(menu);
+    visible = 0;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->fields[i].rect.height > 0) visible++;
+    CHECK(visible == 20);
     freeGameState(gs);
 }
 

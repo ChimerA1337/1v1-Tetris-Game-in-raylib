@@ -1,6 +1,14 @@
 #include "test.h"
 #include "shared/settings.h"
+#include "shared/characters.h"
 #include <stdio.h>
+void test_committed_characters_file_is_roster_only(void) {
+    CharacterDef chars[MAX_CHARACTERS];
+    int n = loadCharacters(chars, MAX_CHARACTERS);
+    CHECK(n == predefinedCharacterCount());
+    for (int i = 0; i < n; i++)
+        CHECK(chars[i].characterId > 0);
+}
 void test_settings_round_trip(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
