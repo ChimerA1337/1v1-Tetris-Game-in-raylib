@@ -32,6 +32,7 @@ typedef struct BotWeights {
     double garbageDrainInterval;
     double damageMultiplier;
     double defenceMultiplier;
+    double parry;
 } BotWeights;
 typedef struct GameState {
     struct GameState *botState;
@@ -137,6 +138,15 @@ typedef struct GameState {
     int remoteMinoCells[4][2];
     int remoteGhostCells[4][2];
     int botCharacterId;
+    float parryCooldown;
+    float parryWindow;
+    int parryCounter;
+    float parryFlashTimer;
+    bool lastStandUsed;
+    bool lastStandActive;
+    float lastStandTimer;
+    int lastStandHeartbeatStage;
+    float timeScale;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

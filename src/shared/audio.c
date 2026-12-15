@@ -30,6 +30,10 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/combo12.wav", "data/sounds/combo13.wav", "data/sounds/combo14.wav",
     "data/sounds/combo15.wav",
     "data/sounds/thunder.wav",
+    "data/sounds/parry.wav",
+    "data/sounds/parrywhiff.wav",
+    "data/sounds/heartbeat.wav",
+    "data/sounds/laststand.wav",
 };
 void initAudio(void) {
     if (audioReady) return;

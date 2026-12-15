@@ -132,6 +132,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "RotateRight") == 0) settings->RotateRight = (int)value;
         else if(strcmp(key, "Rotate180") == 0) settings->Rotate180 = (int)value;
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
+        else if(strcmp(key, "Parry") == 0) settings->Parry = (int)value;
     }
     fclose(file);
 #ifdef WEB_BUILD
@@ -245,6 +246,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "RotateRight=%d\n", settings->RotateRight);
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
+    fprintf(file, "Parry=%d\n", settings->Parry);
     fclose(file);
 #ifdef WEB_BUILD
     webSaveFileStr(filename, memBuf);
@@ -300,6 +302,7 @@ void setDefaultSettings(Settings *settings) {
     settings->RotateRight = KEY_X;
     settings->Rotate180 = KEY_V;
     settings->Hold = KEY_C;
+    settings->Parry = KEY_B;
 }
 void applyGraphicsPreset(Settings *settings, int preset) {
     settings->GraphicsPreset = preset;

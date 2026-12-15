@@ -12,6 +12,7 @@
 #include "shared/definitions.h"
 #include "shared/audio.h"
 #include "model/abilities.h"
+#include "model/parry.h"
 void queuePress(GameState *gameState, InputAction action) {
     if (gameState->inputQueueLen < 32)
         gameState->inputQueue[gameState->inputQueueLen++] = action;
@@ -28,7 +29,7 @@ static bool hardDropLegal(GameState *gameState) {
 }
 static bool pressBlocked(GameState *gameState, InputAction ev) {
     if (ev == INPUT_HARD_DROP) return !hardDropLegal(gameState);
-    if (ev >= INPUT_ABILITY_A) return false;
+    if (ev == INPUT_ABILITY_A || ev == INPUT_ABILITY_S || ev == INPUT_ABILITY_D) return false;
     if (gameState->countdown > 0 || gameState->dead || gameState->mino == NULL) return true;
     return false;
 }
@@ -74,6 +75,10 @@ static void applyPress(GameState *gameState, InputAction ev) {
         case INPUT_ABILITY_A: tryAbility(gameState, 0); break;
         case INPUT_ABILITY_S: tryAbility(gameState, 1); break;
         case INPUT_ABILITY_D: tryAbility(gameState, 2); break;
+        case INPUT_PARRY:
+            tryParry(gameState);
+            sendInput(gameState, ev);
+            break;
         default: break;
     }
 }
@@ -91,6 +96,7 @@ void pollInputEvents(GameState *gameState) {
     if (uiKeyPressed(settings->RotateLeft)) queuePress(gameState, INPUT_ROTATE_LEFT);
     if (uiKeyPressed(settings->RotateRight)) queuePress(gameState, INPUT_ROTATE_RIGHT);
     if (uiKeyPressed(settings->Rotate180)) queuePress(gameState, INPUT_ROTATE_180);
+    if (uiKeyPressed(settings->Parry)) queuePress(gameState, INPUT_PARRY);
     if (gameState->characterId != 0 && gameState->countdown <= 0 && !gameState->dead) {
         if (uiKeyPressed(KEY_A)) queuePress(gameState, INPUT_ABILITY_A);
         if (uiKeyPressed(KEY_S)) queuePress(gameState, INPUT_ABILITY_S);

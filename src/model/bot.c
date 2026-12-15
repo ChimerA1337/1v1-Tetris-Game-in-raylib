@@ -11,6 +11,7 @@
 #include "shared/definitions.h"
 #include "shared/characters.h"
 #include "model/abilities.h"
+#include "model/parry.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +39,7 @@ static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
       .colTransitions = -5.0, .holes = -3.0, .wellSums = -2.0,
       .bumpiness = -2.0, .tSpin = 2.0, .tetris = 6.0, .perfectClear = 4.0, .combo = 2.0,
       .lookahead = 3, .pps = 2.0f, .allowHold = 1,
-      .damageMultiplier = 1.8, .defenceMultiplier = 1.5 },
+      .damageMultiplier = 1.8, .defenceMultiplier = 1.5, .parry = 1.0 },
     { .landingHeight = -3.0, .linesCleared = 5.0, .rowTransitions = -2.0,
       .colTransitions = -4.0, .holes = -4.0, .wellSums = -1.0,
       .bumpiness = -1.0, .tSpin = 3.0, .tetris = 5.0, .perfectClear = 6.0, .combo = 2.5,
@@ -70,6 +71,7 @@ void applyBotPreset(GameState *gameState, int preset) {
     w->allowHold = p->allowHold;
     w->damageMultiplier = p->damageMultiplier;
     w->defenceMultiplier = p->defenceMultiplier;
+    w->parry = p->parry;
 }
 static void boardHeights(Board *board, int width, int heights[10], int *topRow) {
     *topRow = board->yBlocks;
@@ -429,6 +431,10 @@ void heuristicBotTick(GameState *gameState) {
     botUseAbilities(gameState);
 }
 void botTickAuto(GameState *gameState) {
+    if (gameState->botWeights.parry > 0 && !gameState->dead && gameState->countdown <= 0 &&
+        gameState->parryCooldown <= 0 && gameState->linesToRecieve > 0 &&
+        gameState->garbageTimer <= gameState->parryWindow)
+        tryParry(gameState);
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
 }

@@ -146,7 +146,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 45;
+    menu->fieldCount = 46;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -204,6 +204,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0, false);
     addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0, false);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0, false);
+    addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0, false);
     menu->handle = handleSettingsMenu;
     return menu;
 }
@@ -1706,7 +1707,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->start->fontSize = 24;
     menu->settings = gameState->settings;
     menu->gameState = gameState;
-    menu->fieldCount = 20;
+    menu->fieldCount = 21;
     menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -1732,6 +1733,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Garbage drain (s)", &w->garbageDrainInterval, BOTFIELD_DOUBLE, 1, 30, true);
     addBotField(menu, i++, "Damage mult", &w->damageMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
     addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
+    addBotField(menu, i++, "Parry", &w->parry, BOTFIELD_DOUBLE, 0, 1, true);
     for (int p = 0; p < BOT_PRESET_COUNT; p++)
         menu->presetButtons[p] = createCharButton(botPresetName(p), 310.0f + p * 226.0f, 138.0f, 218.0f, 36.0f);
     CharacterDef loaded[MAX_CHARACTERS];
@@ -1765,14 +1767,17 @@ void freeBotMenu(BotMenu *menu) {
 #define BOTMENU_COL_W 560.0f
 void layoutBotFields(BotMenu *menu) {
     int visible = 0;
+    int cols = (menu->fieldCount + 9) / 10;
+    if (cols < 1) cols = 1;
+    float colW = (1160.0f - (cols - 1) * 15.0f) / cols;
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *f = &menu->fields[i];
         int col = visible / 10, row = visible % 10;
-        float x = 310.0f + col * (BOTMENU_COL_W + 15);
+        float x = 310.0f + col * (colW + 15);
         float y = BOTMENU_TOP + row * BOTMENU_ROW_H;
-        f->rect = (Rectangle){ x, y, BOTMENU_COL_W, BOTMENU_ROW_H };
-        f->minusRect = (Rectangle){ x + BOTMENU_COL_W - 66, y + 4, 30, BOTMENU_ROW_H - 8 };
-        f->plusRect = (Rectangle){ x + BOTMENU_COL_W - 32, y + 4, 30, BOTMENU_ROW_H - 8 };
+        f->rect = (Rectangle){ x, y, colW, BOTMENU_ROW_H };
+        f->minusRect = (Rectangle){ x + colW - 66, y + 4, 30, BOTMENU_ROW_H - 8 };
+        f->plusRect = (Rectangle){ x + colW - 32, y + 4, 30, BOTMENU_ROW_H - 8 };
         visible++;
     }
 }

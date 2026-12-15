@@ -35,6 +35,7 @@ GameState *createGameState() {
     gameState->botWeights.garbageDrainInterval = GARBAGE_DRAIN_INTERVAL;
     gameState->botWeights.damageMultiplier = 1.0;
     gameState->botWeights.defenceMultiplier = 1.0;
+    gameState->botWeights.parry = 0;
     gameState->settings = createSettingsStruct();
     Settings *settings = gameState->settings;
     loadSettings(settings, "data/settings.txt");
@@ -52,6 +53,15 @@ GameState *createGameState() {
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
     gameState->botCharacterId = 0;
+    gameState->parryCooldown = 0;
+    gameState->parryWindow = 1.0f;
+    gameState->parryCounter = 2;
+    gameState->parryFlashTimer = 0;
+    gameState->lastStandUsed = false;
+    gameState->lastStandActive = false;
+    gameState->lastStandTimer = 0;
+    gameState->lastStandHeartbeatStage = 0;
+    gameState->timeScale = 1.0f;
     gameState->account = createAccountState();
     accountLoadConfig(gameState->account);
     accountRestoreSession(gameState->account);

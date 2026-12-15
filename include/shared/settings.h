@@ -45,6 +45,7 @@ typedef struct Settings {
     int RotateRight;
     int Rotate180;
     int Hold;
+    int Parry;
 }Settings;
 Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);

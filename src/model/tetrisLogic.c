@@ -11,6 +11,7 @@
 #include "shared/definitions.h"
 #include "model/lineSends.h"
 #include "model/abilities.h"
+#include "model/parry.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
 #include "shared/spells.h"
@@ -301,6 +302,13 @@ void resetGame(GameState *gameState) {
     gameState->spawnRotation = 0;
     gameState->dasFired = false;
     gameState->slowDropTimer = 0;
+    gameState->parryCooldown = 0;
+    gameState->parryFlashTimer = 0;
+    gameState->lastStandUsed = false;
+    gameState->lastStandActive = false;
+    gameState->lastStandTimer = 0;
+    gameState->lastStandHeartbeatStage = 0;
+    gameState->timeScale = 1.0f;
     gameState->abilityCharge = 0;
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
@@ -596,6 +604,7 @@ int clearLines(GameState *gameState) {
         }
         spawnClearBurst(gameState, lineCount, perfectClear);
         gameState->pendingSpinType = -1;
+        lastStandEnd(gameState);
     } else if (gameState->characterId == CHARACTER_LISA) {
         gameState->lastTSpinAnchorX = -1;
     }

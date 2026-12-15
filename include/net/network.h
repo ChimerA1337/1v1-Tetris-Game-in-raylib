@@ -34,7 +34,8 @@ typedef enum InputAction {
     INPUT_HOLD,
     INPUT_ABILITY_A,
     INPUT_ABILITY_S,
-    INPUT_ABILITY_D
+    INPUT_ABILITY_D,
+    INPUT_PARRY
 } InputAction;
 typedef struct NetMessage {
     uint8_t type;

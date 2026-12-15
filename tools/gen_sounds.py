@@ -343,6 +343,13 @@ def main():
 
 def gen_feature_gaps(d):
     write_wav(f"{d}/parry.wav", metal([1244, 1866, 2793, 3520, 4698], 0.2, 0.5, 0.8, 2024))
+    write_wav(f"{d}/parrywhiff.wav", concat(
+        sweep(900, 220, 0.18, 0.3, 2.5),
+        blip(300, 0.14, 0.2, slide_to=140, attack=0.002, decay_tau=0.05, snap=0.2)))
+    write_wav(f"{d}/heartbeat.wav", concat(
+        blip(82, 0.11, 0.55, slide_to=58, attack=0.004, decay_tau=0.06, harm=(0.75, 0.25), snap=0.4),
+        silence(0.09),
+        blip(70, 0.09, 0.4, slide_to=52, attack=0.004, decay_tau=0.05, harm=(0.75, 0.25), snap=0.3)))
     write_wav(f"{d}/laststand.wav", concat(
         blip(392, 0.14, 0.42, slide_to=370, attack=0.002, decay_tau=0.09),
         blip(466, 0.14, 0.42, slide_to=440, attack=0.002, decay_tau=0.09),

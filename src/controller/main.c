@@ -29,6 +29,7 @@
 #include "shared/spells.h"
 #include "view/particles.h"
 #include "shared/definitions.h"
+#include "model/parry.h"
 #include <math.h>
 static float inputAcc = 0.0f;
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
@@ -109,6 +110,21 @@ static void updateMusicForState(GameState *gameState) {
     else playMusic(MUSIC_TITLE, true);
 }
 
+static void drawCombatFx(GameState *gameState, Settings *settings) {
+    if (gameState->parryFlashTimer > 0) {
+        float a = gameState->parryFlashTimer / PARRY_FLASH_DURATION;
+        DrawRectangle(0, 0, settings->ScreenWidth, settings->ScreenHeight, ColorAlpha(WHITE, a * 0.55f));
+    }
+    if (gameState->lastStandActive) {
+        float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
+        Color red = ColorAlpha(RED, 0.10f + 0.25f * pulse);
+        int t = 14 + (int)(10.0f * pulse);
+        DrawRectangle(0, 0, settings->ScreenWidth, t, red);
+        DrawRectangle(0, settings->ScreenHeight - t, settings->ScreenWidth, t, red);
+        DrawRectangle(0, 0, t, settings->ScreenHeight, red);
+        DrawRectangle(settings->ScreenWidth - t, 0, t, settings->ScreenHeight, red);
+    }
+}
 static void frameBody(void) {
     GameState *gameState = g_gameState;
     Settings *settings = g_settings;
@@ -118,6 +134,8 @@ static void frameBody(void) {
             g_appliedFrameRate = settings->FrameRate;
         }
         pollNetworkEvents(gameState);
+        float dt = GetFrameTime() * gameState->timeScale;
+        float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
         setMusicVolume(settings->MusicVolume);
         updateMusicForState(gameState);
         updateMusic();
@@ -125,14 +143,14 @@ static void frameBody(void) {
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
             && gameState->countdown <= 0) {
-            gameState->elapsedTime += GetFrameTime();
+            gameState->elapsedTime += dt;
         }
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
             && gameState->countdown > 0) {
-            gameState->countdown -= GetFrameTime();
+            gameState->countdown -= dt;
             if (gameState->botState != NULL && gameState->botState->countdown > 0)
-                gameState->botState->countdown -= GetFrameTime();
+                gameState->botState->countdown -= botDt;
             int stage = gameState->countdown > 0 ? (int)ceilf(gameState->countdown) : 0;
             if (stage != gameState->countdownStage) {
                 gameState->countdownStage = stage;
@@ -142,12 +160,16 @@ static void frameBody(void) {
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
             && gameState->countdown <= 0) {
-            gameState->stamina += gameState->staminaRegen * GetFrameTime();
+            gameState->stamina += gameState->staminaRegen * lastStandRegenMult(gameState) * dt;
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
-            tickCharacterAbilities(gameState, GetFrameTime());
-            if (gameState->botState != NULL) tickCharacterAbilities(gameState->botState, GetFrameTime());
+            tickCharacterAbilities(gameState, dt);
+            tickCombat(gameState, dt);
+            if (gameState->botState != NULL) {
+                tickCharacterAbilities(gameState->botState, botDt);
+                tickCombat(gameState->botState, botDt);
+            }
             bool garbagePending = gameState->linesToRecieve > 0;
-            tickGarbageTimer(gameState, GetFrameTime());
+            tickGarbageTimer(gameState, dt);
             if (garbagePending && gameState->garbageTimer <= 0) {
                 gameState->garbageTimer = gameState->garbageInterval;
                 recieveLines(gameState);
@@ -192,7 +214,7 @@ static void frameBody(void) {
                     GameState *bot = gameState->botState;
                     static float botTimer = 0;
                     static int lastPlayerSent = 0, lastBotSent = 0;
-                    botTimer += GetFrameTime();
+                    botTimer += botDt;
                     float botInterval = bot != NULL ? 1.0f / bot->botWeights.pps : 1.0f;
                     if (botTimer > botInterval) botTimer = botInterval;
                     if(bot != NULL && settings->BotEnabled && botTimer >= botInterval && !bot->dead && !gameState->dead
@@ -212,14 +234,14 @@ static void frameBody(void) {
                             }
                         }
                     } else {
-                        stepPlayerInputs(gameState, GetFrameTime());
+                        stepPlayerInputs(gameState, dt);
                     }
                     if(bot != NULL) {
                         if (!bot->dead && bot->countdown <= 0) {
-                            bot->stamina += bot->staminaRegen * GetFrameTime();
+                            bot->stamina += bot->staminaRegen * lastStandRegenMult(bot) * botDt;
                             if (bot->stamina > bot->staminaMax) bot->stamina = bot->staminaMax;
                             bool botGarbagePending = bot->linesToRecieve > 0;
-                            tickGarbageTimer(bot, GetFrameTime());
+                            tickGarbageTimer(bot, botDt);
                             if (botGarbagePending && bot->garbageTimer <= 0) {
                                 bot->garbageTimer = bot->garbageInterval;
                                 recieveLines(bot);
@@ -231,7 +253,7 @@ static void frameBody(void) {
                         lastBotSent = bot->linesSent;
                         if(dPlayer > 0) bot->linesToRecieve += dPlayer;
                         if(dBot > 0) gameState->linesToRecieve += dBot;
-                        if(!bot->dead && gameState->countdown <= 0) bot->elapsedTime += GetFrameTime();
+                        if(!bot->dead && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoard(gameState->boards->leftBoard, settings);
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
@@ -276,6 +298,8 @@ static void frameBody(void) {
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
                     drawActionText(gameState);
+                    drawCombatFx(gameState, settings);
+                    if (bot != NULL) drawCombatFx(bot, bot->settings);
                     Font uiFont = gameState->menuState->settingsMenu->smallFont;
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true, uiFont);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true, uiFont);
@@ -299,7 +323,7 @@ static void frameBody(void) {
                             gameState->countdownStage = 0;
                         }
                     } else {
-                        stepPlayerInputs(gameState, GetFrameTime());
+                        stepPlayerInputs(gameState, dt);
                     }
                     drawBoards(gameState->boards, settings);
                     drawGarbageWarning(gameState);
@@ -320,6 +344,7 @@ static void frameBody(void) {
                     drawGhostMinoPulsing(gameState);
                     drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
+                    drawCombatFx(gameState, settings);
                     Font uiFont = gameState->menuState->settingsMenu->smallFont;
                     drawStatsPanel(gameState, settings->StartX, "YOU", true, uiFont);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false, uiFont);
@@ -361,7 +386,9 @@ static void frameBody(void) {
                 SetShaderValue(g_postShader, g_locRes, (float[2]){ (float)g_target.texture.width, (float)g_target.texture.height }, SHADER_UNIFORM_VEC2);
                 SetShaderValue(g_postShader, g_locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
                 SetShaderValue(g_postShader, g_locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
-                SetShaderValue(g_postShader, g_locVignette, (float[1]){ settings->VignetteStrength }, SHADER_UNIFORM_FLOAT);
+                float vig = settings->VignetteStrength;
+                if (gameState->lastStandActive) vig += 0.35f * (0.5f + 0.5f * sinf((float)GetTime() * 12.0f));
+                SetShaderValue(g_postShader, g_locVignette, (float[1]){ vig }, SHADER_UNIFORM_FLOAT);
                 BeginShaderMode(g_postShader);
                 DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
                 EndShaderMode();

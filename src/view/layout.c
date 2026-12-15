@@ -217,6 +217,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     }
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->ScreenWidth / 2.0f - 70, 8, 140, 50 }, "timer");
+    if (gameState->parryFlashTimer > 0)
+        count = addElement(out, count, maxElements,
+            (Rectangle){ 0, 0, settings->ScreenWidth, settings->ScreenHeight }, "parry flash");
+    if (gameState->lastStandActive)
+        count = addElement(out, count, maxElements,
+            (Rectangle){ 0, 0, settings->ScreenWidth, settings->ScreenHeight }, "last stand vignette");
     if (vsMode) {
         GameState *bot = gameState->botState;
         int botStartX = bot->settings->StartX;

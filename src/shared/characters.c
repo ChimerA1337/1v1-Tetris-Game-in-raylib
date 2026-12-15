@@ -16,6 +16,8 @@ void defaultCharacter(CharacterDef *c, const char *name) {
     c->allowHold = 1;
     c->damageMultiplier = 1.0f;
     c->defenceMultiplier = 1.0f;
+    c->parryWindow = 1.0f;
+    c->parryCounter = 2;
     c->characterId = 0;
     c->policy.useA = 1;
     c->policy.useS = 1;
@@ -37,6 +39,8 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->allowHold = 1;
         out->defenceMultiplier = 1.2f;
         out->damageMultiplier = 0.8f;
+        out->parryWindow = 1.0f;
+        out->parryCounter = 2;
         out->staminaMax = 60.0f;
         out->staminaRegen = 60.0f;
         out->garbageInterval = 5.0f;
@@ -57,6 +61,8 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->allowHold = 1;
         out->defenceMultiplier = 0.5f;
         out->damageMultiplier = 1.0f;
+        out->parryWindow = 1.25f;
+        out->parryCounter = 3;
         out->staminaMax = 100.0f;
         out->staminaRegen = 40.0f;
         out->garbageInterval = 7.0f;
@@ -128,6 +134,8 @@ int loadCharacters(CharacterDef *out, int max) {
         else if (strcmp(key, "allowHold") == 0) cur.allowHold = atoi(val);
         else if (strcmp(key, "damageMultiplier") == 0) cur.damageMultiplier = (float)atof(val);
         else if (strcmp(key, "defenceMultiplier") == 0) cur.defenceMultiplier = (float)atof(val);
+        else if (strcmp(key, "parryWindow") == 0) cur.parryWindow = (float)atof(val);
+        else if (strcmp(key, "parryCounter") == 0) cur.parryCounter = atoi(val);
         else if (strcmp(key, "characterId") == 0) cur.characterId = atoi(val);
         else if (strcmp(key, "policyUseA") == 0) cur.policy.useA = atoi(val);
         else if (strcmp(key, "policyUseS") == 0) cur.policy.useS = atoi(val);
@@ -162,6 +170,8 @@ bool saveCharacters(const CharacterDef *chars, int count) {
         fprintf(f, "allowHold=%d\n", c->allowHold);
         fprintf(f, "damageMultiplier=%.4f\n", c->damageMultiplier);
         fprintf(f, "defenceMultiplier=%.4f\n", c->defenceMultiplier);
+        fprintf(f, "parryWindow=%.2f\n", c->parryWindow);
+        fprintf(f, "parryCounter=%d\n", c->parryCounter);
         fprintf(f, "characterId=%d\n", c->characterId);
         fprintf(f, "policyUseA=%d\n", c->policy.useA);
         fprintf(f, "policyUseS=%d\n", c->policy.useS);
@@ -203,6 +213,8 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->allowHold = c->allowHold;
     gameState->damageMultiplier = c->damageMultiplier;
     gameState->defenceMultiplier = c->defenceMultiplier;
+    gameState->parryWindow = c->parryWindow;
+    gameState->parryCounter = c->parryCounter;
     gameState->stamina = c->staminaMax;
     gameState->garbageTimer = c->garbageInterval;
     setPreviewColSize(gameState->previewCol, c->lookahead);
