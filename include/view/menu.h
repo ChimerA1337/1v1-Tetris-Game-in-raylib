@@ -206,21 +206,13 @@ struct MultiplayerMenu {
     MenuButton *rematchDecline;
     void (*handle) (struct MultiplayerMenu *self);
 };
-#define CHAR_FIELD_COUNT 9
 typedef struct CharMenu {
     MenuButton *exit;
     MenuButton *play;
-    MenuButton *save;
-    MenuButton *newChar;
     MenuButton *charButton[MAX_CHARACTERS];
-    MenuButton *editButton[MAX_CHARACTERS];
     int charCount;
     int selected;
     CharacterDef chars[MAX_CHARACTERS];
-    int editingField;
-    char editBuffer[CHAR_NAME_LEN];
-    float repeatTimer;
-    Rectangle fieldRect[CHAR_FIELD_COUNT];
     WhichMenu returnMenu;
     void (*handle) (struct MenuState *self);
 } CharMenu;

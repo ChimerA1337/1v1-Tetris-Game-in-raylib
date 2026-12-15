@@ -169,14 +169,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             CharMenu *cm = menu->charMenu;
             count = addButton(out, count, maxElements, cm->exit, "char: back");
             count = addButton(out, count, maxElements, cm->play, "char: play");
-            count = addButton(out, count, maxElements, cm->save, "char: save");
-            count = addButton(out, count, maxElements, cm->newChar, "char: new");
-            for (int i = 0; i < cm->charCount; i++) {
+            for (int i = 0; i < cm->charCount; i++)
                 count = addButton(out, count, maxElements, cm->charButton[i], "char: entry");
-                count = addButton(out, count, maxElements, cm->editButton[i], "char: edit");
-            }
-            for (int i = 0; i < CHAR_FIELD_COUNT; i++)
-                count = addElement(out, count, maxElements, cm->fieldRect[i], "char: field");
             if (cm->selected >= 0 && cm->selected < cm->charCount &&
                 characterDescription(cm->chars[cm->selected].characterId) != NULL)
                 count = addElement(out, count, maxElements, (Rectangle){ 540, 660, 1000, 150 }, "char: description");

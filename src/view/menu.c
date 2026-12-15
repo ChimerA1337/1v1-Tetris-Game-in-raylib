@@ -439,73 +439,19 @@ CharMenu *createCharMenu() {
     CharMenu *menu = calloc(1, sizeof(CharMenu));
     menu->exit = createExitButton();
     menu->play = createCharButton("Play", 60, 660, 140, 50);
-    menu->save = createCharButton("Save", 220, 660, 140, 50);
-    menu->newChar = createCharButton("New", 380, 660, 140, 50);
-    for (int i = 0; i < MAX_CHARACTERS; i++) {
+    for (int i = 0; i < MAX_CHARACTERS; i++)
         menu->charButton[i] = createCharButton("", 60, 150.0f + i * 56, 320, 48);
-        menu->editButton[i] = createCharButton("Edit", 390, 150.0f + i * 56, 80, 48);
-    }
-    for (int i = 0; i < CHAR_FIELD_COUNT; i++)
-        menu->fieldRect[i] = (Rectangle){ 490, 150.0f + i * 56, 1050, 48 };
     menu->charCount = loadCharacters(menu->chars, MAX_CHARACTERS);
     menu->selected = -1;
-    menu->editingField = -1;
-    menu->editBuffer[0] = '\0';
     menu->returnMenu = mainMenu;
     return menu;
 }
 void freeCharMenu(CharMenu *menu) {
     free(menu->exit);
     free(menu->play);
-    free(menu->save);
-    free(menu->newChar);
-    for (int i = 0; i < MAX_CHARACTERS; i++) {
+    for (int i = 0; i < MAX_CHARACTERS; i++)
         free(menu->charButton[i]);
-        free(menu->editButton[i]);
-    }
     free(menu);
-}
-static const char *charFieldLabel(int i) {
-    static const char *labels[CHAR_FIELD_COUNT] = {
-        "Name", "Lookahead (0-8)", "Stamina max", "Stamina regen/s",
-        "Garbage timer (s)", "Garbage drain (s)", "Hold piece",
-        "Damage mult", "Defence mult"
-    };
-    return labels[i];
-}
-static float charFieldMin(int i) {
-    static const float mn[CHAR_FIELD_COUNT] = { 0, 0, 20, 5, 1, 1, 0, 0, 0 };
-    return mn[i];
-}
-static float charFieldMax(int i) {
-    static const float mx[CHAR_FIELD_COUNT] = { 0, 8, 300, 200, 30, 30, 1, 3, 3 };
-    return mx[i];
-}
-static void getCharField(CharacterDef *c, int i, float *fval, int *ival, char *nameOut) {
-    switch (i) {
-        case 0: snprintf(nameOut, CHAR_NAME_LEN, "%s", c->name); break;
-        case 1: *ival = c->lookahead; break;
-        case 2: *fval = c->staminaMax; break;
-        case 3: *fval = c->staminaRegen; break;
-        case 4: *fval = c->garbageInterval; break;
-        case 5: *fval = c->garbageDrainInterval; break;
-        case 6: *ival = c->allowHold; break;
-        case 7: *fval = c->damageMultiplier; break;
-        case 8: *fval = c->defenceMultiplier; break;
-    }
-}
-static void setCharField(CharacterDef *c, int i, float fval, int ival, const char *nameIn) {
-    switch (i) {
-        case 0: snprintf(c->name, CHAR_NAME_LEN, "%s", nameIn ? nameIn : ""); break;
-        case 1: c->lookahead = ival < 0 ? 0 : (ival > 8 ? 8 : ival); break;
-        case 2: c->staminaMax = fval; break;
-        case 3: c->staminaRegen = fval; break;
-        case 4: c->garbageInterval = fval; break;
-        case 5: c->garbageDrainInterval = fval; break;
-        case 6: c->allowHold = ival ? 1 : 0; break;
-        case 7: c->damageMultiplier = fval; break;
-        case 8: c->defenceMultiplier = fval; break;
-    }
 }
 void handleCharMenu(MenuState *menuState) {
     CharMenu *cm = menuState->charMenu;
@@ -521,70 +467,13 @@ void handleCharMenu(MenuState *menuState) {
         else cm->charButton[i]->color = DARKGRAY_TRANSPARENT;
         cm->charButton[i]->draw(cm->charButton[i]);
         cm->charButton[i]->highlight(cm->charButton[i]);
-        cm->editButton[i]->draw(cm->editButton[i]);
-        cm->editButton[i]->highlight(cm->editButton[i]);
     }
     if (menuState->pendingAction != 0) {
         cm->play->draw(cm->play);
         cm->play->highlight(cm->play);
     }
-    cm->save->draw(cm->save);
-    cm->save->highlight(cm->save);
-    cm->newChar->draw(cm->newChar);
-    cm->newChar->highlight(cm->newChar);
     if (cm->selected >= 0 && cm->selected < cm->charCount) {
         CharacterDef *c = &cm->chars[cm->selected];
-        char valueText[64];
-        for (int i = 0; i < CHAR_FIELD_COUNT; i++) {
-            Rectangle r = cm->fieldRect[i];
-            Color rowColor = (i == cm->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
-            DrawRectangleRec(r, rowColor);
-            DrawRectangleLinesEx(r, 1, GRAY);
-            DrawTextEx(font, charFieldLabel(i), (Vector2){ r.x + 10, r.y + 12 }, 18, 1, LIGHTGRAY);
-            if (i == cm->editingField) {
-                DrawTextEx(font, cm->editBuffer, (Vector2){ r.x + 400, r.y + 12 }, 18, 1, SKYBLUE);
-            } else if (i == 0) {
-                DrawTextEx(font, c->name, (Vector2){ r.x + 400, r.y + 12 }, 18, 1, YELLOW);
-            } else if (i == 1 || i == 6) {
-                int iv; float fv; char nm[CHAR_NAME_LEN];
-                getCharField(c, i, &fv, &iv, nm);
-                if (i == 6) {
-                    Rectangle box = { r.x + 400, r.y + 10, 26, 26 };
-                    DrawRectangleRec(box, DARKGRAY);
-                    DrawRectangleLinesEx(box, 1, WHITE);
-                    if (iv) {
-                        DrawLineEx((Vector2){ box.x + 4, box.y + 14 }, (Vector2){ box.x + 10, box.y + 20 }, 3, GREEN);
-                        DrawLineEx((Vector2){ box.x + 10, box.y + 20 }, (Vector2){ box.x + 22, box.y + 5 }, 3, GREEN);
-                    }
-                } else {
-                    snprintf(valueText, sizeof(valueText), "%d", iv);
-                    DrawTextEx(font, valueText, (Vector2){ r.x + 400, r.y + 12 }, 18, 1, YELLOW);
-                    if (i == 1) {
-                        Rectangle minusR = { r.x + r.width - 66, r.y + 10, 30, 28 };
-                        Rectangle plusR  = { r.x + r.width - 32, r.y + 10, 30, 28 };
-                        DrawRectangleRec(minusR, (Color){120, 30, 30, 255});
-                        DrawRectangleLinesEx(minusR, 1, RED);
-                        DrawTextEx(font, "-", (Vector2){ minusR.x + 10, minusR.y + 5 }, 20, 1, RED);
-                        DrawRectangleRec(plusR, (Color){30, 120, 30, 255});
-                        DrawRectangleLinesEx(plusR, 1, GREEN);
-                        DrawTextEx(font, "+", (Vector2){ plusR.x + 9, plusR.y + 5 }, 20, 1, GREEN);
-                    }
-                }
-            } else {
-                float fv; int iv; char nm[CHAR_NAME_LEN];
-                getCharField(c, i, &fv, &iv, nm);
-                float trackX = r.x + 400, trackW = r.width - 520;
-                Rectangle track = { trackX, r.y + 18, trackW, 12 };
-                float frac = (fv - charFieldMin(i)) / (charFieldMax(i) - charFieldMin(i));
-                if (frac < 0) frac = 0;
-                if (frac > 1) frac = 1;
-                DrawRectangleRec(track, DARKGRAY);
-                DrawRectangleRec((Rectangle){ trackX, track.y, trackW * frac, track.height }, SKYBLUE);
-                DrawRectangleLinesEx(track, 1, WHITE);
-                snprintf(valueText, sizeof(valueText), "%.2f", fv);
-                DrawTextEx(font, valueText, (Vector2){ r.x + r.width - 110, r.y + 12 }, 18, 1, YELLOW);
-            }
-        }
         const char *desc = characterDescription(c->characterId);
         if (desc != NULL) {
             float dy = 664;
@@ -616,72 +505,13 @@ void handleCharMenu(MenuState *menuState) {
 }
 void handleCharMenuInput(MenuState *menuState) {
     CharMenu *cm = menuState->charMenu;
-    if (cm->editingField >= 0) {
-        int len = strlen(cm->editBuffer);
-        int c;
-        while ((c = GetCharPressed()) > 0) {
-            bool nameField = cm->editingField == 0;
-            if (len < (int)sizeof(cm->editBuffer) - 1 &&
-                (nameField ? (isalnum(c) || c == ' ' || c == '-') : (isdigit(c) || c == '.'))) {
-                cm->editBuffer[len++] = (char)c;
-                cm->editBuffer[len] = '\0';
-            }
-        }
-        if (backspaceHit(&cm->repeatTimer) && len > 0) cm->editBuffer[--len] = '\0';
-        if (IsKeyPressed(KEY_ENTER) && cm->selected >= 0) {
-            CharacterDef *ch = &cm->chars[cm->selected];
-            if (cm->editingField == 0) {
-                if (len > 0) setCharField(ch, 0, 0, 0, cm->editBuffer);
-            } else {
-                float v = (float)atof(cm->editBuffer);
-                if (v < charFieldMin(cm->editingField)) v = charFieldMin(cm->editingField);
-                if (v > charFieldMax(cm->editingField)) v = charFieldMax(cm->editingField);
-                setCharField(ch, cm->editingField, v, (int)v, NULL);
-            }
-            cm->editingField = -1;
-        }
-        if (IsKeyPressed(KEY_ESCAPE)) cm->editingField = -1;
-        return;
-    }
-    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
-    if (uiMouseDown() && cm->selected >= 0) {
-        for (int i = 2; i < CHAR_FIELD_COUNT; i++) {
-            if (i == 6) continue;
-            Rectangle r = cm->fieldRect[i];
-            float trackX = r.x + 400, trackW = r.width - 520;
-            Rectangle track = { trackX, r.y, trackW, r.height };
-            if (CheckCollisionPointRec(mouse, track)) {
-                float frac = (mouse.x - trackX) / trackW;
-                if (frac < 0) frac = 0;
-                if (frac > 1) frac = 1;
-                setCharField(&cm->chars[cm->selected], i,
-                             charFieldMin(i) + frac * (charFieldMax(i) - charFieldMin(i)), 0, NULL);
-                return;
-            }
-        }
-    }
     if (uiMousePressed()) {
         if (cm->exit->isMouseOnTop(cm->exit)) return;
-        if (cm->newChar->isMouseOnTop(cm->newChar)) {
-            if (cm->charCount < MAX_CHARACTERS) {
-                char name[CHAR_NAME_LEN];
-                snprintf(name, sizeof(name), "Char %d", cm->charCount + 1);
-                defaultCharacter(&cm->chars[cm->charCount], name);
-                cm->selected = cm->charCount;
-                cm->charCount++;
-            }
-            return;
-        }
-        if (cm->save->isMouseOnTop(cm->save)) {
-            saveCharacters(cm->chars, cm->charCount);
-            return;
-        }
         if (menuState->pendingAction != 0 && cm->play->isMouseOnTop(cm->play)) {
             if (cm->selected < 0 && cm->charCount > 0) cm->selected = 0;
             if (cm->selected >= 0 && cm->selected < cm->charCount) {
                 GameState *gs = menuState->gameState;
                 applyCharacter(gs, &cm->chars[cm->selected]);
-                saveCharacters(cm->chars, cm->charCount);
                 int action = menuState->pendingAction;
                 menuState->pendingAction = 0;
                 if (action == 1) startSoloGame(menuState, 0);
@@ -691,41 +521,9 @@ void handleCharMenuInput(MenuState *menuState) {
             return;
         }
         for (int i = 0; i < cm->charCount; i++) {
-            if (cm->charButton[i]->isMouseOnTop(cm->charButton[i]) ||
-                cm->editButton[i]->isMouseOnTop(cm->editButton[i])) {
+            if (cm->charButton[i]->isMouseOnTop(cm->charButton[i])) {
                 cm->selected = i;
-                cm->editingField = -1;
                 return;
-            }
-        }
-        if (cm->selected >= 0) {
-            Rectangle fr1 = cm->fieldRect[1];
-            Rectangle minusR = { fr1.x + fr1.width - 66, fr1.y + 10, 30, 28 };
-            Rectangle plusR  = { fr1.x + fr1.width - 32, fr1.y + 10, 30, 28 };
-            if (CheckCollisionPointRec(mouse, minusR)) {
-                if (cm->chars[cm->selected].lookahead > 0) cm->chars[cm->selected].lookahead--;
-                return;
-            }
-            if (CheckCollisionPointRec(mouse, plusR)) {
-                if (cm->chars[cm->selected].lookahead < 8) cm->chars[cm->selected].lookahead++;
-                return;
-            }
-            for (int i = 0; i < CHAR_FIELD_COUNT; i++) {
-                if (CheckCollisionPointRec(mouse, cm->fieldRect[i])) {
-                    if (i == 6) {
-                        CharacterDef *ch = &cm->chars[cm->selected];
-                        ch->allowHold = !ch->allowHold;
-                    } else {
-                        cm->editingField = i;
-                        cm->repeatTimer = 0;
-                        float fv; int iv; char nm[CHAR_NAME_LEN];
-                        getCharField(&cm->chars[cm->selected], i, &fv, &iv, nm);
-                        if (i == 0) snprintf(cm->editBuffer, sizeof(cm->editBuffer), "%s", nm);
-                        else if (i == 1) snprintf(cm->editBuffer, sizeof(cm->editBuffer), "%d", iv);
-                        else snprintf(cm->editBuffer, sizeof(cm->editBuffer), "%.2f", fv);
-                    }
-                    return;
-                }
             }
         }
     }

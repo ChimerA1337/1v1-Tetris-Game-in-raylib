@@ -101,6 +101,30 @@ static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     }
     return bad;
 }
+void test_char_menu_has_no_editor_elements(void) {
+    GameState *gs = createGameState();
+    gs->menuState->whichMenu = charMenu;
+    for (int c = 0; c < gs->menuState->charMenu->charCount; c++)
+        if (gs->menuState->charMenu->chars[c].characterId == CHARACTER_JIAWEI)
+            gs->menuState->charMenu->selected = c;
+    LayoutElement els[160];
+    int n = collectLayoutElements(gs, els, 160);
+    CHECK(n > 0);
+    for (int i = 0; i < n; i++) {
+        CHECK(strcmp(els[i].name, "char: edit") != 0);
+        CHECK(strcmp(els[i].name, "char: field") != 0);
+        CHECK(strcmp(els[i].name, "char: save") != 0);
+        CHECK(strcmp(els[i].name, "char: new") != 0);
+    }
+    bool hasEntry = false, hasDesc = false;
+    for (int i = 0; i < n; i++) {
+        if (strcmp(els[i].name, "char: entry") == 0) hasEntry = true;
+        if (strcmp(els[i].name, "char: description") == 0) hasDesc = true;
+    }
+    CHECK(hasEntry);
+    CHECK(hasDesc);
+    freeGameState(gs);
+}
 void test_layout_no_overlaps_any_menu(void) {
     GameState *gs = createGameState();
     int menus[] = { mainMenu, soloMenu, botMenu, settingsMenu, gamingMenu,

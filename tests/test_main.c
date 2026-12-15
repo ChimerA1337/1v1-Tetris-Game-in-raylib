@@ -157,6 +157,7 @@ void test_popup_text_fits_panel(void);
 void test_character_descriptions_exist_and_fit(void);
 void test_popup_clamped_to_screen_on_right_board(void);
 void test_layout_no_overlaps_any_menu(void);
+void test_char_menu_has_no_editor_elements(void);
 void test_key_display_names_nonempty_for_defaults(void);
 void test_advanced_toggle_hides_settings_fields(void);
 void test_bot_menu_always_shows_all_weights(void);
@@ -356,6 +357,7 @@ int main(void) {
     RUN_TEST(test_character_descriptions_exist_and_fit);
     RUN_TEST(test_popup_clamped_to_screen_on_right_board);
     RUN_TEST(test_layout_no_overlaps_any_menu);
+    RUN_TEST(test_char_menu_has_no_editor_elements);
     RUN_TEST(test_key_display_names_nonempty_for_defaults);
     RUN_TEST(test_advanced_toggle_hides_settings_fields);
     RUN_TEST(test_bot_menu_always_shows_all_weights);
