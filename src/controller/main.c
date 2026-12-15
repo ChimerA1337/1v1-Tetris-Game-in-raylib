@@ -138,6 +138,8 @@ static void frameBody(void) {
         float dt = GetFrameTime() * gameState->timeScale;
         float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
         setMusicVolume(settings->MusicVolume);
+        setSfxVolume(settings->SfxVolume);
+        setVoiceVolume(settings->VoiceVolume);
         updateMusicForState(gameState);
         updateMusic();
         gameState->actionTextAge += GetFrameTime();
@@ -510,6 +512,8 @@ int main(void) {
     initAudio();
     initMusic();
     setMusicVolume(settings->MusicVolume);
+    setSfxVolume(settings->SfxVolume);
+    setVoiceVolume(settings->VoiceVolume);
 #ifdef WEB_BUILD
     g_postShader = LoadShader(NULL, "data/shaders/bloom_es.fs");
 #else

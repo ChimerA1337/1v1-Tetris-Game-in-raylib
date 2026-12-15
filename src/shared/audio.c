@@ -4,6 +4,8 @@
 #include <stdio.h>
 static Sound sounds[SFX_NUM];
 static bool audioReady = false;
+static float sfxVolume = 1.0f;
+static float voiceVolume = 1.0f;
 static const char *soundFiles[SFX_NUM] = {
     "data/sounds/hover.wav",
     "data/sounds/click.wav",
@@ -71,6 +73,7 @@ void playSpellSfx(const char *filename) {
         spellSounds[slot] = s;
         snprintf(spellNames[slot], sizeof(spellNames[slot]), "%s", filename);
     }
+    SetSoundVolume(spellSounds[slot], voiceVolume);
     PlaySound(spellSounds[slot]);
 }
 static void freeSpellSfx(void) {
@@ -102,7 +105,7 @@ static void ensureMusic(int id) {
     music[id] = LoadMusicStream(musicFiles[id]);
     if (IsMusicValid(music[id])) {
         musicLoaded[id] = true;
-        SetMusicVolume(music[id], musicVolume * 100.0f);
+        SetMusicVolume(music[id], musicVolume);
     }
 }
 void playMusic(MusicId id, bool loop) {
@@ -142,8 +145,29 @@ void setMusicVolume(float volume) {
     if (!audioReady) return;
     for (int i = 0; i < MUSIC_COUNT; i++)
         if (musicLoaded[i] && IsMusicValid(music[i]))
-            SetMusicVolume(music[i], musicVolume * 100.0f);
+            SetMusicVolume(music[i], musicVolume);
 }
+void setSfxVolume(float volume) {
+    if (volume < 0.0f) volume = 0.0f;
+    if (volume > 1.0f) volume = 1.0f;
+    sfxVolume = volume;
+    if (!audioReady) return;
+    for (int i = 0; i < SFX_NUM; i++)
+        if (IsSoundValid(sounds[i]))
+            SetSoundVolume(sounds[i], sfxVolume);
+}
+void setVoiceVolume(float volume) {
+    if (volume < 0.0f) volume = 0.0f;
+    if (volume > 1.0f) volume = 1.0f;
+    voiceVolume = volume;
+    if (!audioReady) return;
+    for (int i = 0; i < spellCount; i++)
+        if (IsSoundValid(spellSounds[i]))
+            SetSoundVolume(spellSounds[i], voiceVolume);
+}
+float getMusicVolume(void) { return musicVolume; }
+float getSfxVolume(void) { return sfxVolume; }
+float getVoiceVolume(void) { return voiceVolume; }
 void freeMusic(void) {
     if (!audioReady) return;
     for (int i = 0; i < MUSIC_COUNT; i++)
@@ -161,7 +185,10 @@ void freeAudio(void) {
 }
 void playSfx(SfxId id) {
     if (!audioReady || id < 0 || id >= SFX_NUM) return;
-    if (IsSoundValid(sounds[id])) PlaySound(sounds[id]);
+    if (IsSoundValid(sounds[id])) {
+        SetSoundVolume(sounds[id], sfxVolume);
+        PlaySound(sounds[id]);
+    }
 }
 void playComboSfx(int combo) {
     int idx = combo - 2;

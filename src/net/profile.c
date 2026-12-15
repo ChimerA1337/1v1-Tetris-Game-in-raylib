@@ -540,7 +540,7 @@ static int supabaseRequest(const AccountState *a, const char *method, const char
 }
 static int authRequest(AccountState *a, const char *endpoint, const char *email, const char *password, bool requireTokens) {
     if (!a->config.loaded) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "anon key not baked \u2014 rebuild wasm");
         return 2;
     }
     char escEmail[PROFILE_EMAIL_MAX * 2], escPass[256];
@@ -597,64 +597,9 @@ static int extractErrorMsg(const char *resp, char *out, size_t outSize, long sta
     }
     return 0;
 }
-int accountSendOtp(AccountState *a, const char *email) {
-    if (!a->config.loaded) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
-        return 2;
-    }
-    char escEmail[PROFILE_EMAIL_MAX * 2];
-    jsonEscape(email, escEmail, sizeof(escEmail));
-    char body[512];
-    snprintf(body, sizeof(body), "{\"email\":\"%s\",\"type\":\"email\"}", escEmail);
-    char url[PROFILE_URL_MAX + 64];
-    snprintf(url, sizeof(url), "%s/auth/v1/otp", a->config.supabaseUrl);
-    char resp[2048];
-    long status = 0;
-    if (supabaseRequest(a, "POST", url, "Content-Type: application/json", body, resp, sizeof(resp), &status) != 0) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "network error");
-        return 1;
-    }
-    if (status < 200 || status >= 300) {
-        extractErrorMsg(resp, a->statusMsg, sizeof(a->statusMsg), status);
-        return 3;
-    }
-    snprintf(a->statusMsg, sizeof(a->statusMsg), "code sent - check your email");
-    return 0;
-}
-int accountVerifyOtp(AccountState *a, const char *email, const char *code) {
-    if (!a->config.loaded) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
-        return 2;
-    }
-    char escEmail[PROFILE_EMAIL_MAX * 2], escCode[32];
-    jsonEscape(email, escEmail, sizeof(escEmail));
-    jsonEscape(code, escCode, sizeof(escCode));
-    char body[640];
-    snprintf(body, sizeof(body), "{\"type\":\"email\",\"email\":\"%s\",\"token\":\"%s\"}", escEmail, escCode);
-    char url[PROFILE_URL_MAX + 64];
-    snprintf(url, sizeof(url), "%s/auth/v1/verify", a->config.supabaseUrl);
-    char resp[8192];
-    long status = 0;
-    if (supabaseRequest(a, "POST", url, "Content-Type: application/json", body, resp, sizeof(resp), &status) != 0) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "network error");
-        return 1;
-    }
-    if (status < 200 || status >= 300) {
-        extractErrorMsg(resp, a->statusMsg, sizeof(a->statusMsg), status);
-        return 3;
-    }
-    Session s;
-    if (!parseAuthJson(resp, &s)) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "no session in response");
-        return 3;
-    }
-    a->session = s;
-    accountSaveSession(a);
-    return 0;
-}
 int accountFetchProfile(AccountState *a) {
     if (!a->config.loaded) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "anon key not baked \u2014 rebuild wasm");
         return 2;
     }
     if (!a->session.valid) {
@@ -765,7 +710,7 @@ int accountUpdateUsername(AccountState *a, const char *username) {
 }
 int accountFetchLeaderboard(AccountState *a) {
     if (!a->config.loaded) {
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "data/config.json missing or anon key pending");
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "anon key not baked \u2014 rebuild wasm");
         return 2;
     }
     char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];

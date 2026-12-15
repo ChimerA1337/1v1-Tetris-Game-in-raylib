@@ -1,12 +1,11 @@
-# W-83: login screen playtest — open Play Online, type email, backspace-spam (key repeat), type code, send/verify
+# W-90: login screen playtest — open Play Online, type email, backspace-spam (key repeat), click password field, type password, Login
 1.0 click 900 330
 2.0 click 800 249
 3.0 type alice@example.com
 4.0 keydown BACKSPACE
 5.0 keyup BACKSPACE
 5.5 click 800 331
-6.0 type 123456
+6.0 type hunter2
 7.0 click 665 416
-9.0 click 935 416
-11.0 key ESC
-12.0 key ESC
+9.0 key ESC
+10.0 key ESC

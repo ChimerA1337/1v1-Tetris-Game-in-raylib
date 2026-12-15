@@ -86,25 +86,24 @@ OnlineMenu *createOnlineMenu() {
 LoginMenu *createLoginMenu() {
     LoginMenu *menu = calloc(1, sizeof(LoginMenu));
     menu->exit = createExitButton();
-    menu->sendCode = createCharButton("Send code", 540, 388, 250, 56);
-    menu->verify = createCharButton("Verify", 810, 388, 250, 56);
+    menu->login = createCharButton("Login", 540, 388, 250, 56);
+    menu->signup = createCharButton("Sign up", 810, 388, 250, 56);
     menu->guest = createCharButton("Play as guest", 540, 456, 520, 48);
     menu->emailRect = (Rectangle){ 540, 226, 520, 46 };
-    menu->codeRect = (Rectangle){ 540, 308, 520, 46 };
+    menu->passwordRect = (Rectangle){ 540, 308, 520, 46 };
     menu->activeField = 0;
     menu->email[0] = '\0';
     menu->emailLen = 0;
-    menu->code[0] = '\0';
-    menu->codeLen = 0;
-    menu->codeSent = false;
+    menu->password[0] = '\0';
+    menu->passwordLen = 0;
     menu->handle = handleLoginMenu;
     return menu;
 }
 void freeLoginMenu(LoginMenu *menu) {
     free(menu->exit);
     free(menu->guest);
-    free(menu->sendCode);
-    free(menu->verify);
+    free(menu->login);
+    free(menu->signup);
     free(menu);
 }
 ProfileMenu *createProfileMenu() {
@@ -149,7 +148,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 46;
+    menu->fieldCount = 48;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -199,6 +198,8 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1, false);
     addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1, false);
     addField(menu, i++, "Gameplay", "Music volume", SETTING_SLIDER, &settings->MusicVolume, 0, 1, false);
+    addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1, false);
+    addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1, false);
     addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0, false);
     addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0, false);
     addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0, false);
@@ -1090,11 +1091,10 @@ static void drawTextField(Rectangle rect, const char *label, const char *value, 
         DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, YELLOW);
     }
 }
-static void loginFieldInput(int maxLen, char *buf, int *len, bool digitsOnly, float *repeatTimer) {
+static void loginFieldInput(int maxLen, char *buf, int *len, float *repeatTimer) {
     int ch = uiCharPressed();
     while (ch > 0) {
-        bool ok = ch >= 32 && ch < 127 && (!digitsOnly || (ch >= '0' && ch <= '9'));
-        if (*len < maxLen && ok) {
+        if (*len < maxLen && ch >= 32 && ch < 127) {
             buf[*len] = (char)ch;
             (*len)++;
             buf[*len] = '\0';
@@ -1106,7 +1106,7 @@ static void loginFieldInput(int maxLen, char *buf, int *len, bool digitsOnly, fl
         buf[*len] = '\0';
     }
 }
-static void loginSendCode(MenuState *menuState) {
+static void loginLogin(MenuState *menuState) {
     LoginMenu *menu = menuState->loginMenu;
     AccountState *account = menuState->gameState->account;
     if (!strchr(menu->email, '@')) {
@@ -1114,27 +1114,25 @@ static void loginSendCode(MenuState *menuState) {
         return;
     }
     account->statusMsg[0] = '\0';
-    if (accountSendOtp(account, menu->email) == 0) {
-        menu->codeSent = true;
-        menu->activeField = 1;
-    }
-}
-static void loginVerify(MenuState *menuState) {
-    LoginMenu *menu = menuState->loginMenu;
-    AccountState *account = menuState->gameState->account;
-    if (!menu->codeSent) {
-        snprintf(account->statusMsg, sizeof(account->statusMsg), "send a code first");
-        return;
-    }
-    if (menu->codeLen != 6) {
-        snprintf(account->statusMsg, sizeof(account->statusMsg), "enter the 6-digit code");
-        return;
-    }
-    account->statusMsg[0] = '\0';
-    if (accountVerifyOtp(account, menu->email, menu->code) == 0 &&
+    if (accountLogin(account, menu->email, menu->password) == 0 &&
         accountFetchProfile(account) == 0) {
         menuState->whichMenu = onlineMenu;
         menuState->leaderboardStale = true;
+    }
+}
+static void loginSignup(MenuState *menuState) {
+    LoginMenu *menu = menuState->loginMenu;
+    AccountState *account = menuState->gameState->account;
+    if (!strchr(menu->email, '@')) {
+        snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+        return;
+    }
+    account->statusMsg[0] = '\0';
+    if (accountSignup(account, menu->email, menu->password) == 0) {
+        if (account->session.valid && accountFetchProfile(account) == 0) {
+            menuState->whichMenu = onlineMenu;
+            menuState->leaderboardStale = true;
+        }
     }
 }
 void handleLoginMenu(MenuState *menuState) {
@@ -1142,28 +1140,31 @@ void handleLoginMenu(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
-    menu->sendCode->draw(menu->sendCode);
-    menu->sendCode->highlight(menu->sendCode);
-    menu->verify->draw(menu->verify);
-    menu->verify->highlight(menu->verify);
+    menu->login->draw(menu->login);
+    menu->login->highlight(menu->login);
+    menu->signup->draw(menu->signup);
+    menu->signup->highlight(menu->signup);
     menu->guest->draw(menu->guest);
     menu->guest->highlight(menu->guest);
     Rectangle panel = { 480, 100, 640, 640 };
     DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
     DrawRectangleLinesEx(panel, 2, SKYBLUE);
     DrawText("tetorisu online", 540, 126, 36, SKYBLUE);
-    DrawText("passwordless: we email you a 6-digit code", 540, 172, 18, GRAY);
+    DrawText("email + password - no code needed", 540, 172, 18, GRAY);
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
-    drawTextField(menu->codeRect, "Code", menu->code, menu->activeField == 1);
+    char mask[LOGIN_PASSWORD_MAX];
+    for (int i = 0; i < menu->passwordLen; i++) mask[i] = '*';
+    mask[menu->passwordLen] = '\0';
+    drawTextField(menu->passwordRect, "Password", mask, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
         DrawText(account->statusMsg, 540, 516, 20, RED);
-    DrawText("Enter: send code / verify - Esc: back", 540, 556, 18, GRAY);
+    DrawText("Enter: login / sign up - Esc: back", 540, 556, 18, GRAY);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->emailRect)) {
             if (menu->activeField != 0) { menu->repeatTimer[0] = 0; menu->repeatTimer[1] = 0; }
             menu->activeField = 0;
-        } else if (CheckCollisionPointRec(mouse, menu->codeRect)) {
+        } else if (CheckCollisionPointRec(mouse, menu->passwordRect)) {
             if (menu->activeField != 1) { menu->repeatTimer[0] = 0; menu->repeatTimer[1] = 0; }
             menu->activeField = 1;
         }
@@ -1171,8 +1172,8 @@ void handleLoginMenu(MenuState *menuState) {
             menuState->whichMenu = mainMenu;
             account->statusMsg[0] = '\0';
         }
-        if (menu->sendCode->isMouseOnTop(menu->sendCode)) loginSendCode(menuState);
-        if (menu->verify->isMouseOnTop(menu->verify)) loginVerify(menuState);
+        if (menu->login->isMouseOnTop(menu->login)) loginLogin(menuState);
+        if (menu->signup->isMouseOnTop(menu->signup)) loginSignup(menuState);
         if (menu->guest->isMouseOnTop(menu->guest)) {
             if (accountLoginGuest(account) == 0) {
                 menuState->whichMenu = onlineMenu;
@@ -1180,11 +1181,11 @@ void handleLoginMenu(MenuState *menuState) {
             }
         }
     }
-    if (menu->activeField == 0) loginFieldInput(LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen, false, &menu->repeatTimer[0]);
-    else loginFieldInput(LOGIN_CODE_MAX - 2, menu->code, &menu->codeLen, true, &menu->repeatTimer[1]);
+    if (menu->activeField == 0) loginFieldInput(LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen, &menu->repeatTimer[0]);
+    else loginFieldInput(LOGIN_PASSWORD_MAX - 1, menu->password, &menu->passwordLen, &menu->repeatTimer[1]);
     if (uiKeyPressed(KEY_ENTER)) {
-        if (menu->activeField == 0) loginSendCode(menuState);
-        else loginVerify(menuState);
+        if (menu->activeField == 0) loginLogin(menuState);
+        else loginSignup(menuState);
     }
     if (uiKeyPressed(KEY_ESCAPE)) {
         menuState->whichMenu = mainMenu;

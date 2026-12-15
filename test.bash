@@ -18,4 +18,15 @@ check_roster_untouched
 
 gcc $SRC -Iinclude -o run_tests_asan -fsanitize=address $LIBS && ./run_tests_asan || exit 1
 check_roster_untouched
+if [ -f web/out/tetorisu.data ]; then
+    if grep -a -q sb_secret_ web/out/tetorisu.data web/out/tetorisu.js web/out/tetorisu.wasm 2>/dev/null; then
+        echo "FAIL: sb_secret_ found in built wasm bundle"
+        exit 1
+    fi
+    PUB=$(grep -a -o sb_publishable_ web/out/tetorisu.data 2>/dev/null | wc -l)
+    if [ "$PUB" -lt 1 ]; then
+        echo "FAIL: no sb_publishable_ anon key baked in web/out/tetorisu.data"
+        exit 1
+    fi
+fi
 echo "sanitizer pass clean (no leaks, no memory errors)"

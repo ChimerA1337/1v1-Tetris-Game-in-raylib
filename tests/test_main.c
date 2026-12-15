@@ -93,7 +93,7 @@ void test_guest_login_creates_local_session_no_http(void);
 void test_guest_flag_json_parsing(void);
 void test_elo_skipped_when_guest_involved(void);
 void test_guest_username_update_is_local_only(void);
-void test_otp_login_is_not_guest(void);
+void test_password_login_is_not_guest(void);
 void test_bo3_series_three_rounds_start(void);
 void test_series_death_records_result_and_majority_ends(void);
 void test_key_repeat_timer_is_per_field(void);
@@ -185,9 +185,11 @@ void test_spells_parse_round_trip(void);
 void test_spell_event_for_clear_and_rarity(void);
 void test_spell_yell_sets_action_text(void);
 void test_music_volume_setting_round_trip(void);
+void test_volume_settings_round_trip_and_clamp(void);
+void test_audio_channel_volumes_map_independently(void);
 void test_caret_x_matches_measured_width(void);
 void test_key_repeat_tick(void);
-void test_passwordless_otp_flow(void);
+void test_email_password_auth_flow(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -289,7 +291,7 @@ int main(void) {
     RUN_TEST(test_guest_flag_json_parsing);
     RUN_TEST(test_elo_skipped_when_guest_involved);
     RUN_TEST(test_guest_username_update_is_local_only);
-    RUN_TEST(test_otp_login_is_not_guest);
+    RUN_TEST(test_password_login_is_not_guest);
     RUN_TEST(test_bo3_series_three_rounds_start);
     RUN_TEST(test_series_death_records_result_and_majority_ends);
     RUN_TEST(test_key_repeat_timer_is_per_field);
@@ -376,9 +378,11 @@ int main(void) {
     RUN_TEST(test_spell_event_for_clear_and_rarity);
     RUN_TEST(test_spell_yell_sets_action_text);
     RUN_TEST(test_music_volume_setting_round_trip);
+    RUN_TEST(test_volume_settings_round_trip_and_clamp);
+    RUN_TEST(test_audio_channel_volumes_map_independently);
     RUN_TEST(test_caret_x_matches_measured_width);
     RUN_TEST(test_key_repeat_tick);
-    RUN_TEST(test_passwordless_otp_flow);
+    RUN_TEST(test_email_password_auth_flow);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

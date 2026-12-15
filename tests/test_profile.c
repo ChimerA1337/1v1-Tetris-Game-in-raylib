@@ -26,22 +26,12 @@ static int mockTransport(const HttpRequest *req, char *resp, size_t respSize, lo
     }
     g_callCount++;
     if (g_failNext) { g_failNext = 0; return -1; }
-    if (strstr(req->url, "/auth/v1/otp")) {
-        *status = 200;
-        snprintf(resp, respSize, "{}");
-        return 0;
-    }
-    if (strstr(req->url, "/auth/v1/verify")) {
-        if (strstr(req->body, "\"token\":\"654321\"")) {
-            *status = 200;
-            snprintf(resp, respSize, "{\"access_token\":\"AT-OTP\",\"refresh_token\":\"RT-OTP\",\"user\":{\"id\":\"uid-otp\",\"email\":\"otp@matrix.io\"}}");
-        } else {
-            *status = 400;
-            snprintf(resp, respSize, "{\"error_code\":\"invalid_otp\",\"msg\":\"Invalid login code\"}");
-        }
-        return 0;
-    }
     if (strstr(req->url, "/auth/v1/token")) {
+        if (strstr(req->body, "\"password\":\"wrong\"")) {
+            *status = 400;
+            snprintf(resp, respSize, "{\"error_code\":\"invalid_grant\",\"error_description\":\"Invalid login credentials\"}");
+            return 0;
+        }
         *status = 200;
         snprintf(resp, respSize, "{\"access_token\":\"AT\",\"refresh_token\":\"RT\",\"user\":{\"id\":\"uid-self\",\"email\":\"neo@matrix.io\"}}");
         return 0;
@@ -265,7 +255,7 @@ void test_mock_transport_failure_and_bad_auth(void) {
     AccountState *b = mockAccount();
     b->config.loaded = false;
     CHECK(accountLogin(b, "x@y.z", "hunter2") == 2);
-    CHECK(strstr(b->statusMsg, "config.json") != NULL);
+    CHECK(strstr(b->statusMsg, "anon key not baked") != NULL);
     freeAccountState(a);
     freeAccountState(b);
     profileSetTransport(NULL);
@@ -412,32 +402,37 @@ void test_msg_result_host_authoritative(void) {
     freeGameState(gs);
     profileSetTransport(NULL);
 }
-void test_passwordless_otp_flow(void) {
+void test_email_password_auth_flow(void) {
     profileSetTransport(mockTransport);
     g_callCount = 0;
     g_failNext = 0;
     AccountState *a = mockAccount();
-    CHECK(accountSendOtp(a, "otp@matrix.io") == 0);
-    CHECK(strstr(g_urls[0], "/auth/v1/otp") != NULL);
-    CHECK(strcmp(g_bodies[0], "{\"email\":\"otp@matrix.io\",\"type\":\"email\"}") == 0);
-    CHECK(strstr(a->statusMsg, "code sent") != NULL);
-    CHECK(accountVerifyOtp(a, "otp@matrix.io", "000000") == 3);
-    CHECK(strstr(a->statusMsg, "Invalid login code") != NULL);
-    CHECK(!a->session.valid);
-    CHECK(accountVerifyOtp(a, "otp@matrix.io", "654321") == 0);
+    CHECK(accountLogin(a, "neo@matrix.io", "hunter2") == 0);
+    CHECK(strstr(g_urls[0], "/auth/v1/token?grant_type=password") != NULL);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"neo@matrix.io\",\"password\":\"hunter2\"}") == 0);
     CHECK(a->session.valid);
-    CHECK(strcmp(a->session.userId, "uid-otp") == 0);
-    CHECK(strcmp(a->session.accessToken, "AT-OTP") == 0);
-    CHECK(strcmp(a->session.email, "otp@matrix.io") == 0);
-    bool verifyBody = false;
-    for (int i = 0; i < g_callCount && i < 24; i++)
-        if (strstr(g_urls[i], "/auth/v1/verify") &&
-            strstr(g_bodies[i], "\"type\":\"email\"") &&
-            strstr(g_bodies[i], "\"email\":\"otp@matrix.io\"") &&
-            strstr(g_bodies[i], "\"token\":\"654321\""))
-            verifyBody = true;
-    CHECK(verifyBody);
+    CHECK(strcmp(a->session.userId, "uid-self") == 0);
+    CHECK(strcmp(a->session.accessToken, "AT") == 0);
+    CHECK(strcmp(a->session.email, "neo@matrix.io") == 0);
+    g_callCount = 0;
+    AccountState *b = mockAccount();
+    CHECK(accountLogin(b, "neo@matrix.io", "wrong") == 3);
+    CHECK(strstr(g_urls[0], "/auth/v1/token?grant_type=password") != NULL);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"neo@matrix.io\",\"password\":\"wrong\"}") == 0);
+    CHECK(strstr(b->statusMsg, "Invalid login credentials") != NULL);
+    CHECK(!b->session.valid);
+    g_callCount = 0;
+    CHECK(accountLogin(b, "neo@matrix.io", "a") == 0);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"neo@matrix.io\",\"password\":\"a\"}") == 0);
+    CHECK(b->session.valid);
+    g_callCount = 0;
+    CHECK(accountSignup(b, "new@matrix.io", "p w!\"") == 0);
+    CHECK(strstr(g_urls[0], "/auth/v1/signup") != NULL);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"new@matrix.io\",\"password\":\"p w!\\\"\"}") == 0);
+    CHECK(b->session.valid);
+    CHECK(strcmp(b->session.userId, "uid-new") == 0);
     freeAccountState(a);
+    freeAccountState(b);
     profileSetTransport(NULL);
 }
 void test_disconnect_mid_series_awards_by_games_won(void) {
@@ -549,11 +544,10 @@ void test_guest_username_update_is_local_only(void) {
     freeAccountState(a);
     profileSetTransport(NULL);
 }
-void test_otp_login_is_not_guest(void) {
+void test_password_login_is_not_guest(void) {
     profileSetTransport(mockTransport);
     AccountState *a = mockAccount();
-    CHECK(accountSendOtp(a, "otp@matrix.io") == 0);
-    CHECK(accountVerifyOtp(a, "otp@matrix.io", "654321") == 0);
+    CHECK(accountLogin(a, "neo@matrix.io", "hunter2") == 0);
     CHECK(a->session.valid);
     CHECK(!a->session.guest);
     CHECK(!isGuestId(a->session.userId));

@@ -110,21 +110,20 @@ typedef struct OnlineMenu {
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
 #define LOGIN_EMAIL_MAX 96
-#define LOGIN_CODE_MAX 8
+#define LOGIN_PASSWORD_MAX 64
 typedef struct LoginMenu {
     MenuButton *exit;
-    MenuButton *sendCode;
-    MenuButton *verify;
+    MenuButton *login;
+    MenuButton *signup;
     MenuButton *guest;
     Rectangle emailRect;
-    Rectangle codeRect;
+    Rectangle passwordRect;
     int activeField;
     float repeatTimer[2];
     char email[LOGIN_EMAIL_MAX];
     int emailLen;
-    char code[LOGIN_CODE_MAX];
-    int codeLen;
-    bool codeSent;
+    char password[LOGIN_PASSWORD_MAX];
+    int passwordLen;
     void (*handle) (struct MenuState *self);
 } LoginMenu;
 typedef struct ProfileMenu {

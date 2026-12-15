@@ -2,16 +2,30 @@
 cd "$(dirname "$0")/.."
 source ~/emsdk/emsdk_env.sh >/dev/null 2>&1 || { echo "emsdk not found; run emsdk install first"; exit 1; }
 RAYLIB_WASM=~/Downloads/raylib/raylib/src
-mkdir -p web/out
-CFG_URL=$(python3 -c 'import json,sys; print(json.load(open("data/config.json"))["supabaseUrl"])' 2>/dev/null)
-CFG_KEY=$(python3 -c 'import json,sys; print(json.load(open("data/config.json"))["supabaseAnonKey"])' 2>/dev/null)
-if [ -n "$CFG_KEY" ]; then
-    echo "baking publishable anon key into wasm build (public by design)"
+mkdir -p web/out data
+CFG_FILE="data/config.json"
+if [ ! -f "$CFG_FILE" ]; then
+    GIT_COMMON=$(git rev-parse --git-common-dir 2>/dev/null)
+    if [ -n "$GIT_COMMON" ]; then
+        case "$GIT_COMMON" in /*) ;; *) GIT_COMMON="$PWD/$GIT_COMMON" ;; esac
+        MAIN_DIR=$(dirname "$GIT_COMMON")
+        if [ -f "$MAIN_DIR/data/config.json" ]; then
+            cp "$MAIN_DIR/data/config.json" "$CFG_FILE"
+            echo "no local data/config.json; using main checkout $MAIN_DIR/data/config.json"
+        fi
+    fi
 fi
-if [ -n "$CFG_KEY" ]; then
-python3 - "$CFG_KEY" <<'PYEOF'
+CFG_URL=$(python3 -c 'import json; print(json.load(open("data/config.json"))["supabaseUrl"])' 2>/dev/null)
+CFG_KEY=$(python3 -c 'import json; print(json.load(open("data/config.json"))["supabaseAnonKey"])' 2>/dev/null)
+python3 - "$CFG_URL" "$CFG_KEY" <<'PYEOF'
 import sys, json, base64
-key = sys.argv[1] if len(sys.argv) > 1 else ""
+url, key = sys.argv[1], sys.argv[2]
+if not url:
+    print("ERROR: data/config.json missing or has no supabaseUrl - refusing to build deployable wasm")
+    sys.exit(1)
+if not key or key == "PENDING_REAL_ANON_JWT":
+    print("ERROR: supabaseAnonKey missing/empty/PENDING - refusing to build (anon key not baked)")
+    sys.exit(1)
 ok = key.startswith("sb_publishable_")
 if not ok and key.count(".") == 2:
     try:
@@ -22,11 +36,11 @@ if not ok and key.count(".") == 2:
     except Exception:
         ok = False
 if not ok:
-    print("ERROR: data/config.json supabaseAnonKey is not an anon/publishable key (refusing to bake a service_role key)")
+    print("ERROR: supabaseAnonKey is not an anon/publishable key (refusing to bake a service_role key)")
     sys.exit(1)
+print("baking anon key prefix: " + key[:12] + "...")
 PYEOF
 [ $? -ne 0 ] && exit 1
-fi
 emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -Iinclude -I"$HOME/Downloads/raylib/raylib/src" -DWEB_BUILD -O2 \
     -DTETORISU_SUPABASE_URL="\"$CFG_URL\"" \
@@ -47,9 +61,17 @@ emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
 if [ -f "$HOME/pwtest/node_modules/trystero/src/torrent.js" ]; then
   npx --prefix "$HOME/pwtest" esbuild "$HOME/pwtest/node_modules/trystero/src/torrent.js" --bundle --format=iife --global-name=trystero --outfile=web/out/trystero-torrent.min.js >/dev/null 2>&1
 fi
-if grep -q sb_secret web/out/tetorisu.data 2>/dev/null; then
-    echo "ERROR: sb_secret found in built bundle - aborting"
+for f in web/out/tetorisu.data web/out/tetorisu.js web/out/tetorisu.wasm; do
+    if [ -f "$f" ] && grep -a -q sb_secret_ "$f"; then
+        echo "ERROR: sb_secret_ found in $f - aborting"
+        exit 1
+    fi
+done
+PUB_DATA=$(grep -a -o sb_publishable_ web/out/tetorisu.data 2>/dev/null | wc -l)
+PUB_WASM=$(grep -a -o sb_publishable_ web/out/tetorisu.wasm 2>/dev/null | wc -l)
+if [ "$PUB_DATA" -ne 1 ] || [ "$PUB_WASM" -lt 1 ]; then
+    echo "ERROR: expected exactly 1 sb_publishable_ in tetorisu.data and >=1 in tetorisu.wasm (got data=$PUB_DATA wasm=$PUB_WASM)"
     exit 1
 fi
-echo "bundle check: sb_secret count = $(grep -c sb_secret web/out/tetorisu.data 2>/dev/null || echo 0)"
+echo "bundle check: sb_secret_ count = 0; sb_publishable_ data=$PUB_DATA wasm=$PUB_WASM"
 echo "built web/out/tetorisu.html (+ .js + .wasm + data/)"

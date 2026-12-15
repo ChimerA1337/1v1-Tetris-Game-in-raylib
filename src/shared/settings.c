@@ -114,6 +114,8 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "GarbageWarning") == 0) settings->GarbageWarning = (int)value;
         else if(strcmp(key, "FinesseSound") == 0) settings->FinesseSound = (int)value;
         else if(strcmp(key, "MusicVolume") == 0) settings->MusicVolume = value;
+        else if(strcmp(key, "VoiceVolume") == 0) settings->VoiceVolume = value;
+        else if(strcmp(key, "SfxVolume") == 0) settings->SfxVolume = value;
         else if(strcmp(key, "GlowEnabled") == 0) settings->GlowEnabled = (int)value;
         else if(strcmp(key, "BloomScale") == 0) settings->BloomScale = value;
         else if(strcmp(key, "Vignette") == 0) settings->VignetteStrength = value;
@@ -146,6 +148,8 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->ScreenHeight = clampi(settings->ScreenHeight, 240, 4320);
     settings->BloomScale = clampf(settings->BloomScale, 0.0f, 2.0f);
     settings->MusicVolume = clampf(settings->MusicVolume, 0.0f, 1.0f);
+    settings->VoiceVolume = clampf(settings->VoiceVolume, 0.0f, 1.0f);
+    settings->SfxVolume = clampf(settings->SfxVolume, 0.0f, 1.0f);
     settings->ShakeScale = clampf(settings->ShakeScale, 0.0f, 2.0f);
     settings->VignetteStrength = clampf(settings->VignetteStrength, 0.0f, 1.0f);
     settings->ParticleScale = clampf(settings->ParticleScale, 0.0f, 2.0f);
@@ -229,6 +233,8 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "GarbageWarning=%d\n", settings->GarbageWarning);
     fprintf(file, "FinesseSound=%d\n", settings->FinesseSound);
     fprintf(file, "MusicVolume=%.4f\n", settings->MusicVolume);
+    fprintf(file, "VoiceVolume=%.4f\n", settings->VoiceVolume);
+    fprintf(file, "SfxVolume=%.4f\n", settings->SfxVolume);
     fprintf(file, "GlowEnabled=%d\n", settings->GlowEnabled);
     fprintf(file, "BloomScale=%.4f\n", settings->BloomScale);
     fprintf(file, "Vignette=%.4f\n", settings->VignetteStrength);
@@ -284,6 +290,8 @@ void setDefaultSettings(Settings *settings) {
     settings->GarbageWarning = 0;
     settings->FinesseSound = 0;
     settings->MusicVolume = 1.0f;
+    settings->VoiceVolume = 1.0f;
+    settings->SfxVolume = 1.0f;
     settings->GlowEnabled = 1;
     settings->BloomScale = 1.0f;
     settings->VignetteStrength = 0.32f;

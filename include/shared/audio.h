@@ -52,4 +52,9 @@ void playMusic(MusicId id, bool loop);
 void stopMusic(void);
 void updateMusic(void);
 void setMusicVolume(float volume);
+void setSfxVolume(float volume);
+void setVoiceVolume(float volume);
+float getMusicVolume(void);
+float getSfxVolume(void);
+float getVoiceVolume(void);
 #endif

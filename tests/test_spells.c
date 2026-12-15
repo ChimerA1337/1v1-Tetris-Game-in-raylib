@@ -2,6 +2,7 @@
 #include "shared/spells.h"
 #include "shared/characters.h"
 #include "shared/settings.h"
+#include "shared/audio.h"
 #include "model/gameState.h"
 #include "model/tetrisLogic.h"
 #include <string.h>
@@ -97,4 +98,50 @@ void test_music_volume_setting_round_trip(void) {
     CHECK(s2->MusicVolume == 1.0f);
     freeSettings(s);
     freeSettings(s2);
+}
+void test_volume_settings_round_trip_and_clamp(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->MusicVolume == 1.0f && s->VoiceVolume == 1.0f && s->SfxVolume == 1.0f);
+    s->MusicVolume = 0.3f;
+    s->VoiceVolume = 0.5f;
+    s->SfxVolume = 0.7f;
+    saveSettings(s, "/tmp/test_volumes_settings.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_volumes_settings.txt");
+    CHECK(s2->MusicVolume > 0.29f && s2->MusicVolume < 0.31f);
+    CHECK(s2->VoiceVolume > 0.49f && s2->VoiceVolume < 0.51f);
+    CHECK(s2->SfxVolume > 0.69f && s2->SfxVolume < 0.71f);
+    s2->MusicVolume = 5.0f;
+    s2->VoiceVolume = -2.0f;
+    s2->SfxVolume = 100.0f;
+    saveSettings(s2, "/tmp/test_volumes_clamp.txt");
+    Settings *s3 = createSettingsStruct();
+    loadSettings(s3, "/tmp/test_volumes_clamp.txt");
+    CHECK(s3->MusicVolume == 1.0f);
+    CHECK(s3->VoiceVolume == 0.0f);
+    CHECK(s3->SfxVolume == 1.0f);
+    freeSettings(s);
+    freeSettings(s2);
+    freeSettings(s3);
+}
+void test_audio_channel_volumes_map_independently(void) {
+    setMusicVolume(1.0f);
+    setSfxVolume(1.0f);
+    setVoiceVolume(1.0f);
+    CHECK(getMusicVolume() == 1.0f && getSfxVolume() == 1.0f && getVoiceVolume() == 1.0f);
+    setMusicVolume(0.25f);
+    setSfxVolume(0.5f);
+    setVoiceVolume(0.75f);
+    CHECK(getMusicVolume() == 0.25f);
+    CHECK(getSfxVolume() == 0.5f);
+    CHECK(getVoiceVolume() == 0.75f);
+    setSfxVolume(9.0f);
+    setVoiceVolume(-1.0f);
+    CHECK(getSfxVolume() == 1.0f);
+    CHECK(getVoiceVolume() == 0.0f);
+    CHECK(getMusicVolume() == 0.25f);
+    setMusicVolume(1.0f);
+    setSfxVolume(1.0f);
+    setVoiceVolume(1.0f);
 }
