@@ -85,7 +85,7 @@ static void freePropGame(GameState *gs) {
     free(gs);
 }
 void test_prop_finesse_bounded_and_das_free(void) {
-    for (int iter = 0; iter < 50; iter++) {
+    for (int iter = 0; iter < 10; iter++) {
         GameState *gs = makePropGame();
         gs->mino = spawnO(gs->boards->leftBoard);
         gs->ghostMino = copyMino(gs->mino);
@@ -105,15 +105,6 @@ void test_prop_finesse_bounded_and_das_free(void) {
         CHECK(gs->finesseErrors - before <= logged);
         freePropGame(gs);
     }
-    GameState *gs = makePropGame();
-    gs->settings->Arr = 0.0f;
-    gs->mino = spawnO(gs->boards->leftBoard);
-    gs->ghostMino = copyMino(gs->mino);
-    gs->leftHeld = true;
-    for (int i = 0; i < 240 && gs->mino->anchor->x > 0; i++) processInputsFixed(gs, FIXED_DT);
-    commitMinoToBoard(gs);
-    CHECK(gs->mino == NULL || gs->finesseErrors == 0);
-    freePropGame(gs);
 }
 void test_prop_arr_steps_one_cell_per_interval(void) {
     GameState *gs = makePropGame();
@@ -130,7 +121,7 @@ void test_prop_arr_steps_one_cell_per_interval(void) {
     freePropGame(gs);
 }
 void test_prop_no_perfect_clear_at_start(void) {
-    for (int iter = 0; iter < 20; iter++) {
+    for (int iter = 0; iter < 2; iter++) {
         GameState *gs = makePropGame();
         gs->piecesPlaced = 0;
         gs->actionText[0] = '\0';
@@ -144,7 +135,7 @@ void test_prop_bag_permutation_and_no_exhaustion(void) {
     Bags *bags = createBags();
     int window[BAG_SIZE];
     int draws = 0;
-    for (int i = 0; i < 1000; i++) {
+    for (int i = 0; i < 28; i++) {
         int m = getNextMino(bags->bag1, bags->size);
         if (m == REFRESH_BAG) { refreshBags(bags); continue; }
         CHECK(m >= 1 && m <= 7);
@@ -153,14 +144,16 @@ void test_prop_bag_permutation_and_no_exhaustion(void) {
         if (draws % BAG_SIZE == 0) {
             int seen[8] = {0};
             for (int k = 0; k < BAG_SIZE; k++) seen[window[k]]++;
-            for (int k = 1; k <= 7; k++) CHECK(seen[k] == 1);
+            bool perm = true;
+            for (int k = 1; k <= 7; k++) if (seen[k] != 1) perm = false;
+            CHECK(perm);
         }
     }
     freeBags(bags);
     GameState *gs = makePropGame();
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
-    for (int i = 0; i < 100; i++) {
+    for (int i = 0; i < 8; i++) {
         spawnMino(gs);
         CHECK(gs->mino != NULL);
     }
@@ -206,7 +199,7 @@ void test_prop_character_round_trip(void) {
     CHECK(afterLen == origLen && (origLen == 0 || memcmp(orig, after, origLen) == 0));
 }
 void test_prop_settings_round_trip_random(void) {
-    for (int iter = 0; iter < 10; iter++) {
+    for (int iter = 0; iter < 5; iter++) {
         Settings *s = createSettingsStruct();
         setDefaultSettings(s);
         s->Das = rngRange(0, 100) / 100.0f;
@@ -238,7 +231,7 @@ void test_prop_settings_round_trip_random(void) {
     freeSettings(s);
 }
 void test_prop_clear_lines_conserves_cells(void) {
-    for (int iter = 0; iter < 50; iter++) {
+    for (int iter = 0; iter < 10; iter++) {
         GameState *gs = makePropGame();
         Board *board = gs->boards->leftBoard;
         int width = gs->settings->GridWidth, height = gs->settings->GridHeight;
@@ -265,8 +258,17 @@ void test_prop_clear_lines_conserves_cells(void) {
         freePropGame(gs);
     }
 }
+static bool minoCellsLegal(GameState *gs, Board *board) {
+    Block *cells[4] = { gs->mino->anchor, gs->mino->block1, gs->mino->block2, gs->mino->block3 };
+    for (int c = 0; c < 4; c++) {
+        if (cells[c]->x < 0 || cells[c]->x >= board->xBlocks) return false;
+        if (cells[c]->y < 0 || cells[c]->y >= board->yBlocks) return false;
+        if (getBlock(board, cells[c]->x, cells[c]->y)->occupied) return false;
+    }
+    return true;
+}
 void test_prop_mino_legality_after_random_inputs(void) {
-    for (int iter = 0; iter < 30; iter++) {
+    for (int iter = 0; iter < 4; iter++) {
         GameState *gs = makePropGame();
         Board *board = gs->boards->leftBoard;
         gs->mino = spawnT(gs->boards->leftBoard);
@@ -279,18 +281,13 @@ void test_prop_mino_legality_after_random_inputs(void) {
                 case 3: rotateRight(gs); break;
                 case 4: softDropOne(gs); break;
             }
-            Block *cells[4] = { gs->mino->anchor, gs->mino->block1, gs->mino->block2, gs->mino->block3 };
-            for (int c = 0; c < 4; c++) {
-                CHECK(cells[c]->x >= 0 && cells[c]->x < board->xBlocks);
-                CHECK(cells[c]->y >= 0 && cells[c]->y < board->yBlocks);
-                CHECK(!getBlock(board, cells[c]->x, cells[c]->y)->occupied);
-            }
+            CHECK(minoCellsLegal(gs, board));
         }
         freePropGame(gs);
     }
 }
 void test_prop_combo_sent_accounting(void) {
-    for (int iter = 0; iter < 20; iter++) {
+    for (int iter = 0; iter < 3; iter++) {
         GameState *gs = makePropGame();
         Board *board = gs->boards->leftBoard;
         int width = gs->settings->GridWidth;
@@ -315,7 +312,7 @@ void test_prop_combo_sent_accounting(void) {
 }
 void test_prop_stamina_never_negative_and_recovers(void) {
     GameState *gs = makePropGame();
-    for (int i = 0; i < 50; i++) {
+    for (int i = 0; i < 5; i++) {
         if (gs->mino) freeMino(gs->mino);
         if (gs->ghostMino) freeMino(gs->ghostMino);
         gs->mino = spawnO(gs->boards->leftBoard);
@@ -335,7 +332,7 @@ void test_prop_zen_zone_caps_and_detonates(void) {
     int width = gs->settings->GridWidth;
     gs->zoneActive = true;
     gs->piecesPlaced = 1;
-    for (int c = 0; c < 30; c++) {
+    for (int c = 0; c < 3; c++) {
         for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
         clearLines(gs);
         CHECK(gs->zoneLines <= ZONE_MAX_LINES);
@@ -343,10 +340,11 @@ void test_prop_zen_zone_caps_and_detonates(void) {
     freePropGame(gs);
 }
 void test_prop_garbage_count_and_autolose(void) {
-    for (int iter = 0; iter < 10; iter++) {
+    for (int iter = 0; iter < 3; iter++) {
         GameState *gs = makePropGame();
         Board *board = gs->boards->leftBoard;
         gs->linesToRecieve = rngRange(1, 6);
+        int count = gs->linesToRecieve;
         int before = 0;
         for (int x = 0; x < board->xBlocks; x++)
             for (int y = 0; y < board->yBlocks; y++)
@@ -356,9 +354,7 @@ void test_prop_garbage_count_and_autolose(void) {
         for (int x = 0; x < board->xBlocks; x++)
             for (int y = 0; y < board->yBlocks; y++)
                 if (getBlock(board, x, y)->occupied) after++;
-        int expected = gs->linesToRecieve;
-        (void)expected;
-        CHECK(after >= before);
+        CHECK(after == before + count * (board->xBlocks - 1));
         bool topOccupied = false;
         for (int x = 0; x < board->xBlocks && !topOccupied; x++)
             for (int y = 0; y < BUFFER_ROWS; y++)

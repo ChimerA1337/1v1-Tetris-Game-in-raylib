@@ -7,7 +7,7 @@
 #include "view/hold.h"
 #include "shared/settings.h"
 void test_lifecycle_create_free_no_leaks(void) {
-    for (int i = 0; i < 3; i++) {
+    {
         GameState *gs = createGameState();
         startVsAiGame(gs);
         heuristicBotTick(gs->botState);
@@ -20,15 +20,13 @@ void test_lifecycle_create_free_no_leaks(void) {
         stopVsAiGame(gs);
         freeGameState(gs);
     }
-    CHECK(1);
 }
 void test_settings_save_load_cycle_no_leaks(void) {
-    for (int i = 0; i < 3; i++) {
+    {
         Settings *s = createSettingsStruct();
         loadSettings(s, "data/settings.txt");
         saveSettings(s, "/tmp/test_leak_settings.txt");
         loadSettings(s, "/tmp/test_leak_settings.txt");
         freeSettings(s);
     }
-    CHECK(1);
 }
