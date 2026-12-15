@@ -141,6 +141,8 @@ typedef struct ProfileMenu {
 typedef struct LobbyMenu {
     MenuButton *exit;
     MenuButton *start;
+    Texture2D sitLisa;
+    Texture2D sitJiawei;
     void (*handle) (struct MenuState *self);
 } LobbyMenu;
 typedef struct MpCharMenu {

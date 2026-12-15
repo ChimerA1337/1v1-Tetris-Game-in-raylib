@@ -4,6 +4,7 @@
 #include "shared/characters.h"
 #include "model/gameState.h"
 #include "view/layout.h"
+#include "view/backgrounds.h"
 #include "model/bot.h"
 #include "model/tetrisLogic.h"
 #include <string.h>
@@ -11,7 +12,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 48);
+    CHECK(menu->fieldCount == 49);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -128,6 +129,40 @@ void test_char_menu_has_no_editor_elements(void) {
     CHECK(hasDesc);
     freeGameState(gs);
 }
+void test_backgrounds_module_and_toggle_round_trip(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->BackgroundsEnabled == 1);
+    s->BackgroundsEnabled = 0;
+    saveSettings(s, "/tmp/test_bg_settings.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_bg_settings.txt");
+    CHECK(s2->BackgroundsEnabled == 0);
+    loadSettings(s2, "/tmp/definitely_missing_settings.txt");
+    CHECK(s2->BackgroundsEnabled == 1);
+    freeSettings(s);
+    freeSettings(s2);
+    backgroundsLoad();
+    CHECK(backgroundsCount() >= 0);
+    backgroundsAdvance();
+    backgroundsAdvance();
+    Settings *s3 = createSettingsStruct();
+    setDefaultSettings(s3);
+    s3->BackgroundsEnabled = 0;
+    drawBackgroundIfEnabled(s3, 1600, 900);
+    s3->BackgroundsEnabled = 1;
+    drawBackgroundIfEnabled(s3, 1600, 900);
+    backgroundsFree();
+    backgroundsLoad();
+    backgroundsFree();
+    freeSettings(s3);
+    GameState *gs = createGameState();
+    CHECK(gs->menuState->lobbyMenu->sitLisa.id == 0);
+    CHECK(gs->menuState->lobbyMenu->sitJiawei.id == 0);
+    for (int i = 0; i < gs->menuState->charMenu->charCount; i++)
+        CHECK(gs->menuState->charMenu->charTex[i].id == 0);
+    freeGameState(gs);
+}
 void test_layout_no_overlaps_any_menu(void) {
     GameState *gs = createGameState();
     int menus[] = { mainMenu, soloMenu, botMenu, settingsMenu, gamingMenu,
@@ -192,20 +227,20 @@ void test_advanced_toggle_hides_settings_fields(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 48);
+    CHECK(menu->fieldCount == 49);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     s->Advanced = 0;
     layoutFields(menu);
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 32);
+    CHECK(visible == 33);
     s->Advanced = 1;
     layoutFields(menu);
     visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 48);
+    CHECK(visible == 49);
     freeSettingsMenu(menu);
     freeSettings(s);
 }

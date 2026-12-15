@@ -129,6 +129,12 @@ LobbyMenu *createLobbyMenu() {
     LobbyMenu *menu = malloc(sizeof(LobbyMenu));
     menu->exit = createExitButton();
     menu->start =createStartButton();
+    menu->sitLisa = (Texture2D){0};
+    menu->sitJiawei = (Texture2D){0};
+    if (IsWindowReady() && FileExists("data/chars/sprite_lisa_sit_book.png"))
+        menu->sitLisa = LoadTexture("data/chars/sprite_lisa_sit_book.png");
+    if (IsWindowReady() && FileExists("data/chars/sprite_jiawei_lotus.png"))
+        menu->sitJiawei = LoadTexture("data/chars/sprite_jiawei_lotus.png");
     menu->handle = handleLobbyMenu;
     return menu;
 }
@@ -148,7 +154,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 48;
+    menu->fieldCount = 49;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -164,6 +170,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0, false);
     addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240, false);
     addField(menu, i++, "Display", "Advanced", SETTING_BOOL, &settings->Advanced, 0, 1, false);
+    addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1, false);
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4, false);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1, false);
     addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2, false);
@@ -292,6 +299,8 @@ void freeOnlineMenu(OnlineMenu *menu) {
 void freeLobbyMenu(LobbyMenu *menu) {
     free(menu->exit);
     free(menu->start);
+    if (menu->sitLisa.id != 0) UnloadTexture(menu->sitLisa);
+    if (menu->sitJiawei.id != 0) UnloadTexture(menu->sitJiawei);
     free(menu);
 }
 MpCharMenu *createMpCharMenu() {
@@ -450,7 +459,7 @@ CharMenu *createCharMenu() {
         snprintf(path + n, sizeof(path) - n, ".png");
         char full[80];
         snprintf(full, sizeof(full), "data/chars/%s", path);
-        if (FileExists(full))
+        if (IsWindowReady() && FileExists(full))
             menu->charTex[i] = LoadTexture(full);
     }
     menu->selected = -1;
@@ -2269,7 +2278,19 @@ void promptJoin(MenuState *menuState) {
     }
     if(uiKeyPressed(KEY_ESCAPE)) menuState->promptJoin = false;
 }
+static void drawSitSprite(Texture2D tex, Rectangle box) {
+    if (tex.id == 0) return;
+    float scale = box.width / tex.width;
+    if (box.height / tex.height < scale) scale = box.height / tex.height;
+    Rectangle dest = { box.x + (box.width - tex.width * scale) / 2.0f,
+                       box.y + (box.height - tex.height * scale) / 2.0f,
+                       tex.width * scale, tex.height * scale };
+    DrawTexturePro(tex, (Rectangle){ 0, 0, (float)tex.width, (float)tex.height },
+                   dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
+}
 void drawLobby(MenuState *menu) {
+    drawSitSprite(menu->lobbyMenu->sitJiawei, (Rectangle){ 20, 640, 220, 240 });
+    drawSitSprite(menu->lobbyMenu->sitLisa, (Rectangle){ 1600 - 240, 640, 220, 240 });
     Rectangle recHost = {100, 150, (float) 1600/2 - 200, (float) 900/2 - 200};
     Rectangle recClient = {(float) 1600/2 + 100, 150, (float) 1600/2 - 200, (float) 900/2 - 200};
     Rectangle recChat = {100, (float) 900/2 + 150, (float) 1600/2 - 100, (float) 900/2 - 200};

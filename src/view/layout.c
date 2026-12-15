@@ -123,6 +123,10 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, (Rectangle){ 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: host panel");
             count = addElement(out, count, maxElements, (Rectangle){ 1600/2.0f + 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: client panel");
             count = addElement(out, count, maxElements, (Rectangle){ 100, 900/2.0f + 150, 1600.0f - 100, 900/2.0f - 200 }, "lobby: chat");
+            if (menu->lobbyMenu->sitJiawei.id != 0)
+                count = addElement(out, count, maxElements, (Rectangle){ 20, 640, 220, 240 }, "lobby: jiawei sprite");
+            if (menu->lobbyMenu->sitLisa.id != 0)
+                count = addElement(out, count, maxElements, (Rectangle){ 1600 - 240, 640, 220, 240 }, "lobby: lisa sprite");
             if (menu->promptHost) {
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "lobby: host prompt");

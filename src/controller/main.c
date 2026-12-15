@@ -19,6 +19,7 @@
 #include <enet/enet.h>
 #endif
 #include "view/block.h"
+#include "view/backgrounds.h"
 #include "view/preview.h"
 #include "view/hold.h"
 #include "view/menu.h"
@@ -211,6 +212,16 @@ static void frameBody(void) {
                                 (unsigned char)fmaxf(0, 20 + 5 * sinf(bt * 0.31f + 1.0f)),
                                 (unsigned char)fmaxf(0, 38 + 8 * sinf(bt * 0.17f + 2.0f)), 255 };
                 DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), bgTop, (Color){ 8, 10, 20, 255 });
+            }
+            {
+                WhichMenu now = gameState->menuState->whichMenu;
+                static WhichMenu lastMenu = mainMenu;
+                if ((now == gamingMenu || now == multiplayerMenu) &&
+                    lastMenu != gamingMenu && lastMenu != multiplayerMenu)
+                    backgroundsAdvance();
+                lastMenu = now;
+                if (now == mainMenu || now == gamingMenu || now == multiplayerMenu || now == lobbyMenu)
+                    drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight());
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
@@ -489,6 +500,7 @@ static void frameBody(void) {
             UnloadShader(g_blurShader);
             freeGameState(gameState);
             freeMusic();
+            backgroundsFree();
             freeAudio();
             CloseWindow();
 #ifdef WEB_BUILD
@@ -507,6 +519,7 @@ int main(void) {
     Settings *settings = gameState->settings;
     g_settings = settings;
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
+    backgroundsLoad();
     apInit();
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
@@ -546,6 +559,7 @@ int main(void) {
     UnloadShader(g_blurShader);
     freeGameState(gameState);
     freeMusic();
+    backgroundsFree();
     freeAudio();
     CloseWindow();
     return 0;
