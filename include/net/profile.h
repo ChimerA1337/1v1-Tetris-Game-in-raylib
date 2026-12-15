@@ -25,6 +25,8 @@ typedef struct Session {
     char refreshToken[PROFILE_TOKEN_MAX];
     char userId[PROFILE_ID_MAX];
     char email[PROFILE_EMAIL_MAX];
+    char guestName[PROFILE_USERNAME_MAX];
+    bool guest;
     bool valid;
 } Session;
 typedef struct Profile {
@@ -79,6 +81,8 @@ int accountLogin(AccountState *account, const char *email, const char *password)
 int accountSignup(AccountState *account, const char *email, const char *password);
 int accountSendOtp(AccountState *account, const char *email);
 int accountVerifyOtp(AccountState *account, const char *email, const char *code);
+int accountLoginGuest(AccountState *account);
+bool isGuestId(const char *id);
 int accountFetchProfile(AccountState *account);
 int accountUpdateUsername(AccountState *account, const char *username);
 int accountFetchLeaderboard(AccountState *account);

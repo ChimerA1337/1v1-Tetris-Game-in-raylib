@@ -87,6 +87,7 @@ LoginMenu *createLoginMenu() {
     menu->exit = createExitButton();
     menu->sendCode = createCharButton("Send code", 540, 388, 250, 56);
     menu->verify = createCharButton("Verify", 810, 388, 250, 56);
+    menu->guest = createCharButton("Play as guest", 540, 456, 520, 48);
     menu->emailRect = (Rectangle){ 540, 226, 520, 46 };
     menu->codeRect = (Rectangle){ 540, 308, 520, 46 };
     menu->activeField = 0;
@@ -100,6 +101,7 @@ LoginMenu *createLoginMenu() {
 }
 void freeLoginMenu(LoginMenu *menu) {
     free(menu->exit);
+    free(menu->guest);
     free(menu->sendCode);
     free(menu->verify);
     free(menu);
@@ -1022,9 +1024,13 @@ void drawOnlineExtras(MenuState *menuState) {
     DrawRectangleRec(info, DARKGRAY_TRANSPARENT);
     DrawRectangleLinesEx(info, 1.5, GRAY);
     char line[256];
-    snprintf(line, sizeof(line), "%s  -  ELO %d  -  %dW / %dL",
-             account->profile.username[0] ? account->profile.username : "(no profile)",
-             account->profile.elo, account->profile.wins, account->profile.losses);
+    if (account->session.guest)
+        snprintf(line, sizeof(line), "%s  -  ELO: \u2014  (guest)",
+                 account->profile.username[0] ? account->profile.username : "(no profile)");
+    else
+        snprintf(line, sizeof(line), "%s  -  ELO %d  -  %dW / %dL",
+                 account->profile.username[0] ? account->profile.username : "(no profile)",
+                 account->profile.elo, account->profile.wins, account->profile.losses);
     DrawText(line, (int)info.x + 16, (int)info.y + 12, 24, LIGHTGRAY);
     Rectangle board = onlineLeaderboardRect();
     DrawRectangleRec(board, BLUE_TRANSPARENT);
@@ -1139,6 +1145,8 @@ void handleLoginMenu(MenuState *menuState) {
     menu->sendCode->highlight(menu->sendCode);
     menu->verify->draw(menu->verify);
     menu->verify->highlight(menu->verify);
+    menu->guest->draw(menu->guest);
+    menu->guest->highlight(menu->guest);
     Rectangle panel = { 480, 100, 640, 640 };
     DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
     DrawRectangleLinesEx(panel, 2, SKYBLUE);
@@ -1147,8 +1155,8 @@ void handleLoginMenu(MenuState *menuState) {
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawTextField(menu->codeRect, "Code", menu->code, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
-        DrawText(account->statusMsg, 540, 476, 20, RED);
-    DrawText("Enter: send code / verify - Esc: back", 540, 516, 18, GRAY);
+        DrawText(account->statusMsg, 540, 516, 20, RED);
+    DrawText("Enter: send code / verify - Esc: back", 540, 556, 18, GRAY);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->emailRect)) menu->activeField = 0;
@@ -1159,6 +1167,12 @@ void handleLoginMenu(MenuState *menuState) {
         }
         if (menu->sendCode->isMouseOnTop(menu->sendCode)) loginSendCode(menuState);
         if (menu->verify->isMouseOnTop(menu->verify)) loginVerify(menuState);
+        if (menu->guest->isMouseOnTop(menu->guest)) {
+            if (accountLoginGuest(account) == 0) {
+                menuState->whichMenu = onlineMenu;
+                menuState->leaderboardStale = true;
+            }
+        }
     }
     if (menu->activeField == 0) loginFieldInput(LOGIN_EMAIL_MAX - 1, menu->email, &menu->emailLen, false);
     else loginFieldInput(LOGIN_CODE_MAX - 2, menu->code, &menu->codeLen, true);
@@ -1185,8 +1199,11 @@ void handleProfileMenu(MenuState *menuState) {
     DrawRectangleLinesEx(panel, 2, PURPLE);
     DrawText("Profile", 500, 150, 40, PURPLE);
     char stats[256];
-    snprintf(stats, sizeof(stats), "ELO %d    %d wins / %d losses    id %s",
-             account->profile.elo, account->profile.wins, account->profile.losses, account->session.userId);
+    if (account->session.guest)
+        snprintf(stats, sizeof(stats), "guest    ELO: \u2014    id %s", account->session.userId);
+    else
+        snprintf(stats, sizeof(stats), "ELO %d    %d wins / %d losses    id %s",
+                 account->profile.elo, account->profile.wins, account->profile.losses, account->session.userId);
     DrawText(stats, 500, 200, 20, LIGHTGRAY);
     drawTextField(menu->usernameRect, "Username (3-16 chars)", menu->username, menu->editing);
     if (account->statusMsg[0] != '\0')

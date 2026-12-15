@@ -344,8 +344,9 @@ bool saveSessionFile(const Session *session, const char *path) {
     snprintf(tmp, sizeof(tmp), "%s.tmp", path);
     FILE *f = fopen(tmp, "w");
     if (!f) return false;
-    fprintf(f, "access_token=%s\nrefresh_token=%s\nuser_id=%s\nemail=%s\n",
-            session->accessToken, session->refreshToken, session->userId, session->email);
+    fprintf(f, "access_token=%s\nrefresh_token=%s\nuser_id=%s\nemail=%s\nguest=%d\nguest_name=%s\n",
+            session->accessToken, session->refreshToken, session->userId, session->email,
+            session->guest ? 1 : 0, session->guestName);
     fclose(f);
 #ifndef WEB_BUILD
     chmod(tmp, 0600);
@@ -372,6 +373,8 @@ bool loadSessionFile(Session *session, const char *path) {
         else if (strcmp(line, "refresh_token") == 0) snprintf(session->refreshToken, sizeof(session->refreshToken), "%s", val);
         else if (strcmp(line, "user_id") == 0) snprintf(session->userId, sizeof(session->userId), "%s", val);
         else if (strcmp(line, "email") == 0) snprintf(session->email, sizeof(session->email), "%s", val);
+        else if (strcmp(line, "guest") == 0) session->guest = atoi(val) != 0;
+        else if (strcmp(line, "guest_name") == 0) snprintf(session->guestName, sizeof(session->guestName), "%s", val);
     }
     fclose(f);
     session->valid = session->accessToken[0] != '\0' && session->userId[0] != '\0';
@@ -383,7 +386,10 @@ void sessionToJson(const Session *session, char *out, size_t outSize) {
     jsonEscape(session->refreshToken, rt, sizeof(rt));
     jsonEscape(session->userId, id, sizeof(id));
     jsonEscape(session->email, em, sizeof(em));
-    snprintf(out, outSize, "{\"access_token\":\"%s\",\"refresh_token\":\"%s\",\"user_id\":\"%s\",\"email\":\"%s\"}", at, rt, id, em);
+    char gn[PROFILE_USERNAME_MAX * 2];
+    jsonEscape(session->guestName, gn, sizeof(gn));
+    snprintf(out, outSize, "{\"access_token\":\"%s\",\"refresh_token\":\"%s\",\"user_id\":\"%s\",\"email\":\"%s\",\"guest\":%s,\"guest_name\":\"%s\"}",
+             at, rt, id, em, session->guest ? "true" : "false", gn);
 }
 bool sessionFromJson(const char *json, Session *session) {
     memset(session, 0, sizeof(*session));
@@ -391,8 +397,35 @@ bool sessionFromJson(const char *json, Session *session) {
     if (!jsonGetString(json, "refresh_token", session->refreshToken, sizeof(session->refreshToken))) return false;
     if (!jsonGetString(json, "user_id", session->userId, sizeof(session->userId))) return false;
     jsonGetString(json, "email", session->email, sizeof(session->email));
+    const char *gp = strstr(json, "\"guest\":");
+    session->guest = gp != NULL && strncmp(gp + 8, "true", 4) == 0;
+    jsonGetString(json, "guest_name", session->guestName, sizeof(session->guestName));
     session->valid = session->accessToken[0] != '\0' && session->userId[0] != '\0';
     return session->valid;
+}
+bool isGuestId(const char *id) {
+    return id != NULL && strncmp(id, "guest-", 6) == 0;
+}
+int accountLoginGuest(AccountState *a) {
+    Session *s = &a->session;
+    memset(s, 0, sizeof(*s));
+    unsigned int r1 = (unsigned int)rand();
+    unsigned int r2 = (unsigned int)rand();
+    snprintf(s->userId, sizeof(s->userId), "guest-%08x%04x", r1, r2 & 0xffff);
+    snprintf(s->accessToken, sizeof(s->accessToken), "%s", s->userId);
+    snprintf(s->refreshToken, sizeof(s->refreshToken), "%s", s->userId);
+    s->guest = true;
+    s->valid = true;
+    snprintf(s->guestName, sizeof(s->guestName), "Guest-%04X", (unsigned)(r2 % 65536));
+    snprintf(a->profile.id, sizeof(a->profile.id), "%s", s->userId);
+    snprintf(a->profile.username, sizeof(a->profile.username), "%s", s->guestName);
+    a->profile.elo = ELO_DEFAULT;
+    a->profile.wins = 0;
+    a->profile.losses = 0;
+    a->profileLoaded = true;
+    accountSaveSession(a);
+    snprintf(a->statusMsg, sizeof(a->statusMsg), "playing as %s", s->guestName);
+    return 0;
 }
 void accountSaveSession(AccountState *a) {
     if (!a->session.valid) return;
@@ -413,6 +446,13 @@ void accountRestoreSession(AccountState *a) {
 #else
     loadSessionFile(&a->session, SESSION_FILE);
 #endif
+    if (a->session.valid && a->session.guest) {
+        snprintf(a->profile.id, sizeof(a->profile.id), "%s", a->session.userId);
+        snprintf(a->profile.username, sizeof(a->profile.username), "%s",
+                 a->session.guestName[0] ? a->session.guestName : "Guest");
+        a->profile.elo = ELO_DEFAULT;
+        a->profileLoaded = true;
+    }
 }
 void accountClearSession(AccountState *a) {
     memset(&a->session, 0, sizeof(a->session));
@@ -691,6 +731,13 @@ int accountUpdateUsername(AccountState *a, const char *username) {
         snprintf(a->statusMsg, sizeof(a->statusMsg), "username must be 3-16 chars");
         return 4;
     }
+    if (a->session.guest) {
+        snprintf(a->profile.username, sizeof(a->profile.username), "%s", clean);
+        snprintf(a->session.guestName, sizeof(a->session.guestName), "%s", clean);
+        accountSaveSession(a);
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "username saved");
+        return 0;
+    }
     char body[256];
     snprintf(body, sizeof(body), "{\"username\":\"%s\"}", clean);
     char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];
@@ -743,6 +790,10 @@ int accountFetchLeaderboard(AccountState *a) {
     return 0;
 }
 int accountReportMatchResult(AccountState *a, const char *opponentId, bool won) {
+    if (a->session.guest || isGuestId(opponentId)) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), "guest match - no elo");
+        return 0;
+    }
     if (!a->config.loaded || !a->session.valid || !a->profileLoaded ||
         opponentId == NULL || opponentId[0] == '\0') return 3;
     char url[PROFILE_URL_MAX + PROFILE_ID_MAX * 3 + 128];

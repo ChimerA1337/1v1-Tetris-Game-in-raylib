@@ -556,6 +556,8 @@ static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *heade
 static void reportMatch(GameState *gameState, bool won) {
     NetworkState *network = gameState->networkState;
     AccountState *account = gameState->account;
+    if (account != NULL && account->session.guest) return;
+    if (isGuestId(network->peerUserId)) return;
     if (account != NULL && account->session.valid && account->profileLoaded &&
         network->peerUserId[0] != '\0') {
         accountReportMatchResult(account, network->peerUserId, won);

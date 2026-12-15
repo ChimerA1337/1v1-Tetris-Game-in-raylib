@@ -473,3 +473,90 @@ void test_disconnect_mid_series_awards_by_games_won(void) {
     freeGameState(gs);
     profileSetTransport(NULL);
 }
+void test_guest_login_creates_local_session_no_http(void) {
+    profileSetTransport(mockTransport);
+    AccountState *a = mockAccount();
+    g_callCount = 0;
+    CHECK(accountLoginGuest(a) == 0);
+    CHECK(g_callCount == 0);
+    CHECK(a->session.valid);
+    CHECK(a->session.guest);
+    CHECK(isGuestId(a->session.userId));
+    CHECK(strncmp(a->session.userId, "guest-", 6) == 0);
+    CHECK(strncmp(a->profile.username, "Guest-", 6) == 0);
+    CHECK(a->profileLoaded);
+    Session s2;
+    char json[2048];
+    sessionToJson(&a->session, json, sizeof(json));
+    CHECK(sessionFromJson(json, &s2));
+    CHECK(s2.guest);
+    CHECK(strcmp(s2.userId, a->session.userId) == 0);
+    CHECK(strcmp(s2.guestName, a->session.guestName) == 0);
+    Session s3;
+    CHECK(saveSessionFile(&a->session, "/tmp/test_guest_session.txt"));
+    CHECK(loadSessionFile(&s3, "/tmp/test_guest_session.txt"));
+    CHECK(s3.guest);
+    CHECK(strcmp(s3.userId, a->session.userId) == 0);
+    CHECK(strcmp(s3.guestName, a->session.guestName) == 0);
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}
+void test_guest_flag_json_parsing(void) {
+    Session s;
+    CHECK(sessionFromJson("{\"access_token\":\"x\",\"refresh_token\":\"y\",\"user_id\":\"guest-abc\",\"guest\":true,\"guest_name\":\"Guest-1234\"}", &s));
+    CHECK(s.guest);
+    CHECK(strcmp(s.guestName, "Guest-1234") == 0);
+    CHECK(sessionFromJson("{\"access_token\":\"x\",\"refresh_token\":\"y\",\"user_id\":\"uid-real\"}", &s));
+    CHECK(!s.guest);
+    CHECK(s.guestName[0] == '\0');
+    CHECK(isGuestId("guest-abc"));
+    CHECK(!isGuestId("uid-real"));
+    CHECK(!isGuestId(NULL));
+}
+void test_elo_skipped_when_guest_involved(void) {
+    profileSetTransport(mockTransport);
+    AccountState *a = mockAccount();
+    snprintf(a->session.userId, sizeof(a->session.userId), "uid-self");
+    snprintf(a->session.accessToken, sizeof(a->session.accessToken), "AT");
+    a->session.valid = true;
+    a->profileLoaded = true;
+    a->profile.elo = 1000;
+    g_callCount = 0;
+    CHECK(accountReportMatchResult(a, "guest-deadbeef", true) == 0);
+    CHECK(g_callCount == 0);
+    CHECK(accountLoginGuest(a) == 0);
+    g_callCount = 0;
+    CHECK(accountReportMatchResult(a, "uid-opp", true) == 0);
+    CHECK(g_callCount == 0);
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}
+void test_guest_username_update_is_local_only(void) {
+    profileSetTransport(mockTransport);
+    AccountState *a = mockAccount();
+    CHECK(accountLoginGuest(a) == 0);
+    g_callCount = 0;
+    CHECK(accountUpdateUsername(a, "guesty") == 0);
+    CHECK(g_callCount == 0);
+    CHECK(strcmp(a->profile.username, "guesty") == 0);
+    CHECK(strcmp(a->session.guestName, "guesty") == 0);
+    Session s;
+    char json[2048];
+    sessionToJson(&a->session, json, sizeof(json));
+    CHECK(sessionFromJson(json, &s));
+    CHECK(strcmp(s.guestName, "guesty") == 0);
+    CHECK(s.guest);
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}
+void test_otp_login_is_not_guest(void) {
+    profileSetTransport(mockTransport);
+    AccountState *a = mockAccount();
+    CHECK(accountSendOtp(a, "otp@matrix.io") == 0);
+    CHECK(accountVerifyOtp(a, "otp@matrix.io", "654321") == 0);
+    CHECK(a->session.valid);
+    CHECK(!a->session.guest);
+    CHECK(!isGuestId(a->session.userId));
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}

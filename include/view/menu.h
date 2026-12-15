@@ -114,6 +114,7 @@ typedef struct LoginMenu {
     MenuButton *exit;
     MenuButton *sendCode;
     MenuButton *verify;
+    MenuButton *guest;
     Rectangle emailRect;
     Rectangle codeRect;
     int activeField;

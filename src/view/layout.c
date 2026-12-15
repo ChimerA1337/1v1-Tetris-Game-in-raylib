@@ -96,14 +96,15 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->loginMenu->exit, "login: back");
             count = addButton(out, count, maxElements, menu->loginMenu->sendCode, "login: send code");
             count = addButton(out, count, maxElements, menu->loginMenu->verify, "login: verify");
+            count = addButton(out, count, maxElements, menu->loginMenu->guest, "login: guest");
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 126, 440, 40 }, "login: title", "tetorisu online", 36.0f);
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 172, 520, 22 }, "login: subtitle", "passwordless: we email you a 6-digit code", 18.0f);
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 200, 120, 20 }, "login: email label", "Email", 18.0f);
             count = addElement(out, count, maxElements, menu->loginMenu->emailRect, "login: email field");
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 282, 120, 20 }, "login: code label", "Code", 18.0f);
             count = addElement(out, count, maxElements, menu->loginMenu->codeRect, "login: code field");
-            count = addElement(out, count, maxElements, (Rectangle){ 540, 470, 520, 28 }, "login: error line");
-            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 512, 520, 22 }, "login: hint", "Enter: send code / verify - Esc: back", 18.0f);
+            count = addElement(out, count, maxElements, (Rectangle){ 540, 510, 520, 28 }, "login: error line");
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 552, 520, 22 }, "login: hint", "Enter: send code / verify - Esc: back", 18.0f);
             return count;
         case profileMenu:
             count = addButton(out, count, maxElements, menu->profileMenu->exit, "profile: back");
