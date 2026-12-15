@@ -1,18 +1,17 @@
-# Spell yells — character call lines (Sound Designer deliverable)
+# Spell call sounds — character spell SFX (Sound Designer deliverable)
 
 Theme: anime magic-school battle mages; tetris = battle magic (Schell, *Art of
-Game Design* 3rd ed., Lens #83 "The Lens of Fantasy" — the spell yell is the
+Game Design* 3rd ed., Lens #83 "The Lens of Fantasy" — the spell call is the
 audible proof that clearing lines is casting). Puyo Puyo Tetris style: when a
-character clears lines or fires an ability, they "yell" a made-up spell name.
+character clears lines or fires an ability, a spell sound plays.
 
 Three parts, all wired through one data file:
 
 1. **Action-text splash** — the spell `spellName` replaces/augments the W-22 action
    text left of the board, styled by `rarity` (styling values in §4; the UI
    wiring itself is game code, out of sound-designer scope).
-2. **Voice-ish yell wav** — `data/sounds/<sfx>`, synthesized per character by
-   `tools/gen_sounds.py` (no TTS on the build box — espeak/espeak-ng/flite all
-   absent — so a pitched formant synth is used, §5).
+2. **Spell SFX wav** — `data/sounds/<sfx>`, pure procedural SFX synthesized per
+   character by `tools/gen_sounds.py` (`spell_sfx`, §5). No voice, no TTS.
 3. **Call lines per clear type** — `data/spells.txt`, parsed like
    `data/characters.txt`, mapping `(characterId, event) → name/rarity/sfx` (§3).
 
@@ -23,12 +22,14 @@ Three parts, all wired through one data file:
 | `data/spells.txt` | Spell table, one `[spell]` block per line |
 | `data/spells.md` | This doc: schema, mapping, audit |
 | `tools/gen_sounds.py` | `gen_spells()` reads `data/spells.txt` and writes the wavs; `gen_feature_gaps()` adds parry/laststand/emote |
-| `data/sounds/spell_c<id>_<event>.wav` | 16 generated yell wavs |
+| `tools/audio/gen_yells.py` | Spell-only regeneration wrapper around `gen_spells()` (pure SFX, no voice) |
+| `data/sounds/spell_c<id>_<event>.wav` | 16 generated spell SFX wavs |
 | `data/sounds/parry.wav`, `laststand.wav`, `emote.wav` | Generic gap wavs for the new features |
 
-Regenerate everything with `python3 tools/gen_sounds.py` from the repo root.
-Output is deterministic: all 54 wavs regenerate byte-identical across runs
-(md5-verified), and the 35 pre-existing wavs are untouched.
+Regenerate everything with `python3 tools/gen_sounds.py` from the repo root, or
+just the spell wavs with `python3 tools/audio/gen_yells.py`.
+Output is deterministic: all wavs regenerate byte-identical across runs
+(md5-verified), and the non-spell wavs are untouched.
 
 ## 2. `data/spells.txt` schema
 
@@ -79,7 +80,7 @@ Action texts are produced in `clearLines` (`src/model/tetrisLogic.c:492`).
 | Zen detonation / Clean Stacking | `ult` | Zenith Nova / legendary / `spell_c1_ult.wav` | Arcane Reset / legendary / `spell_c2_ult.wav` |
 
 Per-clear-type base sfx (`line/tetris/tspin/perfectclear/comboN`) still play as
-before; the yell is layered on top.
+before; the spell sfx is layered on top.
 
 ## 4. Rarity styling spec for the action-text splash (W-22 pattern)
 
@@ -93,36 +94,34 @@ Values for whoever wires the splash in `src/view/` (registered in
 | `epic` | PURPLE | 1.2x |
 | `legendary` | GOLD | 1.35x + additive glow pass |
 
-## 5. Yell synthesis (`tools/gen_sounds.py`)
+## 5. Spell SFX synthesis (`tools/gen_sounds.py`)
 
-No TTS binary exists on this box (`espeak`, `espeak-ng`, `flite` all absent), so
-each yell is a Klatt-style human voice synth (`voice_yell`): a Rosenberg glottal
-pulse (open quotient ~0.7, jittered) is differentiated (lip radiation) and pushed
-through three cascaded 2-pole formant resonators whose frequencies glide between
-vowels over ~70 ms, so the timbre actually moves like speech. Pitch follows a
-shout contour with per-syllable stress accents plus cycle-to-cycle jitter (~±1%)
-and shimmer (~±6%); a little breath noise is mixed in. 2–4 syllables with short
-closures. Per-character identity comes from `VOICE_PROFILES` keyed by
-`characterId`:
+Spell sounds are pure SFX — no voice, no TTS. `spell_sfx(cid, event, rarity, seed)`
+builds each event from the crisp palette (`blip`/`sweep`/`metal`/`rumble`/
+`shatter`/`mix`): 1–5 ms attacks, onset noise snap, bright decaying harmonics,
+resonator noise sweeps — Puyo Puyo Tetris-inspired, never 8-bit/square-wave retro
+(encoded in the `sfx-style` skill).
 
-| characterId | base pitch | formant scale | syllables | duration |
-|---|---|---|---|---|
-| 1 (Jiawei) | 145 Hz | 0.85 (deeper) | 2–3 | 0.65 s |
-| 2 (Lisa) | 215 Hz | 1.15 (brighter) | 3–4 | 0.60 s |
-| other/0 | 180 Hz | 1.00 | 2–3 | 0.60 s |
+Per-event recipe (all frequencies scaled by the character):
 
-Per-spell variation comes from a deterministic seed
-(`stable_seed(characterId, event, spellName)`, FNV-1a), so each spell name gets its
-own syllable pattern and pitch contour while the character's voice stays
-consistent. Adding a character = one `VOICE_PROFILES` entry + its `[spell]`
-blocks; rerun the script. The human-voice bar is encoded as a project skill
-(`.vibe/skills/sfx-style/`): glottal source + resonators + jitter, never a
-static sine stack.
+| event | recipe |
+|---|---|
+| `single` | one rising blip (520→780 Hz) |
+| `double` | two rising blips |
+| `triple` | three rising blips |
+| `tetris` | big down-sweep + metallic hit, layers mixed |
+| `tspin` / `tspin_mini` | swirl up-down sweep + high blip |
+| `perfect_clear` | glass shatter mixed under a two-step rising arpeggio |
+| `parry` | short sharp inharmonic metal ping |
+| `ult` | rumble + wide up-sweep + shatter, all mixed (0.9 s) |
+| other (`ability`, …) | blip + small sweep |
 
-All non-voice SFX use the same file's crisp palette (`blip`/`sweep`/`metal`):
-1–5 ms attacks, an onset noise snap, bright decaying harmonics, resonator noise
-sweeps for whooshes — Puyo Puyo Tetris-inspired, never 8-bit/square-wave retro
-(also encoded in the `sfx-style` skill).
+Per-character identity comes from `CHARACTER_SCALE` keyed by `characterId`:
+Jiawei (1) = 0.8 (deeper), Lisa (2) = 1.25 (brighter). Rarity adds a layer:
+`rare` + sparkle blip, `epic` + metal hit, `legendary` + shatter. Per-spell
+variation comes from a deterministic seed
+(`stable_seed(characterId, event, spellName)`, FNV-1a). Adding a character =
+one `CHARACTER_SCALE` entry + its `[spell]` blocks; rerun the script.
 
 ## 6. Audit: the 35 shipped wavs vs features
 
@@ -147,7 +146,7 @@ Gaps found and filled in this pass (54 wavs total now):
 | `parry` feature had no dedicated deflect sfx | `parry.wav` (inharmonic metallic ping, 0.22 s) |
 | `last stand` feature had no cue | `laststand.wav` (rising minor motif, 0.66 s) |
 | `emote` feature had no chirp | `emote.wav` (two ascending chirps, 0.19 s) |
-| no per-character spell yells | 16 × `spell_c<id>_<event>.wav` (0.45–0.50 s) |
+| no per-character spell sounds | 16 × `spell_c<id>_<event>.wav` (0.12–0.90 s) |
 
 Remaining gaps noted for future game features (not generated yet — no hook
 exists): Forget-the-Theory cast stinger, Lisa A (T-swap) / S (spike) cast
@@ -156,22 +155,17 @@ falls back to `tspin`).
 
 Art-direction compliance (standing `art-direction` rule: anime/Touhou/Puyo,
 retro/8-bit banned): audited against `tools/gen_sounds.py` — no square/saw
-waveforms anywhere (grep-clean); the 16 yells are voiced glottal-pulse shouts
-(autocorr r 0.22–0.62, Jiawei f0 ≈ 113–220 Hz vs Lisa ≈ 168–324 Hz) and the 38
-other wavs are bright punchy impacts (attack-to-50% 0.0–16.9 ms, spectral
-centroid 219–5651 Hz, all peaks ≤ 0.90, none clipped, regen byte-identical).
-`data/music/` chiptune rework is the Musician's task per the same rule; the
-sounds/spells side is compliant.
+waveforms, no voice/TTS content anywhere; the 16 spell wavs are pure SFX from
+the crisp palette and the other wavs are bright punchy impacts (all peaks
+0.900, none clipped, regen byte-identical). `data/music/` is the Musician's
+task per the same rule; the sounds/spells side is compliant.
 
-## 7. Verification (v2 pass, after the "more human / crisper, never 8-bit" feedback)
+## 7. Verification (SFX-only pass — all voice/TTS removed)
 
-- `python3 tools/gen_sounds.py` → `wrote 54 wav files to data/sounds`.
-- All 54 wavs: 22050 Hz, 16-bit, mono; durations 0.035–1.42 s; yells 0.60–0.65 s.
-- No clipping: every wav peak-normalized, max peak 0.900, none at the int16 rail.
-- All 16 spell wavs pairwise distinct; voiced: max autocorrelation over the
-  90–320 Hz lag range is 0.29–0.75 per yell (periodic glottal source + jitter).
-- Crisp SFX attacks: time to 50% peak is 0.0–1.5 ms on line/tetris/place/click/
-  parry/combo/tspin.
-- Ran twice: all 54 wavs byte-identical across runs (deterministic seeds).
-- `bash test.bash` → 1120 checks, 0 failed, sanitizer pass clean.
-- `bash build.bash` → rc=0, `tetorisu-linux` produced.
+- `python3 tools/audio/gen_yells.py` → 16 spell wavs regenerated.
+- All 57 wavs in `data/sounds/`: 22050 Hz, 16-bit, mono, peak < 1.0 (max 0.900).
+- Spell wav durations 0.12–0.90 s; Jiawei (scale 0.8) and Lisa (scale 1.25)
+  spell wavs are distinct per file (md5-verified).
+- Ran twice: all spell wavs byte-identical across runs (deterministic seeds).
+- `bash test.bash` → 1595 checks, 0 failed, sanitizer pass clean.
+- `bash build.bash` → rc=0.

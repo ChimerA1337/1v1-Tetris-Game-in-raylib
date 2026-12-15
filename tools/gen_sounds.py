@@ -1,10 +1,9 @@
 """Generate the game's sound effects as 16-bit mono WAVs in data/sounds/.
 
-Pure stdlib (wave + math), no samples, no network. Two palettes:
-- voice_yell: Klatt-style human shout (Rosenberg glottal pulse through gliding
-  formant resonators, jitter/shimmer, breath) for character spell yells
-- blip/sweep/metal: crisp Puyo-Puyo-Tetris-style effects (fast attack, onset
-  snap, bright decaying harmonics) for everything else
+Pure stdlib (wave + math), no samples, no network, no voice/TTS. One palette:
+blip/sweep/metal/rumble/shatter — crisp Puyo-Puyo-Tetris-style effects (fast
+attack, onset snap, bright decaying harmonics) for everything, including the
+per-character spell call sounds (spell_sfx).
 Run from the repo root:
     python3 tools/gen_sounds.py
 """
@@ -36,6 +35,15 @@ def concat(*parts):
 
 def silence(dur):
     return [0.0] * int(SR * dur)
+
+
+def mix(*parts):
+    n = max(len(p) for p in parts)
+    out = [0.0] * n
+    for p in parts:
+        for i, v in enumerate(p):
+            out[i] += v
+    return out
 
 
 
@@ -135,106 +143,6 @@ def shatter(dur=0.5, vol=0.5, seed=42):
     return norm(out)
 
 
-VOWELS = {
-    "a": ((730.0, 80.0), (1090.0, 90.0), (2440.0, 120.0)),
-    "e": ((530.0, 70.0), (1840.0, 95.0), (2480.0, 130.0)),
-    "i": ((270.0, 60.0), (2290.0, 100.0), (3010.0, 150.0)),
-    "o": ((570.0, 70.0), (840.0, 85.0), (2410.0, 120.0)),
-    "u": ((300.0, 60.0), (870.0, 85.0), (2240.0, 120.0)),
-}
-
-VOICE_PROFILES = {
-    1: {"pitch": 145.0, "spread": 1.30, "fscale": 0.85, "syll": (2, 3), "dur": 0.65},
-    2: {"pitch": 215.0, "spread": 1.45, "fscale": 1.15, "syll": (3, 4), "dur": 0.60},
-}
-DEFAULT_VOICE_PROFILE = {"pitch": 180.0, "spread": 1.35, "fscale": 1.0, "syll": (2, 3), "dur": 0.60}
-
-
-def voice_yell(profile, seed):
-    """Human-sounding shout: Rosenberg glottal pulse through gliding formant resonators, with jitter, shimmer and breath."""
-    rng = random.Random(seed)
-    dur = profile["dur"]
-    n = int(SR * dur)
-    nsyll = rng.randint(*profile["syll"])
-    sylls = []
-    for _ in range(nsyll):
-        stress = 1.0 + (0.25 if rng.random() < 0.5 else 0.0)
-        sylls.append((rng.choice("aeiou"), rng.uniform(0.7, 1.3), stress))
-    total_w = sum(w for _, w, _ in sylls)
-    gap = 0.028
-    out = [0.0] * n
-    pos = 0
-    prev_target = None
-    base = profile["pitch"]
-    for vowel, weight, stress in sylls:
-        sd = (dur - gap * (nsyll - 1)) * weight / total_w
-        ns = int(SR * sd)
-        target = [(f * profile["fscale"] * rng.uniform(0.96, 1.04), bw) for f, bw in VOWELS[vowel]]
-        start = prev_target if prev_target is not None else target
-        prev_target = target
-        y1 = [0.0, 0.0, 0.0]
-        y2 = [0.0, 0.0, 0.0]
-        phase = 0.0
-        f_cycle = base
-        amp = 1.0
-        oq = 0.72
-        nb_prev = 0.0
-        x_prev = 0.0
-        last_coeffs = None
-        last_forms = None
-        for j in range(ns):
-            t = j / SR
-            st = t / sd
-            f_contour = base * (1.0 + 0.32 * math.sin(math.pi * min(1.0, t / (0.28 * dur)))) * (1.0 - 0.22 * t / dur)
-            f_contour *= 1.0 + (stress - 1.0) * math.sin(math.pi * min(1.0, st))
-            if phase >= 2 * math.pi:
-                phase -= 2 * math.pi
-                f_cycle = f_contour * (1.0 + rng.uniform(-0.009, 0.009))
-                amp = 1.0 + rng.uniform(-0.06, 0.06)
-                oq = 0.70 + rng.uniform(-0.03, 0.03)
-            phase += 2 * math.pi * f_cycle / SR
-            p = (phase / (2 * math.pi)) % 1.0
-            if p < oq:
-                q = p / oq
-                glott = 0.5 * (3 * q * q - 2 * q * q * q)
-            else:
-                glott = 0.0
-            forms = []
-            for k in range(3):
-                if t < 0.07:
-                    a = t / 0.07
-                    fk = start[k][0] * (1 - a) + target[k][0] * a
-                    bwk = start[k][1] * (1 - a) + target[k][1] * a
-                else:
-                    fk, bwk = target[k]
-                forms.append((fk, bwk))
-            if forms != last_forms:
-                last_coeffs = []
-                for fk, bwk in forms:
-                    w = 2 * math.pi * fk / SR
-                    R = math.exp(-math.pi * bwk / SR)
-                    last_coeffs.append((2 * R * math.cos(w), -R * R))
-                last_forms = forms
-            x = glott * amp
-            for k in range(3):
-                a1, a2 = last_coeffs[k]
-                y = x + a1 * y1[k] + a2 * y2[k]
-                y2[k] = y1[k]
-                y1[k] = y
-                x = y
-            env = min(1.0, t / 0.012) * math.exp(-t / (sd * 0.42))
-            if t > sd - 0.03:
-                env *= max(0.0, (sd - t) / 0.03)
-            nb = rng.uniform(-1, 1)
-            breath = 0.05 * (nb - nb_prev)
-            nb_prev = nb
-            out[pos + j] += ((x - x_prev) * 0.8 + breath) * env
-            x_prev = x
-        pos += ns + int(SR * gap)
-    peak = max(1e-6, max(abs(v) for v in out))
-    return [v / peak * 0.85 for v in out]
-
-
 def stable_seed(*parts):
     h = 2166136261
     for p in parts:
@@ -265,15 +173,65 @@ def load_spells(path):
     return spells
 
 
+CHARACTER_SCALE = {1: 0.8, 2: 1.25}
+
+
+def spell_sfx(cid, event, rarity, seed):
+    scale = CHARACTER_SCALE.get(cid, 1.0)
+    if event == "single":
+        parts = [blip(520 * scale, 0.14, 0.6, slide_to=780 * scale, attack=0.001, decay_tau=0.06)]
+    elif event == "double":
+        parts = [blip(520 * scale, 0.11, 0.55, slide_to=740 * scale, attack=0.001, decay_tau=0.05),
+                 silence(0.03),
+                 blip(740 * scale, 0.12, 0.55, slide_to=1040 * scale, attack=0.001, decay_tau=0.06)]
+    elif event == "triple":
+        parts = []
+        for f in (520, 700, 940):
+            parts += [blip(f * scale, 0.10, 0.5, slide_to=f * 1.3 * scale, attack=0.001, decay_tau=0.05), silence(0.025)]
+    elif event == "tetris":
+        parts = [mix(sweep(1300 * scale, 280 * scale, 0.38, 0.55, 4.0),
+                     metal([523 * scale, 1568 * scale, 2637 * scale], 0.30, 0.45, 0.7, seed))]
+    elif event in ("tspin", "tspin_mini"):
+        parts = [sweep(420 * scale, 1700 * scale, 0.20, 0.5, 6.0),
+                 sweep(1700 * scale, 520 * scale, 0.16, 0.4, 6.0),
+                 blip(1500 * scale, 0.08, 0.3, slide_to=2100 * scale, attack=0.001, decay_tau=0.05)]
+    elif event == "perfect_clear":
+        parts = [mix(shatter(0.6, 0.5, seed),
+                     blip(880 * scale, 0.10, 0.5, slide_to=1320 * scale, attack=0.001, decay_tau=0.06),
+                     silence(0.05),
+                     blip(1320 * scale, 0.16, 0.5, slide_to=1760 * scale, attack=0.001, decay_tau=0.10))]
+    elif event == "parry":
+        parts = [metal([1244 * scale, 1866 * scale, 2793 * scale], 0.12, 0.6, 0.8, seed)]
+    elif event == "ult":
+        parts = [mix(rumble(0.9, 0.5, seed),
+                     sweep(300 * scale, 1800 * scale, 0.7, 0.5, 6.0),
+                     shatter(0.5, 0.3, seed + 1))]
+    else:
+        parts = [blip(600 * scale, 0.12, 0.55, slide_to=900 * scale, attack=0.001, decay_tau=0.05),
+                 sweep(500 * scale, 1200 * scale, 0.15, 0.35, 5.0)]
+    extra = []
+    if rarity == "rare":
+        extra = [concat(silence(0.04), blip(1560 * scale, 0.06, 0.3, attack=0.001, decay_tau=0.03))]
+    elif rarity == "epic":
+        extra = [metal([1046 * scale, 2510 * scale], 0.15, 0.35, 0.6, seed + 2)]
+    elif rarity == "legendary":
+        extra = [shatter(0.3, 0.3, seed + 3)]
+    return norm(mix(concat(*parts), *extra), 0.9)
+
+
 def gen_spells(d):
+    written = set()
     for sp in load_spells("data/spells.txt"):
         cid = int(sp.get("characterId", "0"))
         event = sp.get("event", "single")
         name = sp.get("spellName", event)
+        rarity = sp.get("rarity", "common")
         sfx = sp.get("sfx", f"spell_c{cid}_{event}.wav")
-        profile = VOICE_PROFILES.get(cid, DEFAULT_VOICE_PROFILE)
+        if sfx in written:
+            continue
+        written.add(sfx)
         seed = stable_seed(cid, event, name)
-        write_wav(f"{d}/{sfx}", voice_yell(profile, seed))
+        write_wav(f"{d}/{sfx}", spell_sfx(cid, event, rarity, seed))
 
 
 def main():
