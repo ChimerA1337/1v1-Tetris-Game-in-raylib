@@ -16,12 +16,11 @@ else
     echo "build.bash: libcurl not found - building without native HTTP transport (online login/ELO disabled at runtime); install libcurl4-openssl-dev to enable"
 fi
 
-gcc src/model/*.c \
-    src/view/*.c \
-    src/controller/*.c \
-    src/net/*.c \
-    src/shared/*.c \
-    -Iinclude -O3 \
-    $CURL_DEF \
-    -o tetorisu-linux \
-    $LIBS
+SRCS="src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c"
+if [ "${DEBUG:-0}" = "1" ]; then
+    mkdir -p build
+    echo "DEBUG=1: building build/tetorisu_debug with -g -O0 -fsanitize=address,undefined"
+    gcc $SRCS -Iinclude -g -O0 -fsanitize=address,undefined $CURL_DEF -o build/tetorisu_debug $LIBS
+else
+    gcc $SRCS -Iinclude -O3 $CURL_DEF -o tetorisu-linux $LIBS
+fi

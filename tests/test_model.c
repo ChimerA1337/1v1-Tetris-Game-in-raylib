@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "model/rotation.h"
+#include "model/replay.h"
 #include "model/bot.h"
 #include "shared/audio.h"
 #include "shared/characters.h"
@@ -99,6 +100,8 @@ static GameState *makeGame(void) {
     gs->linesSent = 0;
     gs->finesseErrors = 0;
     gs->inputLogLen = 0;
+    gs->frameIndex = 0;
+    replayReset(gs, 0);
     gs->spawnAnchorX = 0;
     gs->spawnRotation = 0;
     gs->dasFired = false;
@@ -152,6 +155,8 @@ static void freeGame(GameState *gs) {
     if (gs->networkState) freeNetworkState(gs->networkState);
     free(gs);
 }
+GameState *makeTestGame(void) { return makeGame(); }
+void freeTestGame(GameState *gs) { freeGame(gs); }
 void test_bag_contains_all_seven_minos(void) {
     Bags *bags = createBags();
     int seen[8] = {0};

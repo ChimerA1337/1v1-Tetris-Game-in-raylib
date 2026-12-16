@@ -6,5 +6,6 @@
 #include "net/network.h"
 void pollInputEvents(GameState *gameState);
 void queuePress(GameState *gameState, InputAction action);
+void applyInputAction(GameState *gameState, InputAction action);
 void processInputsFixed(GameState *gameState, float dt);
 #endif

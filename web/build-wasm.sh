@@ -2,7 +2,14 @@
 cd "$(dirname "$0")/.."
 source ~/emsdk/emsdk_env.sh >/dev/null 2>&1 || { echo "emsdk not found; run emsdk install first"; exit 1; }
 RAYLIB_WASM=~/Downloads/raylib/raylib/src
-mkdir -p web/out data
+OUT_DIR="web/out"
+OPT_FLAGS="-O2"
+if [ "${DEBUG:-0}" = "1" ]; then
+    OUT_DIR="web/out-debug"
+    OPT_FLAGS="-O1 -g -s ASSERTIONS=2 -s SAFE_HEAP=1 -s STACK_OVERFLOW_CHECK=2 -s ABORT_ON_WASM_EXCEPTIONS=0"
+    echo "DEBUG=1: debug wasm build -> $OUT_DIR (assertions=2, safe heap, stack-overflow check, source maps; release web/out untouched)"
+fi
+mkdir -p "$OUT_DIR" data
 CFG_FILE="data/config.json"
 if [ ! -f "$CFG_FILE" ]; then
     GIT_COMMON=$(git rev-parse --git-common-dir 2>/dev/null)
@@ -42,10 +49,10 @@ print("baking anon key prefix: " + key[:12] + "...")
 PYEOF
 [ $? -ne 0 ] && exit 1
 emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
-    -Iinclude -I"$HOME/Downloads/raylib/raylib/src" -DWEB_BUILD -O2 \
+    -Iinclude -I"$HOME/Downloads/raylib/raylib/src" -DWEB_BUILD $OPT_FLAGS \
     -DTETORISU_SUPABASE_URL="\"$CFG_URL\"" \
     -DTETORISU_SUPABASE_ANON_KEY="\"$CFG_KEY\"" \
-    -o web/out/tetorisu.html \
+    -o "$OUT_DIR/tetorisu.html" \
     --shell-file web/shell.html \
     --preload-file data@data \
     -s USE_GLFW=3 \
@@ -53,25 +60,25 @@ emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -s ALLOW_MEMORY_GROWTH=1 \
     -s ASYNCIFY=0 \
     -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
-    -s EXPORTED_FUNCTIONS=_main,_webnetPeerEvent \
+    -s EXPORTED_FUNCTIONS=_main,_webnetPeerEvent,_debugWebError,_debugCrashDumpString \
     -s EXPORT_ES6=0 -s MODULARIZE=0 \
     "$RAYLIB_WASM/libraylib.web.a" \
     -s USE_PTHREADS=0 \
     -lm -ldl
 if [ -f "$HOME/pwtest/node_modules/trystero/src/torrent.js" ]; then
-  npx --prefix "$HOME/pwtest" esbuild "$HOME/pwtest/node_modules/trystero/src/torrent.js" --bundle --format=iife --global-name=trystero --outfile=web/out/trystero-torrent.min.js >/dev/null 2>&1
+  npx --prefix "$HOME/pwtest" esbuild "$HOME/pwtest/node_modules/trystero/src/torrent.js" --bundle --format=iife --global-name=trystero --outfile="$OUT_DIR/trystero-torrent.min.js" >/dev/null 2>&1
 fi
-for f in web/out/tetorisu.data web/out/tetorisu.js web/out/tetorisu.wasm; do
+for f in "$OUT_DIR/tetorisu.data" "$OUT_DIR/tetorisu.js" "$OUT_DIR/tetorisu.wasm"; do
     if [ -f "$f" ] && grep -a -q sb_secret_ "$f"; then
         echo "ERROR: sb_secret_ found in $f - aborting"
         exit 1
     fi
 done
-PUB_DATA=$(grep -a -o sb_publishable_ web/out/tetorisu.data 2>/dev/null | wc -l)
-PUB_WASM=$(grep -a -o sb_publishable_ web/out/tetorisu.wasm 2>/dev/null | wc -l)
+PUB_DATA=$(grep -a -o sb_publishable_ "$OUT_DIR/tetorisu.data" 2>/dev/null | wc -l)
+PUB_WASM=$(grep -a -o sb_publishable_ "$OUT_DIR/tetorisu.wasm" 2>/dev/null | wc -l)
 if [ "$PUB_DATA" -ne 1 ] || [ "$PUB_WASM" -lt 1 ]; then
     echo "ERROR: expected exactly 1 sb_publishable_ in tetorisu.data and >=1 in tetorisu.wasm (got data=$PUB_DATA wasm=$PUB_WASM)"
     exit 1
 fi
 echo "bundle check: sb_secret_ count = 0; sb_publishable_ data=$PUB_DATA wasm=$PUB_WASM"
-echo "built web/out/tetorisu.html (+ .js + .wasm + data/)"
+echo "built $OUT_DIR/tetorisu.html (+ .js + .wasm + data/)"

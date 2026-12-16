@@ -1,8 +1,13 @@
 #ifndef TEST_H
 #define TEST_H
 #include <stdio.h>
+#include "model/gameState.h"
 extern int tests_run;
 extern int tests_failed;
+GameState *makeTestGame(void);
+void freeTestGame(GameState *gs);
+unsigned long long testReplayScriptedSession(GameState *gs, unsigned seed, int frames);
+int testReplayCheckFile(const char *path);
 #define CHECK(cond) do { \
     tests_run++; \
     if (!(cond)) { \

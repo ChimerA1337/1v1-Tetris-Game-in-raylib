@@ -13,6 +13,7 @@
 #include "shared/audio.h"
 #include "model/abilities.h"
 #include "model/parry.h"
+#include "model/replay.h"
 void queuePress(GameState *gameState, InputAction action) {
     if (gameState->inputQueueLen < 32)
         gameState->inputQueue[gameState->inputQueueLen++] = action;
@@ -34,6 +35,7 @@ static bool pressBlocked(GameState *gameState, InputAction ev) {
     return false;
 }
 static void applyPress(GameState *gameState, InputAction ev) {
+    replayRecord(gameState, gameState->frameIndex, (int)ev);
     if (pressBlocked(gameState, ev)) {
         bufferPress(gameState, ev);
         return;
@@ -81,6 +83,9 @@ static void applyPress(GameState *gameState, InputAction ev) {
             break;
         default: break;
     }
+}
+void applyInputAction(GameState *gameState, InputAction action) {
+    applyPress(gameState, action);
 }
 void pollInputEvents(GameState *gameState) {
     Settings *settings = gameState->settings;

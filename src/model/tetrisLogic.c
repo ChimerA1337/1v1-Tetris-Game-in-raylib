@@ -12,6 +12,7 @@
 #include "model/lineSends.h"
 #include "model/abilities.h"
 #include "model/parry.h"
+#include "model/replay.h"
 #include "net/network.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
@@ -264,7 +265,9 @@ void resetGame(GameState *gameState) {
             block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
         }
     }
-    srand((unsigned int)time(NULL));
+    unsigned seed = (unsigned int)time(NULL);
+    srand(seed);
+    replayReset(gameState, seed);
     if (gameState->bags != NULL) freeBags(gameState->bags);
     gameState->bags = createBagsDoubleT(gameState->doubleTBag);
     if (gameState->mino != NULL) freeMino(gameState->mino);

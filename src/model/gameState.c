@@ -1,5 +1,6 @@
 #include "model/gameState.h"
 #include "model/randomizer.h"
+#include "model/replay.h"
 #include <string.h>
 #include "model/board.h"
 #include <stdlib.h>
@@ -67,6 +68,8 @@ GameState *createGameState() {
     gameState->lastStandTimer = 0;
     gameState->lastStandHeartbeatStage = 0;
     gameState->timeScale = 1.0f;
+    gameState->frameIndex = 0;
+    replayReset(gameState, 0);
     gameState->remoteParryFlash = 0;
     gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;

@@ -32,6 +32,10 @@
 #include "shared/definitions.h"
 #include "model/parry.h"
 #include <math.h>
+#ifndef WEB_BUILD
+#include <signal.h>
+#include <string.h>
+#endif
 static float inputAcc = 0.0f;
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
     pollInputEvents(gameState);
@@ -109,6 +113,7 @@ static void frameBody(void) {
     uiNewFrame();
     GameState *gameState = g_gameState;
     Settings *settings = g_settings;
+    gameState->frameIndex++;
         if (apActive()) apPoll(gameState);
         if (settings->FrameRate != g_appliedFrameRate) {
             SetTargetFPS(settings->FrameRate);
@@ -488,10 +493,28 @@ static void frameBody(void) {
     }
 }
 
+#ifndef WEB_BUILD
+static void crashSignalHandler(int sig) {
+    debugCrashReport(strsignal(sig));
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+static void installCrashHandlers(void) {
+    signal(SIGSEGV, crashSignalHandler);
+    signal(SIGABRT, crashSignalHandler);
+    signal(SIGFPE, crashSignalHandler);
+}
+#endif
 int main(void) {
     initializeENet();
     GameState *gameState = createGameState();
     g_gameState = gameState;
+    debugBindGameState(gameState);
+#ifdef WEB_BUILD
+    debugWebInstall();
+#else
+    installCrashHandlers();
+#endif
     Settings *settings = gameState->settings;
     g_settings = settings;
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");

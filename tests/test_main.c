@@ -1,6 +1,14 @@
 #include "test.h"
+#include <string.h>
+#include "model/replay.h"
 int tests_run = 0;
 int tests_failed = 0;
+void test_replay_ring_records_and_wraps(void);
+void test_replay_save_load_roundtrip(void);
+void test_replay_determinism_same_seed_same_hash(void);
+void test_replay_input_recorded_with_frame(void);
+void test_dbglog_ring_keeps_last_200(void);
+void test_crash_dump_string_contains_replay_and_log(void);
 void test_bag_contains_all_seven_minos(void);
 void test_board_has_buffer_rows(void);
 void test_clear_lines_only_below_buffer(void);
@@ -205,7 +213,18 @@ void test_foresight_fits_small_stack(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc >= 3 && strcmp(argv[1], "--replay-record") == 0) {
+        GameState *gs = makeTestGame();
+        unsigned long long h = testReplayScriptedSession(gs, 987654321u, 240);
+        bool ok = replaySave(gs, argv[2]);
+        printf("replay-record: seed=%u events=%d hash=%llu saved=%d -> %s\n",
+               gs->rngSeed, replayEventCount(gs), h, (int)ok, argv[2]);
+        freeTestGame(gs);
+        return ok ? 0 : 1;
+    }
+    if (argc >= 3 && strcmp(argv[1], "--replay-check") == 0)
+        return testReplayCheckFile(argv[2]);
     RUN_TEST(test_bag_contains_all_seven_minos);
     RUN_TEST(test_board_has_buffer_rows);
     RUN_TEST(test_clear_lines_only_below_buffer);
@@ -410,5 +429,11 @@ int main(void) {
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);
+    RUN_TEST(test_replay_ring_records_and_wraps);
+    RUN_TEST(test_replay_save_load_roundtrip);
+    RUN_TEST(test_replay_determinism_same_seed_same_hash);
+    RUN_TEST(test_replay_input_recorded_with_frame);
+    RUN_TEST(test_dbglog_ring_keeps_last_200);
+    RUN_TEST(test_crash_dump_string_contains_replay_and_log);
     TEST_SUMMARY();
 }

@@ -80,6 +80,11 @@ typedef struct GameState {
     int inputLogEffective[64];
     int inputLogDelta[64];
     int inputLogLen;
+    long frameIndex;
+    unsigned rngSeed;
+    int replayRing[4096];
+    int replayHead;
+    int replayCount;
     int spawnAnchorX;
     int spawnRotation;
     bool dasFired;
