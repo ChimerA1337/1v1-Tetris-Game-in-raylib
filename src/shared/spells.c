@@ -1,6 +1,6 @@
 #include "shared/spells.h"
 #include "model/gameState.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "shared/audio.h"
 #include <stdio.h>
 #include <string.h>
@@ -85,7 +85,7 @@ const char *spellEventForClear(int lineCount, bool tspin, bool tspinMini, bool p
         case 1: return "single";
         case 2: return "double";
         case 3: return "triple";
-        default: return "tetris";
+        default: return "tetorisu";
     }
 }
 int spellRarityIndex(const char *rarity) {

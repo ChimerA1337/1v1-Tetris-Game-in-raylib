@@ -61,7 +61,7 @@ INFO: FILEIO: [data/sounds/click.wav] File loaded successfully
 INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
 INFO: FILEIO: [data/sounds/line.wav] File loaded successfully
 INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
-INFO: FILEIO: [data/sounds/tetris.wav] File loaded successfully
+INFO: FILEIO: [data/sounds/tetorisu.wav] File loaded successfully
 INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)
 INFO: FILEIO: [data/sounds/tspin.wav] File loaded successfully
 INFO: WAVE: Data loaded successfully (22050 Hz, 16 bit, 1 channels)

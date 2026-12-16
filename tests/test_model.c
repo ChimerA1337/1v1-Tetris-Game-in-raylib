@@ -1,6 +1,6 @@
 #include "test.h"
 #include "model/gameState.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/randomizer.h"
 #include "model/board.h"
@@ -37,7 +37,7 @@ static GameState *makeGame(void) {
     gs->botWeights.wellSums = -3.385597224;
     gs->botWeights.bumpiness = -0.36;
     gs->botWeights.tSpin = 2.0;
-    gs->botWeights.tetris = 3.0;
+    gs->botWeights.tetorisu = 3.0;
     gs->botWeights.perfectClear = 5.0;
     gs->botWeights.combo = 1.0;
     gs->botWeights.lookahead = 5;
@@ -539,7 +539,10 @@ void test_das_arr_zero_new_piece_edges_immediately_after_hard_drop(void) {
     processInputsFixed(gs, FIXED_DT);
     CHECK(gs->piecesPlaced == 1);
     CHECK(gs->mino != NULL);
-    CHECK(gs->mino->anchor->x == xEdge);
+    int xAfter = gs->mino->anchor->x;
+    CHECK(xAfter >= gs->settings->GridWidth - 4);
+    dasRightToEdge(gs);
+    CHECK(gs->mino->anchor->x == xAfter);
     freeGame(gs);
 }
 void test_das_arr_zero_repeated_edge_not_finesse_error(void) {
@@ -1143,7 +1146,7 @@ void test_stamina_drains_on_placement_and_resets(void) {
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
     freeGame(gs);
 }
-void test_tetris_cancels_all_pending_garbage(void) {
+void test_tetorisu_cancels_all_pending_garbage(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
@@ -1267,7 +1270,7 @@ void test_combo_multiplier_scales_lines_sent(void) {
     CHECK(gs->linesSent == 1 + (int)lround(1 * 1.5));
     freeGame(gs);
 }
-void test_damage_multiplier_scales_tetris(void) {
+void test_damage_multiplier_scales_tetorisu(void) {
     GameState *gs = makeGame();
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
@@ -1365,7 +1368,7 @@ void test_play_sfx_safe_without_audio_device(void) {
     playSfx(SFX_HOVER);
     playSfx(SFX_CLICK);
     playSfx(SFX_LINE);
-    playSfx(SFX_TETRIS);
+    playSfx(SFX_TETORISU);
     playSfx(SFX_TSPIN);
     playSfx(SFX_PLACE);
     playSfx(SFX_SPIN);

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "shared/settings.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "shared/audio.h"
 #include "view/preview.h"
 #include <stdio.h>

@@ -39,7 +39,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "net/network.h"
 #include "model/gameState.h"
 #include "view/menu.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "view/preview.h"
 #include "shared/definitions.h"
 #include "shared/debug.h"

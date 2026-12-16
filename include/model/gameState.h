@@ -22,7 +22,7 @@ typedef struct BotWeights {
     double wellSums;
     double bumpiness;
     double tSpin;
-    double tetris;
+    double tetorisu;
     double perfectClear;
     double combo;
     int lookahead;

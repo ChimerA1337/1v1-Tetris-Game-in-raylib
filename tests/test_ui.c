@@ -6,7 +6,7 @@
 #include "view/layout.h"
 #include "view/backgrounds.h"
 #include "model/bot.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include <string.h>
 void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();

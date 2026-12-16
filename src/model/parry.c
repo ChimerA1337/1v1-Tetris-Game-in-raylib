@@ -1,7 +1,7 @@
 #include "model/parry.h"
 #include "model/board.h"
 #include "view/block.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "view/menu.h"
 #include "view/particles.h"
 #include "shared/audio.h"

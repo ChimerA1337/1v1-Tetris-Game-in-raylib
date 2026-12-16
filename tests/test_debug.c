@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "model/gameState.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/replay.h"
 #include "controller/input.h"

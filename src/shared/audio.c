@@ -10,7 +10,7 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/hover.wav",
     "data/sounds/click.wav",
     "data/sounds/line.wav",
-    "data/sounds/tetris.wav",
+    "data/sounds/tetorisu.wav",
     "data/sounds/tspin.wav",
     "data/sounds/place.wav",
     "data/sounds/spin.wav",

@@ -1,5 +1,5 @@
 #include "model/rotation.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include <stdio.h>
 #include "view/block.h"
 #include "model/minos.h"

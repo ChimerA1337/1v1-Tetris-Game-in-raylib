@@ -1,12 +1,12 @@
 ---
 name: sfx-style
-description: Load whenever generating, reviewing, or approving sound effects in tetorisu (tools/gen_sounds.py, data/sounds/). Voice callouts must sound human; all other SFX crispy/cool like Puyo Puyo Tetris — never 8-bit retro.
+description: Load whenever generating, reviewing, or approving sound effects in tetorisu (tools/gen_sounds.py, data/sounds/). Voice callouts must sound human; all other SFX crispy/cool like Puyo Puyo Tetorisu — never 8-bit retro.
 ---
 
 # tetorisu SFX style
 
 Governed by the standing `art-direction` skill (anime / Touhou / Puyo Puyo
-Tetris; 80s/90s retro and chiptune-as-identity banned in every direction).
+Tetorisu; 80s/90s retro and chiptune-as-identity banned in every direction).
 This skill adds the audio-specific rules below.
 
 1. Voice-like sounds (spell yells, character callouts) must sound human, not robotic:
@@ -18,7 +18,7 @@ This skill adds the audio-specific rules below.
    - fast attack (5–20 ms), natural decay, a little breath/aspiration noise
    - deterministic seeded RNG only, byte-identical regeneration; no network or
      TTS downloads inside tools/
-2. All other SFX: crispy and cool, inspired by Puyo Puyo Tetris — fast attack
+2. All other SFX: crispy and cool, inspired by Puyo Puyo Tetorisu — fast attack
    (1–5 ms), a short noise snap at onset, bright upper harmonics that decay
    quickly, resonator noise sweeps for whooshes. Never square-wave/chiptune/8-bit
    retro.

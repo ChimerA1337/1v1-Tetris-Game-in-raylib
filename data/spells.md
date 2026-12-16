@@ -1,8 +1,8 @@
 # Spell call sounds — character spell SFX (Sound Designer deliverable)
 
-Theme: anime magic-school battle mages; tetris = battle magic (Schell, *Art of
+Theme: anime magic-school battle mages; tetorisu = battle magic (Schell, *Art of
 Game Design* 3rd ed., Lens #83 "The Lens of Fantasy" — the spell call is the
-audible proof that clearing lines is casting). Puyo Puyo Tetris style: when a
+audible proof that clearing lines is casting). Puyo Puyo Tetorisu style: when a
 character clears lines or fires an ability, a spell sound plays.
 
 Three parts, all wired through one data file:
@@ -51,7 +51,7 @@ Event vocabulary (the `event=` values shipped as defaults):
 | `single` | 1-line clear, no spin |
 | `double` | 2-line clear, no spin |
 | `triple` | 3-line clear, no spin |
-| `tetris` | 4-line clear ("tetorisu"), no spin |
+| `tetorisu` | 4-line clear ("tetorisu"), no spin |
 | `tspin` | any t-spin clear (`<c>-spin [mini] <single..tetorisu/perfect clear>`); `tspin_mini` falls back to `tspin` unless overridden |
 | `perfect_clear` | board fully empty after a clear (`perfect clear` / `*-spin [mini] perfect clear`) |
 | `parry` | canceling ALL pending garbage (the `SFX_CANCEL` moment in `clearLines`) |
@@ -66,20 +66,20 @@ prefix do not change the event key. Custom characters (id 0) get no yells.
 
 ## 3. Clear-type → line → sfx mapping (shipped defaults)
 
-Action texts are produced in `clearLines` (`src/model/tetrisLogic.c:492`).
+Action texts are produced in `clearLines` (`src/model/tetorisuLogic.c:492`).
 
 | Game action text | event | Jiawei (id 1) line / rarity / wav | Lisa (id 2) line / rarity / wav |
 |---|---|---|---|
 | `single` | `single` | Gale Sigil / common / `spell_c1_single.wav` | Spark Bolt / common / `spell_c2_single.wav` |
 | `double` | `double` | Twin Lotus / common / `spell_c1_double.wav` | Double Flare / common / `spell_c2_double.wav` |
 | `triple` | `triple` | Triple Bloom / rare / `spell_c1_triple.wav` | Triple Ember / rare / `spell_c2_triple.wav` |
-| `tetorisu` | `tetris` | Skyfall Mantra / epic / `spell_c1_tetris.wav` | Meteor Barrage / epic / `spell_c2_tetris.wav` |
+| `tetorisu` | `tetorisu` | Skyfall Mantra / epic / `spell_c1_tetorisu.wav` | Meteor Barrage / epic / `spell_c2_tetorisu.wav` |
 | `t-spin [mini] …` | `tspin` | Cyclone Palm / rare / `spell_c1_tspin.wav` | Vortex Needle / rare / `spell_c2_tspin.wav` |
 | `perfect clear` / `t-spin … perfect clear` | `perfect_clear` | Samsara Purge / legendary / `spell_c1_perfect_clear.wav` | Starfall Cascade / legendary / `spell_c2_perfect_clear.wav` |
 | (cancel-all garbage, `SFX_CANCEL`) | `parry` | Iron Will Ward / rare / `spell_c1_parry.wav` | Mirror Shield / rare / `spell_c2_parry.wav` |
 | Zen detonation / Clean Stacking | `ult` | Zenith Nova / legendary / `spell_c1_ult.wav` | Arcane Reset / legendary / `spell_c2_ult.wav` |
 
-Per-clear-type base sfx (`line/tetris/tspin/perfectclear/comboN`) still play as
+Per-clear-type base sfx (`line/tetorisu/tspin/perfectclear/comboN`) still play as
 before; the spell sfx is layered on top.
 
 ## 4. Rarity styling spec for the action-text splash (W-22 pattern)
@@ -99,7 +99,7 @@ Values for whoever wires the splash in `src/view/` (registered in
 Spell sounds are pure SFX — no voice, no TTS. `spell_sfx(cid, event, rarity, seed)`
 builds each event from the crisp palette (`blip`/`sweep`/`metal`/`rumble`/
 `shatter`/`mix`): 1–5 ms attacks, onset noise snap, bright decaying harmonics,
-resonator noise sweeps — Puyo Puyo Tetris-inspired, never 8-bit/square-wave retro
+resonator noise sweeps — Puyo Puyo Tetorisu-inspired, never 8-bit/square-wave retro
 (encoded in the `sfx-style` skill).
 
 Per-event recipe (all frequencies scaled by the character):
@@ -109,7 +109,7 @@ Per-event recipe (all frequencies scaled by the character):
 | `single` | one rising blip (520→780 Hz) |
 | `double` | two rising blips |
 | `triple` | three rising blips |
-| `tetris` | big down-sweep + metallic hit, layers mixed |
+| `tetorisu` | big down-sweep + metallic hit, layers mixed |
 | `tspin` / `tspin_mini` | swirl up-down sweep + high blip |
 | `perfect_clear` | glass shatter mixed under a two-step rising arpeggio |
 | `parry` | short sharp inharmonic metal ping |
@@ -130,7 +130,7 @@ All 35 pre-existing wavs are wired and regenerate byte-identical:
 | wav | trigger | status |
 |---|---|---|
 | hover / click | menu hover edge / press | ok |
-| line / tetris / tspin / perfectclear | clear sfx layers | ok |
+| line / tetorisu / tspin / perfectclear | clear sfx layers | ok |
 | combo0–15 | combo x2..x17 scale | ok |
 | place / spin / hold | lock / rotation-kick / hold | ok |
 | garbage / alarm / cancel | garbage land / warning / cancel-all | ok (cancel doubles as parry base) |

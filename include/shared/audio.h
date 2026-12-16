@@ -5,7 +5,7 @@ typedef enum SfxId {
     SFX_HOVER = 0,
     SFX_CLICK,
     SFX_LINE,
-    SFX_TETRIS,
+    SFX_TETORISU,
     SFX_TSPIN,
     SFX_PLACE,
     SFX_SPIN,

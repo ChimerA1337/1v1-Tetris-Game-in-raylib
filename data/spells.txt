@@ -18,10 +18,10 @@ rarity=rare
 sfx=spell_c1_triple.wav
 [spell]
 characterId=1
-event=tetris
-spellName=Tetris
+event=tetorisu
+spellName=Tetorisu
 rarity=epic
-sfx=spell_c1_tetris.wav
+sfx=spell_c1_tetorisu.wav
 [spell]
 characterId=1
 event=tspin
@@ -66,10 +66,10 @@ rarity=rare
 sfx=spell_c2_triple.wav
 [spell]
 characterId=2
-event=tetris
-spellName=Tetris
+event=tetorisu
+spellName=Tetorisu
 rarity=epic
-sfx=spell_c2_tetris.wav
+sfx=spell_c2_tetorisu.wav
 [spell]
 characterId=2
 event=tspin

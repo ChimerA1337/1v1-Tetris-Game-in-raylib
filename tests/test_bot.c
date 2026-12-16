@@ -1,7 +1,7 @@
 #include "test.h"
 #include "model/gameState.h"
 #include "model/bot.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/abilities.h"
 #include "shared/characters.h"
@@ -58,7 +58,7 @@ void test_bot_presets_set_exact_weights(void) {
     CHECK(gs->botWeights.combo == 1.5);
     CHECK(gs->botWeights.lookahead == 4);
     applyBotPreset(gs, 3);
-    CHECK(gs->botWeights.tetris == 6.0);
+    CHECK(gs->botWeights.tetorisu == 6.0);
     CHECK(gs->botWeights.combo == 2.0);
     CHECK(gs->botWeights.damageMultiplier == 1.8);
     CHECK(gs->botWeights.defenceMultiplier == 1.5);

@@ -4,7 +4,7 @@
 #endif
 #include "model/board.h"
 #include "controller/input.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/abilities.h"
 #include "model/bot.h"
 #include "model/gameState.h"

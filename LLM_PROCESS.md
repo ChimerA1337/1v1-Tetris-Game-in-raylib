@@ -8,7 +8,7 @@ not blind acceptance of it.
 ## Sessions
 
 ### Session 1 — architecture choice + MVC restructure
-- **Task given:** review the repo, propose architectures for a raylib Tetris game, then restructure the project on a new branch.
+- **Task given:** review the repo, propose architectures for a raylib Tetorisu game, then restructure the project on a new branch.
 - **AI produced:** 4 architecture options (screen/state machine, layered + pure logic core, ECS, event bus); user picked layered, then clarified MVC. AI restructured the code on branch `vibe/mvc-restructure-b01a11` (PR #1) into `src/model`, `src/view`, `src/controller`, `src/net`, `src/shared` with layer-qualified includes, updated CMake/build.bash, and opened draft PR #1.
 - **Kept:** full restructure, layer-qualified includes, colors.h extraction, forward declarations in gameState.h.
 - **Changed/fixed afterwards:** user's local `bash build.bash` failed with duplicate `main` (build.bash listed `src/controller/main.c` twice) and undefined settings symbols (`source/settings.c` was left behind). AI fixed both (moved settings.c to `src/shared/`, removed duplicate glob entry) and verified with a full stubbed compile+link.

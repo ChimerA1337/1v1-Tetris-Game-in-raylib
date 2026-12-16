@@ -1,6 +1,6 @@
 #include "model/abilities.h"
 #include "model/foresight.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/board.h"
 #include "view/block.h"
@@ -326,7 +326,7 @@ static bool tryCleanStack(GameState *gameState) {
     gameState->abilityCharge -= CLEANSTACK_COST;
     gameState->cooldownD = CLEANSTACK_COOLDOWN;
     setActionText(gameState, "clean stacking");
-    playSfx(SFX_TETRIS);
+    playSfx(SFX_TETORISU);
     spellYell(gameState, "ult");
     return true;
 }

@@ -1,7 +1,7 @@
 """Generate the game's sound effects as 16-bit mono WAVs in data/sounds/.
 
 Pure stdlib (wave + math), no samples, no network, no voice/TTS. One palette:
-blip/sweep/metal/rumble/shatter — crisp Puyo-Puyo-Tetris-style effects (fast
+blip/sweep/metal/rumble/shatter — crisp Puyo-Puyo-Tetorisu-style effects (fast
 attack, onset snap, bright decaying harmonics) for everything, including the
 per-character spell call sounds (spell_sfx).
 Run from the repo root:
@@ -188,7 +188,7 @@ def spell_sfx(cid, event, rarity, seed):
         parts = []
         for f in (520, 700, 940):
             parts += [blip(f * scale, 0.10, 0.5, slide_to=f * 1.3 * scale, attack=0.001, decay_tau=0.05), silence(0.025)]
-    elif event == "tetris":
+    elif event == "tetorisu":
         parts = [mix(sweep(1300 * scale, 280 * scale, 0.38, 0.55, 4.0),
                      metal([523 * scale, 1568 * scale, 2637 * scale], 0.30, 0.45, 0.7, seed))]
     elif event in ("tspin", "tspin_mini"):
@@ -239,7 +239,7 @@ def main():
     write_wav(f"{d}/hover.wav", blip(1200, 0.035, 0.18, slide_to=1700, attack=0.001, decay_tau=0.014, snap=0.15))
     write_wav(f"{d}/click.wav", concat(blip(520, 0.055, 0.5, slide_to=300, attack=0.001, decay_tau=0.03), silence(0.004), blip(340, 0.05, 0.35, slide_to=220, attack=0.001, decay_tau=0.03)))
     write_wav(f"{d}/line.wav", concat(blip(660, 0.07, 0.45, slide_to=990, attack=0.001, decay_tau=0.05), blip(990, 0.13, 0.45, slide_to=1420, attack=0.001, decay_tau=0.09)))
-    write_wav(f"{d}/tetris.wav", concat(
+    write_wav(f"{d}/tetorisu.wav", concat(
         blip(523, 0.09, 0.42, slide_to=560, attack=0.001, decay_tau=0.06),
         blip(659, 0.09, 0.42, slide_to=700, attack=0.001, decay_tau=0.06),
         blip(784, 0.09, 0.42, slide_to=830, attack=0.001, decay_tau=0.06),

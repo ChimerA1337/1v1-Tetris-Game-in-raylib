@@ -1,6 +1,6 @@
 # tetorisu
 
-A 1v1 Tetris game in C + raylib: solo, vs a heuristic bot, and online multiplayer
+A 1v1 Tetorisu game in C + raylib: solo, vs a heuristic bot, and online multiplayer
 (ENet lockstep), with playable characters, abilities, and a tunable post-process
 graphics pipeline.
 
@@ -85,7 +85,7 @@ Predefined characters only (custom ones are stat-only). Currently:
 ### Bot (single player)
 The main-menu **Bot** screen (also via **Vs Bot**) shows every evaluation weight
 (landing height, lines cleared, row/column transitions, holes, well sums,
-bumpiness, t-spin/tetris/perfect-clear bonuses), lookahead depth, and bot speed in
+bumpiness, t-spin/tetorisu/perfect-clear bonuses), lookahead depth, and bot speed in
 PPS — always visible, no Advanced toggle needed. Personality presets (Balanced /
 Downstacker / T-spin Spiker / Garbage Tank / Aggro) set the weights in one click and
 stay fully tweakable afterwards. A character picker lets the bot play as a roster
@@ -115,7 +115,7 @@ so the dependency direction is visible in the code.
 
 | Layer | Path | Responsibility |
 |---|---|---|
-| Model | `src/model/`, `include/model/` | Pure game rules/state: board grid, minos, rotation + wall kicks, line clears & finesse judging (`tetrisLogic`), 7/8-bag randomizer, garbage (`lineSends`), characters & abilities, bot, `gameState`. No rendering. |
+| Model | `src/model/`, `include/model/` | Pure game rules/state: board grid, minos, rotation + wall kicks, line clears & finesse judging (`tetorisuLogic`), 7/8-bag randomizer, garbage (`lineSends`), characters & abilities, bot, `gameState`. No rendering. |
 | View | `src/view/`, `include/view/` | All raylib rendering: blocks (rounded + bevel), boards, preview, hold, menus, stats/ability bar, particles, fx. Reads model, never changes rules. |
 | Controller | `src/controller/`, `include/controller/` | `input.c` (poll → queue → fixed-step consume) and `main.c` (frame loop, post-process pipeline). |
 | Net | `src/net/`, `include/net/` | ENet multiplayer: shared-seed start, board snapshots with checksum (reliable), input events (unreliable). |

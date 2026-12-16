@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "view/block.h"
 #include "model/minos.h"
 #include "shared/settings.h"
@@ -534,7 +534,7 @@ int clearLines(GameState *gameState) {
                 if (getBlock(board, x, y)->occupied) { anyOccupied = true; break; }
         bool perfectClear = !anyOccupied && gameState->piecesPlaced > 0;
         if (gameState->pendingSpinType >= 0) playSfx(SFX_TSPIN);
-        else if (lineCount == 4) playSfx(SFX_TETRIS);
+        else if (lineCount == 4) playSfx(SFX_TETORISU);
         else playSfx(SFX_LINE);
         if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
         gameState->combo++;

@@ -34,7 +34,7 @@ typedef struct FCtx {
 static const BotWeights FORESIGHT_WEIGHTS = {
     .landingHeight = -2.0, .linesCleared = 6.0, .rowTransitions = -2.0,
     .colTransitions = -4.0, .holes = -8.0, .wellSums = 4.0,
-    .bumpiness = -1.0, .tSpin = 10.0, .tetris = 4.0, .perfectClear = 6.0,
+    .bumpiness = -1.0, .tSpin = 10.0, .tetorisu = 4.0, .perfectClear = 6.0,
     .combo = 0.0, .lookahead = 1, .pps = 0.0f, .allowHold = 0,
     .staminaMax = 0.0, .staminaRegen = 0.0, .garbageInterval = 0.0,
     .garbageDrainInterval = 0.0, .damageMultiplier = 1.0, .defenceMultiplier = 1.0,

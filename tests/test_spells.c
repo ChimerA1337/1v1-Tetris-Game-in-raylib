@@ -4,17 +4,17 @@
 #include "shared/settings.h"
 #include "shared/audio.h"
 #include "model/gameState.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include <string.h>
 void test_spells_parse_round_trip(void) {
     SpellDef table[MAX_SPELLS];
     int n = loadSpells(table, MAX_SPELLS);
     CHECK(n == 17);
     SpellDef s;
-    CHECK(findSpell(CHARACTER_JIAWEI, "tetris", &s));
-    CHECK(strcmp(s.spellName, "Tetris") == 0);
+    CHECK(findSpell(CHARACTER_JIAWEI, "tetorisu", &s));
+    CHECK(strcmp(s.spellName, "Tetorisu") == 0);
     CHECK(strcmp(s.rarity, "epic") == 0);
-    CHECK(strcmp(s.sfx, "spell_c1_tetris.wav") == 0);
+    CHECK(strcmp(s.sfx, "spell_c1_tetorisu.wav") == 0);
     CHECK(findSpell(CHARACTER_LISA, "ult", &s));
     CHECK(strcmp(s.spellName, "Ult") == 0);
     CHECK(findSpell(CHARACTER_JIAWEI, "single", &s));
@@ -24,7 +24,7 @@ void test_spells_parse_round_trip(void) {
     CHECK(findSpell(CHARACTER_JIAWEI, "tspin_mini", &s));
     CHECK(strcmp(s.spellName, "T-Spin") == 0);
     CHECK(!findSpell(CHARACTER_JIAWEI, "mystery", &s));
-    CHECK(!findSpell(0, "tetris", &s));
+    CHECK(!findSpell(0, "tetorisu", &s));
     setSpellsFile("/tmp/test_spells_rt.txt");
     CHECK(saveSpells(table, n));
     SpellDef table2[MAX_SPELLS];
@@ -48,7 +48,7 @@ void test_spells_parse_round_trip(void) {
     SpellDef generic;
     CHECK(findSpell(CHARACTER_JIAWEI, "mystery", &generic));
     CHECK(strcmp(generic.spellName, "Generic Yell") == 0);
-    CHECK(findSpell(9, "tetris", &generic));
+    CHECK(findSpell(9, "tetorisu", &generic));
     CHECK(strcmp(generic.spellName, "Generic Yell") == 0);
     setSpellsFile(NULL);
 }
@@ -56,7 +56,7 @@ void test_spell_event_for_clear_and_rarity(void) {
     CHECK(strcmp(spellEventForClear(1, false, false, false), "single") == 0);
     CHECK(strcmp(spellEventForClear(2, false, false, false), "double") == 0);
     CHECK(strcmp(spellEventForClear(3, false, false, false), "triple") == 0);
-    CHECK(strcmp(spellEventForClear(4, false, false, false), "tetris") == 0);
+    CHECK(strcmp(spellEventForClear(4, false, false, false), "tetorisu") == 0);
     CHECK(strcmp(spellEventForClear(2, true, false, false), "tspin") == 0);
     CHECK(strcmp(spellEventForClear(1, true, true, false), "tspin_mini") == 0);
     CHECK(strcmp(spellEventForClear(1, false, false, true), "perfect_clear") == 0);
@@ -73,14 +73,14 @@ void test_spell_yell_sets_action_text(void) {
     CharacterDef jw;
     getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
     applyCharacter(gs, &jw);
-    spellYell(gs, "tetris");
-    CHECK(strcmp(gs->actionText, "Tetris") == 0);
+    spellYell(gs, "tetorisu");
+    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
     CHECK(gs->actionTextRarity == 2);
     spellYell(gs, "mystery");
-    CHECK(strcmp(gs->actionText, "Tetris") == 0);
+    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
     gs->characterId = 0;
-    spellYell(gs, "tetris");
-    CHECK(strcmp(gs->actionText, "Tetris") == 0);
+    spellYell(gs, "tetorisu");
+    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
     setActionText(gs, "single");
     CHECK(gs->actionTextRarity == 0);
     freeGameState(gs);

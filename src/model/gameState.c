@@ -24,7 +24,7 @@ GameState *createGameState() {
     gameState->botWeights.wellSums = -3.385597224;
     gameState->botWeights.bumpiness = -0.36;
     gameState->botWeights.tSpin = 2.0;
-    gameState->botWeights.tetris = 3.0;
+    gameState->botWeights.tetorisu = 3.0;
     gameState->botWeights.perfectClear = 5.0;
     gameState->botWeights.combo = 1.0;
     gameState->botWeights.lookahead = 5;

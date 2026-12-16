@@ -1,6 +1,6 @@
 #include "test.h"
 #include "model/gameState.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/randomizer.h"
 #include "model/board.h"

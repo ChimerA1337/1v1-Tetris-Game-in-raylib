@@ -1,5 +1,5 @@
 #include "model/bot.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/rotation.h"
 #include "model/minos.h"
 #include "model/randomizer.h"
@@ -22,27 +22,27 @@ static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
 static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
     { .landingHeight = -4.500158825, .linesCleared = 3.418126810, .rowTransitions = -3.217888286,
       .colTransitions = -9.348695305, .holes = -7.898265927, .wellSums = -3.385597224,
-      .bumpiness = -0.36, .tSpin = 2.0, .tetris = 3.0, .perfectClear = 5.0, .combo = 1.0,
+      .bumpiness = -0.36, .tSpin = 2.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
       .lookahead = 5, .pps = 1.0f, .allowHold = 1,
       .damageMultiplier = 1.0, .defenceMultiplier = 1.0 },
     { .landingHeight = -9.0, .linesCleared = 4.0, .rowTransitions = -4.0,
       .colTransitions = -6.0, .holes = -6.0, .wellSums = -2.0,
-      .bumpiness = -2.5, .tSpin = 0.5, .tetris = 3.0, .perfectClear = 2.0, .combo = 0.5,
+      .bumpiness = -2.5, .tSpin = 0.5, .tetorisu = 3.0, .perfectClear = 2.0, .combo = 0.5,
       .lookahead = 3, .pps = 4.0f, .allowHold = 1,
       .damageMultiplier = 1.0, .defenceMultiplier = 1.2 },
     { .landingHeight = -2.0, .linesCleared = 4.0, .rowTransitions = -3.0,
       .colTransitions = -8.0, .holes = -8.0, .wellSums = 6.0,
-      .bumpiness = -1.0, .tSpin = 12.0, .tetris = 2.0, .perfectClear = 2.0, .combo = 1.5,
+      .bumpiness = -1.0, .tSpin = 12.0, .tetorisu = 2.0, .perfectClear = 2.0, .combo = 1.5,
       .lookahead = 4, .pps = 3.0f, .allowHold = 1,
       .damageMultiplier = 1.2, .defenceMultiplier = 0.8 },
     { .landingHeight = -6.0, .linesCleared = 5.0, .rowTransitions = -3.0,
       .colTransitions = -5.0, .holes = -3.0, .wellSums = -2.0,
-      .bumpiness = -2.0, .tSpin = 2.0, .tetris = 6.0, .perfectClear = 4.0, .combo = 2.0,
+      .bumpiness = -2.0, .tSpin = 2.0, .tetorisu = 6.0, .perfectClear = 4.0, .combo = 2.0,
       .lookahead = 3, .pps = 2.0f, .allowHold = 1,
       .damageMultiplier = 1.8, .defenceMultiplier = 1.5, .parry = 1.0 },
     { .landingHeight = -3.0, .linesCleared = 5.0, .rowTransitions = -2.0,
       .colTransitions = -4.0, .holes = -4.0, .wellSums = -1.0,
-      .bumpiness = -1.0, .tSpin = 3.0, .tetris = 5.0, .perfectClear = 6.0, .combo = 2.5,
+      .bumpiness = -1.0, .tSpin = 3.0, .tetorisu = 5.0, .perfectClear = 6.0, .combo = 2.5,
       .lookahead = 2, .pps = 8.0f, .allowHold = 1,
       .damageMultiplier = 2.5, .defenceMultiplier = 0.6 },
 };
@@ -63,7 +63,7 @@ void applyBotPreset(GameState *gameState, int preset) {
     w->wellSums = p->wellSums;
     w->bumpiness = p->bumpiness;
     w->tSpin = p->tSpin;
-    w->tetris = p->tetris;
+    w->tetorisu = p->tetorisu;
     w->perfectClear = p->perfectClear;
     w->combo = p->combo;
     w->lookahead = p->lookahead;
@@ -153,7 +153,7 @@ void buildBotPrompt(GameState *gameState, char *out, size_t outSize) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
     int pos = snprintf(out, outSize,
-        "You play Tetris on a %dx%d grid, rows listed top to bottom, # is filled, . is empty. "
+        "You play Tetorisu on a %dx%d grid, rows listed top to bottom, # is filled, . is empty. "
         "Reply ONLY with JSON: {\"column\": X, \"rotations\": Y} where X is the target column (0-%d) "
         "for the falling piece's anchor and Y is clockwise rotations 0-3. Board: ",
         settings->GridWidth, settings->GridHeight, settings->GridWidth - 1);
@@ -266,7 +266,7 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
            + wt->wellSums * wellSums
            + wt->bumpiness * bumpiness
            + (tSpin ? wt->tSpin * (1 + linesCleared) : 0.0)
-           + (linesCleared == 4 ? wt->tetris : 0.0)
+           + (linesCleared == 4 ? wt->tetorisu : 0.0)
            + (perfectClear ? wt->perfectClear : 0.0)
            + wt->combo * combo;
 }

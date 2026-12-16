@@ -3,7 +3,7 @@
 #include "raylib.h"
 #include "model/gameState.h"
 #include "model/minos.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/rotation.h"
 #include "shared/settings.h"
 #include "view/hold.h"

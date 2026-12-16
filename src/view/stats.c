@@ -4,7 +4,7 @@
 #include "view/block.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
-#include "model/tetrisLogic.h"
+#include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "shared/characters.h"
 #include "net/network.h"
