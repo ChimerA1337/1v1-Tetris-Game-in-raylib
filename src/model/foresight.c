@@ -82,8 +82,8 @@ static void foresightExpand(FCtx *ctx, const FNode *node, int depth, FNode *chil
     }
 }
 static void foresightBeam(FCtx *ctx, GameState *gameState) {
-    FNode frontier[FORESIGHT_BEAM];
-    FNode children[FORESIGHT_BEAM * 40];
+    static FNode frontier[FORESIGHT_BEAM];
+    static FNode children[FORESIGHT_BEAM * 40];
     int nf = 1;
     memset(&frontier[0], 0, sizeof(FNode));
     Board *board = gameState->boards->leftBoard;

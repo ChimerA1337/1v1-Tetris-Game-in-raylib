@@ -13,6 +13,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <pthread.h>
 static Mino *spawnOfType(Board *board, int type) {
     switch (type) {
         case MinoI: return spawnI(board);
@@ -182,5 +183,64 @@ void test_bot_lisa_casts_foresight_when_tspin_available(void) {
     CHECK(gs->foresightCellCount == 4);
     CHECK(gs->cooldownA == FORESIGHT_COOLDOWN);
     CHECK(gs->abilityCharge == 100 - FORESIGHT_COST - SPIKE_COST);
+    freeGameState(gs);
+}
+static unsigned int frand(unsigned int *st) {
+    *st = *st * 1664525u + 1013904223u;
+    return (*st >> 16) & 0x7FFF;
+}
+void test_foresight_cast_bounds_on_adversarial_boards(void) {
+    GameState *gs = makeLisaGame();
+    Board *board = gs->boards->leftBoard;
+    unsigned int st = 12345;
+    int bad = 0;
+    for (int iter = 0; iter < 300; iter++) {
+        int dens = (iter * 37) % 100;
+        resetGame(gs);
+        for (int x = 0; x < board->xBlocks; x++)
+            for (int y = 0; y < board->yBlocks; y++)
+                getBlock(board, x, y)->occupied = (frand(&st) % 100) < dens;
+        if (iter % 5 == 4)
+            for (int x = 0; x < board->xBlocks; x++)
+                for (int y = 0; y < BUFFER_ROWS; y++)
+                    getBlock(board, x, y)->occupied = true;
+        gs->abilityCharge = 100;
+        gs->cooldownA = 0;
+        tryAbility(gs, 0);
+        if (gs->foresightCellCount < 0 || gs->foresightCellCount > FORESIGHT_MAX_CELLS) bad++;
+        for (int i = 0; i < gs->foresightCellCount; i++) {
+            int cx = gs->foresightCells[i][0], cy = gs->foresightCells[i][1];
+            if (cx < 0 || cx >= board->xBlocks || cy < 0 || cy >= board->yBlocks) bad++;
+        }
+    }
+    CHECK(bad == 0);
+    freeGameState(gs);
+}
+static GameState *g_threadGs;
+static volatile int g_threadDone;
+static void *castOnSmallStack(void *arg) {
+    (void)arg;
+    ForesightSolution sol;
+    for (int i = 0; i < 50; i++)
+        foresightSearch(g_threadGs, &sol);
+    g_threadDone = 1;
+    return NULL;
+}
+void test_foresight_fits_small_stack(void) {
+    GameState *gs = makeLisaGame();
+    Board *board = gs->boards->leftBoard;
+    for (int x = 0; x < board->xBlocks; x++)
+        for (int y = 8; y < board->yBlocks; y++)
+            getBlock(board, x, y)->occupied = ((x + y) % 3) == 0;
+    g_threadGs = gs;
+    g_threadDone = 0;
+    pthread_t th;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 64 * 1024);
+    int rc = pthread_create(&th, &attr, castOnSmallStack, NULL);
+    if (rc == 0) pthread_join(th, NULL);
+    pthread_attr_destroy(&attr);
+    CHECK(rc == 0 && g_threadDone == 1);
     freeGameState(gs);
 }
