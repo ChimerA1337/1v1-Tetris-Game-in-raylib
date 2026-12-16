@@ -491,15 +491,79 @@ void test_arr_default_zero_and_round_trip(void) {
     freeSettings(s);
     freeSettings(s2);
 }
-void test_das_arr_zero_flies_to_edge_once(void) {
+void test_das_arr_zero_stays_edge_while_held(void) {
     GameState *gs = makeGame();
     gs->settings->Das = 0.5f;
     gs->settings->Arr = 0.0f;
     for (int i = 0; i < 3; i++) CHECK(updateDas(gs, 0.125f) == DAS_NONE);
     CHECK(updateDas(gs, 0.125f) == DAS_EDGE);
-    for (int i = 0; i < 8; i++) CHECK(updateDas(gs, 0.125f) == DAS_NONE);
+    for (int i = 0; i < 8; i++) CHECK(updateDas(gs, 0.125f) == DAS_EDGE);
     resetDas(gs);
     CHECK(updateDas(gs, 0.125f) == DAS_NONE);
+    freeGame(gs);
+}
+void test_das_arr_zero_reedges_while_held_after_rotate_and_kick(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.0f;
+    gs->settings->Arr = 0.0f;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    beginMinoTracking(gs);
+    gs->rightHeld = true;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->dasFired);
+    gs->inputQueue[0] = INPUT_ROTATE_RIGHT;
+    gs->inputQueueLen = 1;
+    processInputsFixed(gs, FIXED_DT);
+    int xEdge = gs->mino->anchor->x;
+    dasRightToEdge(gs);
+    CHECK(gs->mino->anchor->x == xEdge);
+    moveMinoX(gs->mino, -2);
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->mino->anchor->x == xEdge);
+    freeGame(gs);
+}
+void test_das_arr_zero_new_piece_edges_immediately_after_hard_drop(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.0f;
+    gs->settings->Arr = 0.0f;
+    gs->mino = spawnO(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    beginMinoTracking(gs);
+    gs->rightHeld = true;
+    processInputsFixed(gs, FIXED_DT);
+    int xEdge = gs->mino->anchor->x;
+    CHECK(xEdge == gs->settings->GridWidth - 2);
+    gs->inputQueue[0] = INPUT_HARD_DROP;
+    gs->inputQueueLen = 1;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->piecesPlaced == 1);
+    CHECK(gs->mino != NULL);
+    CHECK(gs->mino->anchor->x == xEdge);
+    freeGame(gs);
+}
+void test_das_arr_zero_repeated_edge_not_finesse_error(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.0f;
+    gs->settings->Arr = 0.0f;
+    setupO(gs);
+    gs->rightHeld = true;
+    for (int i = 0; i < 10; i++) processInputsFixed(gs, FIXED_DT);
+    commitMinoToBoard(gs);
+    CHECK(gs->finesseErrors == 0);
+    freeGame(gs);
+}
+void test_das_release_resets_held_das(void) {
+    GameState *gs = makeGame();
+    gs->settings->Das = 0.0f;
+    gs->settings->Arr = 0.0f;
+    setupO(gs);
+    gs->rightHeld = true;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(gs->dasFired);
+    gs->rightHeld = false;
+    processInputsFixed(gs, FIXED_DT);
+    CHECK(!gs->dasFired);
     freeGame(gs);
 }
 void test_das_arr_positive_steps_one_cell_per_arr(void) {

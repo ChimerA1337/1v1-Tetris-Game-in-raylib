@@ -410,7 +410,8 @@ DasAction updateDas(GameState *gameState, float dt) {
         }
         return DAS_NONE;
     }
-    if (settings->Arr > 0 && gameState->DAStimer >= settings->Arr) {
+    if (settings->Arr <= 0) return DAS_EDGE;
+    if (gameState->DAStimer >= settings->Arr) {
         gameState->DAStimer = 0;
         return DAS_STEP;
     }
