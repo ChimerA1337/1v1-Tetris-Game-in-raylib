@@ -85,40 +85,33 @@ void test_spell_yell_sets_action_text(void) {
     CHECK(gs->actionTextRarity == 0);
     freeGameState(gs);
 }
-void test_music_volume_setting_round_trip(void) {
+void test_legacy_settings_with_music_key_still_loads(void) {
+    FILE *f = fopen("/tmp/test_legacy_settings.txt", "w");
+    fprintf(f, "MusicVolume=0.25\nVoiceVolume=0.60\nSfxVolume=0.80\nAdvanced=1\n");
+    fclose(f);
     Settings *s = createSettingsStruct();
-    setDefaultSettings(s);
-    CHECK(s->MusicVolume == 1.0f);
-    s->MusicVolume = 0.4f;
-    saveSettings(s, "/tmp/test_musicvol_settings.txt");
-    Settings *s2 = createSettingsStruct();
-    loadSettings(s2, "/tmp/test_musicvol_settings.txt");
-    CHECK(s2->MusicVolume > 0.39f && s2->MusicVolume < 0.41f);
-    loadSettings(s2, "/tmp/definitely_missing_settings.txt");
-    CHECK(s2->MusicVolume == 1.0f);
+    loadSettings(s, "/tmp/test_legacy_settings.txt");
+    CHECK(s->VoiceVolume > 0.59f && s->VoiceVolume < 0.61f);
+    CHECK(s->SfxVolume > 0.79f && s->SfxVolume < 0.81f);
+    CHECK(s->Advanced == 1);
     freeSettings(s);
-    freeSettings(s2);
 }
 void test_volume_settings_round_trip_and_clamp(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    CHECK(s->MusicVolume == 1.0f && s->VoiceVolume == 1.0f && s->SfxVolume == 1.0f);
-    s->MusicVolume = 0.3f;
+    CHECK(s->VoiceVolume == 1.0f && s->SfxVolume == 1.0f);
     s->VoiceVolume = 0.5f;
     s->SfxVolume = 0.7f;
     saveSettings(s, "/tmp/test_volumes_settings.txt");
     Settings *s2 = createSettingsStruct();
     loadSettings(s2, "/tmp/test_volumes_settings.txt");
-    CHECK(s2->MusicVolume > 0.29f && s2->MusicVolume < 0.31f);
     CHECK(s2->VoiceVolume > 0.49f && s2->VoiceVolume < 0.51f);
     CHECK(s2->SfxVolume > 0.69f && s2->SfxVolume < 0.71f);
-    s2->MusicVolume = 5.0f;
     s2->VoiceVolume = -2.0f;
     s2->SfxVolume = 100.0f;
     saveSettings(s2, "/tmp/test_volumes_clamp.txt");
     Settings *s3 = createSettingsStruct();
     loadSettings(s3, "/tmp/test_volumes_clamp.txt");
-    CHECK(s3->MusicVolume == 1.0f);
     CHECK(s3->VoiceVolume == 0.0f);
     CHECK(s3->SfxVolume == 1.0f);
     freeSettings(s);
@@ -126,22 +119,17 @@ void test_volume_settings_round_trip_and_clamp(void) {
     freeSettings(s3);
 }
 void test_audio_channel_volumes_map_independently(void) {
-    setMusicVolume(1.0f);
     setSfxVolume(1.0f);
     setVoiceVolume(1.0f);
-    CHECK(getMusicVolume() == 1.0f && getSfxVolume() == 1.0f && getVoiceVolume() == 1.0f);
-    setMusicVolume(0.25f);
+    CHECK(getSfxVolume() == 1.0f && getVoiceVolume() == 1.0f);
     setSfxVolume(0.5f);
     setVoiceVolume(0.75f);
-    CHECK(getMusicVolume() == 0.25f);
     CHECK(getSfxVolume() == 0.5f);
     CHECK(getVoiceVolume() == 0.75f);
     setSfxVolume(9.0f);
     setVoiceVolume(-1.0f);
     CHECK(getSfxVolume() == 1.0f);
     CHECK(getVoiceVolume() == 0.0f);
-    CHECK(getMusicVolume() == 0.25f);
-    setMusicVolume(1.0f);
     setSfxVolume(1.0f);
     setVoiceVolume(1.0f);
 }

@@ -61,8 +61,6 @@ MainMenu *createMainMenu() {
     menu->solo = createSoloButton();
     menu->online = createOnlineButton();
     menu->settings = createSettingsButton();
-    menu->create = createLabeledButton("Create", 650);
-    menu->bot = createLabeledButton("Bot", 800);
     menu->handle = handleMainMenu;
     return menu;
 }
@@ -154,7 +152,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 49;
+    menu->fieldCount = 48;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -204,7 +202,6 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2, true);
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1, false);
     addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1, false);
-    addField(menu, i++, "Gameplay", "Music volume", SETTING_SLIDER, &settings->MusicVolume, 0, 1, false);
     addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1, false);
     addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1, false);
     addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0, false);
@@ -272,10 +269,6 @@ void freeMainMenu(MainMenu *menu) {
     free(menu->online);
     free(menu->settings->button);
     free(menu->settings);
-    free(menu->create->button);
-    free(menu->create);
-    free(menu->bot->button);
-    free(menu->bot);
     free(menu);
 }
 void freeSoloMenu(SoloMenu *menu) {
@@ -613,14 +606,8 @@ void handleMenus(MenuState *menuState) {
                         menuState->whichMenu = loginMenu;
                     }
                 }
-                if(mMenu->create->button->isMouseOnTop(mMenu->create->button))
-                    menuState->whichMenu = createMenu;
                 if(mMenu->settings->button->isMouseOnTop(mMenu->settings->button))
                     menuState->whichMenu = settingsMenu;
-                if(mMenu->bot->button->isMouseOnTop(mMenu->bot->button)) {
-                    menuState->botMenu->returnMenu = mainMenu;
-                    menuState->whichMenu = botMenu;
-                }
             }
             break;
         case soloMenu:
@@ -813,12 +800,6 @@ void handleMainMenu(MainMenu *menu) {
     menu->online->button->draw(menu->online->button);
     menu->online->button->highlight(menu->online->button);
     menu->online->extend(menu->online);
-    menu->create->button->draw(menu->create->button);
-    menu->create->button->highlight(menu->create->button);
-    menu->create->extend(menu->create);
-    menu->bot->button->draw(menu->bot->button);
-    menu->bot->button->highlight(menu->bot->button);
-    menu->bot->extend(menu->bot);
     menu->settings->button->draw(menu->settings->button);
     menu->settings->button->highlight(menu->settings->button);
     menu->settings->extend(menu->settings);

@@ -54,8 +54,6 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addExtendButton(out, count, maxElements, menu->mainMenu->solo, "main: solo");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
-            count = addExtendButton(out, count, maxElements, menu->mainMenu->create, "main: create");
-            count = addExtendButton(out, count, maxElements, menu->mainMenu->bot, "main: bot");
             return count;
         case createMenu:
             count = addButton(out, count, maxElements, menu->createMenu->exit, "create: back");

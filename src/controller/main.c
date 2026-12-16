@@ -64,8 +64,6 @@ static RenderTexture2D g_target, g_bloomTex;
 static int g_appliedFrameRate = 0;
 static WhichMenu g_prevMenu = mainMenu;
 static float g_menuFade = 0.0f;
-static bool g_deadStinger = false;
-static bool g_winStinger = false;
 static bool g_laststandYelled = false;
 static bool boardDanger(GameState *gameState) {
     Board *b = gameState->boards->leftBoard;
@@ -74,28 +72,13 @@ static bool boardDanger(GameState *gameState) {
             if (getBlock(b, x, y)->occupied) return true;
     return false;
 }
-static void updateMusicForState(GameState *gameState) {
+static void updateLaststandYell(GameState *gameState) {
     WhichMenu m = gameState->menuState->whichMenu;
     if (m == gamingMenu || m == multiplayerMenu) {
-        if (gameState->dead) {
-            if (!g_deadStinger) {
-                g_deadStinger = true;
-                playMusic(MUSIC_DEFEAT, false);
-            }
-            return;
-        }
-        g_deadStinger = false;
+        if (gameState->dead) return;
         GameState *bot = gameState->botState;
-        if (bot != NULL && bot->dead) {
-            if (!g_winStinger) {
-                g_winStinger = true;
-                playMusic(MUSIC_VICTORY, false);
-            }
-            return;
-        }
-        g_winStinger = false;
+        if (bot != NULL && bot->dead) return;
         bool danger = boardDanger(gameState);
-        playMusic(danger ? MUSIC_LASTSTAND : MUSIC_BATTLE, true);
         if (danger && !g_laststandYelled) {
             g_laststandYelled = true;
             spellYell(gameState, "laststand");
@@ -104,11 +87,7 @@ static void updateMusicForState(GameState *gameState) {
         if (!danger) g_laststandYelled = false;
         return;
     }
-    g_deadStinger = false;
-    g_winStinger = false;
     g_laststandYelled = false;
-    if (m == charMenu) playMusic(MUSIC_STORY, true);
-    else playMusic(MUSIC_TITLE, true);
 }
 
 static void drawCombatFx(GameState *gameState, Settings *settings) {
@@ -138,11 +117,9 @@ static void frameBody(void) {
         pollNetworkEvents(gameState);
         float dt = GetFrameTime() * gameState->timeScale;
         float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
-        setMusicVolume(settings->MusicVolume);
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
-        updateMusicForState(gameState);
-        updateMusic();
+        updateLaststandYell(gameState);
         gameState->actionTextAge += GetFrameTime();
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
@@ -499,7 +476,6 @@ static void frameBody(void) {
             UnloadShader(g_postShader);
             UnloadShader(g_blurShader);
             freeGameState(gameState);
-            freeMusic();
             backgroundsFree();
             freeAudio();
             CloseWindow();
@@ -525,8 +501,6 @@ int main(void) {
     SetTargetFPS(settings->FrameRate);
     loadSettingsMenuFont(gameState->menuState->settingsMenu);
     initAudio();
-    initMusic();
-    setMusicVolume(settings->MusicVolume);
     setSfxVolume(settings->SfxVolume);
     setVoiceVolume(settings->VoiceVolume);
 #ifdef WEB_BUILD
@@ -558,7 +532,6 @@ int main(void) {
     UnloadShader(g_postShader);
     UnloadShader(g_blurShader);
     freeGameState(gameState);
-    freeMusic();
     backgroundsFree();
     freeAudio();
     CloseWindow();

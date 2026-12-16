@@ -82,71 +82,6 @@ static void freeSpellSfx(void) {
         if (IsSoundValid(spellSounds[i])) UnloadSound(spellSounds[i]);
     spellCount = 0;
 }
-static const char *musicFiles[MUSIC_COUNT] = {
-    "data/music/title.wav",
-    "data/music/battle.wav",
-    "data/music/story.wav",
-    "data/music/victory.wav",
-    "data/music/defeat.wav",
-    "data/music/laststand.wav"
-};
-static Music music[MUSIC_COUNT];
-static bool musicLoaded[MUSIC_COUNT];
-static int currentMusic = -1;
-static bool currentLoop = false;
-static float musicVolume = 1.0f;
-void initMusic(void) {
-    if (!audioReady) return;
-    for (int i = 0; i < MUSIC_COUNT; i++) musicLoaded[i] = false;
-    currentMusic = -1;
-}
-static void ensureMusic(int id) {
-    if (!audioReady || musicLoaded[id]) return;
-    music[id] = LoadMusicStream(musicFiles[id]);
-    if (IsMusicValid(music[id])) {
-        musicLoaded[id] = true;
-        SetMusicVolume(music[id], musicVolume);
-    }
-}
-void playMusic(MusicId id, bool loop) {
-    if (!audioReady || id < 0 || id >= MUSIC_COUNT) return;
-    if (currentMusic == (int)id) {
-        if (currentLoop == loop &&
-            (loop || (musicLoaded[id] && IsMusicValid(music[id]) && IsMusicStreamPlaying(music[id]))))
-            return;
-        currentLoop = loop;
-    } else {
-        stopMusic();
-        currentMusic = (int)id;
-        currentLoop = loop;
-    }
-    ensureMusic((int)id);
-    if (musicLoaded[id] && IsMusicValid(music[id])) {
-        music[id].looping = loop;
-        PlayMusicStream(music[id]);
-    }
-}
-void stopMusic(void) {
-    if (currentMusic >= 0 && currentMusic < MUSIC_COUNT &&
-        musicLoaded[currentMusic] && IsMusicValid(music[currentMusic]))
-        StopMusicStream(music[currentMusic]);
-    currentMusic = -1;
-}
-void updateMusic(void) {
-    if (!audioReady) return;
-    if (currentMusic >= 0 && currentMusic < MUSIC_COUNT &&
-        musicLoaded[currentMusic] && IsMusicValid(music[currentMusic]))
-        UpdateMusicStream(music[currentMusic]);
-}
-void setMusicVolume(float volume) {
-    if (volume < 0.0f) volume = 0.0f;
-    if (volume > 1.0f) volume = 1.0f;
-    musicVolume = volume;
-    if (!audioReady) return;
-    for (int i = 0; i < MUSIC_COUNT; i++)
-        if (musicLoaded[i] && IsMusicValid(music[i]))
-            SetMusicVolume(music[i], musicVolume);
-}
 void setSfxVolume(float volume) {
     if (volume < 0.0f) volume = 0.0f;
     if (volume > 1.0f) volume = 1.0f;
@@ -165,19 +100,11 @@ void setVoiceVolume(float volume) {
         if (IsSoundValid(spellSounds[i]))
             SetSoundVolume(spellSounds[i], voiceVolume);
 }
-float getMusicVolume(void) { return musicVolume; }
 float getSfxVolume(void) { return sfxVolume; }
 float getVoiceVolume(void) { return voiceVolume; }
-void freeMusic(void) {
-    if (!audioReady) return;
-    for (int i = 0; i < MUSIC_COUNT; i++)
-        if (musicLoaded[i] && IsMusicValid(music[i])) UnloadMusicStream(music[i]);
-    currentMusic = -1;
-}
 void freeAudio(void) {
     if (!audioReady) return;
     freeSpellSfx();
-    freeMusic();
     for (int i = 0; i < SFX_NUM; i++)
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
     CloseAudioDevice();

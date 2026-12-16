@@ -187,7 +187,7 @@ void test_msg_result_host_authoritative(void);
 void test_spells_parse_round_trip(void);
 void test_spell_event_for_clear_and_rarity(void);
 void test_spell_yell_sets_action_text(void);
-void test_music_volume_setting_round_trip(void);
+void test_legacy_settings_with_music_key_still_loads(void);
 void test_volume_settings_round_trip_and_clamp(void);
 void test_audio_channel_volumes_map_independently(void);
 void test_caret_x_matches_measured_width(void);
@@ -390,7 +390,7 @@ int main(void) {
     RUN_TEST(test_spells_parse_round_trip);
     RUN_TEST(test_spell_event_for_clear_and_rarity);
     RUN_TEST(test_spell_yell_sets_action_text);
-    RUN_TEST(test_music_volume_setting_round_trip);
+    RUN_TEST(test_legacy_settings_with_music_key_still_loads);
     RUN_TEST(test_volume_settings_round_trip_and_clamp);
     RUN_TEST(test_audio_channel_volumes_map_independently);
     RUN_TEST(test_caret_x_matches_measured_width);

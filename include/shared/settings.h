@@ -26,7 +26,6 @@ typedef struct Settings {
     float Arr;
     int GarbageWarning;
     int FinesseSound;
-    float MusicVolume;
     float VoiceVolume;
     float SfxVolume;
     int GlowEnabled;

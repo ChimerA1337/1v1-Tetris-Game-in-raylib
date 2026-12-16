@@ -50,8 +50,6 @@ typedef struct MainMenu {
     MenuButtonExtend *solo;
     MenuButtonExtend *online;
     MenuButtonExtend *settings;
-    MenuButtonExtend *create;
-    MenuButtonExtend *bot;
     void (*handle) (struct MainMenu *self);
 } MainMenu;
 typedef struct CreateMenu {
