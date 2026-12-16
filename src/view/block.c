@@ -2,6 +2,7 @@
 #include "view/block.h"
 #include "model/board.h"
 #include "model/gameState.h"
+#include "model/minos.h"
 #include <stdlib.h>
 #include <math.h>
 #include "shared/settings.h"
@@ -89,19 +90,21 @@ void drawForesightOutline(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
     float pulse = 0.6f + 0.4f * sinf((float)GetTime() * 6.0f);
-    Color fill = { 190, 130, 255, (unsigned char)(110 * pulse + 60) };
     Color rim = { 235, 210, 255, (unsigned char)(200 * pulse + 55) };
     for (int i = 0; i < gameState->foresightCellCount; i++) {
         int x = gameState->foresightCells[i][0];
         int y = gameState->foresightCells[i][1];
+        int type = gameState->foresightCells[i][2];
         if (x < 0 || x >= board->xBlocks || y < 0 || y >= board->yBlocks) continue;
+        if (type < MinoI || type > MinoZ) type = MinoT;
+        Color base = getMinoColor(settings, (MinoType)type);
+        Color fill = { base.r, base.g, base.b, (unsigned char)(110 * pulse + 60) };
         Rectangle r = getBlock(board, x, y)->rect;
         float inset = 2.0f + 1.5f * pulse;
         Rectangle inner = { r.x + inset, r.y + inset, r.width - 2 * inset, r.height - 2 * inset };
         DrawRectangleRounded(inner, 0.2f, 4, fill);
         DrawRectangleRoundedLinesEx(inner, 0.2f, 4, 2.0f, rim);
     }
-    (void)settings;
 }
 void correctBlockPos(Board *board, Block *block, int blockSize) {
     block->rect.x = blockSize * block->x + board->startX;

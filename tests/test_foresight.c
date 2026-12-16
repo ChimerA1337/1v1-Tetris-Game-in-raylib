@@ -211,9 +211,78 @@ void test_foresight_cast_bounds_on_adversarial_boards(void) {
         for (int i = 0; i < gs->foresightCellCount; i++) {
             int cx = gs->foresightCells[i][0], cy = gs->foresightCells[i][1];
             if (cx < 0 || cx >= board->xBlocks || cy < 0 || cy >= board->yBlocks) bad++;
+            if (gs->foresightCells[i][2] < MinoI || gs->foresightCells[i][2] > MinoZ) bad++;
         }
     }
     CHECK(bad == 0);
+    freeGameState(gs);
+}
+void test_foresight_outline_cell_types_match_solution(void) {
+    GameState *gs = makeLisaGame();
+    buildTsdBoard(gs);
+    setMino(gs, MinoT);
+    int q[5] = { MinoI, MinoO, MinoI, MinoO, MinoI };
+    setQueue(gs, q, 5);
+    ForesightSolution sol;
+    CHECK(foresightSearch(gs, &sol));
+    CHECK(sol.found);
+    gs->abilityCharge = 100;
+    gs->cooldownA = 0;
+    CHECK(tryAbility(gs, 0));
+    CHECK(gs->foresightActive);
+    int expectedType[10][24];
+    bool seen[10][24] = {{false}};
+    memset(expectedType, -1, sizeof(expectedType));
+    for (int p = 0; p < sol.depth; p++)
+        for (int c = 0; c < 4; c++) {
+            int x = sol.cells[p][c][0], y = sol.cells[p][c][1];
+            if (x < 0 || x >= 10 || y < 0 || y >= 24) continue;
+            if (!seen[x][y]) { seen[x][y] = true; expectedType[x][y] = sol.types[p]; }
+        }
+    int mismatches = 0;
+    for (int i = 0; i < gs->foresightCellCount; i++) {
+        int x = gs->foresightCells[i][0], y = gs->foresightCells[i][1];
+        int t = gs->foresightCells[i][2];
+        if (x < 0 || x >= 10 || y < 0 || y >= 24) { mismatches++; continue; }
+        if (t < MinoI || t > MinoZ || expectedType[x][y] != t) mismatches++;
+    }
+    CHECK(mismatches == 0);
+    freeGameState(gs);
+}
+void test_clearlines_with_clear_resets_foresight(void) {
+    GameState *gs = makeLisaGame();
+    buildTsdBoard(gs);
+    setMino(gs, MinoT);
+    int q[5] = { MinoI, MinoO, MinoI, MinoO, MinoI };
+    setQueue(gs, q, 5);
+    gs->abilityCharge = 100;
+    gs->cooldownA = 0;
+    CHECK(tryAbility(gs, 0));
+    CHECK(gs->foresightActive);
+    occupy(gs, 4, 23);
+    int n = clearLines(gs);
+    CHECK(n > 0);
+    CHECK(!gs->foresightActive);
+    CHECK(gs->foresightCellCount == 0);
+    CHECK(gs->foresightLines == 0);
+    freeGameState(gs);
+}
+void test_clearlines_no_clear_keeps_foresight(void) {
+    GameState *gs = makeLisaGame();
+    buildTsdBoard(gs);
+    setMino(gs, MinoT);
+    int q[5] = { MinoI, MinoO, MinoI, MinoO, MinoI };
+    setQueue(gs, q, 5);
+    gs->abilityCharge = 100;
+    gs->cooldownA = 0;
+    CHECK(tryAbility(gs, 0));
+    CHECK(gs->foresightActive);
+    int before = gs->foresightCellCount;
+    int n = clearLines(gs);
+    CHECK(n == 0);
+    CHECK(gs->foresightActive);
+    CHECK(gs->foresightCellCount == before);
+    CHECK(gs->foresightLines == 2);
     freeGameState(gs);
 }
 static GameState *g_threadGs;

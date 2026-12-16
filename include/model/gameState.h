@@ -115,7 +115,7 @@ typedef struct GameState {
     float spikeTimer;
     bool foresightActive;
     int foresightCellCount;
-    int foresightCells[FORESIGHT_MAX_CELLS][2];
+    int foresightCells[FORESIGHT_MAX_CELLS][3];
     int foresightLines;
     int lastTSpinAnchorX;
     bool theoryFxActive;

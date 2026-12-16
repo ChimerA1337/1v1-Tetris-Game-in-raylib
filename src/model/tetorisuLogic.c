@@ -528,6 +528,9 @@ int clearLines(GameState *gameState) {
     }
     if(lineCount > 0) {
         printf("\ncleared %d lines.", lineCount);
+        gameState->foresightActive = false;
+        gameState->foresightCellCount = 0;
+        gameState->foresightLines = 0;
         bool anyOccupied = false;
         for (int x = 0; x < board->xBlocks && !anyOccupied; x++)
             for (int y = 0; y < board->yBlocks; y++)

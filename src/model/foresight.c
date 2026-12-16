@@ -13,6 +13,7 @@ typedef struct FBest {
     int lines;
     int rot[FORESIGHT_MAX_PIECES];
     int col[FORESIGHT_MAX_PIECES];
+    int types[FORESIGHT_MAX_PIECES];
     int cells[FORESIGHT_MAX_PIECES][4][2];
 } FBest;
 typedef struct FNode {
@@ -21,6 +22,7 @@ typedef struct FNode {
     int depth;
     int rot[FORESIGHT_MAX_PIECES];
     int col[FORESIGHT_MAX_PIECES];
+    int types[FORESIGHT_MAX_PIECES];
     int cells[FORESIGHT_MAX_PIECES][4][2];
 } FNode;
 typedef struct FCtx {
@@ -60,6 +62,7 @@ static void foresightExpand(FCtx *ctx, const FNode *node, int depth, FNode *chil
             child->depth = depth + 1;
             child->rot[depth] = r;
             child->col[depth] = c;
+            child->types[depth] = type;
             for (int i = 0; i < 4; i++) {
                 child->cells[depth][i][0] = c + cells[i][0];
                 child->cells[depth][i][1] = restY + cells[i][1];
@@ -75,6 +78,7 @@ static void foresightExpand(FCtx *ctx, const FNode *node, int depth, FNode *chil
                     best->lines = lines;
                     memcpy(best->rot, child->rot, sizeof(best->rot));
                     memcpy(best->col, child->col, sizeof(best->col));
+                    memcpy(best->types, child->types, sizeof(best->types));
                     memcpy(best->cells, child->cells, sizeof(best->cells));
                 }
             }
@@ -142,6 +146,7 @@ bool foresightSearch(GameState *gameState, ForesightSolution *sol) {
     sol->lines = best.lines;
     memcpy(sol->rot, best.rot, sizeof(sol->rot));
     memcpy(sol->col, best.col, sizeof(sol->col));
+    memcpy(sol->types, best.types, sizeof(sol->types));
     memcpy(sol->cells, best.cells, sizeof(sol->cells));
     return true;
 }

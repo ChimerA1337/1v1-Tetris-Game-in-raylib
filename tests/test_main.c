@@ -220,6 +220,9 @@ void test_bot_lisa_casts_foresight_when_tspin_available(void);
 void test_foresight_deterministic_same_state(void);
 void test_foresight_cast_bounds_on_adversarial_boards(void);
 void test_foresight_fits_small_stack(void);
+void test_foresight_outline_cell_types_match_solution(void);
+void test_clearlines_with_clear_resets_foresight(void);
+void test_clearlines_no_clear_keeps_foresight(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -440,6 +443,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_foresight_deterministic_same_state);
     RUN_TEST(test_foresight_cast_bounds_on_adversarial_boards);
     RUN_TEST(test_foresight_fits_small_stack);
+    RUN_TEST(test_foresight_outline_cell_types_match_solution);
+    RUN_TEST(test_clearlines_with_clear_resets_foresight);
+    RUN_TEST(test_clearlines_no_clear_keeps_foresight);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

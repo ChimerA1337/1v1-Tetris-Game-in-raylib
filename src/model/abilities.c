@@ -261,6 +261,7 @@ static void storeForesightOutline(GameState *gameState, const ForesightSolution 
                 seen[x][y] = true;
                 gameState->foresightCells[count][0] = x;
                 gameState->foresightCells[count][1] = y;
+                gameState->foresightCells[count][2] = sol->types[p];
                 count++;
             }
         }
@@ -270,10 +271,13 @@ static void storeForesightOutline(GameState *gameState, const ForesightSolution 
             int aj = gameState->foresightCells[j][1] * 10 + gameState->foresightCells[j][0];
             if (aj < ai) {
                 int tx = gameState->foresightCells[i][0], ty = gameState->foresightCells[i][1];
+                int tt = gameState->foresightCells[i][2];
                 gameState->foresightCells[i][0] = gameState->foresightCells[j][0];
                 gameState->foresightCells[i][1] = gameState->foresightCells[j][1];
+                gameState->foresightCells[i][2] = gameState->foresightCells[j][2];
                 gameState->foresightCells[j][0] = tx;
                 gameState->foresightCells[j][1] = ty;
+                gameState->foresightCells[j][2] = tt;
             }
         }
     gameState->foresightCellCount = count;
