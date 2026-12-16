@@ -44,29 +44,57 @@ void test_popup_text_fits_panel(void) {
     checkPopupFits("YOU WIN!");
 }
 void test_character_descriptions_exist_and_fit(void) {
-    CHECK(characterDescription(0) == NULL);
+    CHECK(characterLore(0) == NULL);
+    CHECK(characterAbilityDesc(0, 0) == NULL);
+    CHECK(characterAbilityDesc(CHARACTER_LISA, 4) == NULL);
+    CHECK(characterAbilityDesc(CHARACTER_LISA, -1) == NULL);
     for (int id = 1; id <= predefinedCharacterCount(); id++) {
-        const char *d = characterDescription(id);
-        CHECK(d != NULL && d[0] != '\0');
-        CHECK(strstr(d, "A -") != NULL);
-        CHECK(strstr(d, "D -") != NULL);
-        CHECK(strstr(d, "Passive") != NULL);
-        int lines = 1;
-        float maxw = 0;
-        const char *p = d;
-        while (*p) {
-            const char *nl = strchr(p, '\n');
-            int len = nl ? (int)(nl - p) : (int)strlen(p);
-            char line[256];
-            if (len > 255) len = 255;
-            memcpy(line, p, len); line[len] = '\0';
-            float w = textWidthUpper(line, 16.0f);
-            if (w > maxw) maxw = w;
-            if (nl) lines++;
-            p = nl ? nl + 1 : p + len;
+        const char *lore = characterLore(id);
+        CHECK(lore != NULL && lore[0] != '\0');
+        for (const char *q = lore; *q; ) {
+            const char *nl = strchr(q, '\n');
+            int ll = nl ? (int)(nl - q) : (int)strlen(q);
+            CHECK(ll <= 100);
+            q = nl ? nl + 1 : q + ll;
         }
-        CHECK(maxw <= 1040.0f);
-        CHECK(lines * 20 <= 150);
+        for (int slot = 0; slot < 4; slot++) {
+            const char *d = characterAbilityDesc(id, slot);
+            CHECK(d != NULL && d[0] != '\0');
+            for (const char *q = d; *q; ) {
+                const char *nl = strchr(q, '\n');
+                int ll = nl ? (int)(nl - q) : (int)strlen(q);
+                CHECK(ll <= 100);
+                q = nl ? nl + 1 : q + ll;
+            }
+            if (slot < 3) {
+                char marker[4];
+                snprintf(marker, sizeof(marker), "%c -", "ASD"[slot]);
+                CHECK(strstr(d, marker) != NULL);
+            } else {
+                CHECK(strstr(d, "Passive") != NULL);
+            }
+            int wrapped = 0;
+            const char *p = d;
+            while (*p) {
+                const char *nl = strchr(p, '\n');
+                int len = nl ? (int)(nl - p) : (int)strlen(p);
+                char line[256];
+                if (len > 255) len = 255;
+                memcpy(line, p, len); line[len] = '\0';
+                const char *wp = line;
+                while (textWidthUpper(wp, 16.0f) > 640.0f) {
+                    int cut = (int)strlen(wp);
+                    while (cut > 0 && wp[cut] != ' ') cut--;
+                    if (cut == 0) cut = (int)strlen(wp);
+                    wrapped++;
+                    wp += cut;
+                    while (*wp == ' ') wp++;
+                }
+                wrapped++;
+                p = nl ? nl + 1 : p + len;
+            }
+            CHECK(wrapped * 20 <= 460);
+        }
     }
 }
 void test_popup_clamped_to_screen_on_right_board(void) {
@@ -120,13 +148,16 @@ void test_char_menu_has_no_editor_elements(void) {
         CHECK(strcmp(els[i].name, "char: save") != 0);
         CHECK(strcmp(els[i].name, "char: new") != 0);
     }
-    bool hasEntry = false, hasDesc = false;
+    bool hasEntry = false, hasText = false;
+    int boxes = 0;
     for (int i = 0; i < n; i++) {
         if (strcmp(els[i].name, "char: entry") == 0) hasEntry = true;
-        if (strcmp(els[i].name, "char: description") == 0) hasDesc = true;
+        if (strcmp(els[i].name, "char: ability box") == 0) boxes++;
+        if (strcmp(els[i].name, "char: ability text") == 0) hasText = true;
     }
     CHECK(hasEntry);
-    CHECK(hasDesc);
+    CHECK(boxes == 4);
+    CHECK(hasText);
     freeGameState(gs);
 }
 void test_backgrounds_module_and_toggle_round_trip(void) {

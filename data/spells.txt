@@ -1,102 +1,102 @@
 [spell]
 characterId=1
 event=single
-spellName=Gale Sigil
+spellName=Single
 rarity=common
 sfx=spell_c1_single.wav
 [spell]
 characterId=1
 event=double
-spellName=Twin Lotus
+spellName=Double
 rarity=common
 sfx=spell_c1_double.wav
 [spell]
 characterId=1
 event=triple
-spellName=Triple Bloom
+spellName=Triple
 rarity=rare
 sfx=spell_c1_triple.wav
 [spell]
 characterId=1
 event=tetris
-spellName=Skyfall Mantra
+spellName=Tetris
 rarity=epic
 sfx=spell_c1_tetris.wav
 [spell]
 characterId=1
 event=tspin
-spellName=Cyclone Palm
+spellName=T-Spin
 rarity=rare
 sfx=spell_c1_tspin.wav
 [spell]
 characterId=1
 event=perfect_clear
-spellName=Samsara Purge
+spellName=Perfect Clear
 rarity=legendary
 sfx=spell_c1_perfect_clear.wav
 [spell]
 characterId=1
 event=parry
-spellName=Iron Will Ward
+spellName=Parry
 rarity=rare
 sfx=spell_c1_parry.wav
 [spell]
 characterId=1
 event=ult
-spellName=Zenith Nova
+spellName=Ult
 rarity=legendary
 sfx=spell_c1_ult.wav
 [spell]
 characterId=2
 event=single
-spellName=Spark Bolt
+spellName=Single
 rarity=common
 sfx=spell_c2_single.wav
 [spell]
 characterId=2
 event=double
-spellName=Double Flare
+spellName=Double
 rarity=common
 sfx=spell_c2_double.wav
 [spell]
 characterId=2
 event=triple
-spellName=Triple Ember
+spellName=Triple
 rarity=rare
 sfx=spell_c2_triple.wav
 [spell]
 characterId=2
 event=tetris
-spellName=Meteor Barrage
+spellName=Tetris
 rarity=epic
 sfx=spell_c2_tetris.wav
 [spell]
 characterId=2
 event=tspin
-spellName=Vortex Needle
+spellName=T-Spin
 rarity=rare
 sfx=spell_c2_tspin.wav
 [spell]
 characterId=2
 event=perfect_clear
-spellName=Starfall Cascade
+spellName=Perfect Clear
 rarity=legendary
 sfx=spell_c2_perfect_clear.wav
 [spell]
 characterId=2
 event=parry
-spellName=Mirror Shield
+spellName=Parry
 rarity=rare
 sfx=spell_c2_parry.wav
 [spell]
 characterId=2
 event=ability
-spellName=Foresight
+spellName=Ability
 rarity=epic
 sfx=spell_c2_tspin.wav
 [spell]
 characterId=2
 event=ult
-spellName=Arcane Reset
+spellName=Ult
 rarity=legendary
 sfx=spell_c2_ult.wav

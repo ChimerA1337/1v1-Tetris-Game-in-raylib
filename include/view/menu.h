@@ -213,6 +213,8 @@ typedef struct CharMenu {
     Texture2D charTex[MAX_CHARACTERS];
     int charCount;
     int selected;
+    int selectedAbility;
+    Rectangle abilityBox[4];
     CharacterDef chars[MAX_CHARACTERS];
     WhichMenu returnMenu;
     void (*handle) (struct MenuState *self);

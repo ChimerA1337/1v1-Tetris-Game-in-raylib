@@ -173,12 +173,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, cm->play, "char: play");
             for (int i = 0; i < cm->charCount; i++)
                 count = addButton(out, count, maxElements, cm->charButton[i], "char: entry");
-            if (cm->selected >= 0 && cm->selected < cm->charCount &&
-                characterDescription(cm->chars[cm->selected].characterId) != NULL)
-                count = addElement(out, count, maxElements, (Rectangle){ 420, 660, 640, 150 }, "char: description");
-            if (cm->selected >= 0 && cm->selected < cm->charCount &&
-                cm->charTex[cm->selected].id != 0)
-                count = addElement(out, count, maxElements, (Rectangle){ 1100, 160, 420, 420 }, "char: sprite");
+            if (cm->selected >= 0 && cm->selected < cm->charCount) {
+                for (int i = 0; i < 4; i++)
+                    count = addElement(out, count, maxElements, cm->abilityBox[i], "char: ability box");
+                count = addElement(out, count, maxElements, (Rectangle){ 420, 340, 640, 460 }, "char: ability text");
+                if (cm->charTex[cm->selected].id != 0)
+                    count = addElement(out, count, maxElements, (Rectangle){ 1100, 160, 420, 420 }, "char: sprite");
+            }
             return count;
         }
         case mpCharMenu: {

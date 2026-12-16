@@ -221,23 +221,35 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     layoutPreviewCol(gameState->previewCol, gameState->settings);
     layoutHold(gameState->hold, gameState->settings);
 }
-static const char *JIAWEI_DESC =
-    "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.\n"
-    "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever.\n"
-    "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.\n"
-    "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.\n"
-    "D - Zen (70 charge): 20s meditation zone - cleared lines rest, then all detonate at once.";
-static const char *LISA_DESC =
-    "Lisa, Librarian of Last Chances - a battle-mage who duels with foresight.\n"
-    "Passive: after the first 3 bags, the randomizer becomes an 8-bag with an extra T.\n"
-    "Passive: consecutive t-spins in the same column grant +3 charge.\n"
-    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your own board.\n"
-    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.\n"
-    "D - Clean Stacking (50 charge, 120s cooldown): resets board + bag; first piece is an I.";
-const char *characterDescription(int characterId) {
+static const char *JIAWEI_LORE =
+    "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.";
+static const char *JIAWEI_ABILITY[4] = {
+    "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.",
+    "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.",
+    "D - Zen (70 charge): 20s meditation zone - cleared lines rest, then all detonate at once.",
+    "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
+};
+static const char *LISA_LORE =
+    "Lisa, Librarian of Last Chances - a battle-mage who duels with foresight.";
+static const char *LISA_ABILITY[4] = {
+    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your own board.",
+    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.",
+    "D - Clean Stacking (50 charge, 120s cooldown): resets board + bag; first piece is an I.",
+    "Passive: after the first 3 bags, the bag becomes an 8-bag with an extra T.\n"
+    "Passive: consecutive t-spins in the same column grant +3 charge."
+};
+const char *characterLore(int characterId) {
     switch (characterId) {
-        case CHARACTER_JIAWEI: return JIAWEI_DESC;
-        case CHARACTER_LISA:   return LISA_DESC;
+        case CHARACTER_JIAWEI: return JIAWEI_LORE;
+        case CHARACTER_LISA:   return LISA_LORE;
+        default: return NULL;
+    }
+}
+const char *characterAbilityDesc(int characterId, int slot) {
+    if (slot < 0 || slot > 3) return NULL;
+    switch (characterId) {
+        case CHARACTER_JIAWEI: return JIAWEI_ABILITY[slot];
+        case CHARACTER_LISA:   return LISA_ABILITY[slot];
         default: return NULL;
     }
 }

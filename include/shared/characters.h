@@ -41,7 +41,8 @@ bool saveCharacters(const CharacterDef *chars, int count);
 // this to run against a temp file so the real roster is never modified.
 void setCharactersFile(const char *path);
 void applyCharacter(GameState *gameState, const CharacterDef *c);
-const char *characterDescription(int characterId);
+const char *characterLore(int characterId);
+const char *characterAbilityDesc(int characterId, int slot);
 void getAbilityPolicy(int characterId, AbilityPolicy *out);
 int abilityBaseCost(int characterId, int slot);
 #endif
