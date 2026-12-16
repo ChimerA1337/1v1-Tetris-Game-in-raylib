@@ -9,6 +9,12 @@ void test_replay_determinism_same_seed_same_hash(void);
 void test_replay_input_recorded_with_frame(void);
 void test_dbglog_ring_keeps_last_200(void);
 void test_crash_dump_string_contains_replay_and_log(void);
+void test_srs180_exhaustive_battery(void);
+void test_srs180_kick3_only_case(void);
+void test_srs180_failure_restores_mino_exactly(void);
+void test_tspin_registers_on_180(void);
+void test_tspin_registers_on_left_and_right_in_pocket(void);
+void test_crazy_spins_hammer(void);
 void test_bag_contains_all_seven_minos(void);
 void test_board_has_buffer_rows(void);
 void test_clear_lines_only_below_buffer(void);
@@ -443,5 +449,11 @@ int main(int argc, char **argv) {
     RUN_TEST(test_replay_input_recorded_with_frame);
     RUN_TEST(test_dbglog_ring_keeps_last_200);
     RUN_TEST(test_crash_dump_string_contains_replay_and_log);
+    RUN_TEST(test_srs180_exhaustive_battery);
+    RUN_TEST(test_srs180_kick3_only_case);
+    RUN_TEST(test_srs180_failure_restores_mino_exactly);
+    RUN_TEST(test_tspin_registers_on_180);
+    RUN_TEST(test_tspin_registers_on_left_and_right_in_pocket);
+    RUN_TEST(test_crazy_spins_hammer);
     TEST_SUMMARY();
 }

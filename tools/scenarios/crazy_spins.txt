@@ -1,0 +1,53 @@
+# W-106: crazy spins hammer — solo game, TSD/TST-style pockets and 180s into walls
+# Z = rotate left, X = rotate right, V = rotate 180, SPACE = hard drop, C = hold
+1.0 click 900 250
+2.0 click 900 250
+3.0 key SPACE
+3.2 key LEFT
+3.4 key X
+3.6 key X
+3.8 key V
+4.0 key SPACE
+4.2 key RIGHT
+4.4 key V
+4.6 key Z
+4.8 key SPACE
+5.0 key LEFT
+5.2 key Z
+5.4 key V
+5.6 key V
+5.8 key SPACE
+6.0 key RIGHT
+6.2 key X
+6.4 key V
+6.6 key SPACE
+6.8 key C
+7.0 key LEFT
+7.2 key V
+7.4 key X
+7.6 key Z
+7.8 key SPACE
+8.0 key RIGHT
+8.2 key V
+8.4 key V
+8.6 key SPACE
+8.8 key SPACE
+9.0 key Z
+9.2 key X
+9.4 key V
+9.6 key SPACE
+9.8 key LEFT
+10.0 key X
+10.2 key V
+10.4 key SPACE
+10.6 key RIGHT
+10.8 key Z
+11.0 key SPACE
+11.2 key V
+11.4 key V
+11.6 key X
+11.8 key SPACE
+12.0 key SPACE
+12.2 key SPACE
+13.0 key ESC
+14.0 key ESC

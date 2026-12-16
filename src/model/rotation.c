@@ -344,6 +344,18 @@ static const int KICKS_I[4][4][5][2] = {
     [3][0] = {{0,0},{1,0},{-2,0},{1,-2},{-2,1}},
     [3][2] = {{0,0},{-2,0},{1,0},{-2,-1},{1,2}},
 };
+static const int KICKS_180_JLSTZ[4][5][2] = {
+    {{0,0},{-1,0},{-1,-1},{0,2},{-1,2}},
+    {{0,0},{1,0},{1,-1},{0,2},{1,2}},
+    {{0,0},{1,0},{1,1},{0,-2},{1,-2}},
+    {{0,0},{-1,0},{-1,1},{0,-2},{-1,-2}},
+};
+static const int KICKS_180_I[4][5][2] = {
+    {{0,0},{-2,0},{1,0},{-2,1},{1,-2}},
+    {{0,0},{2,0},{-1,0},{2,1},{-1,-2}},
+    {{0,0},{2,0},{-1,0},{2,-1},{-1,2}},
+    {{0,0},{-2,0},{1,0},{-2,-1},{1,2}},
+};
 static void applyBasicRotation(Mino *mino, bool clockwise) {
     if(!clockwise) {
         switch(mino->minoType) {
@@ -410,21 +422,32 @@ void rotateRight(GameState *gameState) {
 void rotate180(GameState *gameState) {
     Mino *mino = gameState->mino;
     if (mino == NULL || mino->minoType == MinoO) return;
+    int from = mino->rotation;
+    const int (*kicks)[2] = (mino->minoType == MinoI) ? KICKS_180_I[from] : KICKS_180_JLSTZ[from];
     Mino *original = copyMino(mino);
-    int kick1 = tryRotateSRS(gameState, true);
-    if (kick1 < 0) { freeMino(original); return; }
-    int kick2 = tryRotateSRS(gameState, true);
-    if (kick2 < 0) {
-        freeMino(gameState->mino);
-        gameState->mino = original;
-        copyMinoPosition(gameState->mino, gameState->ghostMino);
-        softDropGhost(gameState);
-        return;
+    applyBasicRotation(mino, true);
+    mino->rotation = (Rotation)((from + 1) % 4);
+    applyBasicRotation(mino, true);
+    Mino *basic = copyMino(mino);
+    for (int test = 0; test < 5; test++) {
+        copyMinoPosition(basic, mino);
+        moveMinoX(mino, kicks[test][0]);
+        moveMinoY(mino, -kicks[test][1]);
+        if (isLocationLegal(gameState)) {
+            mino->rotation = (Rotation)((from + 2) % 4);
+            gameState->lastActionWasRotation = true;
+            gameState->lastKickTest = test;
+            freeMino(original);
+            freeMino(basic);
+            correctMinoPos(gameState);
+            copyMinoPosition(gameState->mino, gameState->ghostMino);
+            softDropGhost(gameState);
+            return;
+        }
     }
-    freeMino(original);
-    gameState->lastActionWasRotation = true;
-    gameState->lastKickTest = kick2;
-    correctMinoPos(gameState);
+    freeMino(mino);
+    gameState->mino = original;
+    freeMino(basic);
     copyMinoPosition(gameState->mino, gameState->ghostMino);
     softDropGhost(gameState);
 }
