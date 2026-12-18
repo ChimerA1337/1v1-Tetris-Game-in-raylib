@@ -37,6 +37,8 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/heartbeat.wav",
     "data/sounds/laststand.wav",
     "data/sounds/garbage_siren.wav",
+    "data/sounds/move.wav",
+    "data/sounds/rotate.wav",
 };
 void initAudio(void) {
     if (audioReady) return;

@@ -1375,6 +1375,8 @@ void test_play_sfx_safe_without_audio_device(void) {
     playSfx(SFX_GARBAGE);
     playSfx(SFX_COUNT);
     playSfx(SFX_GO);
+    playSfx(SFX_MOVE);
+    playSfx(SFX_ROTATE);
 }
 void test_vs_ai_bot_inherits_configured_weights(void) {
     GameState *gs = makeGame();

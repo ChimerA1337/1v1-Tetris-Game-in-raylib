@@ -14,3 +14,4 @@ web/out/
 web/out-debug/
 data/config.json
 data/session.txt
+tools/audio/vcsl_cache/

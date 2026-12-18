@@ -681,6 +681,7 @@ void applyAndLogInput(GameState *gameState, void (*action)(GameState *),
     MinoSnapshot before = snapshotMino(gameState);
     action(gameState);
     bool effective = !minoUnchanged(gameState, before);
+    if (effective && before.valid) playSfx(isRotateInput(input) ? SFX_ROTATE : SFX_MOVE);
     if (!effective && !logIneffective) return;
     int delta = 0;
     if (effective && before.valid && gameState->mino != NULL) {

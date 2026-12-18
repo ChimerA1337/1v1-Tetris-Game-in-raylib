@@ -30,6 +30,8 @@ typedef enum SfxId {
     SFX_HEARTBEAT,
     SFX_LASTSTAND,
     SFX_GARBAGE_SIREN,
+    SFX_MOVE,
+    SFX_ROTATE,
     SFX_NUM
 } SfxId;
 void initAudio(void);

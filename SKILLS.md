@@ -15,7 +15,8 @@ truth for requirements, W-xx IDs) and `README.md`.
    (`test_layout_no_overlaps_any_menu`) covers overlaps and on-screen bounds.
 4. Commits: `git commit` with the Mistral Vibe co-author trailer (see git log).
    Work happens on the vibe branch unless the user says otherwise.
-5. Sounds are generated: edit `tools/gen_sounds.py`, then `python3 tools/gen_sounds.py`.
+5. Sounds are generated: edit and run `tools/audio/gen_festival.py`
+   (see `tools/audio/SFX_DESIGN.md`). `place.wav` comes from `tools/gen_sounds.py`.
 6. **Corrections become skills.** Any time the user corrects me — a preference,
    a convention, a "never do X again", a style rule — I save it as a skill:
    `~/.vibe/skills/<slug>/SKILL.md` for global rules, `.vibe/skills/<slug>/SKILL.md`

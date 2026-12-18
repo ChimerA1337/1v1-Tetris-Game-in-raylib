@@ -130,8 +130,8 @@ toggleable/scalable from Settings → Graphics.
 ```
 src/ include/   the layers above
 tests/          test_main.c + per-layer test files, test.h harness
-data/           settings.txt, characters.txt, sounds/ (tools/gen_sounds.py), shaders/
-tools/          gen_sounds.py (regenerates all wavs), setup.sh / setup.ps1 (dep install + build)
+data/           settings.txt, characters.txt, sounds/ (tools/audio/SFX_DESIGN.md), shaders/
+tools/          audio/gen_festival.py (all wavs but place.wav), gen_sounds.py (place.wav), setup.sh / setup.ps1 (dep install + build)
 build.bash      quick gcc one-liner build (Linux, system raylib + enet)
 test.bash       tests + sanitizer pass
 SPEC.md         full changelog/spec of every feature (W-xx entries)
