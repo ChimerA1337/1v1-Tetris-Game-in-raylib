@@ -516,6 +516,7 @@ void startVsAiGame(GameState *gameState) {
         setPreviewColSize(gameState->botState->previewCol, la);
     }
     Settings *botSettings = gameState->botState->settings;
+    *botSettings = *settings; // same board as the player, even with unsaved edits
     botSettings->StartX = botX;
     freeBoards(gameState->botState->boards);
     gameState->botState->boards = createBoards(botSettings);

@@ -145,6 +145,18 @@ void test_bot_plays_as_chosen_character(void) {
     stopVsAiGame(gs);
     freeGameState(gs);
 }
+void test_bot_board_matches_unsaved_grid_size(void) {
+    GameState *gs = createGameState();
+    gs->settings->GridWidth = 6;
+    gs->settings->GridHeight = 12;
+    rebuildBoardLayouts(gs);
+    startVsAiGame(gs);
+    Board *bot = gs->botState->boards->leftBoard;
+    CHECK(bot->xBlocks == 6 && bot->yBlocks == 12);
+    CHECK(gs->botState->settings->StartX > gs->settings->StartX);
+    stopVsAiGame(gs);
+    freeGameState(gs);
+}
 void test_ability_policy_round_trip_and_costs(void) {
     setCharactersFile("/tmp/test_policy_chars.txt");
     CharacterDef c;

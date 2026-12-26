@@ -1332,9 +1332,14 @@ void handleSettingsMenu(SettingsMenu *menu) {
                               menu->settings->ScreenHeight == RESOLUTIONS[k][1];
                 DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
                 DrawRectangleLinesEx(btn, 1, WHITE);
-                Vector2 labelSize = MeasureTextEx(menu->smallFont, RESOLUTION_LABELS[k], 18, 1);
+                float size = 18;
+                Vector2 labelSize = MeasureTextEx(menu->smallFont, RESOLUTION_LABELS[k], size, 1);
+                while (labelSize.x > btn.width - 8 && size > 10) {
+                    size -= 1;
+                    labelSize = MeasureTextEx(menu->smallFont, RESOLUTION_LABELS[k], size, 1);
+                }
                 DrawTextEx(menu->smallFont, RESOLUTION_LABELS[k],
-                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + 8 }, 18, 1, active ? BLACK : YELLOW);
+                    (Vector2){ btn.x + (btn.width - labelSize.x) / 2, btn.y + (btn.height - labelSize.y) / 2 }, size, 1, active ? BLACK : YELLOW);
             }
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
