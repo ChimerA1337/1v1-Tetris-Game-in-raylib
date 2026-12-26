@@ -265,7 +265,10 @@ void test_advanced_toggle_hides_settings_fields(void) {
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 32);
+    CHECK(visible == 34);
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (strcmp(menu->fields[i].label, "Das") == 0 || strcmp(menu->fields[i].label, "Arr") == 0)
+            CHECK(menu->fields[i].rect.height > 0);
     s->Advanced = 1;
     layoutFields(menu);
     visible = 0;

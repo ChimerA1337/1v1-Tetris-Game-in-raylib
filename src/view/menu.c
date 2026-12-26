@@ -198,8 +198,8 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Mino colors", "Mino S", SETTING_COLOR, &settings->MinoColors[MinoS], 0, 0, false);
     addField(menu, i++, "Mino colors", "Mino Z", SETTING_COLOR, &settings->MinoColors[MinoZ], 0, 0, false);
     addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1, true);
-    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1, true);
-    addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2, true);
+    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1, false);
+    addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2, false);
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1, false);
     addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1, false);
     addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1, false);
