@@ -272,6 +272,16 @@ void test_settings_menu_shows_every_field(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
 }
+void test_settings_preview_never_overlaps_list(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(settingsPreviewX(s) == 1050);
+    for (int bs = 5; bs <= 100; bs += 5) {
+        s->BlockSize = bs;
+        CHECK(settingsPreviewX(s) - 3 * bs - (int)(2 * s->OutlineThickness) >= 920);
+    }
+    freeSettings(s);
+}
 void test_caret_x_matches_measured_width(void) {
     Rectangle field = { 540, 226, 520, 46 };
     const char *text = "alice@example.com";

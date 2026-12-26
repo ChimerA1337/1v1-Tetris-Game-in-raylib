@@ -1231,6 +1231,10 @@ static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Cus
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
 #define SETTINGS_HEADER_H 42.0f
+int settingsPreviewX(const Settings *s) {
+    int holdW = 3 * s->BlockSize + (int)(2 * s->OutlineThickness);
+    return 930 + holdW > 1050 ? 930 + holdW : 1050;
+}
 float layoutFields(SettingsMenu *menu) {
     float y = SETTINGS_LIST_TOP - menu->scroll;
     const char *lastSection = NULL;
@@ -1335,7 +1339,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
                 int row = k / 3, col = k % 3;
-                Rectangle btn = { field->rect.x + 430 + col * 150, field->rect.y + row * (SETTINGS_ROW_H + 3), 140, SETTINGS_ROW_H - 4 };
+                Rectangle btn = { field->rect.x + 430 + col * 143, field->rect.y + row * (SETTINGS_ROW_H + 3), 135, SETTINGS_ROW_H - 4 };
                 bool active = *(int *)field->target == k;
                 DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
                 DrawRectangleLinesEx(btn, 1, WHITE);
@@ -1375,13 +1379,14 @@ void handleSettingsMenu(SettingsMenu *menu) {
         GameState *gs = menu->gameState;
         Settings *s = menu->settings;
         int boardW = s->GridWidth * s->BlockSize;
+        int px = settingsPreviewX(s);
         int savedStartX = s->StartX;
-        s->StartX = 1050;
-        setBoardStartX(gs->boards->leftBoard, 1050, s->BlockSize);
+        s->StartX = px;
+        setBoardStartX(gs->boards->leftBoard, px, s->BlockSize);
         correctMinoPos(gs);
         correctMinoPosGhost(gs);
         layoutHold(gs->hold, s);
-        layoutPreviewColAt(gs->previewCol, s, 1050 + boardW + (int)(2 * s->OutlineThickness), s->StartY);
+        layoutPreviewColAt(gs->previewCol, s, px + boardW + (int)(2 * s->OutlineThickness), s->StartY);
         Board *board = gs->boards->leftBoard;
         for (int bx = 0; bx < board->xBlocks; bx++)
             for (int by = 0; by < board->yBlocks; by++) {
@@ -1389,7 +1394,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
                 if (!b->occupied)
                     b->color = (by < BUFFER_ROWS) ? s->TopRowsColor : s->BoardColor;
             }
-        DrawTextEx(menu->smallFont, "Preview (playable)", (Vector2){ 1050, 40 }, 20, 1, GRAY);
+        DrawTextEx(menu->smallFont, "Preview (playable)", (Vector2){ px, 40 }, 20, 1, GRAY);
         drawBoard(board, s);
         if (gs->mino != NULL) drawMino(gs->mino, s);
         if (gs->ghostMino != NULL) drawMino(gs->ghostMino, s);
@@ -1498,7 +1503,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                 if (field->type == SETTING_PRESET) {
                     for (int k = 0; k < 5; k++) {
                         int row = k / 3, col = k % 3;
-                        Rectangle btn = { field->rect.x + 430 + col * 150, field->rect.y + row * (SETTINGS_ROW_H + 3), 140, SETTINGS_ROW_H - 4 };
+                        Rectangle btn = { field->rect.x + 430 + col * 143, field->rect.y + row * (SETTINGS_ROW_H + 3), 135, SETTINGS_ROW_H - 4 };
                         if (CheckCollisionPointRec(mouse, btn))
                             applyGraphicsPreset(menuState->settings, k);
                     }

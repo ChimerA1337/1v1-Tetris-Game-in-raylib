@@ -150,14 +150,15 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                                                menu->settingsMenu->fields[i].label, 18.0f);
 
                 }
+                int px = settingsPreviewX(settings);
                 count = addElement(out, count, maxElements,
-                    (Rectangle){ 1050, settings->StartY, boardW, boardH }, "settings: preview board");
+                    (Rectangle){ px, settings->StartY, boardW, boardH }, "settings: preview board");
                 int outline = (int)(2 * settings->OutlineThickness);
                 count = addElement(out, count, maxElements,
-                    (Rectangle){ 1050 - 3 * settings->BlockSize - outline, settings->StartY - outline,
+                    (Rectangle){ px - 3 * settings->BlockSize - outline, settings->StartY - outline,
                                   3 * settings->BlockSize, 3 * settings->BlockSize }, "settings: preview hold");
                 count = addElement(out, count, maxElements,
-                    (Rectangle){ 1050 + boardW + outline, settings->StartY,
+                    (Rectangle){ px + boardW + outline, settings->StartY,
                                   3 * settings->BlockSize,
                                   menu->gameState->previewCol->size * (3 * settings->BlockSize + outline) },
                     "settings: preview col");

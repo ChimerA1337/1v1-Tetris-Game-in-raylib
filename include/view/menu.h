@@ -270,6 +270,7 @@ void handleCharMenuInput(MenuState *menuState);
         void handleBotMenuInput(MenuState *menuState);
         void layoutBotFields(BotMenu *menu);
     float layoutFields(SettingsMenu *menu);
+    int settingsPreviewX(const Settings *s);
     OnlineMenu *createOnlineMenu();
         MenuButtonExtend *createHostButton();
         MenuButtonExtend *createJoinButton();
