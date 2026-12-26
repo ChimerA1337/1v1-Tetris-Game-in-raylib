@@ -1162,6 +1162,8 @@ void loadSettingsMenuFont(SettingsMenu *menu) {
             printf("[font] %s loaded but has no glyphs, skipping\n", fontCandidates[f]);
         }
     }
+    // the copy taken in createSettingsMenu predates InitWindow and has no glyphs
+    menu->smallFont = GetFontDefault();
     printf("[font] no custom font found, using raylib default font\n");
 }
 static const int RESOLUTIONS[4][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
