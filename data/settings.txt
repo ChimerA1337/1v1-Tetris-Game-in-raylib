@@ -71,7 +71,6 @@ ShakeScale=0.1500
 ParticlesEnabled=1
 ParticleScale=1.0000
 GraphicsPreset=3
-Advanced=0
 HardDrop=265
 SoftDrop=264
 MoveLeft=263

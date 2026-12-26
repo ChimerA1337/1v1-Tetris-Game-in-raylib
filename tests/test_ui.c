@@ -12,7 +12,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 48);
+    CHECK(menu->fieldCount == 47);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -222,17 +222,14 @@ void test_layout_no_overlaps_any_menu(void) {
     gs->menuState->promptHost = false;
     resetGame(gs);
     gs->menuState->settingsMenu->colorPickerOpen = true;
-    gs->menuState->settingsMenu->colorField = 18;
+    gs->menuState->settingsMenu->colorField = 19;
     totalBad += sweepMenu(gs, settingsMenu, true);
     gs->menuState->settingsMenu->colorPickerOpen = false;
     gs->menuState->listeningForBind = true;
     totalBad += sweepMenu(gs, settingsMenu, false);
     gs->menuState->listeningForBind = false;
-    gs->settings->Advanced = 1;
     resetGame(gs);
-    totalBad += sweepMenu(gs, settingsMenu, true);
     totalBad += sweepMenu(gs, botMenu, true);
-    gs->settings->Advanced = 0;
     startVsAiGame(gs);
     gs->menuState->whichMenu = gamingMenu;
     gs->characterId = 1;
@@ -254,27 +251,24 @@ void test_layout_no_overlaps_any_menu(void) {
     gs->foresightActive = false;
     freeGameState(gs);
 }
-void test_advanced_toggle_hides_settings_fields(void) {
+void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 48);
+    CHECK(menu->fieldCount == 47);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
-    s->Advanced = 0;
+    CHECK(menu->fields[19].type == SETTING_COLOR);
     layoutFields(menu);
     int visible = 0;
-    for (int i = 0; i < menu->fieldCount; i++)
+    bool das = false, arr = false;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        CHECK(strcmp(menu->fields[i].label, "Advanced") != 0);
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 34);
-    for (int i = 0; i < menu->fieldCount; i++)
-        if (strcmp(menu->fields[i].label, "Das") == 0 || strcmp(menu->fields[i].label, "Arr") == 0)
-            CHECK(menu->fields[i].rect.height > 0);
-    s->Advanced = 1;
-    layoutFields(menu);
-    visible = 0;
-    for (int i = 0; i < menu->fieldCount; i++)
-        if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 48);
+        if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
+        if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
+    }
+    CHECK(visible == 47);
+    CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);
 }
@@ -308,15 +302,8 @@ void test_bot_menu_always_shows_all_weights(void) {
     BotMenu *menu = gs->menuState->botMenu;
     CHECK(menu->fieldCount == 21);
     CHECK(menu->charButtonCount >= 3);
-    gs->settings->Advanced = 0;
     layoutBotFields(menu);
     int visible = 0;
-    for (int i = 0; i < menu->fieldCount; i++)
-        if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 21);
-    gs->settings->Advanced = 1;
-    layoutBotFields(menu);
-    visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
     CHECK(visible == 21);

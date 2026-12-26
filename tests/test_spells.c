@@ -93,7 +93,6 @@ void test_legacy_settings_with_music_key_still_loads(void) {
     loadSettings(s, "/tmp/test_legacy_settings.txt");
     CHECK(s->VoiceVolume > 0.59f && s->VoiceVolume < 0.61f);
     CHECK(s->SfxVolume > 0.79f && s->SfxVolume < 0.81f);
-    CHECK(s->Advanced == 1);
     freeSettings(s);
 }
 void test_volume_settings_round_trip_and_clamp(void) {

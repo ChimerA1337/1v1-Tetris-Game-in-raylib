@@ -180,7 +180,7 @@ void test_layout_no_overlaps_any_menu(void);
 void test_char_menu_has_no_editor_elements(void);
 void test_backgrounds_module_and_toggle_round_trip(void);
 void test_key_display_names_nonempty_for_defaults(void);
-void test_advanced_toggle_hides_settings_fields(void);
+void test_settings_menu_shows_every_field(void);
 void test_bot_menu_always_shows_all_weights(void);
 void test_bot_presets_set_exact_weights(void);
 void test_bot_policy_jiawei_undo_and_zen_on_danger(void);
@@ -403,7 +403,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_char_menu_has_no_editor_elements);
     RUN_TEST(test_backgrounds_module_and_toggle_round_trip);
     RUN_TEST(test_key_display_names_nonempty_for_defaults);
-    RUN_TEST(test_advanced_toggle_hides_settings_fields);
+    RUN_TEST(test_settings_menu_shows_every_field);
     RUN_TEST(test_bot_menu_always_shows_all_weights);
     RUN_TEST(test_bot_presets_set_exact_weights);
     RUN_TEST(test_bot_policy_jiawei_undo_and_zen_on_danger);

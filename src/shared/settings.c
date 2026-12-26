@@ -123,7 +123,6 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "ParticlesEnabled") == 0) settings->ParticlesEnabled = (int)value;
         else if(strcmp(key, "ParticleScale") == 0) settings->ParticleScale = value;
         else if(strcmp(key, "GraphicsPreset") == 0) settings->GraphicsPreset = (int)value;
-        else if(strcmp(key, "Advanced") == 0) settings->Advanced = (int)value;
         else if(strcmp(key, "BackgroundsEnabled") == 0) settings->BackgroundsEnabled = (int)value;
         else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
@@ -241,7 +240,6 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "ParticlesEnabled=%d\n", settings->ParticlesEnabled);
     fprintf(file, "ParticleScale=%.4f\n", settings->ParticleScale);
     fprintf(file, "GraphicsPreset=%d\n", settings->GraphicsPreset);
-    fprintf(file, "Advanced=%d\n", settings->Advanced);
     fprintf(file, "BackgroundsEnabled=%d\n", settings->BackgroundsEnabled);
     fprintf(file, "HardDrop=%d\n", settings->HardDrop);
     fprintf(file, "SoftDrop=%d\n", settings->SoftDrop);
@@ -298,7 +296,6 @@ void setDefaultSettings(Settings *settings) {
     settings->ParticlesEnabled = 1;
     settings->ParticleScale = 1.0f;
     settings->GraphicsPreset = 3;
-    settings->Advanced = 0;
     settings->BackgroundsEnabled = 1;
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;

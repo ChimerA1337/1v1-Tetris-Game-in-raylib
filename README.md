@@ -62,9 +62,9 @@ repo root.
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
 **Characters** (predefined roster), **Bot** (personality screen — see below),
-**Settings** (display, graphics, mino colors, gameplay toggles, controls — with a
-live playable preview board; the board layout, board colors and DAS/ARR fine-tuning
-sit behind the **Advanced** toggle).
+**Settings** (display, graphics, board layout and colors, mino colors, gameplay
+including DAS/ARR, controls — all on one scrolling list, with a live playable
+preview board).
 
 ### Graphics presets
 Settings → Graphics → **Preset**: Minimal / Low / Medium / High / Custom. Presets
@@ -86,7 +86,7 @@ Predefined characters only (custom ones are stat-only). Currently:
 The main-menu **Bot** screen (also via **Vs Bot**) shows every evaluation weight
 (landing height, lines cleared, row/column transitions, holes, well sums,
 bumpiness, t-spin/tetorisu/perfect-clear bonuses), lookahead depth, and bot speed in
-PPS — always visible, no Advanced toggle needed. Personality presets (Balanced /
+PPS — always visible. Personality presets (Balanced /
 Downstacker / T-spin Spiker / Garbage Tank / Aggro) set the weights in one click and
 stay fully tweakable afterwards. A character picker lets the bot play as a roster
 character (Jiawei / Lisa): its abilities fire from a per-character policy (undo /

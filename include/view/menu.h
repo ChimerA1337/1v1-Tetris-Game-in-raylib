@@ -173,7 +173,6 @@ typedef struct SettingField {
     void *target;
     float minValue;
     float maxValue;
-    bool advanced;
     Rectangle rect;
 } SettingField;
 typedef struct SettingsMenu {

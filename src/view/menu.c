@@ -136,7 +136,7 @@ LobbyMenu *createLobbyMenu() {
     menu->handle = handleLobbyMenu;
     return menu;
 }
-static void addField(SettingsMenu *menu, int index, const char *section, const char *label, SettingType type, void *target, float minValue, float maxValue, bool advanced) {
+static void addField(SettingsMenu *menu, int index, const char *section, const char *label, SettingType type, void *target, float minValue, float maxValue) {
     SettingField *field = &menu->fields[index];
     field->label = label;
     field->section = section;
@@ -144,7 +144,6 @@ static void addField(SettingsMenu *menu, int index, const char *section, const c
     field->target = target;
     field->minValue = minValue;
     field->maxValue = maxValue;
-    field->advanced = advanced;
 }
 SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     SettingsMenu *menu = malloc(sizeof(SettingsMenu));
@@ -152,7 +151,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 48;
+    menu->fieldCount = 47;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -165,54 +164,53 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->smallFont = GetFontDefault();
     menu->customFontLoaded = false;
     int i = 0;
-    addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0, false);
-    addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240, false);
-    addField(menu, i++, "Display", "Advanced", SETTING_BOOL, &settings->Advanced, 0, 1, false);
-    addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1, false);
-    addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4, false);
-    addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1, false);
-    addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2, false);
-    addField(menu, i++, "Graphics", "Vignette", SETTING_SLIDER, &settings->VignetteStrength, 0, 1, false);
-    addField(menu, i++, "Graphics", "Screen shake", SETTING_BOOL, &settings->ShakeEnabled, 0, 1, false);
-    addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2, false);
-    addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1, false);
-    addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2, false);
-    addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000, true);
-    addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000, true);
-    addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000, true);
-    addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40, true);
-    addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40, true);
-    addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100, true);
-    addField(menu, i++, "Board", "OutlineThickness", SETTING_SLIDER, &settings->OutlineThickness, 0, 10, true);
-    addField(menu, i++, "Board", "BoardlineThickness", SETTING_SLIDER, &settings->BoardlineThickness, 0, 10, true);
-    addField(menu, i++, "Colors", "BoardColor", SETTING_COLOR, &settings->BoardColor, 0, 0, true);
-    addField(menu, i++, "Colors", "TopRowsColor", SETTING_COLOR, &settings->TopRowsColor, 0, 0, true);
-    addField(menu, i++, "Colors", "OutlineColor", SETTING_COLOR, &settings->OutlineColor, 0, 0, true);
-    addField(menu, i++, "Colors", "BoardEdgeColor", SETTING_COLOR, &settings->BoardEdgeColor, 0, 0, true);
-    addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0, true);
-    addField(menu, i++, "Mino colors", "Mino I", SETTING_COLOR, &settings->MinoColors[MinoI], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino O", SETTING_COLOR, &settings->MinoColors[MinoO], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino T", SETTING_COLOR, &settings->MinoColors[MinoT], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino L", SETTING_COLOR, &settings->MinoColors[MinoL], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino J", SETTING_COLOR, &settings->MinoColors[MinoJ], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino S", SETTING_COLOR, &settings->MinoColors[MinoS], 0, 0, false);
-    addField(menu, i++, "Mino colors", "Mino Z", SETTING_COLOR, &settings->MinoColors[MinoZ], 0, 0, false);
-    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1, true);
-    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1, false);
-    addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2, false);
-    addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1, false);
-    addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1, false);
-    addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1, false);
-    addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1, false);
-    addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0, false);
-    addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0, false);
-    addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0, false);
-    addField(menu, i++, "Controls", "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0, false);
-    addField(menu, i++, "Controls", "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0, false);
-    addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0, false);
-    addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0, false);
-    addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0, false);
-    addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0, false);
+    addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
+    addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
+    addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2);
+    addField(menu, i++, "Graphics", "Vignette", SETTING_SLIDER, &settings->VignetteStrength, 0, 1);
+    addField(menu, i++, "Graphics", "Screen shake", SETTING_BOOL, &settings->ShakeEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2);
+    addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1);
+    addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
+    addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "Board", "OutlineThickness", SETTING_SLIDER, &settings->OutlineThickness, 0, 10);
+    addField(menu, i++, "Board", "BoardlineThickness", SETTING_SLIDER, &settings->BoardlineThickness, 0, 10);
+    addField(menu, i++, "Colors", "BoardColor", SETTING_COLOR, &settings->BoardColor, 0, 0);
+    addField(menu, i++, "Colors", "TopRowsColor", SETTING_COLOR, &settings->TopRowsColor, 0, 0);
+    addField(menu, i++, "Colors", "OutlineColor", SETTING_COLOR, &settings->OutlineColor, 0, 0);
+    addField(menu, i++, "Colors", "BoardEdgeColor", SETTING_COLOR, &settings->BoardEdgeColor, 0, 0);
+    addField(menu, i++, "Colors", "GarbageColor", SETTING_COLOR, &settings->GarbageColor, 0, 0);
+    addField(menu, i++, "Mino colors", "Mino I", SETTING_COLOR, &settings->MinoColors[MinoI], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino O", SETTING_COLOR, &settings->MinoColors[MinoO], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino T", SETTING_COLOR, &settings->MinoColors[MinoT], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino L", SETTING_COLOR, &settings->MinoColors[MinoL], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino J", SETTING_COLOR, &settings->MinoColors[MinoJ], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino S", SETTING_COLOR, &settings->MinoColors[MinoS], 0, 0);
+    addField(menu, i++, "Mino colors", "Mino Z", SETTING_COLOR, &settings->MinoColors[MinoZ], 0, 0);
+    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
+    addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
+    addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1);
+    addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1);
+    addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
+    addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
+    addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
+    addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
+    addField(menu, i++, "Controls", "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
+    addField(menu, i++, "Controls", "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
+    addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
+    addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0);
     menu->handle = handleSettingsMenu;
     return menu;
 }
@@ -1228,13 +1226,8 @@ static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Cus
 float layoutFields(SettingsMenu *menu) {
     float y = SETTINGS_LIST_TOP - menu->scroll;
     const char *lastSection = NULL;
-    bool showAdvanced = menu->settings != NULL && menu->settings->Advanced != 0;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
-        if (field->advanced && !showAdvanced) {
-            field->rect = (Rectangle){0, 0, 0, 0};
-            continue;
-        }
         if (field->section != lastSection) {
             y += SETTINGS_HEADER_H;
             lastSection = field->section;
