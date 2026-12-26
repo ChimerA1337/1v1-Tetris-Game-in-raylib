@@ -761,6 +761,11 @@ void handleMenus(MenuState *menuState) {
             break;
         case settingsMenu: {
             GameState *gs = menuState->gameState;
+            if (gs->boards->leftBoard->xBlocks != gs->settings->GridWidth ||
+                gs->boards->leftBoard->yBlocks != gs->settings->GridHeight) {
+                rebuildBoardLayouts(gs);
+                resetGame(gs);
+            }
             if (gs->dead || gs->mino == NULL) resetGame(gs);
             gs->stamina += gs->staminaRegen * GetFrameTime();
             if (gs->stamina > gs->staminaMax) gs->stamina = gs->staminaMax;
@@ -1160,6 +1165,9 @@ void loadSettingsMenuFont(SettingsMenu *menu) {
     printf("[font] no custom font found, using raylib default font\n");
 }
 static const int RESOLUTIONS[4][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
+static Rectangle resolutionButton(Rectangle row, int k) {
+    return (Rectangle){ row.x + 430 + k * 107, row.y, 102, row.height };
+}
 static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080", "2560x1440" };
 
 const char *keyDisplayName(int key) {
@@ -1315,7 +1323,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
             DrawTextEx(menu->smallFont, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, 18, 1, YELLOW);
         } else if (field->type == SETTING_RESOLUTION) {
             for (int k = 0; k < 4; k++) {
-                Rectangle btn = { field->rect.x + 430 + k * 220, field->rect.y, 200, field->rect.height };
+                Rectangle btn = resolutionButton(field->rect, k);
                 bool active = menu->settings->ScreenWidth == RESOLUTIONS[k][0] &&
                               menu->settings->ScreenHeight == RESOLUTIONS[k][1];
                 DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
@@ -1461,7 +1469,8 @@ void handleSettingsMenuInput(MenuState *menuState) {
     sMenu->scroll -= GetMouseWheelMove() * 30;
     layoutFields(sMenu);
     Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
-    if (uiMouseDown()) {
+    bool inList = mouse.x >= 40 && mouse.x <= 920 && mouse.y >= SETTINGS_LIST_TOP && mouse.y <= SETTINGS_LIST_BOTTOM;
+    if (inList && uiMouseDown()) {
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->type != SETTING_SLIDER) continue;
@@ -1480,7 +1489,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             }
         }
     }
-    if (uiMousePressed()) {
+    if (inList && uiMousePressed()) {
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->rect.height == 0) continue;
@@ -1495,7 +1504,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                     }
                 } else if (field->type == SETTING_RESOLUTION) {
                     for (int k = 0; k < 4; k++) {
-                        Rectangle btn = { field->rect.x + 430 + k * 100, field->rect.y, 95, field->rect.height };
+                        Rectangle btn = resolutionButton(field->rect, k);
                         if (CheckCollisionPointRec(mouse, btn)) {
                             menuState->settings->ScreenWidth = RESOLUTIONS[k][0];
                             menuState->settings->ScreenHeight = RESOLUTIONS[k][1];

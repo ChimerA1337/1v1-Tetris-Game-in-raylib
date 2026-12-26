@@ -109,6 +109,7 @@ void pollInputEvents(GameState *gameState) {
     }
 }
 void processInputsFixed(GameState *gameState, float dt) {
+    gameState->moveSfxGap += dt;
     for (int i = 0; i < gameState->inputQueueLen; i++)
         applyPress(gameState, gameState->inputQueue[i]);
     gameState->inputQueueLen = 0;

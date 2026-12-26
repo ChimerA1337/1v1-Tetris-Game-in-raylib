@@ -95,6 +95,7 @@ typedef struct GameState {
     int inputBufferLen;
     bool leftHeld, rightHeld, softHeld, shiftHeld;
     float slowDropTimer;
+    float moveSfxGap;
     int characterId;
     float abilityCharge;
     bool hasLastPlaced;

@@ -37,6 +37,7 @@ typedef enum SfxId {
 void initAudio(void);
 void freeAudio(void);
 void playSfx(SfxId id);
+int sfxRequestCount(SfxId id);
 void playComboSfx(int combo);
 void playSpellSfx(const char *filename);
 void setSfxVolume(float volume);

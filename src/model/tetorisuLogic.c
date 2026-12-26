@@ -672,6 +672,7 @@ void logInput(GameState *gameState, FinesseInput input, bool effective, int delt
     gameState->inputLogDelta[gameState->inputLogLen] = delta;
     gameState->inputLogLen++;
 }
+#define MOVE_SFX_MIN_GAP 0.04f
 static bool isRotateInput(FinesseInput input) {
     return input == FINESSE_ROTATE_LEFT || input == FINESSE_ROTATE_RIGHT ||
            input == FINESSE_ROTATE_180;
@@ -681,7 +682,14 @@ void applyAndLogInput(GameState *gameState, void (*action)(GameState *),
     MinoSnapshot before = snapshotMino(gameState);
     action(gameState);
     bool effective = !minoUnchanged(gameState, before);
-    if (effective && before.valid) playSfx(isRotateInput(input) ? SFX_ROTATE : SFX_MOVE);
+    if (effective && before.valid) {
+        bool repeat = input == FINESSE_DAS_LEFT || input == FINESSE_DAS_RIGHT;
+        if (isRotateInput(input)) playSfx(SFX_ROTATE);
+        else if (!repeat || gameState->moveSfxGap >= MOVE_SFX_MIN_GAP) {
+            playSfx(SFX_MOVE);
+            gameState->moveSfxGap = 0;
+        }
+    }
     if (!effective && !logIneffective) return;
     int delta = 0;
     if (effective && before.valid && gameState->mino != NULL) {

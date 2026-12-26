@@ -95,6 +95,20 @@ void test_legacy_settings_with_music_key_still_loads(void) {
     CHECK(s->SfxVolume > 0.79f && s->SfxVolume < 0.81f);
     freeSettings(s);
 }
+void test_hand_edited_settings_are_clamped(void) {
+    FILE *f = fopen("/tmp/test_bad_settings.txt", "w");
+    fprintf(f, "Das=-1\nArr=nan\nStartX=-50\nStartY=99999\nOpponentStartX=-1\n");
+    fclose(f);
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    loadSettings(s, "/tmp/test_bad_settings.txt");
+    CHECK(s->Das == 0.0f);
+    CHECK(s->Arr == 0.0f);
+    CHECK(s->StartX == 0);
+    CHECK(s->StartY == 2000);
+    CHECK(s->OpponentStartX == 0);
+    freeSettings(s);
+}
 void test_volume_settings_round_trip_and_clamp(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);

@@ -782,7 +782,7 @@ void sendState(GameState *gameState) {
 void sendSnapshot(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     Board *board = gameState->boards->leftBoard;
-    int width = gameState->settings->GridWidth;
+    int width = board->xBlocks;
     uint32_t cellCount = (uint32_t)(board->xBlocks * board->yBlocks);
     size_t cellsSize = cellCount * (sizeof(uint8_t) + sizeof(Color));
     char *payload = malloc(sizeof(Snapshot) + cellsSize);

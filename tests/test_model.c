@@ -556,6 +556,28 @@ void test_das_arr_zero_repeated_edge_not_finesse_error(void) {
     CHECK(gs->finesseErrors == 0);
     freeGame(gs);
 }
+void test_auto_repeat_move_sound_is_rate_limited(void) {
+    GameState *gs = makeGame();
+    setupO(gs);
+    moveLeft(gs);
+    moveLeft(gs);
+    int start = sfxRequestCount(SFX_MOVE);
+    gs->moveSfxGap = 1.0f;
+    applyAndLogInput(gs, moveRight, FINESSE_DAS_RIGHT, true);
+    CHECK(sfxRequestCount(SFX_MOVE) == start + 1);
+    gs->moveSfxGap += 0.01f;
+    applyAndLogInput(gs, moveRight, FINESSE_DAS_RIGHT, true);
+    CHECK(sfxRequestCount(SFX_MOVE) == start + 1);
+    gs->moveSfxGap += 0.05f;
+    applyAndLogInput(gs, moveRight, FINESSE_DAS_RIGHT, true);
+    CHECK(sfxRequestCount(SFX_MOVE) == start + 2);
+    applyAndLogInput(gs, moveLeft, FINESSE_LEFT, true);
+    CHECK(sfxRequestCount(SFX_MOVE) == start + 3);
+    int rotates = sfxRequestCount(SFX_ROTATE);
+    applyAndLogInput(gs, rotateRight, FINESSE_ROTATE_RIGHT, true);
+    CHECK(sfxRequestCount(SFX_ROTATE) == rotates);
+    freeGame(gs);
+}
 void test_das_release_resets_held_das(void) {
     GameState *gs = makeGame();
     gs->settings->Das = 0.0f;

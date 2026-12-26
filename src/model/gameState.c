@@ -14,6 +14,7 @@
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
+    gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;
     gameState->botMode = 0;
     gameState->botWeights.landingHeight = -4.500158825;

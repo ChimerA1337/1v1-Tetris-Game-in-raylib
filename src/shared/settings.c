@@ -29,7 +29,7 @@ void freeSettings(Settings *settings) {
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float clampf(float v, float lo, float hi) { return v >= lo ? (v > hi ? hi : v) : lo; }
 void loadSettings(Settings *settings, const char *filename) {
     setDefaultSettings(settings);
 #ifdef WEB_BUILD
@@ -146,6 +146,11 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->ScreenWidth = clampi(settings->ScreenWidth, 320, 7680);
     settings->ScreenHeight = clampi(settings->ScreenHeight, 240, 4320);
     settings->BloomScale = clampf(settings->BloomScale, 0.0f, 2.0f);
+    settings->Das = clampf(settings->Das, 0.0f, 1.0f);
+    settings->Arr = clampf(settings->Arr, 0.0f, 0.2f);
+    settings->StartX = clampi(settings->StartX, 0, 2000);
+    settings->StartY = clampi(settings->StartY, 0, 2000);
+    settings->OpponentStartX = clampi(settings->OpponentStartX, 0, 2000);
     settings->VoiceVolume = clampf(settings->VoiceVolume, 0.0f, 1.0f);
     settings->SfxVolume = clampf(settings->SfxVolume, 0.0f, 1.0f);
     settings->ShakeScale = clampf(settings->ShakeScale, 0.0f, 2.0f);

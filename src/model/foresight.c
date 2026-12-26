@@ -114,8 +114,8 @@ bool foresightSearch(GameState *gameState, ForesightSolution *sol) {
     memset(sol, 0, sizeof(*sol));
     if (gameState == NULL || gameState->boards == NULL || gameState->bags == NULL) return false;
     Board *board = gameState->boards->leftBoard;
-    int width = gameState->settings->GridWidth;
-    int height = gameState->settings->GridHeight;
+    int width = board->xBlocks;
+    int height = board->yBlocks;
     if (width > 10) width = 10;
     if (height > 24) height = 24;
     if (width <= 0 || height <= 0) return false;

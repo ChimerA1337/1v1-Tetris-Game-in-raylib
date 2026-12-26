@@ -148,7 +148,7 @@ void detonateZone(GameState *gameState) {
     gameState->zoneLines = 0;
     gameState->zoneTimer = 0;
     Board *board = gameState->boards->leftBoard;
-    int width = gameState->settings->GridWidth;
+    int width = board->xBlocks;
     Color boardColor = gameState->settings->BoardColor;
     for (int r = 0; r < gameState->zoneRestRowCount; r++)
         clearLine(board, width, gameState->zoneRestRows[r], boardColor);

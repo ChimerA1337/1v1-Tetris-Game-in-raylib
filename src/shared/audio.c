@@ -112,7 +112,10 @@ void freeAudio(void) {
     CloseAudioDevice();
     audioReady = false;
 }
+static int sfxRequests[SFX_NUM];
+int sfxRequestCount(SfxId id) { return id >= 0 && id < SFX_NUM ? sfxRequests[id] : 0; }
 void playSfx(SfxId id) {
+    if (id >= 0 && id < SFX_NUM) sfxRequests[id]++;
     if (!audioReady || id < 0 || id >= SFX_NUM) return;
     if (IsSoundValid(sounds[id])) {
         SetSoundVolume(sounds[id], sfxVolume);
