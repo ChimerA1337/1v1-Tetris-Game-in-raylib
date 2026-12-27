@@ -686,7 +686,14 @@ void handleMenus(MenuState *menuState) {
             }
             handleOnlineMenu(oMenu);
             drawOnlineExtras(menuState);
-            promptJoin(menuState);
+            {
+                bool joinOpen = menuState->promptJoin;
+                promptJoin(menuState);
+                if (joinOpen) {  // the prompt is modal: nothing under it takes the click
+                    promptOwnsClicks(menuState, &menuState->promptJoin);
+                    break;
+                }
+            }
             if(exitHit(oMenu->exit)) {
                 menuState->whichMenu = mainMenu;
                 break;
@@ -725,7 +732,14 @@ void handleMenus(MenuState *menuState) {
         case lobbyMenu:
             handleLobbyMenu(menuState);
             drawLobby(menuState);
-            promptHost(menuState);
+            {
+                bool hostOpen = menuState->promptHost;
+                promptHost(menuState);
+                if (hostOpen) {
+                    promptOwnsClicks(menuState, &menuState->promptHost);
+                    break;
+                }
+            }
             if(exitHit(lMenu->exit)) {
                 menuState->whichMenu = onlineMenu;
                 break;
@@ -2022,6 +2036,18 @@ void bindListenInput(MenuState *menuState) {
     if (key != KEY_ESCAPE && menuState->bindTarget != NULL) *menuState->bindTarget = key;
     menuState->listeningForBind = false;
     menuState->bindTarget = NULL;
+}
+// The Join and Host prompts own the mouse while open: a click outside the
+// panel closes the prompt and hits nothing under it; clicks inside (the copy
+// button) belong to the prompt. Returns true when the prompt was open.
+bool promptOwnsClicks(MenuState *menuState, bool *open) {
+    (void)menuState;
+    if (!*open) return false;
+    if (uiMousePressed()) {
+        Vector2 p = { (float)uiMouseX(), (float)uiMouseY() };
+        if (!CheckCollisionPointRec(p, PROMPT_PANEL_RECT)) *open = false;
+    }
+    return true;
 }
 Rectangle lobbyCodeCopyRect(MenuState *menuState) {
     (void)menuState;

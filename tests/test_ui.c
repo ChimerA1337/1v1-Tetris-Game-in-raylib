@@ -909,3 +909,29 @@ void test_lanterns_avoid_the_hud(void) {
     CHECK(lanternHudHits(gs, 1600, 900, &kept) == 0 && kept >= 4);
     freeGameState(gs);
 }
+void test_join_and_host_prompts_are_modal_for_clicks(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    m->whichMenu = onlineMenu;
+    Rectangle host = m->onlineMenu->host->button->rect;
+    // the Host button lies partly under the Join panel: that click used to enter the lobby
+    CHECK(CheckCollisionRecs(host, PROMPT_PANEL_RECT));
+    m->promptJoin = true;
+    scenarioLines(gs, "0 click 800 400\n");      // inside the panel, over Host
+    CHECK(promptOwnsClicks(m, &m->promptJoin));  // the prompt takes it...
+    CHECK(m->promptJoin && m->whichMenu == onlineMenu);  // ...and stays open; Host is not hit
+    scenarioLines(gs, "0 click 1400 420\n");     // outside the panel, still over Host
+    CHECK(promptOwnsClicks(m, &m->promptJoin));
+    CHECK(!m->promptJoin && m->whichMenu == onlineMenu);  // closes the prompt, nothing else
+    scenarioLines(gs, "0 click 1400 420\n");
+    CHECK(!promptOwnsClicks(m, &m->promptJoin));  // closed: clicks go to the screen again
+    // Host prompt in the lobby: same rule (the copy button is inside the panel)
+    m->whichMenu = lobbyMenu;
+    m->promptHost = true;
+    CHECK(CheckCollisionRecs(lobbyCodeCopyRect(m), PROMPT_PANEL_RECT));
+    scenarioLines(gs, "0 click 1200 650\n");
+    CHECK(promptOwnsClicks(m, &m->promptHost) && !m->promptHost);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
+}
