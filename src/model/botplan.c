@@ -732,6 +732,7 @@ static int playStep(GameState *gs, BotPlan *p) {
 }
 
 // --- perfect clears through pcSolve ----------------------------------------
+#define BOT_PC_NODE_BUDGET 120000
 static bool pcWindow(const bool occ[PW][PH], uint16_t *rows, int *height, int maxH) {
     int cells = countCells(occ), h = stackHeight(occ);
     if (h > maxH) return false;
@@ -769,6 +770,9 @@ static bool solvePc(GameState *gs, BotPlan *p, int maxH) {
     int need = (height * PW - countCells(occ)) / 4;
     if (need > n + (hold >= 0)) return false;
     // the queue after the piece in hand (pcsolver.h: `current` is not repeated)
+    // Cap the search so one unlucky queue can't stall a frame (the bot runs on
+    // the main thread in the browser); a truncated search just means "no PC now".
+    pcSetNodeBudget(BOT_PC_NODE_BUDGET);
     if (!pcSolve(rows, height, cur, q + 1, n - 1, hold, planAllowHold(gs), need, &p->sol) || p->sol.count <= 0)
         return false;
     p->solIdx = 0;
