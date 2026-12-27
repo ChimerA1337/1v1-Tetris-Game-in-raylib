@@ -26,6 +26,9 @@ Rectangle duelRecordRect(void);
 void drawStaminaBar(GameState *gameState);
 void drawGarbageTimerBar(GameState *gameState);
 void drawGarbageWarning(GameState *gameState);
+// W-156: the wash over the rows where incoming garbage will land is a danger
+// signal, so it stays but subtle (was alpha 26, read as #241321 behind the cells).
+#define GARBAGE_WASH_ALPHA 10
 // HUD rects on the current screen that the festival lanterns must not touch.
 int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 // Stamina fill: a lifted frame blue (not a piece or identity colour).

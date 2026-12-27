@@ -227,6 +227,7 @@ void test_stats_panel_trimmed_to_pps_sent_combo(void);
 void test_timer_digits_are_tabular(void);
 void test_disabled_button_look(void);
 void test_control_labels_are_words(void);
+void test_garbage_wash_is_subtle(void);
 void test_column_menus_component_keyboard_and_esc(void);
 void test_piece_symbols_toggle(void);
 void test_char_cards_fit_and_keyboard(void);
@@ -483,6 +484,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_timer_digits_are_tabular);
     RUN_TEST(test_disabled_button_look);
     RUN_TEST(test_control_labels_are_words);
+    RUN_TEST(test_garbage_wash_is_subtle);
     RUN_TEST(test_column_menus_component_keyboard_and_esc);
     RUN_TEST(test_piece_symbols_toggle);
     RUN_TEST(test_char_cards_fit_and_keyboard);

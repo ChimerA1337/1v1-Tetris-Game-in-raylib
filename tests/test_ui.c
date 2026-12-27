@@ -1327,3 +1327,9 @@ void test_control_labels_are_words(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
 }
+// W-156: the red wash over the lower board rows signalled the garbage landing
+// zone (danger), so it is kept but subtle — never a strong tint behind the cells.
+void test_garbage_wash_is_subtle(void) {
+    CHECK(GARBAGE_WASH_ALPHA <= 12);   // subtle danger wash, not a red wash
+    CHECK(GARBAGE_WASH_ALPHA > 0);      // still visible as a hint
+}

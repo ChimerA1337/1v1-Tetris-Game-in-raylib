@@ -324,7 +324,7 @@ void drawGarbageWarning(GameState *gameState) {
             if (bottom >= 0) {
                 int row = bottom - gameState->linesToRecieve;
                 if (row < 0) row = 0;
-                if (y > row) DrawRectangleRec(b->rect, (Color){ 255, 60, 60, 26 });
+                if (y > row) DrawRectangleRec(b->rect, (Color){ 255, 60, 60, GARBAGE_WASH_ALPHA });
             }
         }
     if (!settings->GarbageWarning) return;
