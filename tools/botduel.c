@@ -217,6 +217,7 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         r.side[spec].sent = g[i]->linesSent;
         BotPlanStats ps = botPlanStats(g[i]);
         r.side[spec].openers = ps.openersDone + ps.dpcDone;   // book openers + DPC loops completed
+        if (getenv("BOTDUEL_PLANDEBUG")) fprintf(stderr, "seat %d: started %d done %d dpc %d planned %d pcs %d fallbacks %d\n", i, ps.openersStarted, ps.openersDone, ps.dpcDone, ps.plannedPieces, ps.pcSolved, ps.fallbacks);
     }
     r.winner = seatWinner == 2 ? 2 : (swapSeats ? 1 - seatWinner : seatWinner);
     r.timeout = timeout;

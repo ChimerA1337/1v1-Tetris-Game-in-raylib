@@ -994,6 +994,20 @@ bool botPlanAbilitiesAllowed(GameState *gs) {
 static bool scripted(int strategy) {
     return strategy == BOT_STRATEGY_LST || strategy == BOT_STRATEGY_PC || strategy == BOT_STRATEGY_OPENER_KID;
 }
+// A step (book or solver) has placed its last piece: count a PC, move to the
+// program's next stage or finish it. True when a new stage was entered.
+static bool stepDone(GameState *gs, BotPlan *p, const bool occ[PW][PH]) {
+    p->mode = PLAN_IDLE;
+    if (boardIsEmpty(occ)) p->stats.pcSolved++;   // a book step or a solver PC
+    if (p->program == PROG_NONE) return false;
+    p->stage++;
+    if (p->stage >= programStages(p->program)) {
+        programFinished(gs, p, true, boardIsEmpty(occ));
+        if (p->program == PROG_NONE) return false;
+    }
+    if (!enterStage(gs, p, occ)) { p->stats.fallbacks++; programFinished(gs, p, false, false); return false; }
+    return true;
+}
 bool botPlanTick(GameState *gs) {
     if (gs->mino == NULL || gs->dead || !scripted(gs->botWeights.strategy)) return false;
     BotPlan *p = getPlan(gs);
@@ -1051,16 +1065,7 @@ bool botPlanTick(GameState *gs) {
         p->mode = PLAN_IDLE;
         if (r == 0) {
             readBoard(gs, occ);
-            if (boardIsEmpty(occ)) p->stats.pcSolved++;   // a book step or a solver PC
-            if (p->program != PROG_NONE) {
-                p->stage++;
-                if (p->stage >= programStages(p->program)) {
-                    programFinished(gs, p, true, boardIsEmpty(occ));
-                    if (p->program == PROG_NONE) break;
-                }
-                if (!enterStage(gs, p, occ)) { p->stats.fallbacks++; programFinished(gs, p, false, false); break; }
-                continue;
-            }
+            if (stepDone(gs, p, occ)) continue;
             break;
         }
         // r == -1: the queue or the board ruled the step out
@@ -1085,6 +1090,15 @@ void botPlanAfterTick(GameState *gs) {
     p->cellsAfter = countCells(occ);
     p->afterValid = true;
     p->lastPieces = gs->piecesPlaced;
+    // Book the step that just placed its last piece now, before any garbage
+    // that lands next can make it look abandoned.
+    if ((p->mode == PLAN_STEP && targetComplete(occ, &p->target)) ||
+        (p->mode == PLAN_PC && p->solIdx >= p->sol.count)) {
+        stepDone(gs, p, occ);
+        readBoard(gs, occ);
+        p->cellsAfter = countCells(occ);
+        updateStateText(p);
+    }
     // a PC made by the beam search also restarts the Opener Kid's cycle
     if (p->cellsAfter == 0 && p->strategy == BOT_STRATEGY_OPENER_KID && p->mode == PLAN_FALLBACK) p->mode = PLAN_IDLE;
 }

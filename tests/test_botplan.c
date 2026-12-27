@@ -118,7 +118,7 @@ void test_botplan_pco_reaches_a_pc_on_known_seeds(void) {
             if (gs->linesCleared > 0 && boardCells(gs) == 0) break;
         }
         CHECK(boardCells(gs) == 0);
-        playPieces(gs, 1);   // the plan books the finished step on the next piece
+        playPieces(gs, 1);   // play on: the finished step stays booked
         BotPlanStats st = botPlanStats(gs);
         if (st.pcSolved != 1) printf("PCO seed %u: pcs %d done %d planned %d\n", seeds[k], st.pcSolved, st.openersDone, st.plannedPieces);
         CHECK(gs->linesCleared == 4);
