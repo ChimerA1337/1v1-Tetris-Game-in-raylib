@@ -190,7 +190,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->scroll = 0;
     int i = 0;
     addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
-    addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Display", "Frame rate", SETTING_INT, &settings->FrameRate, 10, 240);
     addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
@@ -200,13 +200,13 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2);
     addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
-    addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
-    addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
-    addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
-    addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
-    addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
-    addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
-    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Board", "Start X", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "Board", "Start Y", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "Board", "Opponent X", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "Board", "Grid width", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "Board", "Grid height", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "Board", "Block size", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "Gameplay", "Ghost alpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
     addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
     addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1);
@@ -214,13 +214,13 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Gameplay", "Piece symbols", SETTING_BOOL, &settings->PieceSymbols, 0, 1);
     addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
     addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
-    addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
-    addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
-    addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
-    addField(menu, i++, "Controls", "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
-    addField(menu, i++, "Controls", "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
-    addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
-    addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Controls", "Hard drop", SETTING_KEY, &settings->HardDrop, 0, 0);
+    addField(menu, i++, "Controls", "Soft drop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "Controls", "Move left", SETTING_KEY, &settings->MoveLeft, 0, 0);
+    addField(menu, i++, "Controls", "Move right", SETTING_KEY, &settings->MoveRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate left", SETTING_KEY, &settings->RotateLeft, 0, 0);
+    addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
     addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0);
     menu->handle = handleSettingsMenu;
@@ -1111,11 +1111,16 @@ void handleLoginMenu(MenuState *menuState) {
         account->statusMsg[0] = '\0';
     }
 }
+// W-153: Save is only enabled while the username is 3-16 chars.
+bool profileSaveEnabled(const ProfileMenu *menu) {
+    return menu->usernameLen >= 3 && menu->usernameLen <= PROFILE_USERNAME_MAX;
+}
 void handleProfileMenu(MenuState *menuState) {
     ProfileMenu *menu = menuState->profileMenu;
     AccountState *account = menuState->gameState->account;
     Rectangle panel = { 460, 110, 680, 560 };
     uiPanel(panel, 14.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
+    menu->save->disabled = !profileSaveEnabled(menu);
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
     menu->save->draw(menu->save);
@@ -1142,7 +1147,7 @@ void handleProfileMenu(MenuState *menuState) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
             profileBeginEdit(menu);
-        } else if (menu->save->isMouseOnTop(menu->save)) {
+        } else if (!menu->save->disabled && menu->save->isMouseOnTop(menu->save)) {
             if (accountUpdateUsername(account, menu->username) == 0)
                 menuState->leaderboardStale = true;
         } else if (menu->logout->isMouseOnTop(menu->logout)) {
@@ -1188,17 +1193,13 @@ void handleLobbyMenu(MenuState *menu) {
     menu->lobbyMenu->exit->highlight(menu->lobbyMenu->exit);
     if(menu->isHosting) {
         MenuButton *start = menu->lobbyMenu->start;
-        if (lobbyCanStart(menu)) {
-            start->draw(start);
-            start->highlight(start);
-        } else {
-            // no one has joined yet: Start is shown but dimmed and does nothing
-            start->hoverAnim = 0.0f;
-            start->draw(start);
-            DrawRectangleRounded(start->rect, uiRoundness(start->rect, 12.0f), 8, ColorAlpha(THEME_SKY_LOW, 0.62f));
+        // W-153: no peer yet -> Start is drawn disabled (slate, muted text) and does nothing
+        start->disabled = !lobbyCanStart(menu);
+        if (start->disabled)
             uiDrawText(FACE_UI, "waiting for a player to join\u2026",
                        (Vector2){ start->rect.x, start->rect.y - 24 }, TYPE_CAPTION, THEME_MUTED);
-        }
+        start->draw(start);
+        start->highlight(start);
     }
     (void)network;
 }
@@ -1222,10 +1223,11 @@ static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080",
 
 const char *keyDisplayName(int key) {
     switch (key) {
-        case KEY_UP: return "ArrowUp";
-        case KEY_DOWN: return "ArrowDown";
-        case KEY_LEFT: return "ArrowLeft";
-        case KEY_RIGHT: return "ArrowRight";
+        // W-154: key labels are words, not camelCase ("ArrowLeft" -> "Left")
+        case KEY_UP: return "Up";
+        case KEY_DOWN: return "Down";
+        case KEY_LEFT: return "Left";
+        case KEY_RIGHT: return "Right";
         case KEY_SPACE: return "Space";
         case KEY_ENTER: return "Enter";
         case KEY_ESCAPE: return "Esc";
@@ -1956,14 +1958,19 @@ static bool pointInButton(const MenuButton *b) {
            uiMouseY() > b->rect.y && uiMouseY() < b->rect.y + b->rect.height;
 }
 void drawButton(MenuButton *button) {
-    float hot = button->focused ? 1.0f : button->hoverAnim;
-    bool pressed = pointInButton(button) && uiMouseDown();
+    float hot = button->disabled ? 0.0f : (button->focused ? 1.0f : button->hoverAnim);
+    bool pressed = !button->disabled && pointInButton(button) && uiMouseDown();
     uiButton(button->rect, button->text, button->fontSize, button->textPos.x - button->rect.x,
-             button->style, hot, pressed, button->selected);
+             button->style, hot, pressed, button->selected, !button->disabled);
 }
 #define HOVER_FADE_TIME 0.15f
 bool isMouseOnTop(MenuButton *button) {
     bool hovered = pointInButton(button);
+    if (button->disabled) {  // W-153: no hover ease or sounds on a disabled button
+        button->wasHovered = hovered;
+        button->hoverAnim = 0.0f;
+        return hovered;
+    }
     double now = GetTime();
     if (now - button->hoverClock >= GetFrameTime()) {
         button->hoverClock = now;

@@ -122,7 +122,7 @@ static void drawPreviewPanel(PreviewCol *previewCol, Settings *settings, float d
     for (int i = 0; i < previewCol->size; i++) {
         Preview *p = getPreview(previewCol, i);
         Rectangle slot = { panel.x, p->rect.y, panel.width, p->rect.height };
-        float cell = i == 0 ? bs * 0.70f : bs * 0.44f;
+        float cell = i == 0 ? bs * PREVIEW_FIRST_CELL : bs * PREVIEW_REST_CELL;
         if (cell * 4 > slot.width - 6) cell = (slot.width - 6) / 4.0f;
         drawPieceInBox(slot, p->minoType, cell, settings);
     }

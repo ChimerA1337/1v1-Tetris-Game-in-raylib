@@ -49,6 +49,7 @@ typedef struct MenuButton {
     UiButtonStyle style;
     bool focused;   // keyboard focus (column menus); drawn like hover
     bool selected;  // the chosen option in a group (preset, character, format)
+    bool disabled;  // W-153: drawn desaturated with muted text, ignores hover/press
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
     void (*highlight) (struct MenuButton *self);
@@ -263,6 +264,8 @@ MenuState *createMenuState(GameState *gameState);
 CharMenu *createCharMenu();
 // Username field on the profile screen: Enter keeps the edit, Esc restores it.
 void profileBeginEdit(ProfileMenu *menu);
+// W-153: Save is enabled only while the username is 3-16 chars.
+bool profileSaveEnabled(const ProfileMenu *menu);
 // Closes the prompts and fields owned by screen `left` (run when whichMenu changes).
 void menuLeaveScreen(MenuState *m, WhichMenu left);
 // Called first in handleMenus: runs menuLeaveScreen when whichMenu changed.

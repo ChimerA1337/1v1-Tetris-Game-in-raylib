@@ -391,10 +391,10 @@ void test_key_display_names_nonempty_for_defaults(void) {
     CHECK(strcmp(keyDisplayName(s->Rotate180), "V") == 0);
     CHECK(strcmp(keyDisplayName(s->Hold), "C") == 0);
     CHECK(strcmp(keyDisplayName(KEY_SPACE), "Space") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_LEFT), "ArrowLeft") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_RIGHT), "ArrowRight") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_DOWN), "ArrowDown") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_UP), "ArrowUp") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_LEFT), "Left") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_RIGHT), "Right") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_DOWN), "Down") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_UP), "Up") == 0);
     CHECK(strcmp(keyDisplayName(KEY_ENTER), "Enter") == 0);
     CHECK(strcmp(keyDisplayName(KEY_ESCAPE), "Esc") == 0);
     // every letter and digit key has an explicit single-char label
@@ -598,7 +598,8 @@ void test_piece_symbols_toggle(void) {
     CHECK(pieceSymbolType(getMinoColor(MinoT), NULL, bs, false) == -1);
     // the hold piece and the first next piece are drawn large enough for a symbol
     CHECK(bs * 0.62f >= PIECE_SYMBOL_MIN_CELL);
-    CHECK(bs * 0.70f >= PIECE_SYMBOL_MIN_CELL);
+    CHECK(bs * PREVIEW_FIRST_CELL >= PIECE_SYMBOL_MIN_CELL);
+    CHECK(fabsf(PREVIEW_FIRST_CELL / PREVIEW_REST_CELL - 1.3f) < 0.01f);  // W-155: first next ~1.3x the rest
     // saved like the other toggles; old files without the key keep it off
     saveSettings(s, "/tmp/test_piece_symbols.txt");
     Settings *s2 = createSettingsStruct();
@@ -1071,6 +1072,23 @@ void test_lobby_start_needs_a_peer(void) {
     m->isHosting = false;       // a joining client never has Start
     CHECK(!lobbyCanStart(m));
     net->peerConnected = false;
+    // W-153: the Start button's disabled flag follows lobbyCanStart (draw is a headless no-op)
+    m->isHosting = true;
+    net->peerConnected = false;
+    handleLobbyMenu(m);
+    CHECK(m->lobbyMenu->start->disabled);
+    net->peerConnected = true;
+    handleLobbyMenu(m);
+    CHECK(!m->lobbyMenu->start->disabled);
+    net->peerConnected = false;
+    // the profile Save button is disabled while the username is not 3-16 chars
+    ProfileMenu *pm = m->profileMenu;
+    pm->usernameLen = 2;
+    CHECK(!profileSaveEnabled(pm));
+    pm->usernameLen = 5;
+    CHECK(profileSaveEnabled(pm));
+    pm->usernameLen = PROFILE_USERNAME_MAX + 1;
+    CHECK(!profileSaveEnabled(pm));
     freeGameState(gs);
 }
 static bool rectInside(Rectangle in, Rectangle out) {
@@ -1231,4 +1249,81 @@ void test_stats_panel_trimmed_to_pps_sent_combo(void) {
         }
     CHECK(found == 1);
     freeGameState(gs);
+}
+// W-152: the match timer's digits sit in fixed-width (tabular) cells, so the
+// MM:SS readout never jitters as the seconds tick over.
+void test_timer_digits_are_tabular(void) {
+    CHECK(fontsLoadMetrics());
+    const char *vals[] = { "00:00", "00:01", "09:59", "10:00", "59:59" };
+    float w0 = uiTabularWidth(FACE_DISPLAY, vals[0], TYPE_HEADING);
+    CHECK(w0 > 0.0f);
+    for (int i = 1; i < 5; i++)
+        CHECK(uiTabularWidth(FACE_DISPLAY, vals[i], TYPE_HEADING) == w0);
+    float cell = uiTabularWidth(FACE_DISPLAY, "0", TYPE_HEADING);
+    CHECK(cell > 0.0f);
+    CHECK(fabsf(uiTabularWidth(FACE_DISPLAY, "00:00", TYPE_HEADING) -
+                (4.0f * cell + uiTabularWidth(FACE_DISPLAY, ":", TYPE_HEADING))) < 0.01f);
+    // the timer itself draws through the tabular path (safe headless)
+    GameState *gs = createGameState();
+    resetGame(gs);
+    gs->elapsedTime = 61.0f;
+    drawGameTimer(gs);
+    freeGameState(gs);
+}
+// W-153: a disabled button is a desaturated slate with muted cream text, not a
+// muddy gold; drawing it headless is a no-op.
+void test_disabled_button_look(void) {
+    Color fill, line, text;
+    uiDisabledButtonColors(&fill, &line, &text);
+    int hi = fill.r > fill.g ? (fill.r > fill.b ? fill.r : fill.b) : (fill.g > fill.b ? fill.g : fill.b);
+    int lo = fill.r < fill.g ? (fill.r < fill.b ? fill.r : fill.b) : (fill.g < fill.b ? fill.g : fill.b);
+    CHECK(hi - lo <= 60);                                   // slate, not saturated gold/brown
+    CHECK(!(fill.r > 200 && fill.g > 140 && fill.b < 130)); // not gold
+    CHECK(text.r == THEME_CREAM.r && text.g == THEME_CREAM.g && text.b == THEME_CREAM.b);
+    CHECK(text.a == (unsigned char)(255 * 0.40f));          // cream at 40%
+    CHECK(line.r == THEME_PANEL_LINE.r && line.b == THEME_PANEL_LINE.b);
+    GameState *gs = createGameState();
+    MenuButton *b = gs->menuState->mainMenu->exit;
+    b->disabled = true;
+    drawButton(b);  // headless: no draw calls
+    CHECK(b->disabled);
+    b->disabled = false;
+    drawButton(b);
+    freeGameState(gs);
+}
+// W-154: settings key labels and key names are words, not camelCase.
+void test_control_labels_are_words(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    bool sawKey = false;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        SettingField *f = &menu->fields[i];
+        if (f->type != SETTING_KEY) continue;
+        sawKey = true;
+        for (const char *p = f->label + 1; *p; p++)
+            CHECK(!(*p >= 'A' && *p <= 'Z'));  // no camelCase humps after the first letter
+    }
+    CHECK(sawKey);
+    // the Controls rows read as words
+    struct { void *target; const char *want; } keys[] = {
+        { &s->HardDrop, "Hard drop" }, { &s->SoftDrop, "Soft drop" },
+        { &s->MoveLeft, "Move left" }, { &s->MoveRight, "Move right" },
+        { &s->RotateLeft, "Rotate left" }, { &s->RotateRight, "Rotate right" },
+        { &s->Rotate180, "Rotate 180\u00B0" }, { &s->Hold, "Hold" }, { &s->Parry, "Parry" },
+    };
+    for (int k = 0; k < 9; k++) {
+        bool found = false;
+        for (int i = 0; i < menu->fieldCount; i++)
+            if (menu->fields[i].type == SETTING_KEY && menu->fields[i].target == keys[k].target) {
+                found = true;
+                CHECK(strcmp(menu->fields[i].label, keys[k].want) == 0);
+            }
+        CHECK(found);
+    }
+    // the bound keys themselves show as words ("Left", not "ArrowLeft")
+    CHECK(strcmp(keyDisplayName(s->MoveLeft), "Left") == 0);
+    CHECK(strcmp(keyDisplayName(s->MoveRight), "Right") == 0);
+    freeSettingsMenu(menu);
+    freeSettings(s);
 }

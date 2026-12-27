@@ -22,13 +22,32 @@ Color uiCharacterColor(int characterId, Color neutral) {
     if (characterId == CHARACTER_LISA) return THEME_PLUM;
     return neutral;
 }
+// W-153: disabled is a desaturated slate fill with muted cream text — never a
+// muddy gold. Gold is reserved for enabled primary actions.
+void uiDisabledButtonColors(Color *fill, Color *line, Color *text) {
+    *fill = ColorAlpha(ColorLerp(THEME_PANEL, THEME_GARBAGE, 0.45f), 0.92f);
+    *line = THEME_PANEL_LINE;
+    *text = ColorAlpha(THEME_CREAM, 0.40f);
+}
 void uiButton(Rectangle r, const char *text, float fontSize, float padX, UiButtonStyle style,
-              float hot, bool pressed, bool selected) {
+              float hot, bool pressed, bool selected, bool enabled) {
+    if (!IsWindowReady()) return;
     if (hot < 0.0f) hot = 0.0f;
     if (hot > 1.0f) hot = 1.0f;
-    if (pressed) r.y += 1.0f;
     float radius = r.height >= 56.0f ? 12.0f : 8.0f;
     float k = uiRoundness(r, radius);
+    if (!enabled) {
+        Color fill, line, text_;
+        uiDisabledButtonColors(&fill, &line, &text_);
+        if (fill.a > 0) DrawRectangleRounded(r, k, 8, fill);
+        if (line.a > 0) DrawRectangleRoundedLinesEx(r, k, 8, 1.5f, line);
+        if (text != NULL) {
+            float y = uiCenteredY(FACE_UI_BOLD, r, fontSize);
+            uiDrawText(FACE_UI_BOLD, text, (Vector2){ r.x + padX, y }, fontSize, text_);
+        }
+        return;
+    }
+    if (pressed) r.y += 1.0f;
     Color fill, line, text_;
     float lineT = 1.5f;
     switch (style) {
