@@ -18,7 +18,13 @@ typedef struct FestivalLantern {
 } FestivalLantern;
 // 0 = Minimal ... 3 = High; Custom follows the glow toggle.
 int backgroundDetail(const Settings *settings);
-int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max);
+// Lanterns whose swing could touch any `avoid` rect (HUD bars, panels,
+// titles) are left out; the rest keep their place on the string.
+int festivalLanterns(int w, int h, float t, const Rectangle *avoid, int nAvoid, FestivalLantern *out, int max);
+Rectangle festivalLanternReach(const FestivalLantern *rest);
+#define FESTIVAL_MAX_AVOID 16
+void festivalAvoidReset(void);
+void festivalAvoid(Rectangle r);
 void drawFestivalSky(int w, int h);
 // Lanterns are skipped on screens whose titles sit in the top strip.
 void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns);

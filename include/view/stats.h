@@ -20,4 +20,6 @@ Rectangle duelRecordRect(void);
 void drawStaminaBar(GameState *gameState);
 void drawGarbageTimerBar(GameState *gameState);
 void drawGarbageWarning(GameState *gameState);
+// HUD rects on the current screen that the festival lanterns must not touch.
+int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 #endif

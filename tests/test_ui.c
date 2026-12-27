@@ -2,6 +2,7 @@
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/fonts.h"
+#include "view/stats.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include "model/gameState.h"
@@ -436,9 +437,9 @@ void test_festival_background_stays_above_the_boards(void) {
     }
     CHECK(backgroundDetail(NULL) == 0);
     FestivalLantern a[FESTIVAL_MAX_LANTERNS], b[FESTIVAL_MAX_LANTERNS];
-    int n = festivalLanterns(1600, 900, 0.0f, a, FESTIVAL_MAX_LANTERNS);
+    int n = festivalLanterns(1600, 900, 0.0f, NULL, 0, a, FESTIVAL_MAX_LANTERNS);
     CHECK(n == 14);  // 1600x900: 6 + 8, as designed
-    CHECK(festivalLanterns(1600, 900, 1.0f, b, FESTIVAL_MAX_LANTERNS) == n);
+    CHECK(festivalLanterns(1600, 900, 1.0f, NULL, 0, b, FESTIVAL_MAX_LANTERNS) == n);
     // The UI is fixed-pixel from the top-left at every resolution, the timer is
     // centred on the screen and menu titles on x = 800. Sweep every resolution
     // Settings offers.
@@ -446,11 +447,11 @@ void test_festival_background_stays_above_the_boards(void) {
     Rectangle back = { 20, 18, 168, 40 };
     for (int r = 0; r < RESOLUTION_COUNT; r++) {
         int w = RESOLUTIONS[r][0], h = RESOLUTIONS[r][1];
-        int nr = festivalLanterns(w, h, 0.0f, a, FESTIVAL_MAX_LANTERNS);
+        int nr = festivalLanterns(w, h, 0.0f, NULL, 0, a, FESTIVAL_MAX_LANTERNS);
         CHECK(nr >= 4 && nr <= FESTIVAL_MAX_LANTERNS);
         bool moved = false, above = true, clearCentre = true, clearBack = true, bounded = true;
         for (float t = 0.0f; t < 8.0f; t += 0.25f) {
-            CHECK(festivalLanterns(w, h, t, b, FESTIVAL_MAX_LANTERNS) == nr);
+            CHECK(festivalLanterns(w, h, t, NULL, 0, b, FESTIVAL_MAX_LANTERNS) == nr);
             for (int i = 0; i < nr; i++) {
                 if (b[i].center.y + b[i].ry + 8.0f > boardTop) above = false;
                 if (fabsf(b[i].center.x - w / 2.0f) < 128.0f || fabsf(b[i].center.x - 800.0f) < 128.0f)
@@ -847,5 +848,64 @@ void test_key_bind_esc_cancels_and_is_never_bound(void) {
     CHECK(bound == KEY_C && !m->listeningForBind);
     apShutdown();
     unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
+}
+static int lanternHudHits(GameState *gs, int w, int h, int *kept) {
+    Rectangle keep[FESTIVAL_MAX_AVOID];
+    int nk = lanternKeepOut(gs, keep, FESTIVAL_MAX_AVOID);
+    FestivalLantern ls[FESTIVAL_MAX_LANTERNS];
+    int hits = 0;
+    *kept = festivalLanterns(w, h, 0.0f, keep, nk, ls, FESTIVAL_MAX_LANTERNS);
+    for (float t = 0.0f; t < 8.0f; t += 0.25f) {
+        int n = festivalLanterns(w, h, t, keep, nk, ls, FESTIVAL_MAX_LANTERNS);
+        if (n != *kept) hits++;  // lanterns never pop in or out while swinging
+        for (int i = 0; i < n; i++) {
+            Rectangle body = { ls[i].center.x - ls[i].rx, ls[i].center.y - ls[i].ry, 2 * ls[i].rx, 2 * ls[i].ry };
+            for (int k = 0; k < nk; k++)
+                if (CheckCollisionRecs(body, keep[k])) hits++;
+        }
+    }
+    return hits;
+}
+void test_lanterns_avoid_the_hud(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    Settings *s = gs->settings;
+    // vs bot at 1600x900: without keep-outs some lantern hangs over a stamina/garbage bar
+    startVsAiGame(gs);
+    m->whichMenu = gamingMenu;
+    resetGame(gs);
+    Rectangle keep[FESTIVAL_MAX_AVOID];
+    int nk = lanternKeepOut(gs, keep, FESTIVAL_MAX_AVOID);
+    CHECK(nk >= 4);  // Back, timer, two board columns
+    Rectangle bars = { (float)s->StartX, s->StartY - 36.0f, s->GridWidth * s->BlockSize, 24 };
+    FestivalLantern ls[FESTIVAL_MAX_LANTERNS];
+    int all = festivalLanterns(1600, 900, 0.0f, NULL, 0, ls, FESTIVAL_MAX_LANTERNS);
+    bool overBars = false;
+    for (int i = 0; i < all; i++)
+        if (CheckCollisionRecs(festivalLanternReach(&ls[i]), bars)) overBars = true;
+    CHECK(overBars);  // the bug-finder's case is real
+    int kept = 0;
+    // every screen that shows lanterns, at every resolution: no lantern touches the HUD
+    int screens[] = { gamingMenu, multiplayerMenu, charMenu, mainMenu, soloMenu };
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        s->ScreenWidth = RESOLUTIONS[r][0];
+        s->ScreenHeight = RESOLUTIONS[r][1];
+        for (int k = 0; k < 5; k++) {
+            m->whichMenu = screens[k];
+            int hits = lanternHudHits(gs, RESOLUTIONS[r][0], RESOLUTIONS[r][1], &kept);
+            if (hits) printf("[lantern hud] %dx%d screen %d: %d hits\n", RESOLUTIONS[r][0], RESOLUTIONS[r][1], screens[k], hits);
+            CHECK(hits == 0);
+            // an online match fills the top with two boards, the ticker and the duel
+            // record, so it may keep few or none; everywhere else it is still a festival
+            if (screens[k] != multiplayerMenu) CHECK(kept >= 2);
+        }
+    }
+    // solo (no bot)
+    stopVsAiGame(gs);
+    s->ScreenWidth = 1600;
+    s->ScreenHeight = 900;
+    m->whichMenu = gamingMenu;
+    CHECK(lanternHudHits(gs, 1600, 900, &kept) == 0 && kept >= 4);
     freeGameState(gs);
 }

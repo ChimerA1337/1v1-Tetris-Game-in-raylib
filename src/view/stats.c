@@ -1,5 +1,9 @@
 #include "raylib.h"
 #include "view/stats.h"
+#include "view/charSelect.h"
+#include "model/board.h"
+#include "view/preview.h"
+#include "view/hold.h"
 #include "view/theme.h"
 #include "view/ui.h"
 #include "view/menu.h"
@@ -372,4 +376,47 @@ void drawCombatTicker(GameState *gameState) {
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(BLACK, alpha * 0.7f));
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));
     }
+}
+// One board's column: the stamina + garbage bars above it (StartY-36),
+// the board, and its hold and next panels.
+static int boardColumn(Board *b, float blockSize, Hold *hold, PreviewCol *next, Rectangle *out, int n, int max) {
+    if (b == NULL || n >= max) return n;
+    float bw = b->xBlocks * blockSize, bh = b->yBlocks * blockSize;
+    float x0 = (float)b->startX, x1 = b->startX + bw, y0 = b->startY - 36.0f, y1 = b->startY + bh;
+    if (hold != NULL) {
+        Rectangle h = holdPanelRect(hold->rect);
+        if (h.x < x0) x0 = h.x;
+        if (h.y < y0) y0 = h.y;
+    }
+    if (next != NULL) {
+        Rectangle p = previewPanelRect(next);
+        if (p.x + p.width > x1) x1 = p.x + p.width;
+        if (p.y < y0) y0 = p.y;
+    }
+    out[n++] = (Rectangle){ x0, y0, x1 - x0, y1 - y0 };
+    return n;
+}
+int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
+    int n = 0;
+    MenuState *m = gs->menuState;
+    Settings *s = gs->settings;
+    if (n < max) out[n++] = (Rectangle){ 20, 18, 168, 40 };  // Back / Quit (top-left on every screen)
+    WhichMenu w = m->whichMenu;
+    if (w == gamingMenu || w == multiplayerMenu) {
+        float tw = 140.0f;  // the match timer, centred on the screen
+        if (n < max) out[n++] = (Rectangle){ s->ScreenWidth / 2.0f - tw / 2, 18, tw, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) };
+        n = boardColumn(gs->boards->leftBoard, s->BlockSize, gs->hold, gs->previewCol, out, n, max);
+        if (w == gamingMenu && gs->botState != NULL) {
+            GameState *bot = gs->botState;
+            n = boardColumn(bot->boards->leftBoard, bot->settings->BlockSize, bot->hold, bot->previewCol, out, n, max);
+        }
+        if (w == multiplayerMenu) {
+            n = boardColumn(gs->boards->rightBoard, s->BlockSize, gs->rightHold, gs->rightPreviewCol, out, n, max);
+            if (n < max) out[n++] = combatTickerRect();
+            if (n < max) out[n++] = duelRecordRect();
+        }
+    } else if (w == charMenu) {
+        if (n < max) out[n++] = (Rectangle){ 600, CHAR_TITLE_Y, 400, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) };
+    }
+    return n;
 }

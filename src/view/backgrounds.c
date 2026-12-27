@@ -103,7 +103,29 @@ static Vector2 stringPoint(LanternString L, float u, float sway) {
                       L.y0 + (L.y1 - L.y0) * u + (L.sag + sway) * 4.0f * u * (1.0f - u) };
 }
 static float stringSway(int i, float t) { return 5.4f * sinf(t * 2.0f * PI / 4.0f + i * 1.3f); }
-int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max) {
+// HUD rects of the current screen that lanterns must stay off (main.c fills
+// these each frame before drawing the background).
+static Rectangle g_avoid[FESTIVAL_MAX_AVOID];
+static int g_avoidCount = 0;
+void festivalAvoidReset(void) { g_avoidCount = 0; }
+void festivalAvoid(Rectangle r) {
+    if (g_avoidCount < FESTIVAL_MAX_AVOID && r.width > 0 && r.height > 0) g_avoid[g_avoidCount++] = r;
+}
+// Everything a lantern can cover while it swings (string sway is vertical,
+// at most 5.4 px; the pendulum moves the body about 3 px sideways).
+Rectangle festivalLanternReach(const FestivalLantern *rest) {
+    float top = rest->hang.y - 6.0f;
+    float bottom = rest->center.y + rest->ry + 6.0f;
+    return (Rectangle){ rest->center.x - rest->rx - 4.0f, top, 2.0f * rest->rx + 8.0f, bottom - top };
+}
+static bool overlapsAny(Rectangle r, const Rectangle *avoid, int nAvoid, float pad) {
+    for (int i = 0; i < nAvoid; i++) {
+        Rectangle a = { avoid[i].x - pad, avoid[i].y - pad, avoid[i].width + 2 * pad, avoid[i].height + 2 * pad };
+        if (CheckCollisionRecs(r, a)) return true;
+    }
+    return false;
+}
+int festivalLanterns(int w, int h, float t, const Rectangle *avoid, int nAvoid, FestivalLantern *out, int max) {
     (void)h;
     int n = 0;
     float scale = 1.0f;
@@ -119,6 +141,12 @@ int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max) {
             float rx = (10.0f + 3.0f * hash01(si * 31u + k)) * scale;
             float ry = rx * 1.3f;
             float cord = 8.0f * scale + ry;
+            if (nAvoid > 0) {
+                // decide on the rest pose, so a lantern never pops in or out as it swings
+                FestivalLantern rest = { stringPoint(L, u, 0.0f), { 0, 0 }, rx, ry, 0 };
+                rest.center = (Vector2){ rest.hang.x, rest.hang.y + cord };
+                if (overlapsAny(festivalLanternReach(&rest), avoid, nAvoid, 4.0f)) continue;
+            }
             out[n].hang = hang;
             out[n].center = (Vector2){ hang.x + sinf(a) * cord, hang.y + cosf(a) * cord };
             out[n].rx = rx;
@@ -215,7 +243,7 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
         }
     }
     FestivalLantern ls[FESTIVAL_MAX_LANTERNS];
-    int n = festivalLanterns(w, h, t, ls, FESTIVAL_MAX_LANTERNS);
+    int n = festivalLanterns(w, h, t, g_avoid, g_avoidCount, ls, FESTIVAL_MAX_LANTERNS);
     for (int i = 0; i < n; i++) drawLantern(&ls[i], detail, t, i);
 }
 // The sky is always drawn; the Backgrounds setting adds the festival scene (or

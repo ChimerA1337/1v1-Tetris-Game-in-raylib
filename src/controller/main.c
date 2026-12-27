@@ -203,6 +203,12 @@ static void frameBody(void) {
                 lastMenu = now;
                 bool lanterns = now == mainMenu || now == soloMenu || now == gamingMenu ||
                                 now == multiplayerMenu || now == charMenu;
+                festivalAvoidReset();
+                if (lanterns) {
+                    Rectangle keep[FESTIVAL_MAX_AVOID];
+                    int nk = lanternKeepOut(gameState, keep, FESTIVAL_MAX_AVOID);
+                    for (int i = 0; i < nk; i++) festivalAvoid(keep[i]);
+                }
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
             }
             gameState->menuState->handle(gameState->menuState);
