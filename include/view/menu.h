@@ -205,6 +205,9 @@ typedef struct SettingsMenu {
 } SettingsMenu;
 typedef struct GamingMenu {
     MenuButton *exit;
+    MenuButton *resume;    // pause overlay
+    MenuButton *quit;
+    int pauseFocus;        // 0 Resume, 1 Quit to menu
     void (*handle) (struct GamingMenu *self);
 } GamingMenu;
 struct MultiplayerMenu {
@@ -340,6 +343,10 @@ void highlightButton(MenuButton *button);
 void extendButton(MenuButtonExtend *extendButton);
 void promptBindingListen(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
+// Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
+// game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.
+bool gamingMenuInput(MenuState *menuState, bool escBack);
+void drawPauseOverlay(MenuState *menuState);
 void drawWinPopup(GameState *gameState);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);

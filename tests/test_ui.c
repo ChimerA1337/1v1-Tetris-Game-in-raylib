@@ -785,3 +785,46 @@ void test_leaving_a_screen_closes_its_prompts(void) {
     CHECK(menuEscBack(m, true));  // nothing stale left anywhere
     freeGameState(gs);
 }
+void test_esc_mid_match_pauses_instead_of_quitting(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    resetGame(gs);
+    m->whichMenu = gamingMenu;
+    CHECK(!gs->paused);
+    CHECK(!gamingMenuInput(m, false));            // nothing pressed: keep playing
+    CHECK(gamingMenuInput(m, true));              // Esc / Back during a live match: pause
+    CHECK(gs->paused && m->whichMenu == gamingMenu && m->gamingMenu->pauseFocus == 0);
+    scenarioKey(gs, "ESC");
+    CHECK(!gamingMenuInput(m, true));             // Esc again resumes (it does not quit)
+    CHECK(!gs->paused && m->whichMenu == gamingMenu);
+    CHECK(gamingMenuInput(m, true));
+    scenarioKey(gs, "ENTER");
+    CHECK(!gamingMenuInput(m, false));            // Enter on Resume
+    CHECK(!gs->paused && m->whichMenu == gamingMenu);
+    // vs bot: pause, Down to "Quit to menu", Enter leaves and stops the bot
+    startVsAiGame(gs);
+    m->whichMenu = gamingMenu;
+    CHECK(gs->botState != NULL);
+    CHECK(gamingMenuInput(m, true));
+    scenarioKey(gs, "DOWN");
+    CHECK(gamingMenuInput(m, false) && m->gamingMenu->pauseFocus == 1 && m->gamingMenu->quit->focused);
+    scenarioKey(gs, "ENTER");
+    CHECK(!gamingMenuInput(m, false));
+    CHECK(m->whichMenu == mainMenu && !gs->paused && gs->botState == NULL);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    // after a game over, Back / Esc still leave straight away
+    resetGame(gs);
+    m->whichMenu = gamingMenu;
+    gs->dead = true;
+    CHECK(!gamingMenuInput(m, true));
+    CHECK(m->whichMenu == mainMenu && !gs->paused);
+    // a new game never starts paused
+    gs->paused = true;
+    resetGame(gs);
+    CHECK(!gs->paused);
+    // online matches keep Esc disabled
+    m->whichMenu = multiplayerMenu;
+    CHECK(!menuEscBack(m, true));
+    freeGameState(gs);
+}

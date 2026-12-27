@@ -225,6 +225,10 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
 GamingMenu *createGamingMenu() {
     GamingMenu *menu = malloc(sizeof(GamingMenu));
     menu->exit = createExitButton();
+    menu->resume = createCharButton("Resume", 630, 396, 340, 56);
+    menu->resume->style = UI_BTN_PRIMARY;
+    menu->quit = createCharButton("Quit to menu", 630, 466, 340, 56);
+    menu->pauseFocus = 0;
     menu->handle = handleGamingMenu;
     return menu;
 }
@@ -399,6 +403,8 @@ void freeSettingsMenu(SettingsMenu *menu) {
 }
 void freeGamingMenu(GamingMenu *menu) {
     free(menu->exit);
+    free(menu->resume);
+    free(menu->quit);
     free(menu);
 }
 void freeMultiplayerMenu(MultiplayerMenu *menu) {
@@ -769,16 +775,7 @@ void handleMenus(MenuState *menuState) {
         }
         case gamingMenu:
             handleGamingMenu(gMenu);
-            {
-                if(exitHit(gMenu->exit)) {
-                    menuState->whichMenu = mainMenu;
-                    menuState->gameState->settings->BotEnabled = 0;
-                    menuState->gameState->botMode = 0;
-                    if (menuState->gameState->botState != NULL) stopVsAiGame(menuState->gameState);
-                    layoutPreviewCol(menuState->gameState->previewCol, menuState->gameState->settings);
-                    layoutHold(menuState->gameState->hold, menuState->gameState->settings);
-                }
-            }
+            gamingMenuInput(menuState, exitHit(gMenu->exit));
             break;
         case multiplayerMenu:
             handleMultiplayerMenu(muMenu);
@@ -1447,6 +1444,63 @@ void handleSettingsMenuInput(MenuState *menuState) {
 void handleGamingMenu(GamingMenu *menu) {
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
+}
+static void gamingQuit(MenuState *menuState) {
+    GameState *gs = menuState->gameState;
+    gs->paused = false;
+    menuState->whichMenu = mainMenu;
+    gs->settings->BotEnabled = 0;
+    gs->botMode = 0;
+    if (gs->botState != NULL) stopVsAiGame(gs);
+    layoutPreviewCol(gs->previewCol, gs->settings);
+    layoutHold(gs->hold, gs->settings);
+}
+bool gamingMenuInput(MenuState *menuState, bool escBack) {
+    GameState *gs = menuState->gameState;
+    GamingMenu *gm = menuState->gamingMenu;
+    if (!gs->paused) {
+        if (!escBack) return false;
+        bool live = !gs->dead && (gs->botState == NULL || !gs->botState->dead);
+        if (!live) {  // game over: Back / Esc leave straight away
+            gamingQuit(menuState);
+            return false;
+        }
+        gs->paused = true;
+        gm->pauseFocus = 0;
+        return true;
+    }
+    if (uiKeyPressed(KEY_DOWN) || uiKeyPressed(KEY_S) || uiKeyPressed(KEY_UP) || uiKeyPressed(KEY_W))
+        gm->pauseFocus = 1 - gm->pauseFocus;
+    gm->resume->focused = gm->pauseFocus == 0;
+    gm->quit->focused = gm->pauseFocus == 1;
+    bool resume = uiKeyPressed(KEY_ESCAPE) || ((uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_KP_ENTER)) && gm->pauseFocus == 0);
+    bool quit = (uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_KP_ENTER)) && gm->pauseFocus == 1;
+    if (uiMousePressed()) {
+        if (gm->resume->isMouseOnTop(gm->resume)) resume = true;
+        else if (gm->quit->isMouseOnTop(gm->quit)) quit = true;
+    }
+    if (quit) {
+        gamingQuit(menuState);
+        return false;
+    }
+    if (resume) gs->paused = false;
+    return gs->paused;
+}
+void drawPauseOverlay(MenuState *menuState) {
+    GamingMenu *gm = menuState->gamingMenu;
+    Settings *s = menuState->settings;
+    DrawRectangle(0, 0, s->ScreenWidth, s->ScreenHeight, ColorAlpha(THEME_SKY_LOW, 0.72f));
+    Rectangle panel = { 590, 300, 420, 260 };
+    uiPanel(panel, 16, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
+    uiDrawTextCentered(FACE_DISPLAY, "Paused", (Rectangle){ panel.x, panel.y + 26, panel.width, 30 }, TYPE_HEADING, THEME_CREAM);
+    MenuButton *b[2] = { gm->resume, gm->quit };
+    for (int i = 0; i < 2; i++) {
+        b[i]->textPos.x = b[i]->rect.x + (b[i]->rect.width - uiTextWidth(FACE_UI_BOLD, b[i]->text, b[i]->fontSize)) / 2.0f;
+        b[i]->draw(b[i]);
+        b[i]->highlight(b[i]);
+    }
+    uiDrawTextCentered(FACE_UI, "Esc  resume   \u00B7   \u2191 \u2193  choose   \u00B7   Enter  confirm",
+                       (Rectangle){ panel.x, panel.y + panel.height - 28, panel.width, 12 }, TYPE_CAPTION, THEME_MUTED);
 }
 void handleMultiplayerMenu(MultiplayerMenu *menu) {
     menu->exit->draw(menu->exit);

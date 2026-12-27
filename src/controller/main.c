@@ -125,6 +125,9 @@ static void frameBody(void) {
         pollNetworkEvents(gameState);
         float dt = GetFrameTime() * gameState->timeScale;
         float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
+        // Solo / vs-bot pause: the whole match is frozen (no time, no input, no bot).
+        bool pausedAtStart = gameState->paused && gameState->menuState->whichMenu == gamingMenu;
+        if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
         updateLaststandYell(gameState);
@@ -210,7 +213,8 @@ static void frameBody(void) {
                     botTimer += botDt;
                     float botInterval = bot != NULL ? 1.0f / bot->botWeights.pps : 1.0f;
                     if (botTimer > botInterval) botTimer = botInterval;
-                    if(bot != NULL && settings->BotEnabled && botTimer >= botInterval && !bot->dead && !gameState->dead
+                    bool frozen = pausedAtStart || gameState->paused;
+                    if(bot != NULL && settings->BotEnabled && !frozen && botTimer >= botInterval && !bot->dead && !gameState->dead
                        && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)) {
                         botTimer -= botInterval;
                         botTickAuto(bot);
@@ -227,7 +231,7 @@ static void frameBody(void) {
                             }
                         }
                     } else {
-                        stepPlayerInputs(gameState, dt);
+                        if (!frozen) stepPlayerInputs(gameState, dt);
                     }
                     if(bot != NULL) {
                         if (!bot->dead && bot->countdown <= 0) {
@@ -301,6 +305,7 @@ static void frameBody(void) {
                     if(bot != NULL && bot->dead)
                         drawWinPopup(bot);
                     if(gameState->dead) drawDeathPopup(gameState);
+                    if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
                     if(gameState->dead) {
