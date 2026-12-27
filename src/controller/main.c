@@ -15,6 +15,7 @@
 #include "shared/settings.h"
 #include "shared/debug.h"
 #include "controller/autopilot.h"
+#include "controller/selfplay.h"
 #include <stdlib.h>
 #include <stdio.h>
 #ifndef WEB_BUILD
@@ -61,6 +62,17 @@ EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
     } else {
         handlePeerLeft(g_gameState);
     }
+}
+// W-200: read-only state for tools/mp-selfplay.mjs, and a forced top-out so
+// the harness can end a round on a chosen side.
+EMSCRIPTEN_KEEPALIVE const char *tetorisuTestState(void) {
+    static char buf[4096];
+    selfplayStateJson(g_gameState, buf, (int)sizeof(buf));
+    return buf;
+}
+EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
+    GameState *gs = g_gameState;
+    if (gs->menuState->whichMenu == multiplayerMenu && gs->countdown <= 0) gs->dead = true;
 }
 #endif
 static Settings *g_settings;
@@ -347,6 +359,7 @@ static void frameBody(void) {
                         }
                     } else {
                         stepPlayerInputs(gameState, dt);
+                        selfplayTick(gameState, dt);
                     }
                     drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, THEME_FRAME), THEME_FRAME);
                     drawGarbageWarning(gameState);
@@ -528,6 +541,7 @@ int main(void) {
     InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
     backgroundsLoad();
     apInit();
+    selfplayInit();
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
     fontsLoad();

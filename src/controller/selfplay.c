@@ -1,0 +1,187 @@
+#include "controller/selfplay.h"
+#include "model/bot.h"
+#include "net/network.h"
+#include "net/profile.h"
+#include "view/menu.h"
+#include "view/block.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef WEB_BUILD
+#include <emscripten.h>
+EM_JS(int, webAutoplayParam, (char *out, int outSize), {
+    try {
+        const v = new URLSearchParams(location.search).get('autoplay');
+        if (v === null) return 0;
+        const bytes = new TextEncoder().encode(v);
+        const n = Math.min(bytes.length, outSize - 1);
+        HEAPU8.set(bytes.subarray(0, n), out);
+        HEAPU8[out + n] = 0;
+        return 1;
+    } catch (e) { return 0; }
+});
+#endif
+static float g_pps = 0.0f;
+static float g_timer = 0.0f;
+void selfplaySet(float pps) {
+    g_pps = pps > 0.0f ? pps : 0.0f;
+    g_timer = 0.0f;
+}
+void selfplayInit(void) {
+    char buf[32] = "";
+    bool found = false;
+#ifdef WEB_BUILD
+    found = webAutoplayParam(buf, sizeof(buf)) != 0;
+#else
+    const char *env = getenv("TETORISU_AUTOPLAY");
+    if (env != NULL) {
+        snprintf(buf, sizeof(buf), "%s", env);
+        found = true;
+    }
+#endif
+    if (!found) return;
+    float pps = (float)atof(buf);
+    selfplaySet(pps > 0.0f ? pps : 2.5f);
+}
+bool selfplayEnabled(void) { return g_pps > 0.0f; }
+float selfplayPps(void) { return g_pps; }
+void selfplayTick(GameState *gameState, float dt) {
+    if (!selfplayEnabled() || gameState->dead || gameState->mino == NULL) return;
+    if (gameState->countdown > 0) {
+        g_timer = 0.0f;
+        return;
+    }
+    float interval = 1.0f / g_pps;
+    g_timer += dt;
+    if (g_timer > interval * 2.0f) g_timer = interval * 2.0f;
+    if (g_timer < interval || !botHasStamina(gameState)) return;
+    g_timer -= interval;
+    gameState->botWeights.pps = g_pps;
+    gameState->botWeights.thinkJitter = 0;
+    gameState->botInterval = 0;
+    heuristicBotTick(gameState);
+}
+uint32_t boardOccupancyHash(Board *board) {
+    uint32_t h = 2166136261u;
+    for (int y = 0; y < board->yBlocks; y++)
+        for (int x = 0; x < board->xBlocks; x++) {
+            h ^= getBlock(board, x, y)->occupied ? 1u : 0u;
+            h *= 16777619u;
+        }
+    return h;
+}
+int boardOccupiedCount(Board *board) {
+    int n = 0;
+    for (int y = 0; y < board->yBlocks; y++)
+        for (int x = 0; x < board->xBlocks; x++)
+            if (getBlock(board, x, y)->occupied) n++;
+    return n;
+}
+typedef struct JsonOut {
+    char *buf;
+    int cap;
+    int len;
+} JsonOut;
+static void jput(JsonOut *j, const char *fmt, ...) {
+    if (j->len >= j->cap - 1) return;
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(j->buf + j->len, (size_t)(j->cap - j->len), fmt, ap);
+    va_end(ap);
+    if (n < 0) return;
+    j->len += n;
+    if (j->len > j->cap - 1) j->len = j->cap - 1;
+}
+// JSON-safe copy of a short player-chosen string.
+static void jstr(JsonOut *j, const char *key, const char *s) {
+    jput(j, "\"%s\":\"", key);
+    for (const char *p = s != NULL ? s : ""; *p && j->len < j->cap - 8; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c == '"' || c == '\\') jput(j, "\\%c", c);
+        else if (c < 32) jput(j, " ");
+        else jput(j, "%c", c);
+    }
+    jput(j, "\",");
+}
+static bool g_firstTarget;
+static void jtarget(JsonOut *j, const char *name, const MenuButton *b) {
+    if (b == NULL) return;
+    jput(j, "%s\"%s\":[%.0f,%.0f,%.0f,%.0f]", g_firstTarget ? "" : ",", name,
+         b->rect.x, b->rect.y, b->rect.width, b->rect.height);
+    g_firstTarget = false;
+}
+static void jrect(JsonOut *j, const char *name, Rectangle r) {
+    jput(j, "%s\"%s\":[%.0f,%.0f,%.0f,%.0f]", g_firstTarget ? "" : ",", name, r.x, r.y, r.width, r.height);
+    g_firstTarget = false;
+}
+static void screenTargets(JsonOut *j, MenuState *m) {
+    g_firstTarget = true;
+    switch (m->whichMenu) {
+        case mainMenu:
+            jtarget(j, "online", m->mainMenu->online->button);
+            break;
+        case loginMenu:
+            jtarget(j, "guest", m->loginMenu->guest);
+            jtarget(j, "back", m->loginMenu->exit);
+            break;
+        case onlineMenu:
+            jtarget(j, "host", m->onlineMenu->host->button);
+            jtarget(j, "join", m->onlineMenu->join->button);
+            jtarget(j, "back", m->onlineMenu->exit);
+            break;
+        case lobbyMenu:
+            jtarget(j, "start", m->lobbyMenu->start);
+            jtarget(j, "back", m->lobbyMenu->exit);
+            break;
+        case mpCharMenu: {
+            MpCharMenu *c = m->mpCharMenu;
+            jtarget(j, "back", c->exit);
+            jtarget(j, "ready", c->ready);
+            jtarget(j, "bo3", c->bo3);
+            jtarget(j, "bo5", c->bo5);
+            jtarget(j, "charLisa", c->lisa);
+            jtarget(j, "charJiawei", c->jiawei);
+            break;
+        }
+        case multiplayerMenu:
+            jtarget(j, "back", m->multiplayerMenu->exit);
+            jtarget(j, "rematch", m->multiplayerMenu->rematchAccept);
+            jtarget(j, "decline", m->multiplayerMenu->rematchDecline);
+            break;
+        default:
+            break;
+    }
+    (void)jrect;
+}
+int selfplayStateJson(GameState *gs, char *out, int outSize) {
+    JsonOut j = { out, outSize, 0 };
+    if (outSize <= 0) return 0;
+    out[0] = '\0';
+    MenuState *m = gs->menuState;
+    NetworkState *n = gs->networkState;
+    jput(&j, "{\"menu\":%d,\"hosting\":%s,", (int)m->whichMenu, m->isHosting ? "true" : "false");
+    jstr(&j, "code", n->lobbyCode);
+    jstr(&j, "hostName", n->hostUsername);
+    jstr(&j, "clientName", n->clientUsername);
+    jput(&j, "\"peerConnected\":%s,\"hasPeer\":%s,", n->peerConnected ? "true" : "false",
+         n->peer != NULL ? "true" : "false");
+    jput(&j, "\"seriesFormat\":%d,\"inSeries\":%s,\"winsSelf\":%d,\"winsPeer\":%d,",
+         n->seriesFormat, n->inSeries ? "true" : "false", n->seriesWinsSelf, n->seriesWinsPeer);
+    jput(&j, "\"selfChar\":%d,\"peerChar\":%d,\"selfReady\":%s,\"peerReady\":%s,",
+         m->mpCharMenu->selfChar, m->mpCharMenu->peerChar,
+         m->mpCharMenu->selfReady ? "true" : "false", m->mpCharMenu->peerReady ? "true" : "false");
+    jput(&j, "\"dead\":%s,\"countdown\":%.2f,\"pieces\":%d,\"linesSent\":%d,\"incoming\":%d,\"elapsed\":%.2f,",
+         gs->dead ? "true" : "false", gs->countdown, gs->piecesPlaced, gs->linesSent, gs->linesToRecieve,
+         gs->elapsedTime);
+    jput(&j, "\"leftHash\":%u,\"rightHash\":%u,\"leftCells\":%d,\"rightCells\":%d,",
+         boardOccupancyHash(gs->boards->leftBoard), boardOccupancyHash(gs->boards->rightBoard),
+         boardOccupiedCount(gs->boards->leftBoard), boardOccupiedCount(gs->boards->rightBoard));
+    AccountState *a = gs->account;
+    jput(&j, "\"loggedIn\":%s,", a != NULL && a->session.valid ? "true" : "false");
+    jstr(&j, "status", a != NULL ? a->statusMsg : "");
+    jput(&j, "\"autoplay\":%.2f,\"targets\":{", g_pps);
+    screenTargets(&j, m);
+    jput(&j, "}}");
+    return j.len;
+}

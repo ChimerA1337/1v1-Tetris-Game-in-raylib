@@ -1,0 +1,491 @@
+#!/usr/bin/env node
+// Online self-play through two headless Chrome instances (W-200).
+//
+//   node tools/mp-selfplay.mjs [--build] [--pps 3] [--out DIR] [--only NAME[,NAME]]
+//                              [--round-limit 30] [--explore SECONDS]
+//
+// Serves web/out on 127.0.0.1, opens two headless Chromes (own user-data-dirs,
+// muted, SwiftShader GL), takes both through Online -> Play as guest; A hosts,
+// B joins with A's lobby code, they pick characters and the game's own bot
+// plays each local board (?autoplay=<pps>). Scenarios: a full Bo3 series,
+// rematch from the lobby, then leaving mid-match from each side. Every step,
+// console line and state poll is logged; screenshots go to --out.
+// Signalling goes through the public torrent trackers Trystero already uses.
+// Exit code 0 only when every check passed.
+import { spawn, execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, extname, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const opt = (name, dflt) => {
+  const i = args.indexOf('--' + name);
+  if (i < 0) return dflt;
+  const v = args[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+};
+const OUT = resolve(opt('out', '/home/chimera/Desktop/ProjectSpace/design-refs/mp-selfplay'));
+const PPS = Number(opt('pps', 3));
+const ROUND_LIMIT = Number(opt('round-limit', 30));
+const ONLY = opt('only', '') ? String(opt('only')).split(',') : null;
+const EXPLORE = Number(opt('explore', 0));
+const CHROME = process.env.CHROME || 'google-chrome';
+mkdirSync(OUT, { recursive: true });
+const LOG = join(OUT, 'selfplay.log');
+writeFileSync(LOG, '');
+const t0 = Date.now();
+const stamp = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(6);
+function log(...parts) {
+  const line = `[${stamp()}] ${parts.join(' ')}`;
+  console.log(line);
+  appendFileSync(LOG, line + '\n');
+}
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok, detail });
+  log(ok ? 'PASS' : 'FAIL', '|', name, detail ? '| ' + detail : '');
+  return !!ok;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Menu ids (WhichMenu in include/view/menu.h).
+const MENU = { main: 0, online: 3, lobby: 4, match: 7, login: 11, charSelect: 10 };
+const PHASE = { idle: 0, playing: 1, roundOver: 2, seriesOver: 3 };
+
+// ---------- static server ----------
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm',
+  '.data': 'application/octet-stream', '.json': 'application/json' };
+function serve(dir) {
+  const server = createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split('?')[0]);
+    if (p === '/') p = '/tetorisu.html';
+    const f = join(dir, p);
+    if (!f.startsWith(dir)) { res.writeHead(403); res.end(); return; }
+    try {
+      const body = readFileSync(f);
+      res.writeHead(200, { 'Content-Type': MIME[extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(body);
+    } catch { res.writeHead(404); res.end('not found'); }
+  });
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
+}
+
+// ---------- CDP ----------
+class Cdp {
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.id = 0;
+    this.pending = new Map();
+    this.handlers = [];
+    this.ws.onmessage = ev => {
+      const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString());
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message)); else resolve(msg.result);
+      } else if (msg.method) {
+        for (const h of this.handlers) h(msg.method, msg.params);
+      }
+    };
+    this.ready = new Promise((r, j) => { this.ws.onopen = r; this.ws.onerror = j; });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+  }
+  on(h) { this.handlers.push(h); }
+  close() { try { this.ws.close(); } catch {} }
+}
+
+const children = [];
+const tempDirs = [];
+function cleanup() {
+  for (const c of children) { try { process.kill(-c.pid, 'SIGKILL'); } catch {} try { c.kill('SIGKILL'); } catch {} }
+  for (const d of tempDirs) { try { rmSync(d, { recursive: true, force: true }); } catch {} }
+}
+process.on('exit', cleanup);
+process.on('SIGINT', () => { cleanup(); process.exit(130); });
+
+async function launchChrome(name) {
+  const dataDir = mkdtempSync(join(tmpdir(), `tetorisu-${name}-`));
+  tempDirs.push(dataDir);
+  const env = { ...process.env };
+  delete env.LD_LIBRARY_PATH;
+  const proc = spawn(CHROME, [
+    '--headless=new', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader',
+    `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--no-first-run',
+    '--no-default-browser-check', '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    '--disable-extensions', '--window-size=1600,900', 'about:blank',
+  ], { env, detached: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  children.push(proc);
+  const wsUrl = await new Promise((res, rej) => {
+    let buf = '';
+    const to = setTimeout(() => rej(new Error('chrome did not start')), 20000);
+    proc.stderr.on('data', d => {
+      buf += d.toString();
+      const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) { clearTimeout(to); res(m[1]); }
+    });
+    proc.on('exit', c => rej(new Error('chrome exited ' + c)));
+  });
+  const port = new URL(wsUrl).port;
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const page = list.find(t => t.type === 'page');
+  const cdp = new Cdp(page.webSocketDebuggerUrl);
+  await cdp.ready;
+  return { proc, cdp };
+}
+
+// ---------- one game instance ----------
+class Game {
+  constructor(name, cdp) {
+    this.name = name;
+    this.cdp = cdp;
+    this.console = [];
+    this.errors = [];
+    this.logFile = join(OUT, `console-${name}.log`);
+    writeFileSync(this.logFile, '');
+    cdp.on((method, p) => {
+      if (method === 'Runtime.consoleAPICalled') {
+        const text = p.args.map(a => a.value !== undefined ? String(a.value) : a.description || '').join(' ');
+        this.console.push(text);
+        appendFileSync(this.logFile, `[${stamp()}] ${text}\n`);
+      } else if (method === 'Runtime.exceptionThrown') {
+        const d = p.exceptionDetails;
+        const text = (d.exception && d.exception.description) || d.text;
+        this.errors.push(text);
+        appendFileSync(this.logFile, `[${stamp()}] EXCEPTION ${text}\n`);
+        log(`${this.name}: page exception: ${String(text).slice(0, 200)}`);
+      } else if (method === 'Network.loadingFailed') {
+        appendFileSync(this.logFile, `[${stamp()}] NETFAIL ${p.errorText} ${p.blockedReason || ''} ${p.corsErrorStatus ? JSON.stringify(p.corsErrorStatus) : ''}\n`);
+      }
+    });
+  }
+  async open(url) {
+    await this.cdp.send('Runtime.enable');
+    await this.cdp.send('Page.enable');
+    await this.cdp.send('Network.enable');
+    await this.cdp.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+    await this.cdp.send('Page.navigate', { url });
+    await this.waitFor(s => s.menu === MENU.main, 60000, 'game loaded');
+  }
+  async eval(expr) {
+    const r = await this.cdp.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + ((r.exceptionDetails.exception || {}).description || ''));
+    return r.result.value;
+  }
+  async state() {
+    try {
+      const s = await this.eval(`(() => { try { return Module.ccall('tetorisuTestState','string',[],[]); } catch (e) { return null; } })()`);
+      return s ? JSON.parse(s) : null;
+    } catch (e) { return null; }
+  }
+  async waitFor(pred, timeoutMs, label) {
+    const end = Date.now() + timeoutMs;
+    let s = null;
+    while (Date.now() < end) {
+      s = await this.state();
+      if (s && pred(s)) return s;
+      await sleep(150);
+    }
+    throw new Error(`${this.name}: timed out waiting for ${label} (last state: ${JSON.stringify(s && { ...s, targets: undefined })})`);
+  }
+  async canvasToPage(x, y) {
+    return this.eval(`(() => { const r = document.getElementById('canvas').getBoundingClientRect();
+      return [r.x + ${x} * r.width / 1600, r.y + ${y} * r.height / 900]; })()`);
+  }
+  async clickAt(x, y) {
+    const [px, py] = await this.canvasToPage(x, y);
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py });
+    await sleep(60);
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 });
+    await sleep(90);
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 });
+    await sleep(120);
+  }
+  async click(target) {
+    const s = await this.waitFor(st => st.targets && st.targets[target], 10000, `target ${target}`);
+    const [x, y, w, h] = s.targets[target];
+    log(`${this.name}: click ${target}`);
+    await this.clickAt(x + w / 2, y + h / 2);
+  }
+  async key(key, code, keyCode) {
+    log(`${this.name}: key ${key}`);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+    await sleep(90);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+    await sleep(120);
+  }
+  async type(text) {
+    log(`${this.name}: type ${text}`);
+    for (const ch of text) {
+      const up = ch.toUpperCase();
+      const kc = up.charCodeAt(0);
+      const code = /[A-Z]/.test(up) ? 'Key' + up : 'Digit' + up;
+      await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, code, text: ch, unmodifiedText: ch, windowsVirtualKeyCode: kc });
+      await sleep(50);
+      await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, code, windowsVirtualKeyCode: kc });
+      await sleep(70);
+    }
+  }
+  async shot(label) {
+    const r = await this.cdp.send('Page.captureScreenshot', { format: 'png' });
+    const f = join(OUT, `${label}-${this.name}.png`);
+    writeFileSync(f, Buffer.from(r.data, 'base64'));
+    log(`${this.name}: screenshot ${f}`);
+  }
+}
+
+const brief = s => s ? `menu=${s.menu} phase=${s.phase} round=${s.round} Bo${s.seriesFormat} ${s.winsSelf}-${s.winsPeer} dead=${s.dead} peer=${s.peerConnected} cells=${s.leftCells}/${s.rightCells} pieces=${s.pieces} sent=${s.linesSent} toast="${s.toast || ''}"` : 'null';
+
+// ---------- flows ----------
+async function toOnlineAsGuest(g) {
+  await g.click('online');
+  await g.waitFor(s => s.menu === MENU.login || s.menu === MENU.online, 10000, 'login or online');
+  const s = await g.state();
+  if (s.menu === MENU.login) {
+    await g.click('guest');
+    await g.waitFor(s => s.menu === MENU.online, 10000, 'online menu');
+  }
+}
+async function hostLobby(A) {
+  await A.click('host');
+  const s = await A.waitFor(s => s.menu === MENU.lobby && /^[A-Z0-9]{4}$/.test(s.code), 10000, 'lobby code');
+  await A.key('Escape', 'Escape', 27);
+  return s.code;
+}
+async function joinLobby(B, code) {
+  await B.click('join');
+  await sleep(300);
+  await B.type(code.toLowerCase());
+  await B.key('Enter', 'Enter', 13);
+  await B.waitFor(s => s.menu === MENU.lobby, 10000, 'joiner in lobby');
+}
+async function waitConnected(A, B) {
+  await A.waitFor(s => s.peerConnected && s.clientName, 90000, 'host sees joiner');
+  await B.waitFor(s => s.peerConnected && s.hostName, 90000, 'joiner sees host');
+}
+async function pickAndReady(A, B, format, charA = 'charJiawei', charB = 'charLisa') {
+  await A.click('start');
+  await A.waitFor(s => s.menu === MENU.charSelect, 10000, 'host char select');
+  await B.waitFor(s => s.menu === MENU.charSelect, 10000, 'joiner char select');
+  await A.click(charA);
+  await B.click(charB);
+  if (format) await A.click('bo' + format);
+}
+
+async function playUntilRoundEnds(A, B, forceSide, label) {
+  // the bots play; after ROUND_LIMIT seconds the harness tops out `forceSide`
+  const start = Date.now();
+  let forced = false;
+  let sa, sb;
+  let lastLog = 0;
+  for (;;) {
+    sa = await A.state();
+    sb = await B.state();
+    if (!sa || !sb) throw new Error('state unavailable');
+    if (Date.now() - lastLog > 5000) {
+      lastLog = Date.now();
+      log(`  A ${brief(sa)}`);
+      log(`  B ${brief(sb)}`);
+    }
+    if (sa.phase >= PHASE.roundOver && sb.phase >= PHASE.roundOver) break;
+    if (!forced && Date.now() - start > ROUND_LIMIT * 1000 && sa.phase === PHASE.playing && sb.phase === PHASE.playing) {
+      forced = true;
+      log(`${label}: no KO after ${ROUND_LIMIT}s, topping out ${forceSide.name}`);
+      await forceSide.eval(`Module.ccall('tetorisuTestTopOut', null, [], [])`);
+    }
+    if (Date.now() - start > (ROUND_LIMIT + 30) * 1000) throw new Error(`${label}: round never ended (A ${brief(sa)} / B ${brief(sb)})`);
+    await sleep(250);
+  }
+  return { sa, sb, forced };
+}
+
+async function checkRoundEnd(A, B, label, expectA, expectB) {
+  await sleep(700);  // the final snapshots land
+  const sa = await A.state(), sb = await B.state();
+  log(`${label} end: A ${brief(sa)}`);
+  log(`${label} end: B ${brief(sb)}`);
+  check(`${label}: both sides agree on the score`, sa.winsSelf === sb.winsPeer && sa.winsPeer === sb.winsSelf,
+    `A ${sa.winsSelf}-${sa.winsPeer}, B ${sb.winsSelf}-${sb.winsPeer}`);
+  if (expectA !== undefined)
+    check(`${label}: score is ${expectA}-${expectB} from the host`, sa.winsSelf === expectA && sa.winsPeer === expectB,
+      `A ${sa.winsSelf}-${sa.winsPeer}`);
+  check(`${label}: both on the same round`, sa.round === sb.round, `A ${sa.round} B ${sb.round}`);
+  check(`${label}: host's view of the joiner's board matches it`, sa.rightHash === sb.leftHash,
+    `A.right ${sa.rightCells} cells / B.left ${sb.leftCells} cells`);
+  check(`${label}: joiner's view of the host's board matches it`, sb.rightHash === sa.leftHash,
+    `B.right ${sb.rightCells} cells / A.left ${sa.leftCells} cells`);
+  check(`${label}: score card shown on both`, sa.scoreCard && sb.scoreCard);
+  return { sa, sb };
+}
+
+async function scenarioSeries(A, B, format, tag, charA, charB) {
+  await pickAndReady(A, B, format, charA, charB);
+  await sleep(500);
+  const fa = await A.state(), fb = await B.state();
+  check(`${tag}: both see Bo${format}`, fa.seriesFormat === format && fb.seriesFormat === format,
+    `A Bo${fa.seriesFormat} B Bo${fb.seriesFormat}`);
+  await A.shot(`${tag}-charselect`);
+  await B.shot(`${tag}-charselect`);
+  await A.click('ready');
+  await B.click('ready');
+  await A.waitFor(s => s.menu === MENU.match, 15000, 'host in match');
+  await B.waitFor(s => s.menu === MENU.match, 15000, 'joiner in match');
+  const need = Math.floor(format / 2) + 1;
+  let round = 0;
+  // force alternately so a Bo3 that stalls still goes 1-1 then 2-1
+  const forceOrder = [B, A, B, A, B];
+  for (;;) {
+    round++;
+    const label = `${tag} round ${round}`;
+    const sa0 = await A.waitFor(s => s.phase === PHASE.playing && s.countdown <= 0, 20000, `${label} live`);
+    check(`${label}: round number is ${round}`, sa0.round === round, `got ${sa0.round}`);
+    check(`${label}: fresh board at start`, sa0.dead === false);
+    await sleep(4000);
+    await A.shot(`${tag}-r${round}-play`);
+    await B.shot(`${tag}-r${round}-play`);
+    const { sa, sb, forced } = await playUntilRoundEnds(A, B, forceOrder[(round - 1) % forceOrder.length], label);
+    log(`${label}: ended ${forced ? '(forced top-out)' : '(natural KO)'}`);
+    const r = await checkRoundEnd(A, B, label);
+    await A.shot(`${tag}-r${round}-score`);
+    await B.shot(`${tag}-r${round}-score`);
+    if (r.sa.winsSelf >= need || r.sa.winsPeer >= need) {
+      check(`${tag}: series over phase on both`, r.sa.phase === PHASE.seriesOver && r.sb.phase === PHASE.seriesOver,
+        `A ${r.sa.phase} B ${r.sb.phase}`);
+      break;
+    }
+    check(`${label}: next round starts without clicks`, true);
+    if (round > format) { check(`${tag}: series ended within ${format} rounds`, false); break; }
+  }
+  const back = await A.waitFor(s => s.menu === MENU.lobby, 15000, 'host back in lobby after the series');
+  const backB = await B.waitFor(s => s.menu === MENU.lobby, 15000, 'joiner back in lobby after the series');
+  check(`${tag}: both return to the lobby after the series`, back && backB);
+  check(`${tag}: still connected in the lobby`, back.peerConnected && backB.peerConnected);
+  await A.shot(`${tag}-lobby-after`);
+  await B.shot(`${tag}-lobby-after`);
+}
+
+async function scenarioLeave(A, B, leaver, tag) {
+  await pickAndReady(A, B, 3);
+  await A.click('ready');
+  await B.click('ready');
+  await A.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'match live');
+  await B.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'match live');
+  await sleep(3000);
+  const stayer = leaver === A ? B : A;
+  log(`${tag}: ${leaver.name} presses Back mid-match`);
+  await leaver.click('back');
+  const hostEnd = await A.waitFor(s => s.menu === MENU.lobby, 20000, 'host back at its lobby');
+  const joinEnd = await B.waitFor(s => s.menu === MENU.online, 20000, 'joiner back at the online menu');
+  check(`${tag}: host returns to its hosting lobby`, hostEnd.menu === MENU.lobby && hostEnd.hosting);
+  check(`${tag}: host keeps the same lobby code`, hostEnd.code === A.code, `${hostEnd.code} vs ${A.code}`);
+  check(`${tag}: joiner returns to the online menu`, joinEnd.menu === MENU.online);
+  const st = await stayer.state();
+  check(`${tag}: "opponent left" toast on the side that stayed`, /opponent left/i.test(st.toast || ''), `toast="${st.toast}"`);
+  check(`${tag}: series cancelled on both`, hostEnd.phase === PHASE.idle && joinEnd.phase === PHASE.idle,
+    `A ${hostEnd.phase} B ${joinEnd.phase}`);
+  await A.shot(`${tag}-host`);
+  await B.shot(`${tag}-joiner`);
+  const a2 = await A.waitFor(s => !s.peerConnected, 20000, 'host lobby waiting for a new player');
+  check(`${tag}: host lobby waits for a new player`, !a2.peerConnected);
+}
+
+async function main() {
+  if (opt('build', false)) {
+    log('building wasm (web/build-wasm.sh)');
+    execFileSync('bash', [join(ROOT, 'web/build-wasm.sh')], { stdio: 'inherit' });
+  }
+  const webOut = join(ROOT, 'web/out');
+  if (!existsSync(join(webOut, 'tetorisu.wasm'))) throw new Error('web/out has no build; run with --build');
+  const server = await serve(webOut);
+  const url = `http://127.0.0.1:${server.address().port}/tetorisu.html?autoplay=${PPS}`;
+  log(`serving ${webOut} at ${url}`);
+  const ca = await launchChrome('A'), cb = await launchChrome('B');
+  const A = new Game('A', ca.cdp), B = new Game('B', cb.cdp);
+  try {
+    await Promise.all([A.open(url), B.open(url)]);
+    log('both games loaded');
+    await A.shot('00-main');
+    await Promise.all([toOnlineAsGuest(A), toOnlineAsGuest(B)]);
+    await A.shot('01-online');
+    A.code = await hostLobby(A);
+    log(`lobby code ${A.code}`);
+    await joinLobby(B, A.code);
+    await waitConnected(A, B);
+    await A.shot('02-lobby');
+    await B.shot('02-lobby');
+    if (EXPLORE > 0) {
+      await pickAndReady(A, B, 3);
+      await A.click('ready');
+      await B.click('ready');
+      const end = Date.now() + EXPLORE * 1000;
+      let i = 0;
+      while (Date.now() < end) {
+        log(`A ${JSON.stringify({ ...(await A.state()), targets: undefined })}`);
+        log(`B ${JSON.stringify({ ...(await B.state()), targets: undefined })}`);
+        if (i++ % 5 === 0) { await A.shot(`explore-${i}`); await B.shot(`explore-${i}`); }
+        await sleep(2000);
+      }
+      return;
+    }
+    const want = n => !ONLY || ONLY.includes(n);
+    if (want('series')) {
+      log('=== scenario: Bo3 series ===');
+      await scenarioSeries(A, B, 3, 'bo3', 'charJiawei', 'charLisa');
+    }
+    if (want('rematch')) {
+      log('=== scenario: rematch from the lobby as Bo1 ===');
+      await scenarioSeries(A, B, 1, 'bo1', 'charLisa', 'charJiawei');
+    }
+    if (want('format')) {
+      log('=== scenario: joiner sets the format ===');
+      await A.click('start');
+      await B.waitFor(s => s.menu === MENU.charSelect, 10000, 'joiner char select');
+      await B.click('bo5');
+      await sleep(800);
+      let sa = await A.state(), sb = await B.state();
+      check('format: joiner clicks Bo5, host sees Bo5', sa.seriesFormat === 5 && sb.seriesFormat === 5, `A ${sa.seriesFormat} B ${sb.seriesFormat}`);
+      await A.click('bo3');
+      await sleep(800);
+      sa = await A.state(); sb = await B.state();
+      check('format: host clicks Bo3 after, both Bo3', sa.seriesFormat === 3 && sb.seriesFormat === 3, `A ${sa.seriesFormat} B ${sb.seriesFormat}`);
+      await B.shot('format-joiner');
+      await B.click('back');
+      await A.waitFor(s => s.menu === MENU.lobby, 15000, 'host lobby after joiner left char select');
+      await B.waitFor(s => s.menu === MENU.online, 15000, 'joiner online after leaving char select');
+      await A.waitFor(s => !s.peerConnected, 20000, 'host sees joiner gone');
+      await joinLobby(B, A.code);
+      await waitConnected(A, B);
+    }
+    if (want('leave-joiner')) {
+      log('=== scenario: joiner leaves mid-match ===');
+      await scenarioLeave(A, B, B, 'leave-joiner');
+      await joinLobby(B, A.code);
+      await waitConnected(A, B);
+    }
+    if (want('leave-host')) {
+      log('=== scenario: host leaves mid-match ===');
+      await scenarioLeave(A, B, A, 'leave-host');
+    }
+    check('no page exceptions on A', A.errors.length === 0, A.errors.slice(0, 2).join(' | '));
+    check('no page exceptions on B', B.errors.length === 0, B.errors.slice(0, 2).join(' | '));
+  } catch (e) {
+    check('scenario ran to completion', false, e.message);
+    try { await A.shot('zz-failure'); await B.shot('zz-failure'); } catch {}
+  } finally {
+    A.cdp.close(); B.cdp.close();
+    server.close();
+    cleanup();
+  }
+  const failed = results.filter(r => !r.ok);
+  log(`${results.length - failed.length}/${results.length} checks passed`);
+  writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+  process.exit(failed.length ? 1 : 0);
+}
+main().catch(e => { log('fatal', e.stack || e.message); cleanup(); process.exit(2); });
