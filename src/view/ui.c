@@ -20,6 +20,7 @@ void uiPanel(Rectangle r, float radius, Color fill, Color line, float lineThick)
 Color uiCharacterColor(int characterId, Color neutral) {
     if (characterId == CHARACTER_JIAWEI) return THEME_JADE;
     if (characterId == CHARACTER_LISA) return THEME_PLUM;
+    if (characterId == CHARACTER_BLANK) return THEME_MUTED;  // slate: no colour of its own
     return neutral;
 }
 // W-153: disabled is a desaturated slate fill with muted cream text — never a

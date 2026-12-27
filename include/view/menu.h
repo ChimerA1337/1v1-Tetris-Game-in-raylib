@@ -166,6 +166,7 @@ typedef struct LobbyMenu {
 #define MP_TITLE_Y 46.0f
 #define MP_CARD_Y 104.0f
 #define MP_BAR_Y 704.0f
+#define MP_BAR_X 208.0f
 #define MP_HINT_Y 858.0f
 typedef struct MpCharMenu {
     MenuButton *exit;

@@ -350,7 +350,7 @@ async function pickAndReady(A, B, format, charA = 'charJiawei', charB = 'charLis
   await A.click('start');
   await A.waitFor(s => s.menu === MENU.charSelect, 10000, 'host char select');
   await B.waitFor(s => s.menu === MENU.charSelect, 10000, 'joiner char select');
-  const charId = { charJiawei: 1, charLisa: 2 };
+  const charId = { charJiawei: 1, charLisa: 2, charBlank: 3 };
   await A.click(charA);
   await B.click(charB);
   await A.waitFor(s => s.selfChar === charId[charA] && s.peerChar === charId[charB], 10000, 'host sees both picks');
@@ -545,7 +545,7 @@ async function main() {
     }
     if (want('rematch')) {
       log('=== scenario: rematch from the lobby as Bo1 ===');
-      await scenarioSeries(A, B, 1, 'bo1', 'charLisa', 'charJiawei');
+      await scenarioSeries(A, B, 1, 'bo1', 'charBlank', 'charLisa');
     }
     if (want('format')) {
       log('=== scenario: joiner sets the format ===');

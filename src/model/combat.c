@@ -36,7 +36,7 @@ void lastStandEnd(GameState *gameState) {
     setActionText(gameState, "LAST STAND");
     shakeScreen(6.0f);
     playSfx(SFX_STRIKE);
-    if (gameState->characterId > 0) spellYell(gameState, "laststand");
+    if (characterHasAbilities(gameState->characterId)) spellYell(gameState, "laststand");
 }
 void tickCombat(GameState *gameState, float dt) {
     if (gameState->remoteLastStandFx > 0) gameState->remoteLastStandFx -= dt;

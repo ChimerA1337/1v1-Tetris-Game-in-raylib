@@ -1,5 +1,6 @@
 #include "controller/input.h"
 #include "controller/autopilot.h"
+#include "shared/characters.h"
 #include "raylib.h"
 #include "model/gameState.h"
 #include "model/minos.h"
@@ -97,7 +98,7 @@ void pollInputEvents(GameState *gameState) {
     if (uiKeyPressed(settings->RotateLeft)) queuePress(gameState, INPUT_ROTATE_LEFT);
     if (uiKeyPressed(settings->RotateRight)) queuePress(gameState, INPUT_ROTATE_RIGHT);
     if (uiKeyPressed(settings->Rotate180)) queuePress(gameState, INPUT_ROTATE_180);
-    if (gameState->characterId != 0 && gameState->countdown <= 0 && !gameState->dead) {
+    if (characterHasAbilities(gameState->characterId) && gameState->countdown <= 0 && !gameState->dead) {
         if (uiKeyPressed(KEY_A)) queuePress(gameState, INPUT_ABILITY_A);
         if (uiKeyPressed(KEY_S)) queuePress(gameState, INPUT_ABILITY_S);
         if (uiKeyPressed(KEY_D)) queuePress(gameState, INPUT_ABILITY_D);

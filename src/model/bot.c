@@ -23,9 +23,10 @@
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
     "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid"
 };
-// W-181: every playstyle but the All-rounder always plays one character.
+// W-181/W-230: every playstyle but the All-rounder and the Opener Kid always
+// plays one character; those two play none (the bot menu's own stamina values).
 static const int PRESET_CHARACTERS[BOT_PRESET_COUNT] = {
-    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, CHARACTER_JIAWEI
+    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, 0
 };
 #define ALLROUNDER_WEIGHTS \
     .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2, \
@@ -173,7 +174,7 @@ static bool hasTSpinSlot(const int heights[10], int width) {
     return false;
 }
 void botUseAbilities(GameState *gameState) {
-    if (gameState == NULL || gameState->characterId <= 0 || gameState->dead || gameState->countdown > 0)
+    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0)
         return;
     AbilityPolicy pol;
     getAbilityPolicy(gameState->characterId, &pol);

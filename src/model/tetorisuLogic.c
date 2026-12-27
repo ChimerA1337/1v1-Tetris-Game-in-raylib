@@ -626,7 +626,7 @@ int clearLines(GameState *gameState) {
             }
         }
         setActionText(gameState, text);
-        if (gameState->characterId > 0) {
+        if (characterHasAbilities(gameState->characterId)) {
             bool tspin = gameState->pendingSpinType >= 0;
             spellYell(gameState, spellEventForClear(lineCount, tspin, gameState->spinTier == 1, perfectClear));
             if (fullCancel) spellYell(gameState, "full_cancel");

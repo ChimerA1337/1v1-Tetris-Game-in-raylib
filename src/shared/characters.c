@@ -27,7 +27,10 @@ void defaultCharacter(CharacterDef *c, const char *name) {
     c->policy.garbageWindow = 3.0f;
 }
 int predefinedCharacterCount(void) {
-    return 2;
+    return 3;
+}
+bool characterHasAbilities(int characterId) {
+    return characterId == CHARACTER_JIAWEI || characterId == CHARACTER_LISA;
 }
 void getPredefinedCharacter(int id, CharacterDef *out) {
     defaultCharacter(out, "?");
@@ -70,6 +73,24 @@ void getPredefinedCharacter(int id, CharacterDef *out) {
         out->policy.chargeD = 0;
         out->policy.dangerRows = 6;
         out->policy.garbageWindow = 3.0f;
+    }
+    if (id == CHARACTER_BLANK) {
+        // W-230: no abilities, no passives, neutral damage and defence. The pace
+        // is the stamina's own: regen / STAMINA_COST = 60 / 20 = 3 PPS sustained,
+        // the same cap as Jiawei, with a 60 max so the burst is three pieces.
+        snprintf(out->name, sizeof(out->name), "Blank");
+        out->lookahead = 5;
+        out->allowHold = 1;
+        out->defenceMultiplier = 1.0f;
+        out->damageMultiplier = 1.0f;
+        out->staminaMax = BLANK_STAMINA_MAX;
+        out->staminaRegen = BLANK_STAMINA_REGEN;
+        out->garbageInterval = 3.0f;
+        out->garbageDrainInterval = 4.0f;
+        out->characterId = CHARACTER_BLANK;
+        out->policy.useA = 0;
+        out->policy.useS = 0;
+        out->policy.useD = 0;
     }
 }
 void getAbilityPolicy(int characterId, AbilityPolicy *out) {
@@ -228,10 +249,19 @@ static const char *LISA_ABILITY[4] = {
     "Passive: after the first 3 bags, the bag becomes an 8-bag with an extra T.\n"
     "Passive: consecutive t-spins in the same column grant +3 charge."
 };
+static const char *BLANK_LORE =
+    "Blank, Keeper of the Plain Page - a duelist with no tricks, only the stack.";
+static const char *BLANK_ABILITY[4] = {
+    "A - No ability (passive): no abilities, pure stacking.",
+    "S - No ability (passive): nothing to cast and nothing to forget.",
+    "D - No ability (passive): just you, the queue and the stack.",
+    "Passive: none - an even 1.0x damage and defence, 3 pieces a second."
+};
 const char *characterLore(int characterId) {
     switch (characterId) {
         case CHARACTER_JIAWEI: return JIAWEI_LORE;
         case CHARACTER_LISA:   return LISA_LORE;
+        case CHARACTER_BLANK:  return BLANK_LORE;
         default: return NULL;
     }
 }
@@ -240,6 +270,7 @@ const char *characterAbilityDesc(int characterId, int slot) {
     switch (characterId) {
         case CHARACTER_JIAWEI: return JIAWEI_ABILITY[slot];
         case CHARACTER_LISA:   return LISA_ABILITY[slot];
+        case CHARACTER_BLANK:  return BLANK_ABILITY[slot];
         default: return NULL;
     }
 }

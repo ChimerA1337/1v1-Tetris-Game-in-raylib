@@ -149,7 +149,8 @@ static void screenTargets(JsonOut *j, MenuState *m) {
             jtarget(j, "bo3", c->bo3);
             jtarget(j, "bo5", c->bo5);
             for (int i = 0; i < c->charCount; i++)
-                jrect(j, c->chars[i].characterId == CHARACTER_LISA ? "charLisa" : "charJiawei", mpCharCardRect(i));
+                jrect(j, c->chars[i].characterId == CHARACTER_LISA ? "charLisa"
+                         : c->chars[i].characterId == CHARACTER_BLANK ? "charBlank" : "charJiawei", mpCharCardRect(i));
             break;
         }
         case multiplayerMenu:

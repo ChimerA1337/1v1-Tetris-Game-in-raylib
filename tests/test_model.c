@@ -1334,9 +1334,11 @@ void test_character_save_load_round_trip(void) {
     CHECK(saveCharacters(chars, 2) == true);
     CharacterDef loaded[MAX_CHARACTERS];
     int n = loadCharacters(loaded, MAX_CHARACTERS);
-    CHECK(n == 4);
+    // an old roster file knows neither Lisa nor Blank: the predefined ones are appended (W-230)
+    CHECK(n == 2 + predefinedCharacterCount());
     CHECK(loaded[2].characterId == CHARACTER_JIAWEI);
     CHECK(loaded[3].characterId == CHARACTER_LISA);
+    CHECK(loaded[4].characterId == CHARACTER_BLANK && strcmp(loaded[4].name, "Blank") == 0);
     CHECK(strcmp(loaded[0].name, "Alpha") == 0);
     CHECK(loaded[0].lookahead == 3);
     CHECK(loaded[0].staminaMax == 150.0f);

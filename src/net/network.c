@@ -332,7 +332,7 @@ static void writeU32(uint8_t b[4], uint32_t v) {
     for (int i = 0; i < 4; i++) b[i] = (uint8_t)(v >> (8 * i));
 }
 static bool validCharacter(int id) {
-    return id == CHARACTER_JIAWEI || id == CHARACTER_LISA;
+    return id == CHARACTER_JIAWEI || id == CHARACTER_LISA || id == CHARACTER_BLANK;
 }
 static void clearRightBoard(GameState *gameState) {
     Board *board = gameState->boards->rightBoard;

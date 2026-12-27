@@ -237,7 +237,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         (Rectangle){ settings->StartX, settings->StartY - 22, boardW, 10 }, "garbage timer bar");
     count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
-    if (gameState->characterId != 0) {
+    if (characterHasAbilities(gameState->characterId)) {
         float barBox = 52, barGap = 12;
         float barW = 3 * barBox + 2 * barGap;
         count = addElement(out, count, maxElements,

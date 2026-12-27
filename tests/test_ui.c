@@ -504,6 +504,7 @@ void test_festival_background_stays_above_the_boards(void) {
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
     CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
     CHECK(uiCharacterColor(0, THEME_FRAME).b == THEME_FRAME.b);
+    CHECK(uiCharacterColor(CHARACTER_BLANK, BLACK).r == THEME_MUTED.r);  // slate
     freeSettings(s);
 }
 static void scenarioKey(GameState *gs, const char *key) {
@@ -629,7 +630,8 @@ void test_char_cards_fit_and_keyboard(void) {
     GameState *gs = createGameState();
     MenuState *m = gs->menuState;
     CharMenu *cm = m->charMenu;
-    CHECK(cm->charCount == 2);
+    CHECK(cm->charCount == 3);  // Jiawei, Lisa, Blank
+    CHECK(cm->chars[2].characterId == CHARACTER_BLANK);
     CHECK(cm->selected == 0);  // a card is always picked
     // two cards, side by side, centred, inside the screen and above Play
     Rectangle a = charCardRect(0, 2), b = charCardRect(1, 2);
@@ -637,6 +639,12 @@ void test_char_cards_fit_and_keyboard(void) {
     CHECK(fabsf((a.x + b.x + b.width) / 2.0f - 800.0f) < 0.5f);
     CHECK(a.y - CHAR_CARD_LIFT > CHAR_TITLE_Y + uiCapHeight(FACE_DISPLAY, TYPE_HEADING));
     CHECK(a.y + a.height < cm->play->rect.y && cm->play->rect.y + cm->play->rect.height < CHAR_HINT_Y);
+    // three cards: tighter gap, centred, inside the screen, each still wide enough to read
+    Rectangle t0 = charCardRect(0, 3), t1 = charCardRect(1, 3), t2 = charCardRect(2, 3);
+    CHECK(t0.width == t1.width && t1.width == t2.width && t0.width >= 460.0f);
+    CHECK(t1.x - (t0.x + t0.width) == CHAR_CARD_GAP_TIGHT && t2.x - (t1.x + t1.width) == CHAR_CARD_GAP_TIGHT);
+    CHECK(fabsf((t0.x + t2.x + t2.width) / 2.0f - 800.0f) < 0.5f);
+    CHECK(t0.x >= 40.0f && t2.x + t2.width <= 1560.5f);
     // every text piece on every card fits its slot, with the real font metrics
     char buf[8];
     for (int i = 0; i < cm->charCount; i++) {
@@ -645,8 +653,12 @@ void test_char_cards_fit_and_keyboard(void) {
         const char *crest = charCardCrest(c, buf, sizeof(buf));
         int bytes = 0;
         int cp = GetCodepointNext(crest, &bytes);
-        CHECK(cp == (c->characterId == CHARACTER_JIAWEI ? 0x9759 : 0x5146));
-        CHECK(uiHasGlyph(FACE_DISPLAY, cp));
+        if (c->characterId == CHARACTER_BLANK) {
+            CHECK(crest[0] == '\0');  // an empty ring, no glyph
+        } else {
+            CHECK(cp == (c->characterId == CHARACTER_JIAWEI ? 0x9759 : 0x5146));
+            CHECK(uiHasGlyph(FACE_DISPLAY, cp));
+        }
         for (int slot = 0; slot < 3; slot++) {
             char name[64], meta[64];
             const char *effect = NULL;
@@ -685,11 +697,17 @@ void test_char_cards_fit_and_keyboard(void) {
     CHECK(cm->selected == 1);
     scenarioKey(gs, "D");
     handleCharMenuInput(m);
-    CHECK(cm->selected == 0);
+    CHECK(cm->selected == 2);
+    scenarioKey(gs, "D");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 0);  // wraps
     scenarioKey(gs, "A");
     handleCharMenuInput(m);
-    CHECK(cm->selected == 1);
+    CHECK(cm->selected == 2);  // wraps back
     scenarioKey(gs, "LEFT");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 1);
+    scenarioKey(gs, "A");
     handleCharMenuInput(m);
     CHECK(cm->selected == 0);
     scenarioKey(gs, "RIGHT");
@@ -718,6 +736,47 @@ static void scenarioLines(GameState *gs, const char *lines) {
     setenv("TETORISU_SCENARIO", "/tmp/tetorisu_test_keys.txt", 1);
     apInit();
     apPoll(gs);
+}
+// W-230: Blank is a third card; picking it (arrow keys, or a click on its card)
+// and pressing Play starts the match with Blank's stamina and nothing else.
+void test_char_select_can_pick_blank(void) {
+    CHECK(fontsLoadMetrics());
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    CharMenu *cm = m->charMenu;
+    int blank = -1;
+    for (int i = 0; i < cm->charCount; i++) if (cm->chars[i].characterId == CHARACTER_BLANK) blank = i;
+    CHECK(blank == 2);
+    m->whichMenu = charMenu;
+    m->pendingAction = 1;
+    // a click on the Blank card selects it
+    Rectangle r = charCardRect(blank, cm->charCount);
+    CHECK(r.x > charCardRect(1, 3).x);
+    FILE *f = fopen("/tmp/tetorisu_test_keys.txt", "w");
+    fprintf(f, "0 click %d %d\n", (int)(r.x + r.width / 2), (int)(r.y + r.height / 2));
+    fclose(f);
+    setenv("TETORISU_SCENARIO", "/tmp/tetorisu_test_keys.txt", 1);
+    apInit();
+    apPoll(gs);
+    handleCharMenuInput(m);
+    CHECK(cm->selected == blank);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    // arrow keys: Left from Jiawei wraps to Blank
+    cm->selected = 0;
+    scenarioKey(gs, "LEFT");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == blank);
+    scenarioKey(gs, "ENTER");
+    handleCharMenuInput(m);
+    CHECK(m->whichMenu == gamingMenu && m->pendingAction == 0);
+    CHECK(gs->characterId == CHARACTER_BLANK);
+    CHECK(gs->staminaMax == BLANK_STAMINA_MAX && gs->staminaRegen == BLANK_STAMINA_REGEN);
+    CHECK(gs->damageMultiplier == 1.0f && gs->defenceMultiplier == 1.0f);
+    CHECK(gs->stamina == gs->staminaMax);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
 }
 void test_profile_username_esc_cancels_edit(void) {
     GameState *gs = createGameState();

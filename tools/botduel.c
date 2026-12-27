@@ -484,9 +484,9 @@ static void solo(int preset, int difficulty, int pieces, int seeds) {
 
 // Sustained pace under stamina: a bot that wants 50 PPS, alone, no garbage.
 static void staminaCaps(void) {
-    const char *names[3] = { "None (bot defaults)", "Jiawei", "Lisa" };
+    const char *names[4] = { "None (bot defaults)", "Jiawei", "Lisa", "Blank" };
     fprintf(g_out, "| character | stamina max / regen | pieces in first 10 s | sustained PPS (10-120 s) |\n|---|---|---|---|\n");
-    for (int c = 0; c < 3; c++) {
+    for (int c = 0; c < 4; c++) {
         GameState *gs = makeBot((BotSpec){ 0, 6, c });
         gs->botWeights.pps = 50.0f;
         gs->botWeights.staminaPace = 0;

@@ -17,16 +17,19 @@
 #define PASSIVE_LINES 4
 Rectangle charCardRect(int index, int count) {
     if (count < 1) count = 1;
+    // three or more cards use a tighter gap so each stays wide enough to read
+    float gap = count >= 3 ? CHAR_CARD_GAP_TIGHT : CHAR_CARD_GAP;
     float w = CHAR_CARD_W;
-    if (count * w + (count - 1) * CHAR_CARD_GAP > 1520.0f)
-        w = (1520.0f - (count - 1) * CHAR_CARD_GAP) / count;
-    float total = count * w + (count - 1) * CHAR_CARD_GAP;
-    float x = (1600.0f - total) / 2.0f + index * (w + CHAR_CARD_GAP);
+    if (count * w + (count - 1) * gap > 1520.0f)
+        w = (1520.0f - (count - 1) * gap) / count;
+    float total = count * w + (count - 1) * gap;
+    float x = (1600.0f - total) / 2.0f + index * (w + gap);
     return (Rectangle){ x, CHAR_CARD_Y, w, CHAR_CARD_H };
 }
 const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize) {
     if (c->characterId == CHARACTER_JIAWEI) return "\u9759";
     if (c->characterId == CHARACTER_LISA) return "\u5146";
+    if (c->characterId == CHARACTER_BLANK) return "";
     snprintf(buf, (size_t)bufSize, "%c", c->name[0] ? (char)toupper((unsigned char)c->name[0]) : '?');
     return buf;
 }
@@ -72,7 +75,10 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
         DrawCircleV(cc, CREST_R, themeScale(accent, 0.42f));
         DrawRing(cc, CREST_R - 3, CREST_R, 0, 360, 48, accent);
     }
-    if (portrait.id != 0) {
+    if (c->characterId == CHARACTER_BLANK) {
+        // the neutral crest: an empty ring, nothing written in it
+        if (k->draw) DrawRing(cc, CREST_R * 0.36f, CREST_R * 0.36f + 4.0f, 0, 360, 48, THEME_CREAM);
+    } else if (portrait.id != 0) {
         if (k->draw) {
             float side = CREST_R * 1.4f;
             DrawTexturePro(portrait, (Rectangle){ 0, 0, (float)portrait.width, (float)portrait.height },

@@ -91,10 +91,13 @@ void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad) {
                 DrawRectangleRec((Rectangle){ c.x - rad, c.y - rad * 0.6f + q * 9 * k, rad * 2, 6 * k },
                                  (Color){ 140, 230, 160, 255 });
         }
+    } else if (characterId == CHARACTER_BLANK) {
+        // an empty slot: a short slate dash
+        DrawRectangleRec((Rectangle){ c.x - rad * 0.55f, c.y - 1.5f * k, rad * 1.1f, 3 * k }, ColorAlpha(THEME_MUTED, 0.7f));
     }
 }
 void drawAbilityBar(GameState *gameState) {
-    if (gameState->characterId == 0) return;
+    if (!characterHasAbilities(gameState->characterId)) return;
     Settings *settings = gameState->settings;
     Board *board = gameState->boards->leftBoard;
     float boardW = board->xBlocks * settings->BlockSize;

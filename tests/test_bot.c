@@ -4,6 +4,9 @@
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/abilities.h"
+#include "model/replay.h"
+#include "model/combat.h"
+#include "view/preview.h"
 #include "shared/characters.h"
 #include "shared/definitions.h"
 #include "view/block.h"
@@ -470,6 +473,98 @@ void test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack(void) {
     freeGameState(gs);
 }
 
+// Sustained pace under stamina, measured the way `botduel stamina` does it: a
+// bot that wants 50 PPS, alone, no garbage, built by configureBotState and
+// stepped with the real stamina gate and regen.
+static float sustainedPps(int characterId, float *staminaMax, float *staminaRegen) {
+    GameState *gs = createGameState();
+    gs->botMode = 2;
+    applyBotPreset(gs, BOT_PRESET_ALLROUNDER);
+    applyBotDifficulty(gs, 6);
+    BotWeights w = gs->botWeights;
+    configureBotState(gs, &w, characterId);
+    gs->botWeights.pps = 50.0f;
+    gs->botWeights.staminaPace = 0;
+    resetGame(gs);
+    replaySeedBags(gs, 42);
+    freeMino(gs->mino);
+    freeMino(gs->ghostMino);
+    gs->mino = NULL;
+    gs->ghostMino = NULL;
+    spawnMinoNoDelete(gs);
+    spawnGhostMinoNoDelete(gs);
+    updatePreviewCol(gs->previewCol, gs->bags);
+    gs->countdown = 0;
+    const float dt = 1.0f / 60.0f;
+    float timer = 0, t = 0;
+    int at10 = 0;
+    while (t < 120.0f && !gs->dead) {
+        float interval = botPaceInterval(gs);
+        timer += dt;
+        if (timer > interval) timer = interval;
+        if (timer >= interval && botHasStamina(gs)) {
+            timer -= interval;
+            botTickAuto(gs);
+        }
+        gs->stamina += gs->staminaRegen * lastStandRegenMult(gs) * dt;
+        if (gs->stamina > gs->staminaMax) gs->stamina = gs->staminaMax;
+        t += dt;
+        if (at10 == 0 && t >= 10.0f) at10 = gs->piecesPlaced;
+    }
+    float pps = (gs->piecesPlaced - at10) / (t - 10.0f);
+    if (staminaMax) *staminaMax = gs->staminaMax;
+    if (staminaRegen) *staminaRegen = gs->staminaRegen;
+    freeGameState(gs);
+    return pps;
+}
+void test_blank_stamina_cap_is_three_pps(void) {
+    float max = 0, regen = 0;
+    float blank = sustainedPps(CHARACTER_BLANK, &max, &regen);
+    CHECK(fabsf(blank - 3.0f) <= 0.1f);
+    CHECK(max == BLANK_STAMINA_MAX && regen == BLANK_STAMINA_REGEN);
+    CHECK(fabsf(regen / STAMINA_COST - 3.0f) < 0.001f);
+    // the same measurement still gives the old numbers for the others
+    CHECK(fabsf(sustainedPps(CHARACTER_JIAWEI, NULL, NULL) - 3.0f) <= 0.1f);
+    CHECK(fabsf(sustainedPps(CHARACTER_LISA, NULL, NULL) - 2.0f) <= 0.1f);
+    CHECK(fabsf(sustainedPps(0, NULL, NULL) - 2.0f) <= 0.1f);
+}
+// W-230: Blank is a plain character: neutral multipliers, no passives, no abilities.
+void test_blank_has_no_abilities_or_passives(void) {
+    CharacterDef cd;
+    getPredefinedCharacter(CHARACTER_BLANK, &cd);
+    CHECK(strcmp(cd.name, "Blank") == 0 && cd.characterId == CHARACTER_BLANK);
+    CHECK(cd.damageMultiplier == 1.0f && cd.defenceMultiplier == 1.0f);
+    CHECK(!characterHasAbilities(CHARACTER_BLANK) && !characterHasAbilities(0));
+    CHECK(characterHasAbilities(CHARACTER_JIAWEI) && characterHasAbilities(CHARACTER_LISA));
+    GameState *gs = createGameState();
+    applyCharacter(gs, &cd);
+    CHECK(gs->characterId == CHARACTER_BLANK);
+    CHECK(!gs->doubleTBag);
+    CHECK(gs->staminaMax == cd.staminaMax && gs->staminaRegen == cd.staminaRegen);
+    gs->abilityCharge = 100.0f;
+    for (int slot = 0; slot < 3; slot++) CHECK(!tryAbility(gs, slot));
+    CHECK(gs->abilityCharge == 100.0f);
+    CHECK(gs->cooldownA == 0 && gs->cooldownS == 0 && gs->cooldownD == 0);
+    CHECK(gs->undoCooldown == 0 && !gs->zoneActive && !gs->foresightActive);
+    freeGameState(gs);
+}
+// W-230: Opener Kid has no character; only All-rounder and Opener Kid play none.
+void test_opener_kid_plays_no_character(void) {
+    CHECK(botPresetCharacter(BOT_PRESET_OPENER_KID) == 0);
+    CHECK(botPresetCharacter(BOT_PRESET_ALLROUNDER) == 0);
+    int fixed = 0;
+    for (int p = 0; p < botPresetCount(); p++)
+        if (botPresetCharacter(p) != 0) fixed++;
+    CHECK(fixed == 4);
+    GameState *gs = createGameState();
+    gs->botCharacterId = CHARACTER_JIAWEI;
+    applyBotPreset(gs, BOT_PRESET_OPENER_KID);
+    CHECK(gs->botCharacterId == 0);
+    startVsAiGame(gs);
+    CHECK(gs->botState != NULL && gs->botState->characterId == 0);
+    stopVsAiGame(gs);
+    freeGameState(gs);
+}
 // W-181: exactly six playstyles, each with the character it always plays, and
 // old saved BotPreset indexes migrate to the new roster.
 void test_bot_roster_and_character_mapping(void) {
@@ -480,7 +575,7 @@ void test_bot_roster_and_character_mapping(void) {
         { BOT_PRESET_4WIDE, "4-Wide", CHARACTER_JIAWEI, BOT_STRATEGY_4WIDE_SIDE },
         { BOT_PRESET_PERFECTIONIST, "Perfectionist", CHARACTER_LISA, BOT_STRATEGY_PC },
         { BOT_PRESET_SIX_THREE, "6-3 Stacker", CHARACTER_LISA, BOT_STRATEGY_SIX_THREE },
-        { BOT_PRESET_OPENER_KID, "Opener Kid", CHARACTER_JIAWEI, BOT_STRATEGY_OPENER_KID },
+        { BOT_PRESET_OPENER_KID, "Opener Kid", 0, BOT_STRATEGY_OPENER_KID },
     };
     GameState *gs = createGameState();
     for (int i = 0; i < 6; i++) {

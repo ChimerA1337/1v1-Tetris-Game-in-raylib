@@ -298,13 +298,13 @@ void freeLobbyMenu(LobbyMenu *menu) {
 // Online character select (W-206): the W-121 duel cards, raised to leave a
 // bar underneath for the opponent, the shared series format and Ready.
 Rectangle mpCharCardRect(int index) {
-    Rectangle r = charCardRect(index, 2);
+    Rectangle r = charCardRect(index, predefinedCharacterCount());
     r.y = MP_CARD_Y;
     return r;
 }
 Rectangle mpOpponentPanelRect(void) {
-    Rectangle left = mpCharCardRect(0);
-    return (Rectangle){ left.x, MP_BAR_Y, 400, 100 };
+    // aligned with the two-card sheet's left edge, whatever the card count
+    return (Rectangle){ MP_BAR_X, MP_BAR_Y, 400, 100 };
 }
 Rectangle mpFormatButtonRect(int i) {
     float w = 92, gap = 10, total = 3 * w + 2 * gap;
@@ -329,9 +329,9 @@ MpCharMenu *createMpCharMenu() {
     menu->bo1 = createFormatButton("Bo1", 0);
     menu->bo3 = createFormatButton("Bo3", 1);
     menu->bo5 = createFormatButton("Bo5", 2);
-    int ids[2] = { CHARACTER_JIAWEI, CHARACTER_LISA };
-    for (int i = 0; i < 2; i++) getPredefinedCharacter(ids[i], &menu->chars[i]);
-    menu->charCount = 2;
+    int ids[3] = { CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_BLANK };
+    menu->charCount = predefinedCharacterCount();
+    for (int i = 0; i < menu->charCount && i < 3; i++) getPredefinedCharacter(ids[i], &menu->chars[i]);
     menu->handle = handleMpCharMenu;
     return menu;
 }
@@ -1809,7 +1809,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     int loadedCount = loadCharacters(loaded, MAX_CHARACTERS);
     menu->charCount = 0;
     for (int c = 0; c < loadedCount && menu->charCount < MAX_CHARACTERS; c++)
-        if (loaded[c].characterId > 0)
+        if (characterHasAbilities(loaded[c].characterId))
             menu->chars[menu->charCount++] = loaded[c];
     menu->charButtonCount = 1 + menu->charCount;
     menu->charButtons[0] = createCharButton("None", BOTMENU_LEFT, 256.0f, 112.0f, 40.0f);
@@ -1845,7 +1845,7 @@ static void botMenuSyncCharacter(BotMenu *menu) {
         if (menu->chars[c].characterId == menu->gameState->botCharacterId) menu->selectedChar = c;
 }
 static const char *botCharacterName(int characterId) {
-    return characterId == CHARACTER_LISA ? "Lisa" : characterId == CHARACTER_JIAWEI ? "Jiawei" : "any";
+    return characterId == CHARACTER_LISA ? "Lisa" : characterId == CHARACTER_JIAWEI ? "Jiawei" : "none";
 }
 void botMenuSetPreset(BotMenu *menu, int preset) {
     if (preset < 0 || preset >= botPresetCount()) return;

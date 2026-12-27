@@ -453,6 +453,44 @@ void test_leave_routing_lobby(void) {
     CHECK(strcmp(g_joiner->menuState->toast, "opponent left") == 0);
     loopEnd();
 }
+// W-230: Blank has its own id (3), so a pick of Blank is never mistaken for "no
+// pick yet" (0); it travels as one byte, both sides see it, and the round that
+// starts applies Blank's stats. Ids no character owns are still refused.
+void test_loopback_blank_pick_round_trips(void) {
+    loopBegin();
+    sendCharSelect(g_host);
+    enterMpCharMenu(g_host->menuState);
+    deliver();
+    MpCharMenu *hm = g_host->menuState->mpCharMenu, *jm = g_joiner->menuState->mpCharMenu;
+    CHECK(hm->charCount == 3 && hm->chars[2].characterId == CHARACTER_BLANK);
+    CHECK(hm->selfChar == 0 && jm->peerChar == 0);
+    hm->selfChar = CHARACTER_BLANK;
+    sendCharPick(g_host, CHARACTER_BLANK);
+    deliver();
+    CHECK(jm->peerChar == CHARACTER_BLANK && jm->peerChar != 0);
+    jm->selfChar = CHARACTER_BLANK;
+    sendCharPick(g_joiner, CHARACTER_BLANK);
+    deliver();
+    CHECK(hm->peerChar == CHARACTER_BLANK);
+    // an id nobody owns is dropped, the last valid pick stays
+    sendCharPick(g_joiner, 4);
+    deliver();
+    CHECK(hm->peerChar == CHARACTER_BLANK);
+    hm->selfReady = true;
+    sendReady(g_host);
+    jm->selfReady = true;
+    sendReady(g_joiner);
+    deliver();
+    deliver();
+    CHECK(g_host->menuState->whichMenu == multiplayerMenu);
+    for (int side = 0; side < 2; side++) {
+        GameState *gs = side == 0 ? g_host : g_joiner;
+        CHECK(gs->characterId == CHARACTER_BLANK);
+        CHECK(gs->staminaMax == BLANK_STAMINA_MAX && gs->staminaRegen == BLANK_STAMINA_REGEN);
+        CHECK(!gs->doubleTBag);
+    }
+    loopEnd();
+}
 void test_msg_start_rejects_short_and_joiner_only(void) {
     GameState *gs = createGameState();
     gs->menuState->mpCharMenu->selfChar = CHARACTER_LISA;

@@ -30,6 +30,16 @@ typedef struct CharacterDef {
 } CharacterDef;
 #define CHARACTER_JIAWEI 1
 #define CHARACTER_LISA 2
+// W-230: the third pickable character. Id 0 stays "no character" (the bot menu's
+// own stamina values, an unset multiplayer pick, old saves); Blank is a real
+// choice with its own id so a pick of Blank can never be mistaken for no pick.
+#define CHARACTER_BLANK 3
+// Blank's stamina: regen / STAMINA_COST = 3.0 PPS sustained (Jiawei's cap).
+#define BLANK_STAMINA_MAX 60.0f
+#define BLANK_STAMINA_REGEN 60.0f
+// Jiawei and Lisa have A/S/D abilities and passives, spells and an ability
+// bar. Id 0 and Blank have none; every "does this player cast?" check asks here.
+bool characterHasAbilities(int characterId);
 int predefinedCharacterCount(void);
 void getPredefinedCharacter(int id, CharacterDef *out);
 void defaultCharacter(CharacterDef *c, const char *name);

@@ -1,4 +1,5 @@
 #include "shared/spells.h"
+#include "shared/characters.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "shared/audio.h"
@@ -96,7 +97,7 @@ int spellRarityIndex(const char *rarity) {
     return 0;
 }
 void spellYell(GameState *gameState, const char *event) {
-    if (gameState == NULL || gameState->characterId <= 0 || event == NULL) return;
+    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || event == NULL) return;
     SpellDef spell;
     if (!findSpell(gameState->characterId, event, &spell)) return;
     setActionText(gameState, spell.spellName);
