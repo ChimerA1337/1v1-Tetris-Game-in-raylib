@@ -429,6 +429,14 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
         }
     } else if (w == charMenu) {
         if (n < max) out[n++] = (Rectangle){ 600, CHAR_TITLE_Y, 400, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) };
+    } else if (w == onlineMenu) {  // W-148: account strip + leaderboard panel
+        if (n < max) out[n++] = onlineAccountRect();
+        if (n < max) out[n++] = onlineLeaderboardRect();
+    } else if (w == lobbyMenu) {  // W-148: title, seat cards, Start
+        if (n < max) out[n++] = (Rectangle){ 100, 82, 120, 30 };
+        if (n < max) out[n++] = lobbyCardRect(0);
+        if (n < max) out[n++] = lobbyCardRect(1);
+        if (m->isHosting && n < max) out[n++] = m->lobbyMenu->start->rect;
     }
     return n;
 }

@@ -202,8 +202,11 @@ static void frameBody(void) {
                     lastMenu != gamingMenu && lastMenu != multiplayerMenu)
                     backgroundsAdvance();
                 lastMenu = now;
+                // W-148: the online screens (Online menu, and the lobby with its
+                // Join/Host prompts) share the festival lantern background too
                 bool lanterns = now == mainMenu || now == soloMenu || now == gamingMenu ||
-                                now == multiplayerMenu || now == charMenu;
+                                now == multiplayerMenu || now == charMenu ||
+                                now == onlineMenu || now == lobbyMenu;
                 festivalAvoidReset();
                 if (lanterns) {
                     Rectangle keep[FESTIVAL_MAX_AVOID];

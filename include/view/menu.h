@@ -119,6 +119,7 @@ typedef struct OnlineMenu {
     MenuButtonExtend *host;
     MenuButtonExtend *join;
     MenuButtonExtend *profile;
+    int focus;  // column-menu keyboard focus (W-148)
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
 #define LOGIN_EMAIL_MAX 96
@@ -288,9 +289,6 @@ void handleCharMenuInput(MenuState *menuState);
     float layoutFields(SettingsMenu *menu);
     int settingsPreviewX(const Settings *s);
     OnlineMenu *createOnlineMenu();
-        MenuButtonExtend *createHostButton();
-        MenuButtonExtend *createJoinButton();
-        MenuButtonExtend *createProfileButton();
     LoginMenu *createLoginMenu();
     void freeLoginMenu(LoginMenu *menu);
     void handleLoginMenu(MenuState *menuState);

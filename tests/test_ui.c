@@ -888,11 +888,12 @@ void test_lanterns_avoid_the_hud(void) {
     CHECK(overBars);  // the bug-finder's case is real
     int kept = 0;
     // every screen that shows lanterns, at every resolution: no lantern touches the HUD
-    int screens[] = { gamingMenu, multiplayerMenu, charMenu, mainMenu, soloMenu };
+    // (W-148 adds the online and lobby screens to that set)
+    int screens[] = { gamingMenu, multiplayerMenu, charMenu, mainMenu, soloMenu, onlineMenu, lobbyMenu };
     for (int r = 0; r < RESOLUTION_COUNT; r++) {
         s->ScreenWidth = RESOLUTIONS[r][0];
         s->ScreenHeight = RESOLUTIONS[r][1];
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 7; k++) {
             m->whichMenu = screens[k];
             int hits = lanternHudHits(gs, RESOLUTIONS[r][0], RESOLUTIONS[r][1], &kept);
             if (hits) printf("[lantern hud] %dx%d screen %d: %d hits\n", RESOLUTIONS[r][0], RESOLUTIONS[r][1], screens[k], hits);
@@ -914,14 +915,13 @@ void test_join_and_host_prompts_are_modal_for_clicks(void) {
     GameState *gs = createGameState();
     MenuState *m = gs->menuState;
     m->whichMenu = onlineMenu;
-    Rectangle host = m->onlineMenu->host->button->rect;
-    // the Host button lies partly under the Join panel: that click used to enter the lobby
-    CHECK(CheckCollisionRecs(host, PROMPT_PANEL_RECT));
+    // the leaderboard panel lies partly under the Join prompt: that click must not scroll it
+    CHECK(CheckCollisionRecs(onlineLeaderboardRect(), PROMPT_PANEL_RECT));
     m->promptJoin = true;
-    scenarioLines(gs, "0 click 800 400\n");      // inside the panel, over Host
+    scenarioLines(gs, "0 click 800 400\n");      // inside the panel
     CHECK(promptOwnsClicks(m, &m->promptJoin));  // the prompt takes it...
-    CHECK(m->promptJoin && m->whichMenu == onlineMenu);  // ...and stays open; Host is not hit
-    scenarioLines(gs, "0 click 1400 420\n");     // outside the panel, still over Host
+    CHECK(m->promptJoin && m->whichMenu == onlineMenu);  // ...and stays open; nothing under it is hit
+    scenarioLines(gs, "0 click 1400 420\n");     // outside the panel, over the leaderboard
     CHECK(promptOwnsClicks(m, &m->promptJoin));
     CHECK(!m->promptJoin && m->whichMenu == onlineMenu);  // closes the prompt, nothing else
     scenarioLines(gs, "0 click 1400 420\n");
@@ -1116,5 +1116,39 @@ void test_restyled_screens_fit_and_ghost_reads(void) {
         CHECK(ghostOutlineColor(a).a >= ghostFillColor(a).a);
         lastA = ghostOutlineColor(a).a;
     }
+    freeGameState(gs);
+}
+// W-148: the online menu uses the same left column as the other menus; the
+// account strip and the leaderboard are panels on the right, clear of it.
+void test_online_menu_uses_left_column(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    OnlineMenu *om = m->onlineMenu;
+    CHECK(om->focus == -1);
+    MenuButtonExtend *items[3] = { om->host, om->join, om->profile };
+    const char *names[3] = { "Host", "Join", "Profile" };
+    for (int i = 0; i < 3; i++) {
+        Rectangle r = items[i]->button->rect;
+        CHECK(r.x == MENU_COL_X && r.width == MENU_BTN_W && r.height == MENU_BTN_H);
+        if (i > 0) CHECK(r.y - items[i - 1]->button->rect.y == MENU_BTN_H + MENU_BTN_GAP);
+        CHECK(strcmp(items[i]->button->text, names[i]) == 0);
+    }
+    Rectangle acc = onlineAccountRect(), board = onlineLeaderboardRect();
+    for (int i = 0; i < 3; i++)
+        CHECK(!CheckCollisionRecs(items[i]->button->rect, acc) &&
+              !CheckCollisionRecs(items[i]->button->rect, board));
+    CHECK(!CheckCollisionRecs(acc, board));
+    CHECK(acc.x + acc.width <= 1600 && board.x + board.width <= 1600 &&
+          board.y + board.height <= 900);
+    // keyboard: Down moves the column focus, Enter on Join opens the prompt
+    m->whichMenu = onlineMenu;
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &om->focus) == -1 && om->focus == 0);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &om->focus) == -1 && om->focus == 1);
+    scenarioKey(gs, "ENTER");
+    CHECK(menuColumnInput(items, 3, &om->focus) == 1);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
     freeGameState(gs);
 }

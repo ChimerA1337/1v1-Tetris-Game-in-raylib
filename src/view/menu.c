@@ -24,6 +24,7 @@ static bool backspaceHit(float *timer);
 #include "view/preview.h"
 #include "view/hold.h"
 static MenuButton *createCharButton(const char *text, float x, float y, float w, float h);
+static MenuButtonExtend *createColumnButton(const char *text, int slot);
 // Esc acts as the "<- Back . Esc" button, unless a text field, prompt, key bind
 // is open (those use Esc to cancel themselves).
 static bool g_escBack = false;
@@ -95,12 +96,15 @@ SoloMenu *createSoloMenu() {
     menu->handle = handleSoloMenu;
     return menu;
 }
+// W-148: the online menu is a left column like the other menus (was wide
+// right-aligned 980 px buttons); the account strip and leaderboard stay on the right.
 OnlineMenu *createOnlineMenu() {
     OnlineMenu *menu = malloc(sizeof(OnlineMenu));
     menu->exit = createExitButton();
-    menu->host = createHostButton();
-    menu->join = createJoinButton();
-    menu->profile = createProfileButton();
+    menu->host = createColumnButton("Host", 0);
+    menu->join = createColumnButton("Join", 1);
+    menu->profile = createColumnButton("Profile", 2);
+    menu->focus = -1;
     menu->handle = handleOnlineMenu;
     return menu;
 }
@@ -694,8 +698,10 @@ void handleMenus(MenuState *menuState) {
                 menuState->whichMenu = mainMenu;
                 break;
             }
-            if(uiMousePressed()) {
-                if(oMenu->host->button->isMouseOnTop(oMenu->host->button)) {
+            {
+                MenuButtonExtend *items[3] = { oMenu->host, oMenu->join, oMenu->profile };
+                int hit = menuColumnInput(items, 3, &oMenu->focus);
+                if (hit == 0) {
                     if (createHost(menuState->gameState->networkState)) {
                         menuState->promptHost = true;
                         menuState->isHosting = true;
@@ -703,12 +709,10 @@ void handleMenus(MenuState *menuState) {
                     } else {
                         dbgLog("host failed: port bind");
                     }
-                }
-                if(oMenu->join->button->isMouseOnTop(oMenu->join->button)) {
+                } else if (hit == 1) {
                     menuState->promptJoin = true;
                     menuState->isHosting = false;
-                }
-                if(oMenu->profile->button->isMouseOnTop(oMenu->profile->button)) {
+                } else if (hit == 2) {
                     AccountState *account = menuState->gameState->account;
                     ProfileMenu *pm = menuState->profileMenu;
                     snprintf(pm->username, sizeof(pm->username), "%s", account->profile.username);
@@ -884,23 +888,18 @@ void handleSoloMenu(SoloMenu *menu) {
     drawColumn(items, 2);
 }
 void handleOnlineMenu(OnlineMenu *menu) {
+    drawMenuLogo("ONLINE");
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
-    menu->host->button->draw(menu->host->button);
-    menu->host->button->highlight(menu->host->button);
-    menu->host->extend(menu->host);
-    menu->join->button->draw(menu->join->button);
-    menu->join->button->highlight(menu->join->button);
-    menu->join->extend(menu->join);
-    menu->profile->button->draw(menu->profile->button);
-    menu->profile->button->highlight(menu->profile->button);
-    menu->profile->extend(menu->profile);
+    MenuButtonExtend *items[3] = { menu->host, menu->join, menu->profile };
+    drawColumn(items, 3);
 }
 Rectangle onlineAccountRect(void) {
     return (Rectangle){ 600, 140, 980, 50 };
 }
+// W-148: the leaderboard is a panel on the right, clear of the left button column.
 Rectangle onlineLeaderboardRect(void) {
-    return (Rectangle){ 40, 150, 350, 700 };
+    return (Rectangle){ 600, 220, 980, 670 };
 }
 void drawOnlineExtras(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
@@ -1903,57 +1902,6 @@ MenuButtonExtend *createSaveButton() {
     button->fontSize = TYPE_HEADING;
     button->style = UI_BTN_PRIMARY;
     button->text = "Save";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
-MenuButtonExtend *createHostButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 350;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 350 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Host";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
-MenuButtonExtend *createJoinButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 500;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 500 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Join";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
-MenuButtonExtend *createProfileButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 650;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 650 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Profile";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
     button->highlight = highlightButton;
