@@ -9,6 +9,9 @@
 #include "view/block.h"
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
+#include "shared/settings.h"
+#include "view/hold.h"
 static int countOccupied(Board *board) {
     int n = 0;
     for (int x = 0; x < board->xBlocks; x++)
@@ -27,51 +30,187 @@ static void fillColumn(GameState *gs, int x, int height) {
 static void stackHigh(GameState *gs) {
     for (int x = 0; x < gs->boards->leftBoard->xBlocks; x++) fillColumn(gs, x, 20);
 }
-void test_bot_presets_set_exact_weights(void) {
+void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
     GameState *gs = createGameState();
-    CHECK(botPresetCount() == 5);
-    CHECK(strcmp(botPresetName(0), "Balanced") == 0);
-    CHECK(strcmp(botPresetName(1), "Downstacker") == 0);
-    CHECK(strcmp(botPresetName(2), "T-spin Spiker") == 0);
-    CHECK(strcmp(botPresetName(3), "Garbage Tank") == 0);
-    CHECK(strcmp(botPresetName(4), "Aggro") == 0);
-    gs->botWeights.staminaMax = 123.0;
+    CHECK(botPresetCount() == 6);
+    const char *names[6] = { "All-rounder", "T-Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide" };
+    for (int p = 0; p < 6; p++) CHECK(strcmp(botPresetName(p), names[p]) == 0);
+    for (int p = 0; p < botPresetCount(); p++) {
+        gs->botWeights.damageMultiplier = 2.5;
+        gs->botWeights.defenceMultiplier = 0.6;
+        gs->botWeights.pps = 1.23f;
+        gs->botWeights.lookahead = 3;
+        gs->botWeights.mistakeRate = 0.07;
+        gs->botWeights.parry = 0.4;
+        gs->botWeights.staminaMax = 123.0;
+        applyBotPreset(gs, p);
+        CHECK(gs->botWeights.damageMultiplier == 1.0);
+        CHECK(gs->botWeights.defenceMultiplier == 1.0);
+        CHECK(gs->botWeights.pps == 1.23f);
+        CHECK(gs->botWeights.lookahead == 3);
+        CHECK(gs->botWeights.mistakeRate == 0.07);
+        CHECK(gs->botWeights.parry == 0.4);
+        CHECK(gs->botWeights.staminaMax == 123.0);
+        CHECK(gs->botWeights.holes < 0);
+    }
     applyBotPreset(gs, 0);
-    CHECK(gs->botWeights.landingHeight == -4.500158825);
-    CHECK(gs->botWeights.linesCleared == 3.418126810);
-    CHECK(gs->botWeights.tSpin == 2.0);
-    CHECK(gs->botWeights.lookahead == 5);
-    CHECK(gs->botWeights.pps == 1.0f);
-    CHECK(gs->botWeights.damageMultiplier == 1.0);
-    CHECK(gs->botWeights.staminaMax == 123.0);
+    double baseTSpin = gs->botWeights.tSpin;
     applyBotPreset(gs, 1);
-    CHECK(gs->botWeights.landingHeight == -9.0);
-    CHECK(gs->botWeights.bumpiness == -2.5);
-    CHECK(gs->botWeights.holes == -6.0);
-    CHECK(gs->botWeights.lookahead == 3);
-    CHECK(gs->botWeights.pps == 4.0f);
-    CHECK(gs->botWeights.defenceMultiplier == 1.2);
-    applyBotPreset(gs, 2);
-    CHECK(gs->botWeights.tSpin == 12.0);
-    CHECK(gs->botWeights.wellSums == 6.0);
-    CHECK(gs->botWeights.holes == -8.0);
-    CHECK(gs->botWeights.combo == 1.5);
-    CHECK(gs->botWeights.lookahead == 4);
-    applyBotPreset(gs, 3);
-    CHECK(gs->botWeights.tetorisu == 6.0);
-    CHECK(gs->botWeights.combo == 2.0);
-    CHECK(gs->botWeights.damageMultiplier == 1.8);
-    CHECK(gs->botWeights.defenceMultiplier == 1.5);
-    applyBotPreset(gs, 4);
-    CHECK(gs->botWeights.perfectClear == 6.0);
-    CHECK(gs->botWeights.combo == 2.5);
-    CHECK(gs->botWeights.pps == 8.0f);
-    CHECK(gs->botWeights.damageMultiplier == 2.5);
-    CHECK(gs->botWeights.defenceMultiplier == 0.6);
-    CHECK(gs->botWeights.staminaMax == 123.0);
+    CHECK(gs->botWeights.tSpin > baseTSpin);
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_STANDARD);
+    applyBotPreset(gs, 5);
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_4WIDE_SIDE);
+    double holes = gs->botWeights.holes;
     applyBotPreset(gs, 99);
-    CHECK(gs->botWeights.damageMultiplier == 2.5);
+    CHECK(gs->botWeights.holes == holes);
     freeGameState(gs);
+}
+void test_bot_difficulty_ladder_is_monotonic_and_stamina_bound(void) {
+    CHECK(botDifficultyCount() == BOT_DIFFICULTY_COUNT);
+    CHECK(BOT_DIFFICULTY_COUNT >= 6 && BOT_DIFFICULTY_COUNT <= 8);
+    CHECK(BOT_DIFFICULTY_DEFAULT >= 0 && BOT_DIFFICULTY_DEFAULT < BOT_DIFFICULTY_COUNT);
+    for (int i = 1; i < BOT_DIFFICULTY_COUNT; i++) {
+        const BotDifficulty *lo = botDifficulty(i - 1), *hi = botDifficulty(i);
+        CHECK(hi->pps > lo->pps);
+        CHECK(hi->lookahead >= lo->lookahead);
+        CHECK(hi->mistakeRate <= lo->mistakeRate);
+        CHECK(hi->garbageReaction >= lo->garbageReaction);
+        CHECK(hi->parry >= lo->parry);
+    }
+    int top = BOT_DIFFICULTY_COUNT - 1;
+    // Every step but the top one obeys stamina, and the second-highest plays at
+    // exactly the sustainable pace: one piece per STAMINA_COST of regen.
+    for (int i = 0; i < top; i++) {
+        CHECK(!botDifficulty(i)->ignoreStamina);
+        CHECK(botDifficulty(i)->pps <= STAMINA_REGEN / STAMINA_COST + 1e-6f);
+    }
+    CHECK(fabsf(botDifficulty(top - 1)->pps - STAMINA_REGEN / STAMINA_COST) < 1e-6f);
+    CHECK(botDifficulty(top - 1)->mistakeRate == 0.0);
+    CHECK(botDifficulty(top)->ignoreStamina);
+    CHECK(strcmp(botDifficultyName(top), "Godmode") == 0);
+    CHECK(strcmp(botDifficultyName(-1), "?") == 0);
+    CHECK(botDifficulty(99) == botDifficulty(top));
+}
+void test_bot_difficulty_sets_skill_not_weights(void) {
+    GameState *gs = createGameState();
+    applyBotPreset(gs, 1);
+    double tSpin = gs->botWeights.tSpin, holes = gs->botWeights.holes;
+    for (int i = 0; i < botDifficultyCount(); i++) {
+        applyBotDifficulty(gs, i);
+        const BotDifficulty *d = botDifficulty(i);
+        CHECK(gs->botWeights.pps == d->pps);
+        CHECK(gs->botWeights.lookahead == d->lookahead);
+        CHECK(gs->botWeights.allowHold == d->allowHold);
+        CHECK(gs->botWeights.mistakeRate == d->mistakeRate);
+        CHECK(gs->botWeights.parry == d->parry);
+        CHECK(gs->botWeights.ignoreStamina == d->ignoreStamina);
+        CHECK(gs->botWeights.tSpin == tSpin);
+        CHECK(gs->botWeights.holes == holes);
+        CHECK(gs->botWeights.damageMultiplier == 1.0);
+    }
+    freeGameState(gs);
+}
+void test_only_godmode_ignores_stamina(void) {
+    GameState *gs = createGameState();
+    gs->stamina = 0;
+    applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 2);
+    CHECK(!botHasStamina(gs));
+    gs->stamina = STAMINA_COST;
+    CHECK(botHasStamina(gs));
+    gs->stamina = 0;
+    applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 1);
+    CHECK(botHasStamina(gs));
+    freeGameState(gs);
+}
+static void setCurrentMino(GameState *gs, Mino *m) {
+    if (gs->mino != NULL) freeMino(gs->mino);
+    if (gs->ghostMino != NULL) freeMino(gs->ghostMino);
+    gs->mino = m;
+    gs->ghostMino = copyMino(m);
+}
+void test_bot_tucks_a_t_spin_double(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    Board *b = gs->boards->leftBoard;
+    int bottom = b->yBlocks - 1;
+    for (int x = 0; x < b->xBlocks; x++) {
+        if (x != 4) getBlock(b, x, bottom)->occupied = true;
+        if (x < 3 || x > 5) getBlock(b, x, bottom - 1)->occupied = true;
+    }
+    for (int x = 0; x <= 3; x++) getBlock(b, x, bottom - 2)->occupied = true;
+    // The overhang at (3, bottom-2) blocks a straight drop: only a tuck fits.
+    setCurrentMino(gs, spawnT(b));
+    applyBotPreset(gs, 1);
+    applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 2);
+    gs->botWeights.allowHold = 0;
+    gs->botWeights.lookahead = 1;   // the queue is random: judge this placement alone
+    gs->botWeights.mistakeRate = 0;
+    heuristicBotTick(gs);
+    CHECK(gs->linesCleared == 2);
+    CHECK(gs->linesSent == 4);
+    for (int x = 0; x < b->xBlocks; x++) CHECK(getBlock(b, x, bottom)->occupied == (x <= 3));
+    freeGameState(gs);
+}
+void test_bot_stashes_into_empty_hold_for_a_tetris(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    Board *b = gs->boards->leftBoard;
+    for (int y = b->yBlocks - 4; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks - 1; x++) getBlock(b, x, y)->occupied = true;
+    for (int i = 0; i < gs->bags->size; i++) {
+        if (gs->bags->bag1[i] != 0) gs->bags->bag1[i] = MinoI + 1;
+        if (gs->bags->bag2[i] != 0) gs->bags->bag2[i] = MinoI + 1;
+    }
+    setCurrentMino(gs, spawnS(b));
+    gs->hold->hasMino = false;
+    applyBotDifficulty(gs, 1);
+    gs->botWeights.lookahead = 1;
+    gs->botWeights.mistakeRate = 0;
+    gs->botWeights.allowHold = 1;
+    gs->allowHold = true;
+    heuristicBotTick(gs);
+    CHECK(gs->hold->hasMino);
+    CHECK(gs->hold->minoType == MinoS);
+    CHECK(gs->linesCleared == 4);
+    freeGameState(gs);
+}
+void test_character_bot_keeps_character_stamina(void) {
+    GameState *gs = createGameState();
+    gs->botWeights.staminaMax = 999.0;
+    gs->botWeights.staminaRegen = 999.0;
+    gs->botCharacterId = CHARACTER_JIAWEI;
+    startVsAiGame(gs);
+    CharacterDef jw;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+    CHECK(gs->botState->staminaMax == jw.staminaMax);
+    CHECK(gs->botState->staminaRegen == jw.staminaRegen);
+    stopVsAiGame(gs);
+    gs->botCharacterId = 0;
+    startVsAiGame(gs);
+    CHECK(gs->botState->staminaMax == 999.0f);
+    stopVsAiGame(gs);
+    freeGameState(gs);
+}
+void test_bot_difficulty_and_preset_settings_round_trip(void) {
+    Settings *d = createSettingsStruct();
+    setDefaultSettings(d);
+    CHECK(d->BotDifficulty == BOT_DIFFICULTY_DEFAULT);
+    CHECK(d->BotPreset == 0);
+    d->BotDifficulty = BOT_DIFFICULTY_COUNT - 2;
+    d->BotPreset = 5;
+    saveSettings(d, "/tmp/test_bot_difficulty_settings.txt");
+    Settings *s = createSettingsStruct();
+    loadSettings(s, "/tmp/test_bot_difficulty_settings.txt");
+    CHECK(s->BotDifficulty == BOT_DIFFICULTY_COUNT - 2);
+    CHECK(s->BotPreset == 5);
+    FILE *f = fopen("/tmp/test_bot_difficulty_settings.txt", "a");
+    fprintf(f, "BotDifficulty=42\nBotPreset=-3\n");
+    fclose(f);
+    loadSettings(s, "/tmp/test_bot_difficulty_settings.txt");
+    CHECK(s->BotDifficulty == BOT_DIFFICULTY_COUNT - 1);
+    CHECK(s->BotPreset == 0);
+    freeSettings(s);
+    freeSettings(d);
 }
 void test_bot_policy_jiawei_undo_and_zen_on_danger(void) {
     GameState *gs = createGameState();

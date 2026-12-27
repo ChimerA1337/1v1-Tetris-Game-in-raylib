@@ -15,36 +15,52 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdio.h>
+#include <math.h>
+// Presets are playstyles: they set only the evaluation weights and the strategy.
+// Speed, search depth, mistakes, garbage reaction and parry come from the
+// difficulty step (DIFFICULTIES below), and the multipliers stay at 1.0.
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
-    "Balanced", "Downstacker", "T-spin Spiker", "Garbage Tank", "Aggro"
+    "All-rounder", "T-Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide"
 };
 static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
     { .landingHeight = -4.500158825, .linesCleared = 3.418126810, .rowTransitions = -3.217888286,
       .colTransitions = -9.348695305, .holes = -7.898265927, .wellSums = -3.385597224,
-      .bumpiness = -0.36, .tSpin = 2.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
-      .lookahead = 5, .pps = 1.0f, .allowHold = 1,
-      .damageMultiplier = 1.0, .defenceMultiplier = 1.0 },
-    { .landingHeight = -9.0, .linesCleared = 4.0, .rowTransitions = -4.0,
-      .colTransitions = -6.0, .holes = -6.0, .wellSums = -2.0,
-      .bumpiness = -2.5, .tSpin = 0.5, .tetorisu = 3.0, .perfectClear = 2.0, .combo = 0.5,
-      .lookahead = 3, .pps = 4.0f, .allowHold = 1,
-      .damageMultiplier = 1.0, .defenceMultiplier = 1.2 },
-    { .landingHeight = -2.0, .linesCleared = 4.0, .rowTransitions = -3.0,
-      .colTransitions = -8.0, .holes = -8.0, .wellSums = 6.0,
-      .bumpiness = -1.0, .tSpin = 12.0, .tetorisu = 2.0, .perfectClear = 2.0, .combo = 1.5,
-      .lookahead = 4, .pps = 3.0f, .allowHold = 1,
-      .damageMultiplier = 1.2, .defenceMultiplier = 0.8 },
-    { .landingHeight = -6.0, .linesCleared = 5.0, .rowTransitions = -3.0,
-      .colTransitions = -5.0, .holes = -3.0, .wellSums = -2.0,
-      .bumpiness = -2.0, .tSpin = 2.0, .tetorisu = 6.0, .perfectClear = 4.0, .combo = 2.0,
-      .lookahead = 3, .pps = 2.0f, .allowHold = 1,
-      .damageMultiplier = 1.8, .defenceMultiplier = 1.5, .parry = 1.0 },
-    { .landingHeight = -3.0, .linesCleared = 5.0, .rowTransitions = -2.0,
-      .colTransitions = -4.0, .holes = -4.0, .wellSums = -1.0,
-      .bumpiness = -1.0, .tSpin = 3.0, .tetorisu = 5.0, .perfectClear = 6.0, .combo = 2.5,
-      .lookahead = 2, .pps = 8.0f, .allowHold = 1,
-      .damageMultiplier = 2.5, .defenceMultiplier = 0.6 },
+      .bumpiness = -0.36, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
+      .attack = 1.0, .strategy = BOT_STRATEGY_STANDARD },
+    { .landingHeight = -3.0, .linesCleared = 2.0, .rowTransitions = -3.0,
+      .colTransitions = -8.0, .holes = -8.0, .wellSums = -1.0,
+      .bumpiness = -0.8, .tSpin = 9.0, .tetorisu = 2.0, .perfectClear = 3.0, .combo = 0.5,
+      .attack = 1.5, .strategy = BOT_STRATEGY_STANDARD },
+    { .landingHeight = -3.5, .linesCleared = 5.0, .rowTransitions = -3.0,
+      .colTransitions = -7.0, .holes = -7.0, .wellSums = -2.0,
+      .bumpiness = -0.6, .tSpin = 3.0, .tetorisu = 2.0, .perfectClear = 4.0, .combo = 3.0,
+      .attack = 1.5, .strategy = BOT_STRATEGY_STANDARD },
+    { .landingHeight = -7.0, .linesCleared = 4.5, .rowTransitions = -3.5,
+      .colTransitions = -8.0, .holes = -10.0, .wellSums = -3.0,
+      .bumpiness = -1.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 3.0, .combo = 1.0,
+      .attack = 0.5, .strategy = BOT_STRATEGY_STANDARD },
+    { .landingHeight = -6.0, .linesCleared = 3.0, .rowTransitions = -3.5,
+      .colTransitions = -8.0, .holes = -9.0, .wellSums = -3.0,
+      .bumpiness = -1.5, .tSpin = 3.0, .tetorisu = 2.0, .perfectClear = 14.0, .combo = 1.0,
+      .attack = 1.0, .strategy = BOT_STRATEGY_STANDARD },
+    { .landingHeight = -1.0, .linesCleared = 1.0, .rowTransitions = -1.5,
+      .colTransitions = -6.0, .holes = -9.0, .wellSums = 0.0,
+      .bumpiness = 0.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 4.0, .combo = 2.0,
+      .attack = 1.5, .strategy = BOT_STRATEGY_4WIDE_SIDE },
+};
+// Difficulty is skill. Every step but Godmode obeys the bot's stamina, so the
+// default sustainable pace (STAMINA_REGEN / STAMINA_COST = 2 pieces/s) is the
+// ceiling: LST Master plays clean at exactly that pace, the lower steps scale
+// down to a casual 0.5 PPS, and Godmode cheats (no stamina, deepest search).
+static const BotDifficulty DIFFICULTIES[BOT_DIFFICULTY_COUNT] = {
+    { "Apprentice", 0.50f, 1, 0, 0.15,  0.0,  0.0,  0 },
+    { "Student",    0.80f, 2, 1, 0.08,  0.25, 0.0,  0 },
+    { "Duelist",    1.10f, 2, 1, 0.045, 0.5,  0.15, 0 },
+    { "Adept",      1.40f, 3, 1, 0.025, 0.7,  0.3,  0 },
+    { "Mage",       1.65f, 3, 1, 0.012, 0.85, 0.45, 0 },
+    { "Archmage",   1.85f, 4, 1, 0.005, 1.0,  0.6,  0 },
+    { "LST Master", STAMINA_REGEN / STAMINA_COST, 5, 1, 0.0, 1.0, 0.8, 0 },
+    { "Godmode",    4.00f, 6, 1, 0.0,   1.0,  1.0,  1 },
 };
 int botPresetCount(void) { return BOT_PRESET_COUNT; }
 const char *botPresetName(int preset) {
@@ -66,12 +82,32 @@ void applyBotPreset(GameState *gameState, int preset) {
     w->tetorisu = p->tetorisu;
     w->perfectClear = p->perfectClear;
     w->combo = p->combo;
-    w->lookahead = p->lookahead;
-    w->pps = p->pps;
-    w->allowHold = p->allowHold;
-    w->damageMultiplier = p->damageMultiplier;
-    w->defenceMultiplier = p->defenceMultiplier;
-    w->parry = p->parry;
+    w->attack = p->attack;
+    w->strategy = p->strategy;
+    w->damageMultiplier = 1.0;
+    w->defenceMultiplier = 1.0;
+}
+int botDifficultyCount(void) { return BOT_DIFFICULTY_COUNT; }
+const BotDifficulty *botDifficulty(int level) {
+    if (level < 0) level = 0;
+    if (level >= BOT_DIFFICULTY_COUNT) level = BOT_DIFFICULTY_COUNT - 1;
+    return &DIFFICULTIES[level];
+}
+const char *botDifficultyName(int level) {
+    if (level < 0 || level >= BOT_DIFFICULTY_COUNT) return "?";
+    return DIFFICULTIES[level].name;
+}
+void applyBotDifficulty(GameState *gameState, int level) {
+    if (level < 0 || level >= BOT_DIFFICULTY_COUNT) return;
+    const BotDifficulty *d = &DIFFICULTIES[level];
+    BotWeights *w = &gameState->botWeights;
+    w->pps = d->pps;
+    w->lookahead = d->lookahead;
+    w->allowHold = d->allowHold;
+    w->mistakeRate = d->mistakeRate;
+    w->garbageReaction = d->garbageReaction;
+    w->parry = d->parry;
+    w->ignoreStamina = d->ignoreStamina;
 }
 static void boardHeights(Board *board, int width, int heights[10], int *topRow) {
     *topRow = board->yBlocks;
@@ -178,7 +214,7 @@ bool parseBotResponse(const char *json, int *column, int *rotations) {
     *rotations = (int)strtol(rot + 1, NULL, 10);
     return *column >= 0 && *column < 10 && *rotations >= 0 && *rotations < 4;
 }
-void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
+static void computePieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
     Board *scratch = createBoard(gameState->settings);
     Mino *m;
     switch (type) {
@@ -210,39 +246,85 @@ void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[
     freeMino(m);
     freeBoard(scratch);
 }
+// Shapes are offsets from the anchor, so they never change: build each once.
+static int g_pieceCells[7][4][4][2];
+static bool g_pieceCellsReady[7];
+void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
+    int t = (type >= MinoI && type <= MinoZ) ? (int)type : (int)MinoZ;
+    if (!g_pieceCellsReady[t]) {
+        for (int r = 0; r < 4; r++) computePieceCells(gameState, (MinoType)t, r, g_pieceCells[t][r]);
+        g_pieceCellsReady[t] = true;
+    }
+    memcpy(cells, g_pieceCells[t][rotation & 3], sizeof(g_pieceCells[t][0]));
+}
+// Strategy hook for 4-wide: a phase-aware shape term the plain weights cannot
+// express. Build phase: raise the non-well columns evenly and keep at most 3
+// cells (the combo residue) in the 4-column well. Combo phase (stack at least
+// FW_START tall, or a running combo while it is at least FW_END tall): keep the
+// residue at 3, never overfill the well, and keep the combo alive.
+#define FW_START 8
+#define FW_END 2
+static double fourWideTerm(bool occ[10][24], int width, int height, const int heights[10],
+                           int combo, int strategy) {
+    if (strategy != BOT_STRATEGY_4WIDE_SIDE && strategy != BOT_STRATEGY_4WIDE_CENTER) return 0.0;
+    if (width < 8) return 0.0;
+    int wellLeft = strategy == BOT_STRATEGY_4WIDE_CENTER ? (width - 4) / 2 : width - 4;
+    int minStack = height, stackBump = 0, prev = -1;
+    for (int x = 0; x < width; x++) {
+        if (x >= wellLeft && x < wellLeft + 4) { prev = -1; continue; }
+        if (heights[x] < minStack) minStack = heights[x];
+        if (prev >= 0) stackBump += heights[x] > prev ? heights[x] - prev : prev - heights[x];
+        prev = heights[x];
+    }
+    int stackTop = height - minStack, residue = 0, overflow = 0;
+    for (int x = wellLeft; x < wellLeft + 4; x++)
+        for (int y = 0; y < height; y++)
+            if (occ[x][y]) { if (y >= stackTop) residue++; else overflow++; }
+    bool comboPhase = minStack >= FW_START || (combo > 0 && minStack >= FW_END);
+    if (comboPhase) {
+        int off = residue - 3;
+        if (off < 0) off = -off;
+        return -4.0 * off - 8.0 * overflow - 0.5 * stackBump + (combo > 0 ? 6.0 : -10.0);
+    }
+    int extra = residue + overflow - 3;
+    if (extra < 0) extra = 0;
+    return 2.0 * minStack - 6.0 * extra - 1.0 * stackBump;
+}
 double botEvaluateGrid(bool occ[10][24], int width, int height,
                        int linesCleared, int landingHeight, bool tSpin,
                        int combo, const BotWeights *wt) {
     int holes = 0, rowTransitions = 0, colTransitions = 0, wellSums = 0;
-    int heights[10] = {0};
+    int heights[10] = {0}, maxHeight = 0;
+    // Empty cells above a column's top add exactly one column transition, and
+    // an empty row adds exactly two row transitions, so only the stack is scanned.
     for (int x = 0; x < width; x++) {
-        bool seen = false;
-        for (int y = 0; y < height; y++) {
-            if (occ[x][y]) {
-                if (!seen) { heights[x] = height - y; seen = true; }
-            } else if (seen) holes++;
+        int top = 0;
+        while (top < height && !occ[x][top]) top++;
+        heights[x] = height - top;
+        if (heights[x] > maxHeight) maxHeight = heights[x];
+        bool prev = top == 0;
+        if (top > 0) colTransitions++;
+        for (int y = top; y < height; y++) {
+            if (occ[x][y] != prev) colTransitions++;
+            prev = occ[x][y];
+            if (!occ[x][y]) holes++;
         }
+        if (!occ[x][height - 1]) colTransitions++;
     }
     int bumpiness = 0;
     for (int x = 1; x < width; x++) {
         int d = heights[x] - heights[x - 1];
         bumpiness += d < 0 ? -d : d;
     }
-    for (int y = 0; y < height; y++) {
+    int stackTop = height - maxHeight;
+    rowTransitions = 2 * stackTop;
+    for (int y = stackTop; y < height; y++) {
         bool prev = true;
         for (int x = 0; x < width; x++) {
             if (occ[x][y] != prev) rowTransitions++;
             prev = occ[x][y];
         }
         if (!occ[width - 1][y]) rowTransitions++;
-    }
-    for (int x = 0; x < width; x++) {
-        bool prev = true;
-        for (int y = 0; y < height; y++) {
-            if (occ[x][y] != prev) colTransitions++;
-            prev = occ[x][y];
-        }
-        if (!occ[x][height - 1]) colTransitions++;
     }
     for (int x = 0; x < width; x++) {
         int leftH = x > 0 ? heights[x - 1] : 0;
@@ -253,11 +335,7 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
             for (int d = 1; d <= depth; d++) wellSums += d;
         }
     }
-    bool perfectClear = linesCleared > 0;
-    if (perfectClear)
-        for (int x = 0; x < width && perfectClear; x++)
-            for (int y = 0; y < height; y++)
-                if (occ[x][y]) { perfectClear = false; break; }
+    bool perfectClear = linesCleared > 0 && maxHeight == 0;
     return wt->landingHeight * landingHeight
            + wt->linesCleared * linesCleared
            + wt->rowTransitions * rowTransitions
@@ -268,7 +346,9 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
            + (tSpin ? wt->tSpin * (1 + linesCleared) : 0.0)
            + (linesCleared == 4 ? wt->tetorisu : 0.0)
            + (perfectClear ? wt->perfectClear : 0.0)
-           + wt->combo * combo;
+           + wt->combo * combo
+           + wt->attack * attackLines(linesCleared, tSpin ? SPIN_FULL : SPIN_NONE, perfectClear, combo, 1.0)
+           + fourWideTerm(occ, width, height, heights, combo, wt->strategy);
 }
 bool botSimulatePlacement(bool occ[10][24], int width, int height,
                          const int cells[4][2], int anchorX, bool isT,
@@ -323,88 +403,291 @@ bool botSimulatePlacement(bool occ[10][24], int width, int height,
     }
     return true;
 }
-typedef struct {
-    double score;
-    int rot, col;
-} Placement;
+// A move is a column and rotation for a straight drop, or that drop followed by
+// one rotation at the bottom (spin = +1 clockwise, -1 counter-clockwise). The
+// tuck goes through the same SRS kick table the game uses, and only tucks that
+// end as a spin (3 of the 4 corners around the anchor filled) are kept, so the
+// bot finds real T-spin doubles. Only the T is tucked: every other spin is a
+// mini and sends what a plain clear sends (W-133).
+typedef struct { int rot, col, spin; } BotMove;
+#define BOT_MAX_DEPTH 8
+#define BOT_MAX_MOVES 120
 #define BEAM_WIDTH 2
-typedef struct {
-    double score;
-    int comboAfter;
-    bool sim[10][24];
-} BeamNode;
-static double beamSearch(GameState *gameState, bool occ[10][24],
-                         int width, int height, int depth, int combo, const BotWeights *wt) {
-    if (depth >= wt->lookahead) return 0.0;
-    int type = peekBag(gameState->bags, depth);
-    if (type < MinoI || type > MinoZ) type = MinoI;
-    BeamNode nodes[40];
-    int n = 0;
-    for (int r = 0; r < 4; r++) {
-        int cells[4][2];
-        botPieceCells(gameState, (MinoType)type, r, cells);
-        for (int c = 0; c < width; c++) {
-            bool sim[10][24];
-            memcpy(sim, occ, sizeof(sim));
-            int lines = 0, landing = 0;
-            bool tSpin = false;
-            if (!botSimulatePlacement(sim, width, height, cells, c, type == MinoT,
-                                      &lines, &landing, &tSpin, NULL)) continue;
-            int comboAfter = lines > 0 ? combo + 1 : 0;
-            nodes[n].score = botEvaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
-            nodes[n].comboAfter = comboAfter;
-            memcpy(nodes[n].sim, sim, sizeof(sim));
-            n++;
-        }
+static bool cellsFit(bool occ[10][24], int width, int height, const int cells[4][2], int ax, int ay) {
+    for (int i = 0; i < 4; i++) {
+        int x = ax + cells[i][0], y = ay + cells[i][1];
+        if (x < 0 || x >= width || y < 0 || y >= height || occ[x][y]) return false;
     }
-    if (n == 0) return -1e18;
-    for (int i = 0; i < n; i++)
-        for (int j = i + 1; j < n; j++)
-            if (nodes[j].score > nodes[i].score) { BeamNode t = nodes[i]; nodes[i] = nodes[j]; nodes[j] = t; }
-    int keep = n < BEAM_WIDTH ? n : BEAM_WIDTH;
-    double bestTotal = -1e18;
-    for (int i = 0; i < keep; i++) {
-        int comboAfter = nodes[i].comboAfter;
-        double total = nodes[i].score + beamSearch(gameState, nodes[i].sim, width, height, depth + 1, comboAfter, wt);
-        if (total > bestTotal) bestTotal = total;
-    }
-    return bestTotal;
+    return true;
 }
-static Placement searchBestPlacement(GameState *gameState, bool occ[10][24],
-                                     int width, int height, MinoType type,
-                                     const BotWeights *wt) {
-    Placement best = { -1e18, 0, width / 2 };
-    for (int r = 0; r < 4; r++) {
-        int cells[4][2];
-        botPieceCells(gameState, type, r, cells);
+// A piece dropped from above the stack stops where its first cell meets a
+// column's top block, so the rest row needs only the column tops.
+static void columnTops(bool occ[10][24], int width, int height, int tops[10]) {
+    for (int x = 0; x < width; x++) {
+        int y = 0;
+        while (y < height && !occ[x][y]) y++;
+        tops[x] = y;
+    }
+}
+static bool dropRow(const int tops[10], int width, const int cells[4][2], int ax, int *restY) {
+    int y = 1 << 20;
+    for (int i = 0; i < 4; i++) {
+        int x = ax + cells[i][0];
+        if (x < 0 || x >= width) return false;
+        int r = tops[x] - 1 - cells[i][1];
+        if (r < y) y = r;
+    }
+    int minY = 0;
+    for (int i = 0; i < 4; i++) if (cells[i][1] < minY) minY = cells[i][1];
+    if (y < -minY) return false;
+    *restY = y;
+    return true;
+}
+static int clearFullRows(bool occ[10][24], int width, int height) {
+    int lines = 0;
+    for (int row = BUFFER_ROWS; row < height; row++) {
+        bool full = true;
+        for (int x = 0; x < width; x++) if (!occ[x][row]) { full = false; break; }
+        if (!full) continue;
+        lines++;
+        for (int r = row; r > 0; r--)
+            for (int x = 0; x < width; x++) occ[x][r] = occ[x][r - 1];
+        for (int x = 0; x < width; x++) occ[x][0] = false;
+    }
+    return lines;
+}
+// The game's spin tier (evaluateSpin): full when both front corners are filled
+// or the last kick test was used, mini when only one front corner is.
+static int tuckSpinKind(const bool corner[4], int rot, int kickTest) {
+    static const int FRONT[4][2] = { { 0, 1 }, { 1, 3 }, { 2, 3 }, { 0, 2 } };
+    int front = corner[FRONT[rot][0]] + corner[FRONT[rot][1]];
+    return kickTest == 4 || front != 1 ? SPIN_FULL : SPIN_MINI;
+}
+static bool simulateTuck(bool occ[10][24], const int tops[10], int width, int height, int type, BotMove m,
+                         int *lines, int *landing, int *spinKind) {
+    int from[4][2], to[4][2];
+    memcpy(from, g_pieceCells[type][m.rot], sizeof(from));
+    int r1 = (m.rot + (m.spin > 0 ? 1 : 3)) % 4;
+    memcpy(to, g_pieceCells[type][r1], sizeof(to));
+    int y = 0;
+    if (!dropRow(tops, width, from, m.col, &y)) return false;
+    const int (*kicks)[2] = KICKS_JLSTZ[m.rot][r1];
+    int ax = 0, ay = 0, test = 0;
+    for (; test < 5; test++) {
+        ax = m.col + kicks[test][0];
+        ay = y - kicks[test][1];
+        if (cellsFit(occ, width, height, to, ax, ay)) break;
+    }
+    if (test == 5) return false;
+    while (cellsFit(occ, width, height, to, ax, ay + 1)) ay++;
+    int corners = 0;
+    bool corner[4];
+    const int dx[4] = { -1, 1, -1, 1 }, dy[4] = { -1, -1, 1, 1 };
+    for (int i = 0; i < 4; i++) {
+        int cx = ax + dx[i], cy = ay + dy[i];
+        corner[i] = cx < 0 || cx >= width || cy < 0 || cy >= height || occ[cx][cy];
+        corners += corner[i];
+    }
+    if (corners < 3) return false;
+    *spinKind = tuckSpinKind(corner, r1, test);
+    int maxY = 0;
+    for (int i = 0; i < 4; i++) {
+        occ[ax + to[i][0]][ay + to[i][1]] = true;
+        if (to[i][1] > maxY) maxY = to[i][1];
+    }
+    *landing = height - (ay + maxY);
+    *lines = clearFullRows(occ, width, height);
+    return true;
+}
+static bool simulateMove(bool occ[10][24], const int tops[10], int width, int height, int type, BotMove m,
+                         int *lines, int *landing, int *spinKind) {
+    *spinKind = SPIN_NONE;
+    if (m.spin != 0) return simulateTuck(occ, tops, width, height, type, m, lines, landing, spinKind);
+    const int (*cells)[2] = g_pieceCells[type][m.rot];
+    int y = 0;
+    if (!dropRow(tops, width, cells, m.col, &y)) return false;
+    int maxY = 0;
+    for (int i = 0; i < 4; i++) {
+        occ[m.col + cells[i][0]][y + cells[i][1]] = true;
+        if (cells[i][1] > maxY) maxY = cells[i][1];
+    }
+    *landing = height - (y + maxY);
+    *lines = clearFullRows(occ, width, height);
+    return true;
+}
+static int generateMoves(int type, int width, BotMove *out) {
+    int n = 0;
+    int rotations = type == MinoO ? 1 : 4;
+    bool tucks = type == MinoT;
+    for (int r = 0; r < rotations; r++)
         for (int c = 0; c < width; c++) {
-            bool sim[10][24];
-            memcpy(sim, occ, sizeof(sim));
-            int lines = 0, landing = 0;
-            bool tSpin = false;
-            if (!botSimulatePlacement(sim, width, height, cells, c, type == MinoT,
-                                      &lines, &landing, &tSpin, NULL)) continue;
-            int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
-            double score = botEvaluateGrid(sim, width, height, lines, landing, tSpin, comboAfter, wt);
-            if (wt->lookahead > 1)
-                score += beamSearch(gameState, sim, width, height, 1, comboAfter, wt);
-            if (score > best.score) { best.score = score; best.rot = r; best.col = c; }
+            out[n++] = (BotMove){ r, c, 0 };
+            if (tucks) {
+                out[n++] = (BotMove){ r, c, 1 };
+                out[n++] = (BotMove){ r, c, -1 };
+            }
         }
+    return n;
+}
+typedef struct {
+    int queue[BOT_MAX_DEPTH];
+    int depth;
+    int width, height;
+    const BotWeights *wt;
+} BotSearch;
+static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int combo) {
+    if (depth >= s->depth) return 0.0;
+    int type = s->queue[depth];
+    BotMove moves[BOT_MAX_MOVES];
+    int n = generateMoves(type, s->width, moves);
+    int tops[10];
+    columnTops(occ, s->width, s->height, tops);
+    double keptScore[BEAM_WIDTH];
+    int keptMove[BEAM_WIDTH], keptCombo[BEAM_WIDTH], kept = 0;
+    for (int i = 0; i < n; i++) {
+        bool sim[10][24];
+        memcpy(sim, occ, sizeof(sim));
+        int lines = 0, landing = 0;
+        int spin = SPIN_NONE;
+        if (!simulateMove(sim, tops, s->width, s->height, type, moves[i], &lines, &landing, &spin)) continue;
+        int comboAfter = lines > 0 ? combo + 1 : 0;
+        double score = botEvaluateGrid(sim, s->width, s->height, lines, landing, spin == SPIN_FULL,
+                                       comboAfter, s->wt);
+        int slot;
+        if (kept < BEAM_WIDTH) slot = kept++;
+        else if (score > keptScore[BEAM_WIDTH - 1]) slot = BEAM_WIDTH - 1;
+        else continue;
+        keptScore[slot] = score;
+        keptMove[slot] = i;
+        keptCombo[slot] = comboAfter;
+        for (int k = slot; k > 0 && keptScore[k] > keptScore[k - 1]; k--) {
+            double ts = keptScore[k]; keptScore[k] = keptScore[k - 1]; keptScore[k - 1] = ts;
+            int tm = keptMove[k]; keptMove[k] = keptMove[k - 1]; keptMove[k - 1] = tm;
+            int tc = keptCombo[k]; keptCombo[k] = keptCombo[k - 1]; keptCombo[k - 1] = tc;
+        }
+    }
+    if (kept == 0) return -1e9;
+    double best = -1e18;
+    for (int k = 0; k < kept; k++) {
+        bool sim[10][24];
+        memcpy(sim, occ, sizeof(sim));
+        int lines = 0, landing = 0;
+        int spin = SPIN_NONE;
+        simulateMove(sim, tops, s->width, s->height, type, moves[keptMove[k]], &lines, &landing, &spin);
+        double total = keptScore[k] + beamValue(s, sim, depth + 1, keptCombo[k]);
+        if (total > best) best = total;
     }
     return best;
 }
-static void applyPlacement(GameState *gameState, Placement p) {
-    int targetRot = ((p.rot - gameState->mino->rotation) % 4 + 4) % 4;
+// Incoming garbage: value the lines a clear cancels (1:1 with its attack,
+// W-134) and fear the rows that would push the stack into the buffer once the
+// rest lands.
+static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool sim[10][24],
+                          int width, int height, int lines, int spinKind, int combo) {
+    int pending = gameState->linesToRecieve;
+    if (pending <= 0 || wt->garbageReaction <= 0) return 0.0;
+    bool pc = false;
+    if (lines > 0) {
+        pc = true;
+        for (int x = 0; x < width && pc; x++) pc = !sim[x][height - 1];
+    }
+    int cancel = attackLines(lines, spinKind, pc, combo, gameState->damageMultiplier);
+    if (cancel > pending) cancel = pending;
+    int top = 0;
+    for (int x = 0; x < width; x++)
+        for (int y = 0; y < height; y++)
+            if (sim[x][y]) { if (height - y > top) top = height - y; break; }
+    int danger = (pending - cancel) + 2 - ((height - BUFFER_ROWS) - top);
+    if (danger < 0) danger = 0;
+    return wt->garbageReaction * (2.0 * cancel - 8.0 * danger);
+}
+typedef struct {
+    BotMove move;
+    int holdMode; // 0 play the current piece, 1 swap with hold, 2 stash current and play next
+    double score;
+} BotCandidate;
+static int compareCandidates(const void *a, const void *b) {
+    double sa = ((const BotCandidate *)a)->score, sb = ((const BotCandidate *)b)->score;
+    return sa < sb ? 1 : sa > sb ? -1 : 0;
+}
+#define ROOT_BEAM 8
+static int peekType(GameState *gameState, int offset) {
+    int t = peekBag(gameState->bags, offset);
+    return (t < MinoI || t > MinoZ) ? MinoI : t;
+}
+static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int height,
+                          int holdMode, BotCandidate *out) {
+    const BotWeights *wt = &gameState->botWeights;
+    BotSearch s;
+    s.width = width;
+    s.height = height;
+    s.wt = wt;
+    s.depth = wt->lookahead < 1 ? 1 : (wt->lookahead > BOT_MAX_DEPTH ? BOT_MAX_DEPTH : wt->lookahead);
+    int next = holdMode == 2 ? 1 : 0;
+    s.queue[0] = holdMode == 0 ? (int)gameState->mino->minoType
+               : holdMode == 1 ? (int)gameState->hold->minoType : peekType(gameState, 0);
+    for (int d = 1; d < s.depth; d++) s.queue[d] = peekType(gameState, next + d - 1);
+    BotMove moves[BOT_MAX_MOVES];
+    int n = generateMoves(s.queue[0], width, moves), count = 0;
+    int tops[10];
+    columnTops(occ, width, height, tops);
+    for (int i = 0; i < n; i++) {
+        bool sim[10][24];
+        memcpy(sim, occ, sizeof(sim));
+        int lines = 0, landing = 0;
+        int spin = SPIN_NONE;
+        if (!simulateMove(sim, tops, width, height, s.queue[0], moves[i], &lines, &landing, &spin)) continue;
+        int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
+        double score = botEvaluateGrid(sim, width, height, lines, landing, spin == SPIN_FULL, comboAfter, wt)
+                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter);
+        out[count++] = (BotCandidate){ moves[i], holdMode, score };
+    }
+    // Only the best ROOT_BEAM placements get the (expensive) lookahead.
+    qsort(out, count, sizeof(BotCandidate), compareCandidates);
+    int expand = count < ROOT_BEAM ? count : ROOT_BEAM;
+    if (s.depth > 1) {
+        for (int i = 0; i < expand; i++) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            int lines = 0, landing = 0;
+            int spin = SPIN_NONE;
+            simulateMove(sim, tops, width, height, s.queue[0], out[i].move, &lines, &landing, &spin);
+            out[i].score += beamValue(&s, sim, 1, lines > 0 ? gameState->combo + 1 : 0);
+        }
+        for (int i = expand; i < count; i++) out[i].score -= 1e6;
+    }
+    return count;
+}
+static double botRandom(void) { return rand() / ((double)RAND_MAX + 1.0); }
+// Mistakes: with probability mistakeRate take a good-but-not-best placement
+// (rank 2 to 5); a quarter of those mistakes are any legal placement at all.
+static int pickCandidate(BotCandidate *c, int n, double mistakeRate) {
+    qsort(c, n, sizeof(BotCandidate), compareCandidates);
+    if (n <= 1 || mistakeRate <= 0 || botRandom() >= mistakeRate) return 0;
+    if (botRandom() < 0.25) return rand() % n;
+    int worst = n - 1 < 4 ? n - 1 : 4;
+    return 1 + rand() % worst;
+}
+static void applyMove(GameState *gameState, BotMove m) {
     int guard = 0;
-    while (gameState->mino->rotation != targetRot && guard++ < 4) rotateRight(gameState);
+    while ((int)gameState->mino->rotation != m.rot && guard++ < 4) rotateRight(gameState);
     guard = 0;
-    while (gameState->mino->anchor->x < p.col && guard++ < 12) moveRight(gameState);
+    while (gameState->mino->anchor->x < m.col && guard++ < 12) moveRight(gameState);
     guard = 0;
-    while (gameState->mino->anchor->x > p.col && guard++ < 12) moveLeft(gameState);
+    while (gameState->mino->anchor->x > m.col && guard++ < 12) moveLeft(gameState);
+    if (m.spin != 0) {
+        softDrop(gameState);
+        if (m.spin > 0) rotateRight(gameState);
+        else rotateLeft(gameState);
+    }
     spawnMino(gameState);
 }
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
+    for (int t = MinoI; t <= MinoZ; t++) {
+        int cells[4][2];
+        botPieceCells(gameState, (MinoType)t, 0, cells);
+    }
     Board *board = gameState->boards->leftBoard;
     int width = gameState->settings->GridWidth;
     int height = gameState->settings->GridHeight;
@@ -415,30 +698,49 @@ void heuristicBotTick(GameState *gameState) {
         for (int y = 0; y < height; y++)
             occ[x][y] = getBlock(board, x, y)->occupied;
     const BotWeights *wt = &gameState->botWeights;
-    Placement best = searchBestPlacement(gameState, occ, width, height,
-                                         gameState->mino->minoType, wt);
-    Hold *holdBox = gameState->hold;
-    if (holdBox->hasMino && wt->allowHold) {
-        Placement held = searchBestPlacement(gameState, occ, width, height,
-                                             holdBox->minoType, wt);
-        if (held.score > best.score) {
-            hold(gameState);
-            best = held;
+    static BotCandidate cands[2 * BOT_MAX_MOVES];
+    int n = rootCandidates(gameState, occ, width, height, 0, cands);
+    if (wt->allowHold && gameState->allowHold)
+        n += rootCandidates(gameState, occ, width, height, gameState->hold->hasMino ? 1 : 2, cands + n);
+    if (n == 0) {
+        spawnMino(gameState);
+        botUseAbilities(gameState);
+        return;
+    }
+    BotCandidate pick = cands[pickCandidate(cands, n, wt->mistakeRate)];
+    if (pick.holdMode != 0) {
+        int expected = pick.holdMode == 1 ? (int)gameState->hold->minoType : peekType(gameState, 0);
+        hold(gameState);
+        if (gameState->mino == NULL) return;
+        if ((int)gameState->mino->minoType != expected) {
+            n = rootCandidates(gameState, occ, width, height, 0, cands);
+            if (n == 0) { spawnMino(gameState); return; }
+            pick = cands[pickCandidate(cands, n, 0)];
         }
     }
-    applyPlacement(gameState, best);
+    applyMove(gameState, pick.move);
     botUseAbilities(gameState);
 }
+// The parry chance is per garbage batch; the bot only looks once per tick, so
+// spread it over the ticks that fit in the parry window.
+static bool botWantsParry(GameState *gameState) {
+    double p = gameState->botWeights.parry;
+    if (p <= 0) return false;
+    if (p >= 1) return true;
+    double ticks = gameState->parryWindow * gameState->botWeights.pps;
+    if (ticks < 1) ticks = 1;
+    return botRandom() < 1.0 - pow(1.0 - p, 1.0 / ticks);
+}
 void botTickAuto(GameState *gameState) {
-    if (gameState->botWeights.parry > 0 && !gameState->dead && gameState->countdown <= 0 &&
-        gameState->parryCooldown <= 0 && gameState->linesToRecieve > 0 &&
-        gameState->garbageTimer <= gameState->parryWindow)
+    if (!gameState->dead && gameState->countdown <= 0 && gameState->parryCooldown <= 0 &&
+        gameState->linesToRecieve > 0 && gameState->garbageTimer <= gameState->parryWindow &&
+        botWantsParry(gameState))
         tryParry(gameState);
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
 }
 bool botHasStamina(GameState *gameState) {
-    return gameState->stamina >= STAMINA_COST;
+    return gameState->botWeights.ignoreStamina || gameState->stamina >= STAMINA_COST;
 }
 void botTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
@@ -500,13 +802,20 @@ void startVsAiGame(GameState *gameState) {
         applyCharacter(gameState->botState, &cd);
     }
     gameState->botState->botWeights = gameState->botWeights;
-    gameState->botState->allowHold = gameState->botWeights.allowHold;
-    gameState->botState->staminaMax = (float)gameState->botWeights.staminaMax;
-    gameState->botState->staminaRegen = (float)gameState->botWeights.staminaRegen;
-    gameState->botState->garbageInterval = (float)gameState->botWeights.garbageInterval;
-    gameState->botState->garbageDrainInterval = (float)gameState->botWeights.garbageDrainInterval;
-    gameState->botState->damageMultiplier = (float)gameState->botWeights.damageMultiplier;
-    gameState->botState->defenceMultiplier = (float)gameState->botWeights.defenceMultiplier;
+    // A bot playing a character gets that character's stamina, timers and
+    // multipliers, exactly like a human picking it; the bot-menu values apply
+    // only to a character-less bot.
+    if (gameState->botCharacterId > 0) {
+        gameState->botState->allowHold = gameState->botState->allowHold && gameState->botWeights.allowHold;
+    } else {
+        gameState->botState->allowHold = gameState->botWeights.allowHold;
+        gameState->botState->staminaMax = (float)gameState->botWeights.staminaMax;
+        gameState->botState->staminaRegen = (float)gameState->botWeights.staminaRegen;
+        gameState->botState->garbageInterval = (float)gameState->botWeights.garbageInterval;
+        gameState->botState->garbageDrainInterval = (float)gameState->botWeights.garbageDrainInterval;
+        gameState->botState->damageMultiplier = (float)gameState->botWeights.damageMultiplier;
+        gameState->botState->defenceMultiplier = (float)gameState->botWeights.defenceMultiplier;
+    }
     gameState->botState->stamina = gameState->botState->staminaMax;
     gameState->botState->garbageTimer = gameState->botState->garbageInterval;
     {

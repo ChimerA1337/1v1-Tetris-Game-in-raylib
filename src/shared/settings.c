@@ -87,6 +87,8 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Rotate180") == 0) settings->Rotate180 = (int)value;
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
         else if(strcmp(key, "Parry") == 0) settings->Parry = (int)value;
+        else if(strcmp(key, "BotDifficulty") == 0) settings->BotDifficulty = (int)value;
+        else if(strcmp(key, "BotPreset") == 0) settings->BotPreset = (int)value;
     }
     fclose(file);
 #ifdef WEB_BUILD
@@ -115,6 +117,8 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->ScreenHeight = SCREEN_HEIGHT;
 #endif
     settings->BlockSize = fitBlockSize(settings);
+    settings->BotDifficulty = clampi(settings->BotDifficulty, 0, BOT_DIFFICULTY_COUNT - 1);
+    settings->BotPreset = clampi(settings->BotPreset, 0, BOT_PRESET_COUNT - 1);
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveSettings(Settings *settings, const char *filename) {
@@ -165,6 +169,8 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
     fprintf(file, "Parry=%d\n", settings->Parry);
+    fprintf(file, "BotDifficulty=%d\n", settings->BotDifficulty);
+    fprintf(file, "BotPreset=%d\n", settings->BotPreset);
     fclose(file);
 #ifdef WEB_BUILD
     webSaveFileStr(filename, memBuf);
@@ -209,6 +215,8 @@ void setDefaultSettings(Settings *settings) {
     settings->Rotate180 = KEY_V;
     settings->Hold = KEY_C;
     settings->Parry = KEY_B;
+    settings->BotDifficulty = BOT_DIFFICULTY_DEFAULT;
+    settings->BotPreset = 0;
 }
 void applyGraphicsPreset(Settings *settings, int preset) {
     settings->GraphicsPreset = preset;

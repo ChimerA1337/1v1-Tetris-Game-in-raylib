@@ -131,6 +131,11 @@ static GameState *makeGame(void) {
     gs->account = NULL;
     gs->botCharacterId = 0;
     gs->botWeights.parry = 0;
+    gs->botWeights.mistakeRate = 0;
+    gs->botWeights.garbageReaction = 0;
+    gs->botWeights.ignoreStamina = 0;
+    gs->botWeights.attack = 0;
+    gs->botWeights.strategy = 0;
     gs->parryCooldown = 0;
     gs->parryWindow = 1.0f;
     gs->parryCounter = 2;

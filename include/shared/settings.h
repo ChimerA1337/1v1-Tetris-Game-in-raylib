@@ -40,6 +40,8 @@ typedef struct Settings {
     int Rotate180;
     int Hold;
     int Parry;
+    int BotDifficulty;
+    int BotPreset;
 }Settings;
 Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);

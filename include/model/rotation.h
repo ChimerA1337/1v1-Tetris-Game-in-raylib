@@ -19,6 +19,7 @@ void rotateRightMinoT(Mino *mino);
 void rotateRightMinoS(Mino *mino);
 void rotateRightMinoZ(Mino *mino);
 void rotateRightMinoI(Mino *mino);
+extern const int KICKS_JLSTZ[4][4][5][2];
 void rotateLeft(GameState *gameState);
 void rotateRight(GameState *gameState);
 void rotate180(GameState *gameState);

@@ -324,7 +324,7 @@ void rotateRightMinoI(Mino *mino) {
             printf("No such rotation?");
     }
 }
-static const int KICKS_JLSTZ[4][4][5][2] = {
+const int KICKS_JLSTZ[4][4][5][2] = {
     [0][1] = {{0,0},{-1,0},{-1,1},{0,-2},{-1,-2}},
     [0][3] = {{0,0},{1,0},{1,1},{0,-2},{1,-2}},
     [1][0] = {{0,0},{1,0},{1,-1},{0,2},{1,2}},

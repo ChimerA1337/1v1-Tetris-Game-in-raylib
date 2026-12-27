@@ -38,6 +38,11 @@ GameState *createGameState() {
     gameState->botWeights.damageMultiplier = 1.0;
     gameState->botWeights.defenceMultiplier = 1.0;
     gameState->botWeights.parry = 0;
+    gameState->botWeights.mistakeRate = 0;
+    gameState->botWeights.garbageReaction = 0;
+    gameState->botWeights.ignoreStamina = 0;
+    gameState->botWeights.attack = 0;
+    gameState->botWeights.strategy = 0;
     gameState->settings = createSettingsStruct();
     Settings *settings = gameState->settings;
     loadSettings(settings, "data/settings.txt");

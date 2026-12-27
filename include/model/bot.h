@@ -9,6 +9,23 @@ void botTick(GameState *gameState);
 void heuristicBotTick(GameState *gameState);
 void botTickAuto(GameState *gameState);
 bool botHasStamina(GameState *gameState);
+#define BOT_STRATEGY_STANDARD 0
+#define BOT_STRATEGY_4WIDE_SIDE 1
+#define BOT_STRATEGY_4WIDE_CENTER 2
+typedef struct BotDifficulty {
+    const char *name;
+    float pps;
+    int lookahead;
+    int allowHold;
+    double mistakeRate;
+    double garbageReaction;
+    double parry;
+    int ignoreStamina;
+} BotDifficulty;
+int botDifficultyCount(void);
+const BotDifficulty *botDifficulty(int level);
+const char *botDifficultyName(int level);
+void applyBotDifficulty(GameState *gameState, int level);
 int botPresetCount(void);
 const char *botPresetName(int preset);
 void applyBotPreset(GameState *gameState, int preset);

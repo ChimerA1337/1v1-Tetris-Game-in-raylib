@@ -12,7 +12,6 @@ typedef struct NetworkState NetworkState;
 typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
-#define BOT_PRESET_COUNT 5
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -35,6 +34,11 @@ typedef struct BotWeights {
     double damageMultiplier;
     double defenceMultiplier;
     double parry;
+    double mistakeRate;
+    double garbageReaction;
+    int ignoreStamina;
+    double attack;
+    int strategy;
 } BotWeights;
 typedef struct GameState {
     struct GameState *botState;

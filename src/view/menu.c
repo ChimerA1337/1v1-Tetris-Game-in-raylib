@@ -1669,7 +1669,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
     addBotField(menu, i++, "Parry", &w->parry, BOTFIELD_DOUBLE, 0, 1, true);
     for (int p = 0; p < BOT_PRESET_COUNT; p++)
-        menu->presetButtons[p] = createCharButton(botPresetName(p), 310.0f + p * 226.0f, 138.0f, 218.0f, 36.0f);
+        menu->presetButtons[p] = createCharButton(botPresetName(p), 310.0f + p * 194.0f, 138.0f, 186.0f, 36.0f);
     CharacterDef loaded[MAX_CHARACTERS];
     int loadedCount = loadCharacters(loaded, MAX_CHARACTERS);
     menu->charCount = 0;
