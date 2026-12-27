@@ -10,8 +10,6 @@
 #include "view/stats.h"
 #include "net/network.h"
 #include <stdio.h>
-#define STATS_PANEL_W 260
-#define STATS_PANEL_H 270
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) {
         fprintf(stderr, "layout: element '%s' dropped, buffer full (%d)\n", name, max);
@@ -228,8 +226,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         (Rectangle){ settings->StartX, settings->StartY - 36, boardW, 12 }, "stamina bar");
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->StartX, settings->StartY - 22, boardW, 10 }, "garbage timer bar");
-    count = addElement(out, count, maxElements,
-        (Rectangle){ settings->StartX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
+    count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
     if (gameState->characterId != 0) {
         float barBox = 52, barGap = 12;
@@ -252,8 +249,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         int botStartX = bot->settings->StartX;
         count = addElement(out, count, maxElements,
             (Rectangle){ botStartX, settings->StartY, boardW, boardH }, "bot board");
-        count = addElement(out, count, maxElements,
-            (Rectangle){ botStartX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
+        count = addElement(out, count, maxElements, statsPanelRect(botStartX, settings),
             "bot stats");
         if (bot->botWeights.allowHold)
             count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
@@ -274,8 +270,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         }
         count = addElement(out, count, maxElements,
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");
-        count = addElement(out, count, maxElements,
-            (Rectangle){ rightX - STATS_PANEL_W, settings->StartY + 230, STATS_PANEL_W, STATS_PANEL_H },
+        count = addElement(out, count, maxElements, statsPanelRect(rightX, settings),
             "opponent stats");
         count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchAccept, "mp: rematch");
         count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchDecline, "mp: good duel");

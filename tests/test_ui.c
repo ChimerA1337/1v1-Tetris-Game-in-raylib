@@ -1152,3 +1152,46 @@ void test_online_menu_uses_left_column(void) {
     unsetenv("TETORISU_SCENARIO");
     freeGameState(gs);
 }
+// W-149: the match stats panel is trimmed to PPS, SENT, COMBO, placed 16-24 px
+// from the board; the removed stats (TIME/PIECES/LINES/FINESSE/CHARGE) live on
+// in the F3 debug overlay in main.c.
+void test_stats_panel_trimmed_to_pps_sent_combo(void) {
+    GameState *gs = createGameState();
+    Settings *s = gs->settings;
+    setDefaultSettings(s);
+    CHECK(statsPanelFieldCount() == 3);
+    CHECK(strcmp(statsPanelFieldLabel(0), "PPS") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(1), "SENT") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(2), "COMBO") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(3), "") == 0);
+    for (int i = 0; i < statsPanelFieldCount(); i++) {
+        const char *l = statsPanelFieldLabel(i);
+        CHECK(strcmp(l, "TIME") != 0 && strcmp(l, "PIECES") != 0 && strcmp(l, "LINES") != 0 &&
+              strcmp(l, "FINESSE") != 0 && strcmp(l, "CHARGE") != 0);
+    }
+    Rectangle r = statsPanelRect(s->StartX, s);
+    float boardW = s->GridWidth * s->BlockSize;
+    Rectangle board = { (float)s->StartX, (float)s->StartY, boardW, s->GridHeight * s->BlockSize };
+    float gap = s->StartX - (r.x + r.width);
+    CHECK(gap >= 16.0f && gap <= 24.0f);          // 16-24 px from the board
+    CHECK(!CheckCollisionRecs(r, board));
+    CHECK(r.x >= 0 && r.y >= 0 && r.x + r.width <= s->ScreenWidth && r.y + r.height <= s->ScreenHeight);
+    layoutHold(gs->hold, s);
+    layoutPreviewCol(gs->previewCol, s);
+    CHECK(!CheckCollisionRecs(r, holdPanelRect(gs->hold->rect)));
+    CHECK(!CheckCollisionRecs(r, previewPanelRect(gs->previewCol)));
+    // the layout checker uses the same rect for all three panels
+    gs->menuState->whichMenu = gamingMenu;
+    LayoutElement els[160];
+    int n = collectLayoutElements(gs, els, 160);
+    int found = 0;
+    for (int i = 0; i < n; i++)
+        if (strcmp(els[i].name, "player stats") == 0) {
+            found++;
+            CHECK(CheckCollisionRecs(els[i].rect, r) ||
+                  (els[i].rect.x == r.x && els[i].rect.y == r.y &&
+                   els[i].rect.width == r.width && els[i].rect.height == r.height));
+        }
+    CHECK(found == 1);
+    freeGameState(gs);
+}

@@ -4,6 +4,12 @@
 #include "raylib.h"
 #include <stdbool.h>
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues);
+// W-149: the in-match panel shows only PPS, SENT and COMBO, 20 px from the board.
+#define STATS_PANEL_GAP 20.0f
+#define STATS_PANEL_W 180.0f
+int statsPanelFieldCount(void);
+const char *statsPanelFieldLabel(int i);
+Rectangle statsPanelRect(float boardStartX, const Settings *s);
 void drawAbilityBar(GameState *gameState);
 void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad);
 void drawUndoFx(GameState *gameState);

@@ -466,12 +466,16 @@ static void frameBody(void) {
             if (dbgOverlayEnabled()) {
                 GameState *gs = gameState;
                 char info[512];
+                // W-149: the stats that left the match HUD (pieces, lines, finesse,
+                // charge, time) stay available here
                 snprintf(info, sizeof(info),
                     "fps %d  frame %.2fms  menu %d  queue %d  buf %d  mino %s  combo %d  lines %d\n"
+                    "pieces %d  sent %d  finesse %d  charge %.0f  time %.1f\n"
                     "shake %.3f x%.2f  bloom %.2f  preset %d  res %dx%d  dead %d",
                     GetFPS(), GetFrameTime() * 1000.0f, (int)gs->menuState->whichMenu,
                     gs->inputQueueLen, gs->inputBufferLen,
                     gs->mino ? "yes" : "null", gs->combo, gs->linesCleared,
+                    gs->piecesPlaced, gs->linesSent, gs->finesseErrors, gs->abilityCharge, gs->elapsedTime,
                     currentShake(), settings->ShakeScale, settings->BloomScale, settings->GraphicsPreset,
                     GetScreenWidth(), GetScreenHeight(), gs->dead);
                 drawDebugOverlay(info);
