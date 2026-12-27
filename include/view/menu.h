@@ -106,6 +106,8 @@ typedef struct BotMenu {
     float repeatTimer;
     MenuButton *presetButtons[BOT_PRESET_COUNT];
     int activePreset;
+    int difficulty;
+    const char *settingsPath;
     MenuButton *charButtons[MAX_CHARACTERS + 1];
     int charButtonCount;
     int selectedChar;
@@ -317,6 +319,14 @@ void freeMenuState(MenuState *menuState);
     void freeMainMenu(MainMenu *menu);
     void freeSoloMenu(SoloMenu *menu);
     void freeBotMenu(BotMenu *menu);
+// Difficulty stepper geometry and the two persisted bot choices (each applies
+// to the bot's weights, updates the in-memory Settings and saves only that key
+// pair to settingsPath).
+Rectangle botDifficultyMinusRect(void);
+Rectangle botDifficultyPlusRect(void);
+Rectangle botDifficultyLabelRect(void);
+void botMenuSetDifficulty(BotMenu *menu, int level);
+void botMenuSetPreset(BotMenu *menu, int preset);
     void freeOnlineMenu(OnlineMenu *menu);
     void freeLobbyMenu(LobbyMenu *menu);
     void freeSettingsMenu(SettingsMenu *menu);

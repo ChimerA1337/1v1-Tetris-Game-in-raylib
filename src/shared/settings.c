@@ -121,6 +121,14 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->BotPreset = clampi(settings->BotPreset, 0, BOT_PRESET_COUNT - 1);
     printf("\nSettings loaded from %s\n", filename);
 }
+void saveBotChoice(const char *filename, int difficulty, int preset) {
+    Settings *saved = createSettingsStruct();
+    loadSettings(saved, filename);
+    saved->BotDifficulty = difficulty;
+    saved->BotPreset = preset;
+    saveSettings(saved, filename);
+    freeSettings(saved);
+}
 void saveSettings(Settings *settings, const char *filename) {
 #ifdef WEB_BUILD
     char *memBuf = NULL;

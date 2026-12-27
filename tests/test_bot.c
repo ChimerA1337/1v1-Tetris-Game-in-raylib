@@ -12,6 +12,7 @@
 #include <math.h>
 #include "shared/settings.h"
 #include "view/hold.h"
+#include "view/menu.h"
 static int countOccupied(Board *board) {
     int n = 0;
     for (int x = 0; x < board->xBlocks; x++)
@@ -337,4 +338,38 @@ void test_ability_policy_round_trip_and_costs(void) {
     CHECK(abilityBaseCost(CHARACTER_JIAWEI, 0) == 0);
     CHECK(abilityBaseCost(CHARACTER_JIAWEI, 2) == ZEN_COST);
     CHECK(abilityBaseCost(0, 0) == 0);
+}
+void test_bot_menu_applies_and_saves_difficulty_and_preset(void) {
+    const char *path = "/tmp/test_bot_menu_settings.txt";
+    GameState *gs = createGameState();
+    gs->settings->BotDifficulty = 5;
+    gs->settings->BotPreset = 1;
+    BotMenu *menu = createBotMenu(gs);
+    CHECK(menu->difficulty == 5 && menu->activePreset == 1);
+    CHECK(gs->botWeights.pps == botDifficulty(5)->pps);
+    CHECK(gs->botWeights.lookahead == botDifficulty(5)->lookahead);
+    applyBotPreset(gs, 0);
+    double allRounderTSpin = gs->botWeights.tSpin;
+    applyBotPreset(gs, 1);
+    CHECK(gs->botWeights.tSpin > allRounderTSpin);
+    Settings *saved = createSettingsStruct();
+    setDefaultSettings(saved);
+    saved->Hold = 33;
+    saveSettings(saved, path);
+    menu->settingsPath = path;
+    gs->settings->Hold = 77; // unsaved edit: must not reach the file
+    botMenuSetDifficulty(menu, BOT_DIFFICULTY_COUNT - 2);
+    botMenuSetPreset(menu, 2);
+    botMenuSetDifficulty(menu, 99);
+    CHECK(menu->difficulty == BOT_DIFFICULTY_COUNT - 2);
+    CHECK(gs->settings->BotDifficulty == BOT_DIFFICULTY_COUNT - 2);
+    CHECK(gs->settings->BotPreset == 2);
+    CHECK(gs->botWeights.pps == STAMINA_REGEN / STAMINA_COST);
+    loadSettings(saved, path);
+    CHECK(saved->BotDifficulty == BOT_DIFFICULTY_COUNT - 2);
+    CHECK(saved->BotPreset == 2);
+    CHECK(saved->Hold == 33);
+    freeSettings(saved);
+    freeBotMenu(menu);
+    freeGameState(gs);
 }

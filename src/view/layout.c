@@ -92,6 +92,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                                            menu->botMenu->fields[i].label, menu->botMenu->fields[i].label, 18.0f);
             for (int p = 0; p < BOT_PRESET_COUNT; p++)
                 count = addButton(out, count, maxElements, menu->botMenu->presetButtons[p], "bot: preset");
+            count = addElement(out, count, maxElements, botDifficultyMinusRect(), "bot: difficulty -");
+            count = addElement(out, count, maxElements, botDifficultyLabelRect(), "bot: difficulty");
+            count = addElement(out, count, maxElements, botDifficultyPlusRect(), "bot: difficulty +");
             for (int c = 0; c < menu->botMenu->charButtonCount; c++)
                 count = addButton(out, count, maxElements, menu->botMenu->charButtons[c], "bot: character");
             return count;

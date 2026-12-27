@@ -1645,7 +1645,13 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
-    menu->activePreset = -1;
+    menu->settingsPath = "data/settings.txt";
+    // The saved playstyle and difficulty are what the bot plays with, even
+    // before the menu is opened.
+    menu->activePreset = menu->settings->BotPreset;
+    menu->difficulty = menu->settings->BotDifficulty;
+    applyBotPreset(gameState, menu->activePreset);
+    applyBotDifficulty(gameState, menu->difficulty);
     int i = 0;
     addBotField(menu, i++, "Landing height", &w->landingHeight, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Lines cleared", &w->linesCleared, BOTFIELD_DOUBLE, -20, 20, true);
@@ -1695,6 +1701,23 @@ void freeBotMenu(BotMenu *menu) {
     for (int c = 0; c < menu->charButtonCount; c++) free(menu->charButtons[c]);
     free(menu);
 }
+Rectangle botDifficultyMinusRect(void) { return (Rectangle){ 900, 200, 36, 36 }; }
+Rectangle botDifficultyPlusRect(void) { return (Rectangle){ 1424, 200, 36, 36 }; }
+Rectangle botDifficultyLabelRect(void) { return (Rectangle){ 944, 200, 472, 36 }; }
+void botMenuSetDifficulty(BotMenu *menu, int level) {
+    if (level < 0 || level >= botDifficultyCount()) return;
+    menu->difficulty = level;
+    applyBotDifficulty(menu->gameState, level);
+    menu->settings->BotDifficulty = level;
+    saveBotChoice(menu->settingsPath, level, menu->settings->BotPreset);
+}
+void botMenuSetPreset(BotMenu *menu, int preset) {
+    if (preset < 0 || preset >= botPresetCount()) return;
+    menu->activePreset = preset;
+    applyBotPreset(menu->gameState, preset);
+    menu->settings->BotPreset = preset;
+    saveBotChoice(menu->settingsPath, menu->settings->BotDifficulty, preset);
+}
 #define BOTMENU_TOP 246.0f
 #define BOTMENU_ROW_H 40.0f
 #define BOTMENU_COLS 2
@@ -1720,7 +1743,7 @@ void handleBotMenu(BotMenu *menu) {
     bool showStart = menu->returnMenu != createMenu;
     uiPanel((Rectangle){ 300, 60, 1170, 790 }, 12.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
     uiDrawText(FACE_DISPLAY, "Bot", (Vector2){ 320, 68 }, TYPE_HEADING, THEME_CREAM);
-    uiDrawText(FACE_UI, "pick a personality preset, then tweak any weight - drag a slider or click a value, Enter confirms",
+    uiDrawText(FACE_UI, "pick a playstyle and a difficulty, then tweak any weight - drag a slider or click a value, Enter confirms",
                (Vector2){ 320, 102 }, TYPE_CAPTION, THEME_MUTED);
     uiDrawText(FACE_UI, "Preset:", (Vector2){ 310, 120 }, TYPE_CAPTION, THEME_CREAM_DIM);
     for (int p = 0; p < BOT_PRESET_COUNT; p++) {
@@ -1729,6 +1752,24 @@ void handleBotMenu(BotMenu *menu) {
         menu->presetButtons[p]->highlight(menu->presetButtons[p]);
     }
     uiDrawText(FACE_UI, "Plays as:", (Vector2){ 310, 182 }, TYPE_CAPTION, THEME_CREAM_DIM);
+    uiDrawText(FACE_UI, "Difficulty:", (Vector2){ 900, 182 }, TYPE_CAPTION, THEME_CREAM_DIM);
+    {
+        const BotDifficulty *d = botDifficulty(menu->difficulty);
+        char diffText[64];
+        if (d->ignoreStamina)
+            snprintf(diffText, sizeof(diffText), "%d/%d  %s  -  %.1f PPS, no stamina",
+                     menu->difficulty + 1, botDifficultyCount(), d->name, d->pps);
+        else
+            snprintf(diffText, sizeof(diffText), "%d/%d  %s  -  %.2f PPS",
+                     menu->difficulty + 1, botDifficultyCount(), d->name, d->pps);
+        Rectangle minus = botDifficultyMinusRect(), plus = botDifficultyPlusRect();
+        drawChoiceBox(minus, false);
+        uiDrawTextCentered(FACE_UI_BOLD, "-", minus, TYPE_BODY, menu->difficulty > 0 ? THEME_CREAM : THEME_MUTED);
+        uiDrawTextCentered(FACE_UI, diffText, botDifficultyLabelRect(), TYPE_BODY, THEME_GOLD);
+        drawChoiceBox(plus, false);
+        uiDrawTextCentered(FACE_UI_BOLD, "+", plus,
+                           TYPE_BODY, menu->difficulty < botDifficultyCount() - 1 ? THEME_CREAM : THEME_MUTED);
+    }
     for (int c = 0; c < menu->charButtonCount; c++) {
         int sel = c == 0 ? -1 : c - 1;
         menu->charButtons[c]->selected = sel == menu->selectedChar;
@@ -1854,10 +1895,17 @@ void handleBotMenuInput(MenuState *menuState) {
     if (uiMousePressed()) {
         for (int p = 0; p < BOT_PRESET_COUNT; p++) {
             if (menu->presetButtons[p]->isMouseOnTop(menu->presetButtons[p])) {
-                applyBotPreset(menuState->gameState, p);
-                menu->activePreset = p;
+                botMenuSetPreset(menu, p);
                 return;
             }
+        }
+        if (CheckCollisionPointRec(mouse, botDifficultyMinusRect())) {
+            botMenuSetDifficulty(menu, menu->difficulty - 1);
+            return;
+        }
+        if (CheckCollisionPointRec(mouse, botDifficultyPlusRect())) {
+            botMenuSetDifficulty(menu, menu->difficulty + 1);
+            return;
         }
         for (int c = 0; c < menu->charButtonCount; c++) {
             if (menu->charButtons[c]->isMouseOnTop(menu->charButtons[c])) {

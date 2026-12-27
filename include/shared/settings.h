@@ -52,4 +52,7 @@ void setDefaultSettings(Settings *settings);
 void freeSettings(Settings *settings);
 void editHardDropBind(Settings *settings, int binding);
 void applyGraphicsPreset(Settings *settings, int preset);
+// Writes only BotDifficulty/BotPreset into the file, keeping every other saved
+// value (unsaved settings-menu edits in memory are not written).
+void saveBotChoice(const char *filename, int difficulty, int preset);
 #endif

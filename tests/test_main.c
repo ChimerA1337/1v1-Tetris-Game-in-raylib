@@ -201,6 +201,7 @@ void test_bot_tucks_a_t_spin_double(void);
 void test_bot_stashes_into_empty_hold_for_a_tetris(void);
 void test_character_bot_keeps_character_stamina(void);
 void test_bot_difficulty_and_preset_settings_round_trip(void);
+void test_bot_menu_applies_and_saves_difficulty_and_preset(void);
 void test_bot_policy_jiawei_undo_and_zen_on_danger(void);
 void test_bot_policy_lisa_spike_cleanstack(void);
 void test_bot_plays_as_chosen_character(void);
@@ -461,6 +462,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_bot_stashes_into_empty_hold_for_a_tetris);
     RUN_TEST(test_character_bot_keeps_character_stamina);
     RUN_TEST(test_bot_difficulty_and_preset_settings_round_trip);
+    RUN_TEST(test_bot_menu_applies_and_saves_difficulty_and_preset);
     RUN_TEST(test_bot_policy_jiawei_undo_and_zen_on_danger);
     RUN_TEST(test_bot_policy_lisa_spike_cleanstack);
     RUN_TEST(test_bot_plays_as_chosen_character);
