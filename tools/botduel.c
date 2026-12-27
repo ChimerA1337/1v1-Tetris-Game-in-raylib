@@ -23,6 +23,7 @@
 #include "view/preview.h"
 #include "shared/characters.h"
 #include "shared/definitions.h"
+#include "shared/spells.h"
 #include "view/block.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,6 +107,13 @@ static void seedGame(GameState *gs, unsigned seed) {
     gs->ghostMino = NULL;
     spawnMinoNoDelete(gs);
     spawnGhostMinoNoDelete(gs);
+    // resetGame seeds rand() from the clock and then rolls Jiawei's "Forget the
+    // theory" opening pieces; roll them again from the game seed.
+    if (gs->characterId == CHARACTER_JIAWEI) {
+        gs->theoryFxCount = 0;
+        gs->theoryFxActive = false;
+        applyForgetTheTheory(gs);
+    }
     updatePreviewCol(gs->previewCol, gs->bags);
     gs->countdown = 0;
 }
@@ -116,6 +124,15 @@ static bool boardEmpty(GameState *s) {
         for (int y = 0; y < b->yBlocks; y++)
             if (getBlock(b, x, y)->occupied) return false;
     return true;
+}
+// A full T-spin clear reads "t-spin ..." (no "mini"). A character's clear text
+// is replaced by its spell yell, so for them the "tspin" spell name counts too
+// (that event also fires on the rare full S/Z/L/J/I spin).
+static bool isFullTSpinText(const GameState *s) {
+    if (strstr(s->actionText, "t-spin") != NULL && strstr(s->actionText, "mini") == NULL) return true;
+    SpellDef spell;
+    return s->characterId > 0 && findSpell(s->characterId, "tspin", &spell) &&
+           strcmp(s->actionText, spell.spellName) == 0;
 }
 // One frame of one bot, in main.c's order: abilities and combat, the paced
 // tick (gated on stamina like the real game), stamina regen, garbage timer.
@@ -137,7 +154,7 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
             if (pendingBefore > 0 && s->linesToRecieve == 0 && s->linesCleared == cleared) st->parries++;
         }
         if (st != NULL && s->linesCleared > cleared) {
-            if (strstr(s->actionText, "t-spin") != NULL && strstr(s->actionText, "mini") == NULL) st->tspins++;
+            if (isFullTSpinText(s)) st->tspins++;
             if (boardEmpty(s)) {
                 st->pcs++;
                 if (s->combo >= PC_BLOWUP_COMBO) st->pcsBlowup++;
