@@ -14,6 +14,7 @@
 // with more raw attack (an equal count is a draw, half a win each).
 #include "model/gameState.h"
 #include "model/bot.h"
+#include "model/botplan.h"
 #include "model/tetorisuLogic.h"
 #include "model/lineSends.h"
 #include "model/combat.h"
@@ -214,6 +215,8 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         r.side[spec] = st[i];
         r.side[spec].pieces = g[i]->piecesPlaced;
         r.side[spec].sent = g[i]->linesSent;
+        BotPlanStats ps = botPlanStats(g[i]);
+        r.side[spec].openers = ps.openersDone + ps.dpcDone;   // book openers + DPC loops completed
     }
     r.winner = seatWinner == 2 ? 2 : (swapSeats ? 1 - seatWinner : seatWinner);
     r.timeout = timeout;
@@ -462,6 +465,8 @@ static void solo(int preset, int difficulty, int pieces, int seeds) {
         deaths += gs->dead;
         st.pieces = gs->piecesPlaced;
         st.sent = gs->linesSent;
+        BotPlanStats ps = botPlanStats(gs);
+        st.openers = ps.openersDone + ps.dpcDone;
         SideTally one;
         memset(&one, 0, sizeof(one));
         addSide(&one, &st);
@@ -470,10 +475,10 @@ static void solo(int preset, int difficulty, int pieces, int seeds) {
         freeGameState(gs);
     }
     fprintf(g_out, "%s@%s alone, %d seeds x %d pieces: attack/piece %.3f, T-spins/100 pieces %.2f, "
-                   "tetrises/100 %.2f, PCs/100 %.2f, deaths %d\n",
+                   "tetrises/100 %.2f, PCs/100 %.2f, openers done/game %.2f, deaths %d\n",
             botPresetName(preset), botDifficultyName(difficulty), seeds, pieces,
             tot.pieces ? (double)tot.attack / tot.pieces : 0.0, 100.0 * tot.tspins / tot.pieces,
-            100.0 * tetrises / tot.pieces, 100.0 * tot.pcs / tot.pieces, deaths);
+            100.0 * tetrises / tot.pieces, 100.0 * tot.pcs / tot.pieces, (double)tot.openers / seeds, deaths);
 }
 
 // Sustained pace under stamina: a bot that wants 50 PPS, alone, no garbage.

@@ -8,6 +8,7 @@
 #include "controller/input.h"
 #include "model/tetorisuLogic.h"
 #include "model/abilities.h"
+#include "model/botplan.h"
 #include "model/bot.h"
 #include "model/gameState.h"
 #include "model/minos.h"
@@ -471,6 +472,12 @@ static void frameBody(void) {
                     gs->piecesPlaced, gs->linesSent, gs->finesseErrors, gs->abilityCharge, gs->elapsedTime,
                     currentShake(), settings->ShakeScale, settings->BloomScale, settings->GraphicsPreset,
                     GetScreenWidth(), GetScreenHeight(), gs->dead);
+                // W-188: the bot's plan (opener stage, PC hunt, fallback)
+                if (gs->botState != NULL) {
+                    const char *plan = botPlanStateName(gs->botState);
+                    size_t used = strlen(info);
+                    snprintf(info + used, sizeof(info) - used, "\nbot plan: %s", plan[0] ? plan : "-");
+                }
                 drawDebugOverlay(info);
             }
             EndDrawing();
