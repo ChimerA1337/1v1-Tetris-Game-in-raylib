@@ -44,13 +44,14 @@ void freeBag(int *bag) {
 void refreshBags(Bags *bags) {
     bags->bagsUsed++;
     if (bags->lisaBag && bags->bagsUsed == 3 && bags->size == BAG_SIZE) {
+        int newSize = bags->size + 1;
+        int *kept = realloc(bags->bag2, sizeof(*kept) * newSize);
+        kept[BAG_SIZE] = 0;
         free(bags->bag1);
-        free(bags->bag2);
-        bags->size = BAG_SIZE + 1;
-        bags->bag1 = createBag(bags->size, true);
-        bags->bag2 = createBag(bags->size, true);
-        shuffle(bags->bag1, bags->size);
-        shuffle(bags->bag2, bags->size);
+        bags->bag1 = kept;
+        bags->bag2 = createBag(newSize, true);
+        shuffle(bags->bag2, newSize);
+        bags->size = newSize;
         return;
     }
     int *tempBag = bags->bag1;
