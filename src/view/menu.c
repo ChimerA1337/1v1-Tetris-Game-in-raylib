@@ -6,7 +6,6 @@ static bool backspaceHit(float *timer);
 #include "controller/autopilot.h"
 #include "shared/characters.h"
 #include <math.h>
-#include "view/colors.h"
 #include <stdlib.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -232,13 +231,11 @@ GamingMenu *createGamingMenu() {
     menu->handle = handleGamingMenu;
     return menu;
 }
-static MenuButton *createSmallButton(const char *text, float x, float y, Color c) {
+static MenuButton *createSmallButton(const char *text, float x, float y) {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = c;
     button->rect = (Rectangle){ x, y, 140, 50 };
     button->textPos = (Vector2){ x + 18, y + 14 };
     button->fontSize = TYPE_BODY;
-    button->textColor = WHITE;
     button->text = text;
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -249,8 +246,9 @@ MultiplayerMenu *createMultiplayerMenu() {
     MultiplayerMenu *menu = malloc(sizeof(MultiplayerMenu));
     menu->exit = createExitButton();
     menu->exit->text = "\u2190 Leave match";
-    menu->rematchAccept = createSmallButton("Rematch", 680, 740, DARKPURPLE_TRANSPARENT);
-    menu->rematchDecline = createSmallButton("Good duel", 840, 740, DARKGRAY_TRANSPARENT);
+    menu->rematchAccept = createSmallButton("Rematch", 680, 740);
+    menu->rematchAccept->style = UI_BTN_PRIMARY;
+    menu->rematchDecline = createSmallButton("Good duel", 840, 740);
     menu->handle = handleMultiplayerMenu;
     return menu;
 }
@@ -311,8 +309,8 @@ MpCharMenu *createMpCharMenu() {
     menu->lisa = createMpCharButton("Lisa", 380, 400);
     menu->jiawei = createMpCharButton("Jiawei", 820, 400);
     menu->ready = createReadyButton();
-    menu->bo3 = createSmallButton("Bo3", 560, 600, DARKGRAY_TRANSPARENT);
-    menu->bo5 = createSmallButton("Bo5", 720, 600, DARKGRAY_TRANSPARENT);
+    menu->bo3 = createSmallButton("Bo3", 560, 600);
+    menu->bo5 = createSmallButton("Bo5", 720, 600);
     menu->selfChar = 0;
     menu->peerChar = 0;
     menu->selfReady = false;
@@ -357,13 +355,13 @@ void handleMpCharMenu(MenuState *menuState) {
     m->bo3->highlight(m->bo3);
     m->bo5->draw(m->bo5);
     m->bo5->highlight(m->bo5);
-    uiDrawText(FACE_DISPLAY, "Pick your character", (Vector2){ 1600/2 - 190, 280 }, TYPE_HEADING, LIGHTGRAY);
-    uiDrawText(FACE_UI, "series format (host):", (Vector2){ 1600/2 - 190, 566 }, TYPE_BODY, GRAY);
+    uiDrawText(FACE_DISPLAY, "Pick your character", (Vector2){ 1600/2 - 190, 280 }, TYPE_HEADING, THEME_CREAM);
+    uiDrawText(FACE_UI, "series format (host):", (Vector2){ 1600/2 - 190, 566 }, TYPE_BODY, THEME_MUTED);
     const char *peerName = m->peerChar == CHARACTER_LISA ? "Lisa" : m->peerChar == CHARACTER_JIAWEI ? "Jiawei" : "none";
     char statusLine[96];
     snprintf(statusLine, sizeof(statusLine), "opponent: %s %s", peerName, m->peerReady ? "(ready)" : "(not ready)");
-    uiDrawText(FACE_UI, statusLine, (Vector2){ 1600/2 - 190, 540 }, TYPE_BODY, m->peerReady ? GREEN : GRAY);
-    if (m->selfReady) uiDrawText(FACE_UI, "you are ready", (Vector2){ 1600/2 - 190, 660 }, TYPE_BODY, GREEN);
+    uiDrawText(FACE_UI, statusLine, (Vector2){ 1600/2 - 190, 540 }, TYPE_BODY, m->peerReady ? THEME_GOLD : THEME_MUTED);
+    if (m->selfReady) uiDrawText(FACE_UI, "you are ready", (Vector2){ 1600/2 - 190, 660 }, TYPE_BODY, THEME_GOLD);
     if (exitHit(m->exit)) {
         menuState->whichMenu = lobbyMenu;
         return;
@@ -433,11 +431,9 @@ static void startSoloGame(MenuState *menuState, int botMode) {
 }
 static MenuButton *createCharButton(const char *text, float x, float y, float w, float h) {
     MenuButton *b = calloc(1, sizeof(MenuButton));
-    b->color = DARKGRAY_TRANSPARENT;
     b->rect = (Rectangle){ x, y, w, h };
     b->textPos = (Vector2){ x + 12, y + 12 };
     b->fontSize = TYPE_BODY;
-    b->textColor = LIGHTGRAY;
     b->text = text;
     b->draw = drawButton;
     b->highlight = highlightButton;
@@ -909,28 +905,39 @@ Rectangle onlineLeaderboardRect(void) {
 void drawOnlineExtras(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
     Rectangle info = onlineAccountRect();
-    DrawRectangleRec(info, DARKGRAY_TRANSPARENT);
-    DrawRectangleLinesEx(info, 1.5, GRAY);
-    char line[256];
+    uiPanel(info, 12.0f, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
+    const char *name = account->profile.username[0] ? account->profile.username : "(no profile)";
+    char meta[128];
     if (account->session.guest)
-        snprintf(line, sizeof(line), "%s  -  ELO: \u2014  (guest)",
-                 account->profile.username[0] ? account->profile.username : "(no profile)");
+        snprintf(meta, sizeof(meta), "guest  \u00B7  unranked");
     else
-        snprintf(line, sizeof(line), "%s  -  ELO %d  -  %dW / %dL",
-                 account->profile.username[0] ? account->profile.username : "(no profile)",
+        snprintf(meta, sizeof(meta), "ELO %d  \u00B7  %dW / %dL",
                  account->profile.elo, account->profile.wins, account->profile.losses);
-    uiDrawText(FACE_UI, line, (Vector2){ (int)info.x + 16, (int)info.y + 12 }, TYPE_BODY, LIGHTGRAY);
+    float y = uiCenteredY(FACE_UI_BOLD, info, TYPE_BODY);
+    uiDrawText(FACE_UI_BOLD, name, (Vector2){ (int)info.x + 20, y }, TYPE_BODY, THEME_CREAM);
+    uiDrawText(FACE_UI, meta, (Vector2){ (int)info.x + 36 + uiTextWidth(FACE_UI_BOLD, name, TYPE_BODY), y },
+               TYPE_BODY, THEME_CREAM_DIM);
     Rectangle board = onlineLeaderboardRect();
-    DrawRectangleRec(board, BLUE_TRANSPARENT);
-    DrawRectangleLinesEx(board, 1.5, SKYBLUE);
-    uiDrawText(FACE_DISPLAY, "Leaderboard", (Vector2){ (int)board.x + 16, (int)board.y + 12 }, TYPE_HEADING, SKYBLUE);
+    uiPanel(board, 16.0f, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
+    uiDrawText(FACE_DISPLAY, "Leaderboard", (Vector2){ (int)board.x + 24, (int)board.y + 22 }, TYPE_HEADING, THEME_CREAM);
     for (int i = 0; i < account->leaderboardCount && i < LEADERBOARD_MAX; i++) {
-        char row[64];
-        snprintf(row, sizeof(row), "%2d. %-16s %d", i + 1, account->leaderboard[i].username, account->leaderboard[i].elo);
-        uiDrawText(FACE_UI, row, (Vector2){ (int)board.x + 12, (int)board.y + 56 + i * 30 }, TYPE_BODY, i < 3 ? YELLOW : LIGHTGRAY);
+        Rectangle row = leaderboardRowRect(i);
+        if (i % 2 == 0) uiPanel(row, 6.0f, ColorAlpha(THEME_SKY_LOW, 0.35f), BLANK, 0.0f);
+        char rank[8], elo[16];
+        snprintf(rank, sizeof(rank), "%d", i + 1);
+        snprintf(elo, sizeof(elo), "%d", account->leaderboard[i].elo);
+        float ty = uiCenteredY(FACE_UI, row, TYPE_BODY);
+        uiDrawTabularRight(FACE_UI_BOLD, rank, row.x + 30, ty, TYPE_BODY, i < 3 ? THEME_GOLD : THEME_MUTED);
+        uiDrawText(FACE_UI, account->leaderboard[i].username, (Vector2){ row.x + 44, ty }, TYPE_BODY, THEME_CREAM);
+        uiDrawTabularRight(FACE_UI_BOLD, elo, row.x + row.width - 10, ty, TYPE_BODY, THEME_CREAM_DIM);
     }
     if (account->leaderboardCount == 0)
-        uiDrawText(FACE_UI, "(no ranked players yet)", (Vector2){ (int)board.x + 16, (int)board.y + 60 }, TYPE_BODY, GRAY);
+        uiDrawText(FACE_UI, "no ranked players yet", (Vector2){ (int)board.x + 24, (int)board.y + 74 }, TYPE_BODY, THEME_MUTED);
+}
+// Leaderboard row i: 30 px pitch under the heading, inside the panel.
+Rectangle leaderboardRowRect(int i) {
+    Rectangle board = onlineLeaderboardRect();
+    return (Rectangle){ board.x + 14, board.y + 68 + i * 30, board.width - 28, 28 };
 }
 float measureTextWidth(const char *text, float fontSize) {
     return uiTextWidth(FACE_UI, text, fontSize);
@@ -1069,7 +1076,7 @@ void handleLoginMenu(MenuState *menuState) {
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
-        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, RED);
+        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, THEME_VERMILION);
     uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, THEME_MUTED);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
@@ -1122,10 +1129,10 @@ void handleProfileMenu(MenuState *menuState) {
     else
         snprintf(stats, sizeof(stats), "ELO %d    %d wins / %d losses    id %s",
                  account->profile.elo, account->profile.wins, account->profile.losses, account->session.userId);
-    uiDrawText(FACE_UI, stats, (Vector2){ 500, 200 }, TYPE_BODY, LIGHTGRAY);
+    uiDrawText(FACE_UI, stats, (Vector2){ 500, 200 }, TYPE_BODY, THEME_CREAM);
     drawTextField(menu->usernameRect, "Username (3-16 chars)", menu->username, menu->editing);
     if (account->statusMsg[0] != '\0')
-        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 500, 500 }, TYPE_BODY, strncmp(account->statusMsg, "username saved", 14) == 0 ? GREEN : RED);
+        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 500, 500 }, TYPE_BODY, strncmp(account->statusMsg, "username saved", 14) == 0 ? THEME_GOLD : THEME_VERMILION);
     if (exitHit(menu->exit)) {
         menuState->whichMenu = onlineMenu;
         account->statusMsg[0] = '\0';
@@ -1561,8 +1568,7 @@ bool gamingMenuInput(MenuState *menuState, bool escBack) {
 }
 void drawPauseOverlay(MenuState *menuState) {
     GamingMenu *gm = menuState->gamingMenu;
-    Settings *s = menuState->settings;
-    DrawRectangle(0, 0, s->ScreenWidth, s->ScreenHeight, ColorAlpha(THEME_SKY_LOW, 0.72f));
+    uiModalBackdrop();
     Rectangle panel = { 590, 300, 420, 260 };
     uiPanel(panel, 16, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
     uiDrawTextCentered(FACE_DISPLAY, "Paused", (Rectangle){ panel.x, panel.y + 26, panel.width, 30 }, TYPE_HEADING, THEME_CREAM);
@@ -1730,7 +1736,7 @@ void handleBotMenu(BotMenu *menu) {
         menu->charButtons[c]->highlight(menu->charButtons[c]);
     }
     if (!showStart)
-        uiDrawText(FACE_UI, "(configure only - entered from Create menu)", (Vector2){ 320, 700 }, TYPE_CAPTION, GRAY);
+        uiDrawText(FACE_UI, "(configure only - entered from Create menu)", (Vector2){ 320, 700 }, TYPE_CAPTION, THEME_MUTED);
     char valueText[64];
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *field = &menu->fields[i];
@@ -1869,14 +1875,12 @@ MenuButtonExtend *createOnlineButton() {
 MenuButtonExtend *createLabeledButton(const char *text, float y) {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = y;
     button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, y + 20};
     button->fontSize = TYPE_HEADING;
-    button->textColor = LIGHTGRAY;
     button->text = text;
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -1909,14 +1913,12 @@ MenuButtonExtend *createSaveButton() {
 MenuButtonExtend *createHostButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKPURPLE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 350;
     button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 350 + 20};
     button->fontSize = TYPE_HEADING;
-    button->textColor = PURPLE;
     button->text = "Host";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -1928,14 +1930,12 @@ MenuButtonExtend *createHostButton() {
 MenuButtonExtend *createJoinButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = ORANGE_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 500;
     button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 500 + 20};
     button->fontSize = TYPE_HEADING;
-    button->textColor = YELLOW;
     button->text = "Join";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -1947,14 +1947,12 @@ MenuButtonExtend *createJoinButton() {
 MenuButtonExtend *createProfileButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 650;
     button->rect.width = 980;
     button->rect.height = 100;
     button->textPos = (Vector2) {600 + 20, 650 + 20};
     button->fontSize = TYPE_HEADING;
-    button->textColor = LIGHTGRAY;
     button->text = "Profile";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -1965,14 +1963,12 @@ MenuButtonExtend *createProfileButton() {
 }
 MenuButton *createMpCharButton(const char *text, float x, float y) {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKGRAY_TRANSPARENT;
     button->rect.x = x;
     button->rect.y = y;
     button->rect.width = 400;
     button->rect.height = 120;
     button->textPos = (Vector2) {x + 20, y + 30};
     button->fontSize = TYPE_HEADING;
-    button->textColor = LIGHTGRAY;
     button->text = text;
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -2050,11 +2046,11 @@ void drawActionText(GameState *gameState) {
     float alpha = age < 0.15f ? age / 0.15f : (age > 0.9f ? (1.2f - age) / 0.3f : 1.0f);
     if (alpha <= 0) return;
     Settings *settings = gameState->settings;
-    static const Color rarityColors[4] = { WHITE, SKYBLUE, PURPLE, GOLD };
+    static const Color rarityColors[4] = { THEME_CREAM, THEME_PIECE_I, THEME_PIECE_T, THEME_GOLD };
     static const float rarityScale[4] = { 1.0f, 1.1f, 1.2f, 1.35f };
     int rarity = gameState->actionTextRarity;
     if (rarity < 0 || rarity > 3) rarity = 0;
-    Color color = ColorAlpha(rarity == 0 ? YELLOW : rarityColors[rarity], alpha);
+    Color color = ColorAlpha(rarityColors[rarity], alpha);
     float scale = (1.0f + 0.6f * expf(-age * 8.0f)) * rarityScale[rarity];
     uiDrawText(FACE_DISPLAY, gameState->actionText,
         (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
@@ -2072,19 +2068,31 @@ static void drawEndPopup(GameState *gameState, const char *title, Color titleCol
     Settings *settings = gameState->settings;
     const char *sub = "click anywhere or press Enter to restart";
     Rectangle panel = endPopupPanel(settings, title, sub);
-    DrawRectangleRec(panel, (Color){ 10, 10, 16, 235 });
-    DrawRectangleLinesEx(panel, 3, titleColor);
-    uiDrawText(FACE_DISPLAY, title, (Vector2){ panel.x + (panel.width - uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING)) / 2, panel.y + 28 }, TYPE_HEADING, titleColor);
-    uiDrawText(FACE_UI, sub, (Vector2){ panel.x + (panel.width - uiTextWidth(FACE_UI, sub, TYPE_BODY)) / 2, panel.y + 88 }, TYPE_BODY, WHITE);
+    uiPanel(panel, 16.0f, ColorAlpha(THEME_PANEL, 0.96f), titleColor, 2.0f);
+    // a short accent rule under the title, in the same colour
+    float ruleW = 56.0f;
+    DrawRectangleRounded((Rectangle){ panel.x + (panel.width - ruleW) / 2, panel.y + 70, ruleW, 3 }, 1.0f, 4, titleColor);
+    uiDrawTextCentered(FACE_DISPLAY, title, (Rectangle){ panel.x, panel.y + 26, panel.width, 30 }, TYPE_HEADING, titleColor);
+    uiDrawTextCentered(FACE_UI, sub, (Rectangle){ panel.x, panel.y + 94, panel.width, 20 }, TYPE_BODY, THEME_CREAM_DIM);
 }
-void drawDeathPopup(GameState *gameState) { drawEndPopup(gameState, "GAME OVER", RED); }
-void drawWinPopup(GameState *gameState)   { drawEndPopup(gameState, "YOU WIN!", GREEN); }
+// Losing is the one red (danger) popup; a win is gold.
+void drawDeathPopup(GameState *gameState) { drawEndPopup(gameState, "GAME OVER", THEME_VERMILION); }
+void drawWinPopup(GameState *gameState)   { drawEndPopup(gameState, "YOU WIN!", THEME_GOLD); }
+// Dims everything under a modal panel (pause, prompts, key binding).
+void uiModalBackdrop(void) {
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), ColorAlpha(THEME_SKY_LOW, 0.72f));
+}
 void promptBindingListen(MenuState *menuState) {
     if(!menuState->listeningForBind) return;
-    Rectangle rec = {(float)1600/2 - 150, (float)900/2 - 150, 300, 200};
-    DrawRectangleRec(rec, (Color){0, 60, 140, 255});
-    DrawRectangleLinesEx(rec, 1.5, SKYBLUE);
-    uiDrawText(FACE_DISPLAY, "Enter a key...", (Vector2){ 1600/2 - 150 + 20, 900/2 - 150 + 10 }, TYPE_HEADING, SKYBLUE);
+    Rectangle rec = BIND_PANEL_RECT;
+    uiModalBackdrop();
+    uiPanel(rec, 16.0f, THEME_PANEL, THEME_GOLD, 2.0f);
+    uiDrawTextCentered(FACE_DISPLAY, "Press a key", (Rectangle){ rec.x, rec.y + 34, rec.width, 30 }, TYPE_HEADING, THEME_CREAM);
+    // a blinking key-cap outline while it listens
+    Rectangle cap = { rec.x + rec.width / 2 - 34, rec.y + 84, 68, 52 };
+    float blink = 0.55f + 0.45f * sinf((float)GetTime() * 5.0f);
+    uiPanel(cap, 10.0f, THEME_WELL, ColorAlpha(THEME_GOLD, blink), 2.0f);
+    uiDrawTextCentered(FACE_UI, "Esc  cancel", (Rectangle){ rec.x, rec.y + rec.height - 36, rec.width, 14 }, TYPE_CAPTION, THEME_MUTED);
     bindListenInput(menuState);
 }
 // Esc only cancels (it can never be bound); any other key is bound.
@@ -2118,62 +2126,94 @@ void promptHost(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
     snprintf(menuState->gameState->networkState->hostUsername, 25, "%s",
              account->profile.username[0] ? account->profile.username : "player");
-    Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
-    DrawRectangleRec(rec, DARKPURPLE_TRANSPARENT);
-    DrawRectangleLinesEx(rec, 1.5, PURPLE);
+    Rectangle rec = PROMPT_PANEL_RECT;
+    uiModalBackdrop();
+    uiPanel(rec, 16.0f, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
     char hostname[128];
     char hostnameString[160];
     char hostIp[20];
 #ifdef WEB_BUILD
-    snprintf(hostnameString, sizeof(hostnameString), "Lobby code: %s", menuState->gameState->networkState->lobbyCode);
+    snprintf(hostnameString, sizeof(hostnameString), "%s", menuState->gameState->networkState->lobbyCode);
     hostIp[0] = '\0';
 #else
     gethostname(hostname, sizeof(hostname));
     hostname[sizeof(hostname) - 1] = '\0';
-    snprintf(hostnameString, sizeof(hostnameString), "Hosting at: %s", hostname);
+    snprintf(hostnameString, sizeof(hostnameString), "%s", hostname);
     ENetAddress addr;
     enet_address_set_host(&addr, hostname);
     enet_address_get_host_ip(&addr, hostIp, 20);
 #endif
-    uiDrawText(FACE_DISPLAY, hostnameString, (Vector2){ 1600/2 - 300 + 20, 900/2 - 150 + 10 }, TYPE_HEADING, PURPLE);
-    uiDrawText(FACE_DISPLAY, hostIp, (Vector2){ 1600/2 - 300 + 20, 900/2 - 100 + 10 }, TYPE_HEADING, PURPLE);
+#ifdef WEB_BUILD
+    uiDrawText(FACE_UI_BOLD, "LOBBY CODE", (Vector2){ rec.x + 28, rec.y + 24 }, TYPE_CAPTION, THEME_MUTED);
+    uiDrawText(FACE_DISPLAY, hostnameString, (Vector2){ rec.x + 28, rec.y + 46 }, TYPE_LOGO, THEME_GOLD);
+    uiDrawText(FACE_UI, "Share this code with your opponent.", (Vector2){ rec.x + 28, rec.y + 116 }, TYPE_BODY, THEME_CREAM_DIM);
+#else
+    uiDrawText(FACE_UI_BOLD, "HOSTING AT", (Vector2){ rec.x + 28, rec.y + 24 }, TYPE_CAPTION, THEME_MUTED);
+    uiDrawText(FACE_DISPLAY, hostnameString, (Vector2){ rec.x + 28, rec.y + 46 }, TYPE_HEADING, THEME_CREAM);
+    uiDrawTabular(FACE_UI_BOLD, hostIp, (Vector2){ rec.x + 28, rec.y + 94 }, TYPE_HEADING, THEME_GOLD);
+#endif
+    uiDrawText(FACE_UI, "Esc or click outside to close", (Vector2){ rec.x + 28, rec.y + rec.height - 34 }, TYPE_CAPTION, THEME_MUTED);
 #ifdef WEB_BUILD
     Rectangle icon = lobbyCodeCopyRect(menuState);
     Vector2 mouse = GetMousePosition();
     bool hover = CheckCollisionPointRec(mouse, icon);
-    DrawRectangleRec(icon, hover ? (Color){ 96, 64, 150, 255 } : (Color){ 56, 38, 96, 255 });
-    DrawRectangleLinesEx(icon, 2, PURPLE);
+    Color iconFill = hover ? THEME_PANEL_LINE : THEME_WELL;
+    uiPanel(icon, 12.0f, iconFill, hover ? THEME_GOLD : THEME_FRAME, hover ? 2.0f : 1.5f);
     float cx = icon.x + icon.width / 2, cy = icon.y + icon.height / 2;
-    DrawRectangleLinesEx((Rectangle){ cx - 13, cy - 8, 26, 22 }, 2, WHITE);
-    DrawRectangleRec((Rectangle){ cx - 6, cy - 13, 12, 8 }, WHITE);
-    DrawLineEx((Vector2){ cx - 7, cy - 1 }, (Vector2){ cx + 7, cy - 1 }, 2, (Color){ 56, 38, 96, 255 });
-    DrawLineEx((Vector2){ cx - 7, cy + 5 }, (Vector2){ cx + 3, cy + 5 }, 2, (Color){ 56, 38, 96, 255 });
+    // two overlapping sheets: the classic "copy" glyph
+    uiPanel((Rectangle){ cx - 12, cy - 14, 18, 22 }, 3.0f, iconFill, THEME_CREAM_DIM, 2.0f);
+    uiPanel((Rectangle){ cx - 5, cy - 7, 18, 22 }, 3.0f, iconFill, THEME_CREAM, 2.0f);
     if (uiMousePressed() && hover) {
         SetClipboardText(menuState->gameState->networkState->lobbyCode);
         menuState->copiedAt = GetTime();
         dbgLog("lobby code copied: %s", menuState->gameState->networkState->lobbyCode);
     }
     if (GetTime() - menuState->copiedAt < 1.5)
-        uiDrawText(FACE_UI, "copied!", (Vector2){ (int)(icon.x + icon.width / 2 - 34), (int)(icon.y + icon.height + 6) }, TYPE_BODY, GREEN);
+        uiDrawText(FACE_UI, "copied!", (Vector2){ (int)(icon.x + icon.width / 2 - 34), (int)(icon.y + icon.height + 6) }, TYPE_BODY, THEME_GOLD);
 #endif
     if (uiKeyPressed(KEY_ESCAPE)) menuState->promptHost = false;
 }
 void promptJoin(MenuState *menuState) {
     if(!menuState->promptJoin) return;
-    Rectangle rec = {(float)1600/2 - 300, (float)900/2 - 150, 600, 200};
-    DrawRectangleRec(rec, ORANGE_TRANSPARENT);
-    DrawRectangleLinesEx(rec, 1.5, YELLOW);
+    Rectangle rec = PROMPT_PANEL_RECT;
+    uiModalBackdrop();
+    uiPanel(rec, 16.0f, THEME_PANEL, THEME_PANEL_LINE, 1.5f);
+    bool caretOn = (int)(GetTime() * 2) % 2 == 0;
 #ifdef WEB_BUILD
-    uiDrawText(FACE_DISPLAY, "Enter lobby code: ", (Vector2){ 1600/2 - 300 + 20, 900/2 - 150 + 10 }, TYPE_HEADING, YELLOW);
+    uiDrawText(FACE_DISPLAY, "Join a lobby", (Vector2){ rec.x + 28, rec.y + 22 }, TYPE_HEADING, THEME_CREAM);
+    for (int i = 0; i < JOIN_CODE_LEN; i++) {
+        Rectangle slot = joinCodeSlotRect(i);
+        bool here = i == menuState->joinIpLength;
+        uiPanel(slot, 10.0f, THEME_WELL, here ? THEME_GOLD : THEME_PANEL_LINE, here ? 2.0f : 1.5f);
+        if (i < menuState->joinIpLength) {
+            char c[2] = { menuState->joinIpBuffer[i], '\0' };
+            uiDrawTextCentered(FACE_DISPLAY, c, slot, TYPE_HEADING, THEME_CREAM);
+        } else if (here && caretOn) {
+            DrawRectangleRec((Rectangle){ slot.x + slot.width / 2 - 10, slot.y + slot.height - 16, 20, 3 }, THEME_GOLD);
+        }
+    }
+    Rectangle last = joinCodeSlotRect(JOIN_CODE_LEN - 1);
+    uiDrawText(FACE_UI, "the 4-letter code", (Vector2){ last.x + last.width + 28, last.y + 14 }, TYPE_BODY, THEME_CREAM_DIM);
+    uiDrawText(FACE_UI, "from the host", (Vector2){ last.x + last.width + 28, last.y + 38 }, TYPE_BODY, THEME_CREAM_DIM);
 #else
-    uiDrawText(FACE_DISPLAY, "Enter Host IP: ", (Vector2){ 1600/2 - 300 + 20, 900/2 - 150 + 10 }, TYPE_HEADING, YELLOW);
+    uiDrawText(FACE_DISPLAY, "Join a host", (Vector2){ rec.x + 28, rec.y + 22 }, TYPE_HEADING, THEME_CREAM);
+    Rectangle field = { rec.x + 28, rec.y + 76, rec.width - 56, 56 };
+    uiPanel(field, 10.0f, THEME_WELL, THEME_GOLD, 2.0f);
+    float fy = uiCenteredY(FACE_UI_BOLD, field, TYPE_HEADING);
+    if (menuState->joinIpLength == 0)
+        uiDrawText(FACE_UI, "host IP, e.g. 192.168.1.20", (Vector2){ field.x + 16, uiCenteredY(FACE_UI, field, TYPE_BODY) }, TYPE_BODY, THEME_MUTED);
+    uiDrawTabular(FACE_UI_BOLD, menuState->joinIpBuffer, (Vector2){ field.x + 16, fy }, TYPE_HEADING, THEME_CREAM);
+    if (caretOn) {
+        float cx = field.x + 18 + uiTabularWidth(FACE_UI_BOLD, menuState->joinIpBuffer, TYPE_HEADING);
+        DrawLineEx((Vector2){ cx, field.y + 12 }, (Vector2){ cx, field.y + field.height - 12 }, 2, THEME_GOLD);
+    }
 #endif
-    uiDrawText(FACE_DISPLAY, menuState->joinIpBuffer, (Vector2){ 1600/2 - 300 + 20, 900/2 - 150 + 60 }, TYPE_HEADING, YELLOW);
+    uiDrawText(FACE_UI, "Enter  join   \u00B7   Esc  cancel", (Vector2){ rec.x + 28, rec.y + rec.height - 34 }, TYPE_CAPTION, THEME_MUTED);
     int ch = uiCharPressed();
     while (ch > 0) {
 #ifdef WEB_BUILD
         bool valid = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
-        if (valid && menuState->joinIpLength < 4) {
+        if (valid && menuState->joinIpLength < JOIN_CODE_LEN) {
             char c = (char)ch;
             if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
             menuState->joinIpBuffer[menuState->joinIpLength] = c;
@@ -2196,7 +2236,7 @@ void promptJoin(MenuState *menuState) {
         menuState->joinIpBuffer[menuState->joinIpLength] = '\0';
     }
 #ifdef WEB_BUILD
-    if (uiKeyPressed(KEY_ENTER) && menuState->joinIpLength == 4) {
+    if (uiKeyPressed(KEY_ENTER) && menuState->joinIpLength == JOIN_CODE_LEN) {
 #else
     if (uiKeyPressed(KEY_ENTER) && menuState->joinIpLength > 0) {
 #endif
@@ -2223,19 +2263,42 @@ static void drawSitSprite(Texture2D tex, Rectangle box) {
 void drawLobby(MenuState *menu) {
     drawSitSprite(menu->lobbyMenu->sitJiawei, (Rectangle){ 20, 640, 220, 240 });
     drawSitSprite(menu->lobbyMenu->sitLisa, (Rectangle){ 1600 - 240, 640, 220, 240 });
-    Rectangle recHost = {100, 150, (float) 1600/2 - 200, (float) 900/2 - 200};
-    Rectangle recClient = {(float) 1600/2 + 100, 150, (float) 1600/2 - 200, (float) 900/2 - 200};
-    Rectangle recChat = {100, (float) 900/2 + 150, (float) 1600/2 - 100, (float) 900/2 - 200};
-    DrawRectangleRec(recHost, BLUE_TRANSPARENT);
-    DrawRectangleLinesEx(recHost, 1.5, SKYBLUE);
-    DrawRectangleRec(recClient, ORANGE_TRANSPARENT);
-    DrawRectangleLinesEx(recClient, 1.5, YELLOW);
-    DrawRectangleRec(recChat, DARKGRAY_TRANSPARENT);
-    DrawRectangleLinesEx(recChat, 1.5, GRAY);
     NetworkState *network = menu->gameState->networkState;
-    const char *hostName = network->hostUsername[0] ? network->hostUsername : "host";
-    const char *clientName = (network->peerConnected && network->clientUsername[0]) ? network->clientUsername : "(open slot)";
-    uiDrawText(FACE_UI_BOLD, hostName, (Vector2){ 100+20, 150+10 }, TYPE_HEADING, SKYBLUE);
-    uiDrawText(FACE_UI_BOLD, clientName, (Vector2){ (float) 1600/2 + 100+20, 150+10 }, TYPE_HEADING, YELLOW);
+    uiDrawText(FACE_DISPLAY, "Lobby", (Vector2){ 100, 82 }, TYPE_HEADING, THEME_CREAM);
+    const char *names[2] = { network->hostUsername[0] ? network->hostUsername : "host",
+                             network->clientUsername[0] ? network->clientUsername : "player" };
+    const char *roles[2] = { "HOST", "CHALLENGER" };
+    bool filled[2] = { true, network->peerConnected };
+    int me = menu->isHosting ? 0 : 1;
+    for (int i = 0; i < 2; i++) {
+        Rectangle card = lobbyCardRect(i);
+        if (filled[i]) {
+            uiPanel(card, 18.0f, THEME_PANEL, i == me ? THEME_GOLD : THEME_PANEL_LINE, i == me ? 2.0f : 1.5f);
+            uiDrawText(FACE_UI_BOLD, roles[i], (Vector2){ card.x + 28, card.y + 26 }, TYPE_CAPTION, THEME_MUTED);
+            if (i == me)
+                uiDrawText(FACE_UI_BOLD, "YOU", (Vector2){ card.x + card.width - 28 - uiTextWidth(FACE_UI_BOLD, "YOU", TYPE_CAPTION), card.y + 26 },
+                           TYPE_CAPTION, THEME_GOLD);
+            uiDrawText(FACE_DISPLAY, names[i], (Vector2){ card.x + 28, card.y + 56 }, TYPE_HEADING, THEME_CREAM);
+            uiDrawText(FACE_UI, "ready to pick a character", (Vector2){ card.x + 28, card.y + card.height - 46 }, TYPE_BODY, THEME_CREAM_DIM);
+        } else {
+            // an empty seat: a recessed well, waiting
+            uiPanel(card, 18.0f, ColorAlpha(THEME_WELL, 0.8f), THEME_PANEL_LINE, 1.5f);
+            uiDrawText(FACE_UI_BOLD, roles[i], (Vector2){ card.x + 28, card.y + 26 }, TYPE_CAPTION, THEME_MUTED);
+            int dots = 1 + (int)(GetTime() * 2) % 3;
+            const char *waiting[3] = { "waiting for a player.", "waiting for a player..", "waiting for a player..." };
+            uiDrawText(FACE_UI, waiting[dots - 1], (Vector2){ card.x + 28, card.y + 62 }, TYPE_BODY, THEME_MUTED);
+        }
+    }
+    uiDrawTextCentered(FACE_DISPLAY, "vs", (Rectangle){ lobbyCardRect(0).x + lobbyCardRect(0).width, lobbyCardRect(0).y,
+                       lobbyCardRect(1).x - lobbyCardRect(0).x - lobbyCardRect(0).width, lobbyCardRect(0).height }, TYPE_HEADING, THEME_MUTED);
+}
+// The two seats: host on the left, the challenger on the right.
+Rectangle lobbyCardRect(int side) {
+    return (Rectangle){ side == 0 ? 100.0f : 900.0f, 150, 600, 250 };
+}
+// Web join prompt: one boxed slot per code letter.
+Rectangle joinCodeSlotRect(int i) {
+    Rectangle rec = PROMPT_PANEL_RECT;
+    return (Rectangle){ rec.x + 28 + i * 76.0f, rec.y + 70, 64, 72 };
 }
 

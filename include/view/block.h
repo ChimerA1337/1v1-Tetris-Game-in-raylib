@@ -31,4 +31,6 @@ void drawZoneOverlay(Board *board, Settings *settings);
 void drawForesightOutline(GameState *gameState);
 void correctBlockPos(Board *board, Block *block, int blockSize);
 Block createBlockRight(Settings *settings, int i, int j);
+Color ghostOutlineColor(Color c);
+Color ghostFillColor(Color c);
 #endif

@@ -103,8 +103,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, onlineAccountRect(), "online: account info");
             count = addElement(out, count, maxElements, onlineLeaderboardRect(), "online: leaderboard");
             if (menu->promptJoin)
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "online: join prompt");
+                count = addElement(out, count, maxElements, PROMPT_PANEL_RECT, "online: join prompt");
             return count;
         case loginMenu:
             count = addButton(out, count, maxElements, menu->loginMenu->exit, "login: back");
@@ -134,16 +133,15 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->lobbyMenu->exit, "lobby: back");
             if (menu->isHosting)
                 count = addButton(out, count, maxElements, menu->lobbyMenu->start, "lobby: start");
-            count = addElement(out, count, maxElements, (Rectangle){ 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: host panel");
-            count = addElement(out, count, maxElements, (Rectangle){ 1600/2.0f + 100, 150, 1600/2.0f - 200, 900/2.0f - 200 }, "lobby: client panel");
-            count = addElement(out, count, maxElements, (Rectangle){ 100, 900/2.0f + 150, 1600.0f - 100, 900/2.0f - 200 }, "lobby: chat");
+            count = addElement(out, count, maxElements, (Rectangle){ 100, 82, 120, 30 }, "lobby: title");
+            count = addElement(out, count, maxElements, lobbyCardRect(0), "lobby: host card");
+            count = addElement(out, count, maxElements, lobbyCardRect(1), "lobby: challenger card");
             if (menu->lobbyMenu->sitJiawei.id != 0)
                 count = addElement(out, count, maxElements, (Rectangle){ 20, 640, 220, 240 }, "lobby: jiawei sprite");
             if (menu->lobbyMenu->sitLisa.id != 0)
                 count = addElement(out, count, maxElements, (Rectangle){ 1600 - 240, 640, 220, 240 }, "lobby: lisa sprite");
             if (menu->promptHost) {
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ 1600/2.0f - 300, 900/2.0f - 150, 600, 200 }, "lobby: host prompt");
+                count = addElement(out, count, maxElements, PROMPT_PANEL_RECT, "lobby: host prompt");
                 count = addElement(out, count, maxElements, lobbyCodeCopyRect(menu), "lobby: copy code");
             }
             return count;

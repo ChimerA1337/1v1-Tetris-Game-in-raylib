@@ -1036,3 +1036,48 @@ void test_lobby_start_needs_a_peer(void) {
     net->peerConnected = false;
     freeGameState(gs);
 }
+static bool rectInside(Rectangle in, Rectangle out) {
+    return in.x >= out.x && in.y >= out.y && in.x + in.width <= out.x + out.width && in.y + in.height <= out.y + out.height;
+}
+void test_restyled_screens_fit_and_ghost_reads(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    Rectangle screen = { 0, 0, 1600, 900 };
+    // every leaderboard row fits in its panel
+    for (int i = 0; i < LEADERBOARD_MAX; i++)
+        CHECK(rectInside(leaderboardRowRect(i), onlineLeaderboardRect()));
+    // the join code slots sit inside the prompt, side by side, clear of the caption line
+    Rectangle prompt = PROMPT_PANEL_RECT;
+    for (int i = 0; i < JOIN_CODE_LEN; i++) {
+        Rectangle slot = joinCodeSlotRect(i);
+        CHECK(rectInside(slot, prompt));
+        CHECK(slot.y + slot.height <= prompt.y + prompt.height - 40);
+        if (i > 0) CHECK(!CheckCollisionRecs(slot, joinCodeSlotRect(i - 1)));
+    }
+    // the lobby seats: on screen, apart, and clear of Back and Start
+    m->isHosting = true;
+    for (int i = 0; i < 2; i++) {
+        Rectangle card = lobbyCardRect(i);
+        CHECK(rectInside(card, screen));
+        CHECK(!CheckCollisionRecs(card, m->lobbyMenu->start->rect));
+        CHECK(!CheckCollisionRecs(card, m->lobbyMenu->exit->rect));
+    }
+    CHECK(!CheckCollisionRecs(lobbyCardRect(0), lobbyCardRect(1)));
+    // the key-bind modal is centred
+    Rectangle bind = BIND_PANEL_RECT;
+    CHECK(rectInside(bind, screen) && fabsf(bind.x + bind.width / 2 - 800) < 0.5f);
+    // ghost: the rim reads at the default alpha, the slider still scales it, 0 hides it
+    Color piece = THEME_PIECE_T;
+    CHECK(ghostOutlineColor(ColorAlpha(piece, 0.0f)).a == 0 && ghostFillColor(ColorAlpha(piece, 0.0f)).a == 0);
+    Color rim = ghostOutlineColor(ColorAlpha(piece, 0.5f));
+    CHECK(rim.a >= 200);
+    CHECK(rim.r >= piece.r && rim.g >= piece.g && rim.b >= piece.b);  // lifted toward white
+    int lastA = -1;
+    for (int k = 0; k <= 10; k++) {
+        Color a = ColorAlpha(piece, k / 10.0f);
+        CHECK(ghostOutlineColor(a).a >= lastA);
+        CHECK(ghostOutlineColor(a).a >= ghostFillColor(a).a);
+        lastA = ghostOutlineColor(a).a;
+    }
+    freeGameState(gs);
+}

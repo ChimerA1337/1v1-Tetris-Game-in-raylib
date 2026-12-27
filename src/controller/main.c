@@ -105,7 +105,7 @@ static void drawCombatFx(GameState *gameState, Settings *settings) {
     }
     if (gameState->lastStandActive) {
         float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
-        Color red = ColorAlpha(RED, 0.10f + 0.25f * pulse);
+        Color red = ColorAlpha(THEME_VERMILION, 0.10f + 0.25f * pulse);
         int t = 14 + (int)(10.0f * pulse);
         DrawRectangle(0, 0, settings->ScreenWidth, t, red);
         DrawRectangle(0, settings->ScreenHeight - t, settings->ScreenWidth, t, red);
@@ -377,20 +377,19 @@ static void frameBody(void) {
                         if (gameState->remoteLastStandFx > 0) {
                             float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
                             DrawRectangleLinesEx((Rectangle){ rightX - 4, settings->StartY - 4, bw + 8, bh + 8 },
-                                                 3.0f + 2.0f * pulse, ColorAlpha(RED, 0.5f + 0.4f * pulse));
+                                                 3.0f + 2.0f * pulse, ColorAlpha(THEME_VERMILION, 0.5f + 0.4f * pulse));
                         }
                     }
                     if (gameState->networkState->inSeries) {
                         Rectangle dr = duelRecordRect();
-                        DrawRectangleRounded(dr, 0.3f, 8, (Color){ 60, 20, 30, 230 });
-                        DrawRectangleRoundedLinesEx(dr, 0.3f, 8, 2.0f, GOLD);
+                        uiPanel(dr, 10.0f, THEME_PANEL, THEME_GOLD, 2.0f);
                         char rec[24];
                         snprintf(rec, sizeof(rec), "%d - %d  Bo%d",
                                  gameState->networkState->seriesWinsSelf,
                                  gameState->networkState->seriesWinsPeer,
                                  gameState->networkState->seriesFormat);
                         float rw = uiTabularWidth(FACE_UI_BOLD, rec, TYPE_BODY);
-                        uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, dr.y + (dr.height - TYPE_BODY) / 2 }, TYPE_BODY, GOLD);
+                        uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, uiCenteredY(FACE_UI_BOLD, dr, TYPE_BODY) }, TYPE_BODY, THEME_CREAM);
                     }
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);

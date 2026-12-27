@@ -40,11 +40,9 @@ extern const int RESOLUTIONS[RESOLUTION_COUNT][2];
 void applyResolution(Settings *settings, int k);
 typedef struct MenuButton {
     Rectangle rect;
-    Color color;
     Vector2 textPos;
     const char *text;
     float fontSize;
-    Color textColor;
     bool wasHovered;
     float hoverAnim;
     double hoverClock;
@@ -346,6 +344,13 @@ void promptBindingListen(MenuState *menuState);
 void bindListenInput(MenuState *menuState);
 // Join / Host prompt panel (both prompts use it).
 #define PROMPT_PANEL_RECT ((Rectangle){ 500, 300, 600, 200 })
+#define BIND_PANEL_RECT ((Rectangle){ 640, 320, 320, 220 })
+#define JOIN_CODE_LEN 4
+// Festival Night chrome for the online screens (W-145).
+void uiModalBackdrop(void);
+Rectangle leaderboardRowRect(int i);
+Rectangle lobbyCardRect(int side);
+Rectangle joinCodeSlotRect(int i);
 bool promptOwnsClicks(MenuState *menuState, bool *open);
 bool lobbyCanStart(MenuState *menu);
 void drawDeathPopup(GameState *gameState);

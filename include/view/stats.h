@@ -22,4 +22,7 @@ void drawGarbageTimerBar(GameState *gameState);
 void drawGarbageWarning(GameState *gameState);
 // HUD rects on the current screen that the festival lanterns must not touch.
 int lanternKeepOut(GameState *gs, Rectangle *out, int max);
+// Stamina fill: a lifted frame blue (not a piece or identity colour).
+#define HUD_STAMINA_COLOR (Color){ 0x8F, 0xA6, 0xF0, 0xFF }
+void drawHudBar(Rectangle r, float frac, Color fill);
 #endif

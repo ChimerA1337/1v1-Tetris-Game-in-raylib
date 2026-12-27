@@ -126,6 +126,17 @@ static void drawPieceSymbol(Rectangle face, int type) {
             break;
     }
 }
+// The ghost reads by its outline: a lifted, near-opaque rim over a faint fill.
+// GhostMinoAlpha still scales both (0 hides the ghost), the rim just reaches
+// full strength sooner, so the default 0.5 stands out on the dark well.
+Color ghostOutlineColor(Color c) {
+    float a = c.a / 255.0f * 1.7f;
+    if (a > 1.0f) a = 1.0f;
+    return ColorAlpha(themeLighten((Color){ c.r, c.g, c.b, 255 }, 0.25f), a);
+}
+Color ghostFillColor(Color c) {
+    return ColorAlpha((Color){ c.r, c.g, c.b, 255 }, c.a / 255.0f * 0.40f);
+}
 // Soft-bevel mino: darker rim, bottom-right shade, top-left highlight, flat face.
 // Translucent colours (the ghost) get an outline with a light fill instead.
 void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
@@ -135,8 +146,8 @@ void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
     float radius = c.width * 0.18f;
     if (color.a < 255) {
         Rectangle g = uiInset(c, 1.0f, 1.0f);
-        DrawRectangleRounded(g, uiRoundness(g, radius), 6, ColorAlpha(color, color.a / 255.0f * 0.45f));
-        DrawRectangleRoundedLinesEx(g, uiRoundness(g, radius), 6, 1.5f, color);
+        DrawRectangleRounded(g, uiRoundness(g, radius), 6, ghostFillColor(color));
+        DrawRectangleRoundedLinesEx(g, uiRoundness(g, radius), 6, c.width >= 16.0f ? 2.0f : 1.5f, ghostOutlineColor(color));
         return;
     }
     float rimT = OUTLINE_THICKNESS;

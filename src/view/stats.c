@@ -27,7 +27,8 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     float x = boardStartX - 260;
     float y = settings->StartY + 230;
     const float rowH = 30;
-    uiDrawText(FACE_DISPLAY, header, (Vector2){ x, y }, TYPE_BODY, SKYBLUE);
+    uiDrawText(FACE_DISPLAY, header, (Vector2){ x, y }, TYPE_BODY, THEME_CREAM);
+    DrawRectangle((int)x, (int)(y + 24), 190, 1, THEME_PANEL_LINE);
     y += rowH;
     char timeText[16];
     char ppsText[16];
@@ -49,8 +50,8 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     const char *labels[8] = { "TIME", "PPS", "PIECES", "LINES", "SENT", "COMBO", "FINESSE", "CHARGE" };
     const char *values[8] = { timeText, ppsText, piecesText, linesText, sentText, comboText, finesseText, chargeText };
     for (int i = 0; i < 8; i++) {
-        uiDrawText(FACE_UI, labels[i], (Vector2){ x, y + 3 }, TYPE_CAPTION, GRAY);
-        uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", x + 190, y, TYPE_BODY, LIGHTGRAY);
+        uiDrawText(FACE_UI, labels[i], (Vector2){ x, y + 3 }, TYPE_CAPTION, THEME_MUTED);
+        uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", x + 190, y, TYPE_BODY, THEME_CREAM);
         y += rowH;
     }
 }
@@ -118,22 +119,26 @@ void drawAbilityBar(GameState *gameState) {
         else { float r = gameState->abilityCharge / CLEANSTACK_COST; if (r > 1) r = 1; fracs[2] = 1.0f - r; }
     }
     float t = (float)GetTime();
+    // Ready abilities wear the character's colour; charging ones sit in the frame colour
+    // with the remaining fraction shaded from the top.
+    Color identity = uiCharacterColor(gameState->characterId, THEME_GOLD);
     for (int i = 0; i < 3; i++) {
-        float bob = (fracs[i] <= 0.0f) ? sinf(t * 2.5f + (float)i * 1.7f) * 2.0f : 0.0f;
+        bool ready = fracs[i] <= 0.0f;
+        float bob = ready ? sinf(t * 2.5f + (float)i * 1.7f) * 2.0f : 0.0f;
         Rectangle r = { x0 + i * (box + gap), y0 + bob, box, box };
-        DrawRectangleRec(r, (Color){ 24, 24, 34, 255 });
-        DrawRectangleLinesEx(r, 2, SKYBLUE);
-        if (fracs[i] <= 0.0f) {
-            unsigned char ga = (unsigned char)(28 + 18 * sinf(t * 3.0f + (float)i));
-            BeginBlendMode(BLEND_ADDITIVE);
-            DrawRectangleRec(r, (Color){ 120, 190, 255, ga });
-            EndBlendMode();
+        uiPanel(r, 10.0f, THEME_WELL, ready ? identity : THEME_FRAME, 2.0f);
+        if (ready) {
+            float ga = 0.10f + 0.07f * sinf(t * 3.0f + (float)i);
+            uiPanel(uiInset(r, 2, 2), 8.0f, ColorAlpha(identity, ga), BLANK, 0.0f);
         }
-        uiDrawText(FACE_UI_BOLD, keys[i], (Vector2){ r.x + 5, r.y + 2 }, TYPE_CAPTION, LIGHTGRAY);
+        uiDrawText(FACE_UI_BOLD, keys[i], (Vector2){ r.x + 8, r.y + 7 }, TYPE_CAPTION, ready ? THEME_CREAM : THEME_MUTED);
         drawAbilityIcon(gameState->characterId, i, (Vector2){ r.x + box / 2, r.y + box / 2 + 4 }, box * 0.30f);
-        if (fracs[i] > 0.0f)
-            DrawRectangleRec((Rectangle){ r.x, r.y, box, box * fracs[i] },
-                             (Color){ 60, 60, 70, 200 });
+        if (!ready) {
+            Rectangle shade = uiInset(r, 2, 2);
+            shade.height *= fracs[i];
+            if (shade.height > 0.5f)
+                DrawRectangleRounded(shade, uiRoundness(shade, 8.0f), 6, ColorAlpha(THEME_SKY_LOW, 0.72f));
+        }
     }
 }
 void drawClearFx(GameState *gameState) {
@@ -245,8 +250,20 @@ void drawCountdown(GameState *gameState) {
     snprintf(num, sizeof(num), "%d", (int)ceilf(gameState->countdown));
     float boardW = board->xBlocks * settings->BlockSize;
     float w = uiTabularWidth(FACE_DISPLAY, num, TYPE_COUNTDOWN);
-    uiDrawTabular(FACE_DISPLAY, num, (Vector2){ board->startX + boardW / 2 - w / 2, settings->StartY + 280 },
-                  TYPE_COUNTDOWN, YELLOW);
+    Vector2 at = { board->startX + boardW / 2 - w / 2, settings->StartY + 280 };
+    uiDrawTabular(FACE_DISPLAY, num, (Vector2){ at.x + 3, at.y + 4 }, TYPE_COUNTDOWN, ColorAlpha(THEME_INK, 0.8f));
+    uiDrawTabular(FACE_DISPLAY, num, at, TYPE_COUNTDOWN, THEME_GOLD);
+}
+// A HUD meter: a recessed well with a rounded fill and a thin frame.
+void drawHudBar(Rectangle r, float frac, Color fill) {
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    float rad = r.height / 2.0f;
+    uiPanel(r, rad, THEME_WELL, BLANK, 0.0f);
+    Rectangle f = uiInset(r, 2, 2);
+    f.width *= frac;
+    if (f.width >= 1.0f) DrawRectangleRounded(f, uiRoundness(f, rad - 2), 6, fill);
+    uiPanel(r, rad, BLANK, THEME_FRAME, 1.0f);
 }
 void drawStaminaBar(GameState *gameState) {
     Settings *settings = gameState->settings;
@@ -256,10 +273,7 @@ void drawStaminaBar(GameState *gameState) {
     float frac = gameState->stamina / gameState->staminaMax;
     if (frac < 0) frac = 0;
     if (frac > 1) frac = 1;
-    DrawRectangleRec((Rectangle){ x, y, w, 12 }, (Color){ 40, 40, 48, 255 });
-    DrawRectangleRec((Rectangle){ x, y, w * frac, 12 },
-                     frac > 0.25f ? (Color){ 90, 200, 250, 255 } : (Color){ 230, 80, 80, 255 });
-    DrawRectangleLinesEx((Rectangle){ x, y, w, 12 }, 1, GRAY);
+    drawHudBar((Rectangle){ x, y, w, 12 }, frac, frac > 0.25f ? HUD_STAMINA_COLOR : THEME_VERMILION);
 }
 void drawGarbageTimerBar(GameState *gameState) {
     Settings *settings = gameState->settings;
@@ -269,9 +283,7 @@ void drawGarbageTimerBar(GameState *gameState) {
     float frac = garbageBarFraction(gameState);
     if (frac < 0) frac = 0;
     if (frac > 1) frac = 1;
-    DrawRectangleRec((Rectangle){ x, y, w, 10 }, (Color){ 40, 40, 48, 255 });
-    DrawRectangleRec((Rectangle){ x, y, w * frac, 10 }, (Color){ 220, 60, 60, 255 });
-    DrawRectangleLinesEx((Rectangle){ x, y, w, 10 }, 1, GRAY);
+    drawHudBar((Rectangle){ x, y, w, 10 }, frac, THEME_VERMILION);
 }
 void drawGarbageWarning(GameState *gameState) {
     if (gameState->linesToRecieve <= 0) return;
@@ -371,9 +383,9 @@ void drawCombatTicker(GameState *gameState) {
         float alpha = age < 0.2f ? age / 0.2f : (age > 3.4f ? (4.0f - age) / 0.6f : 1.0f);
         if (alpha <= 0) continue;
         uint8_t ev = gameState->combatTickerEvent[i];
-        Color c = ev == BCAST_PARRY ? GOLD : ev == BCAST_LASTSTAND ? RED : SKYBLUE;
+        Color c = ev == BCAST_PARRY ? THEME_GOLD : ev == BCAST_LASTSTAND ? THEME_VERMILION : THEME_CREAM;
         float y = r.y + 4 + i * 23;
-        uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(BLACK, alpha * 0.7f));
+        uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(THEME_INK, alpha * 0.7f));
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));
     }
 }
