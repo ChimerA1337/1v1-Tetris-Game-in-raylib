@@ -1364,6 +1364,26 @@ void test_tetrio_base_table_pinned(void) {
     CHECK(attackLines(3, SPIN_FULL, false, 1, 1.0) == 6);
     CHECK(attackLines(4, SPIN_NONE, true, 1, 1.0) == 8);
 }
+void test_perfect_clear_flat_then_blowup(void) {
+    CHECK(attackLines(1, SPIN_NONE, true, 1, 1.0) == 8);
+    CHECK(attackLines(4, SPIN_NONE, true, 3, 1.0) == 8);
+    CHECK(attackLines(2, SPIN_FULL, true, 5, 1.0) == 8);
+    CHECK(attackLines(1, SPIN_NONE, true, 6, 1.0) == 28);
+    CHECK(attackLines(1, SPIN_NONE, true, 8, 1.0) == 36);
+    CHECK(attackLines(1, SPIN_NONE, true, 10, 1.0) == 44);
+    CHECK(attackLines(1, SPIN_NONE, true, 6, 0.8) == 22);
+    GameState *gs = makeGame();
+    resetGame(gs);
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    gs->piecesPlaced = 1;
+    gs->combo = 5;
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    clearLines(gs);
+    CHECK(gs->combo == 6);
+    CHECK(gs->linesSent == 28);
+    freeGame(gs);
+}
 void test_tetrio_combo_table_pinned(void) {
     GameState *gs = makeGame();
     resetGame(gs);
@@ -1383,7 +1403,6 @@ void test_tetrio_combo_table_pinned(void) {
     CHECK(attackLines(2, SPIN_FULL, false, 1, 1.0) == 4);
     CHECK(attackLines(2, SPIN_FULL, false, 3, 1.0) == 6);
     CHECK(attackLines(1, SPIN_NONE, true, 1, 1.0) == 8);
-    CHECK(attackLines(1, SPIN_NONE, true, 5, 1.0) == 16);
     CHECK(attackLines(2, SPIN_NONE, false, 1, 0.8) == 0);
     CHECK(attackLines(0, SPIN_NONE, false, 7, 1.0) == 0);
     freeGame(gs);
