@@ -182,10 +182,13 @@ void test_botplan_opener_kid_state_transitions(void) {
         playPieces(gs, 2);
         CHECK(strncmp(botPlanStateName(gs), "fallback", 8) == 0);
         CHECK(botPlanAbilitiesAllowed(gs));
-        // a clean board starts the next cycle (it may fall back at once: the
-        // books want one of each piece, and mid-bag the preview rarely has it)
-        clearBoard(gs);
-        playPieces(gs, 1);
+        // a clean board starts the next cycle once the queue is back at a bag's
+        // first piece (mid-bag the kid hunts 2-line PCs to get there; the board
+        // is wiped before every piece here, so the bag comes round within 7)
+        for (int i = 0; i < 8 && botPlanStats(gs).openersStarted < 2; i++) {
+            clearBoard(gs);
+            playPieces(gs, 1);
+        }
         CHECK(botPlanStats(gs).openersStarted == 2);
         CHECK(strstr(botPlanStateName(gs), "garbage") == NULL);
         freeGameState(gs);

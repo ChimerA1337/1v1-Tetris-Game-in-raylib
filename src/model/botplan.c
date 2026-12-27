@@ -747,10 +747,17 @@ static bool pcWindow(const bool occ[PW][PH], uint16_t *rows, int *height, int ma
     }
     return false;
 }
+// True when the piece in hand is the first of its bag.
+static bool bagAligned(GameState *gs) {
+    int left = 0;
+    for (int i = 0; i < gs->bags->size; i++) left += gs->bags->bag1[i] != 0;
+    int full = 7 + (gs->bags->lisaBag && gs->bags->bagsUsed >= 3 ? 1 : 0);
+    return left == full - 1;
+}
+// A PC from the current board (an empty board too: a fresh 2-line PC).
 static bool solvePc(GameState *gs, BotPlan *p, int maxH) {
     bool occ[PW][PH];
     readBoard(gs, occ);
-    if (countCells(occ) == 0) return false;
     uint16_t rows[PH];
     int height = 0;
     if (!pcWindow(occ, rows, &height, maxH)) return false;
@@ -761,7 +768,9 @@ static bool solvePc(GameState *gs, BotPlan *p, int maxH) {
     int n = 1 + botPlanVisibleQueue(gs, q + 1, 16);
     int need = (height * PW - countCells(occ)) / 4;
     if (need > n + (hold >= 0)) return false;
-    if (!pcSolve(rows, height, cur, q, n, hold, planAllowHold(gs), need, &p->sol) || p->sol.count <= 0) return false;
+    // the queue after the piece in hand (pcsolver.h: `current` is not repeated)
+    if (!pcSolve(rows, height, cur, q + 1, n - 1, hold, planAllowHold(gs), need, &p->sol) || p->sol.count <= 0)
+        return false;
     p->solIdx = 0;
     p->mode = PLAN_PC;
     return true;
@@ -1035,17 +1044,21 @@ bool botPlanTick(GameState *gs) {
     if (gs->theoryFxActive) { updateStateText(p); return false; }   // Jiawei's opening pieces still falling
     bool empty = boardIsEmpty(occ);
     // Opener Kid: a clean board starts a new cycle.
+    // The books start from a bag's first piece: on a clean board in mid-bag the
+    // kid takes 2-line PCs (5 pieces each, so the bag offset moves on) until
+    // the queue lines up with a bag again.
     if (p->strategy == BOT_STRATEGY_OPENER_KID && empty && p->program == PROG_NONE &&
         (p->mode == PLAN_IDLE || p->mode == PLAN_FALLBACK)) {
         p->garbage = false;
         p->mode = PLAN_IDLE;
-        kidDecide(gs, p, occ);
+        if (bagAligned(gs)) kidDecide(gs, p, occ);
+        else solvePc(gs, p, 2);
     }
     // Opener Kid starting on a dirty board (Jiawei's "Forget the theory"):
-    // clear it with a PC when the solver finds one.
+    // hunt a PC (like the Perfectionist) while the stack stays low.
     if (p->strategy == BOT_STRATEGY_OPENER_KID && !empty && p->program == PROG_NONE && p->mode == PLAN_IDLE &&
-        !p->garbage && stackHeight(occ) <= 4)
-        solvePc(gs, p, 4);
+        !p->garbage && stackHeight(occ) <= 6)
+        solvePc(gs, p, 6);
     // Perfectionist: hunt PCs whenever the board is clean or low.
     if (p->strategy == BOT_STRATEGY_PC && p->program == PROG_NONE && p->mode == PLAN_IDLE &&
         !empty && stackHeight(occ) <= 6)
