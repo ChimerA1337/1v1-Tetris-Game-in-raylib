@@ -37,6 +37,7 @@ typedef enum WhichMenu {
 // The resolutions Settings offers (tests sweep all of them).
 #define RESOLUTION_COUNT 4
 extern const int RESOLUTIONS[RESOLUTION_COUNT][2];
+void applyResolution(Settings *settings, int k);
 typedef struct MenuButton {
     Rectangle rect;
     Color color;

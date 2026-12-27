@@ -1153,6 +1153,14 @@ void handleLobbyMenu(MenuState *menu) {
     }
 }
 const int RESOLUTIONS[RESOLUTION_COUNT][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
+// Picks resolution k and shrinks BlockSize if the board would no longer fit.
+void applyResolution(Settings *settings, int k) {
+    if (k < 0 || k >= RESOLUTION_COUNT) return;
+    settings->ScreenWidth = RESOLUTIONS[k][0];
+    settings->ScreenHeight = RESOLUTIONS[k][1];
+    settings->BlockSize = fitBlockSize(settings);
+    if (IsWindowReady()) SetWindowSize(RESOLUTIONS[k][0], RESOLUTIONS[k][1]);
+}
 static Rectangle resolutionButton(Rectangle row, int k) {
     return (Rectangle){ row.x + 430 + k * 107, row.y, 102, row.height };
 }
@@ -1300,6 +1308,9 @@ void handleSettingsMenu(SettingsMenu *menu) {
             snprintf(valueText, sizeof(valueText), "%.2f", *(float *)field->target);
             uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_RESOLUTION) {
+#ifdef WEB_BUILD
+            uiDrawText(FACE_UI, "Fits the browser window", (Vector2){ field->rect.x + 430, field->rect.y + 10 }, TYPE_BODY, THEME_MUTED);
+#else
             for (int k = 0; k < 4; k++) {
                 Rectangle btn = resolutionButton(field->rect, k);
                 bool active = menu->settings->ScreenWidth == RESOLUTIONS[k][0] &&
@@ -1308,6 +1319,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
                 float size = uiFitSize(FACE_UI, RESOLUTION_LABELS[k], btn.width - 8, TYPE_BODY, 10);
                 uiDrawTextCentered(FACE_UI, RESOLUTION_LABELS[k], btn, size, active ? THEME_INK : THEME_CREAM);
             }
+#endif
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
                 int row = k / 3, col = k % 3;
@@ -1383,6 +1395,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
             if (field->type == SETTING_FLOAT || field->type == SETTING_SLIDER) *(float *)field->target = value;
             else *(int *)field->target = (int)value;
             markCustomIfGraphicsField(sMenu, field);
+            menuState->settings->BlockSize = fitBlockSize(menuState->settings);  // board must still fit
             sMenu->editingField = -1;
         }
         if (IsKeyPressed(KEY_ESCAPE)) {
@@ -1428,14 +1441,13 @@ void handleSettingsMenuInput(MenuState *menuState) {
                             applyGraphicsPreset(menuState->settings, k);
                     }
                 } else if (field->type == SETTING_RESOLUTION) {
+#ifndef WEB_BUILD  // the web canvas stays 1600x900; the page scales it
                     for (int k = 0; k < 4; k++) {
                         Rectangle btn = resolutionButton(field->rect, k);
-                        if (CheckCollisionPointRec(mouse, btn)) {
-                            menuState->settings->ScreenWidth = RESOLUTIONS[k][0];
-                            menuState->settings->ScreenHeight = RESOLUTIONS[k][1];
-                            SetWindowSize(RESOLUTIONS[k][0], RESOLUTIONS[k][1]);
-                        }
+                        if (CheckCollisionPointRec(mouse, btn))
+                            applyResolution(menuState->settings, k);
                     }
+#endif
                 } else if (field->type == SETTING_BOOL) {
                     *(int *)field->target = !*(int *)field->target;
                     markCustomIfGraphicsField(sMenu, field);

@@ -205,7 +205,7 @@ void test_prop_settings_round_trip_random(void) {
         setDefaultSettings(s);
         s->Das = rngRange(0, 100) / 100.0f;
         s->Arr = rngRange(0, 20) / 100.0f;
-        s->BlockSize = rngRange(5, 100);
+        s->BlockSize = rngRange(5, 30);  // sizes that fit 1600x900 (larger ones are clamped on load, W-140)
         s->GlowEnabled = rngRange(0, 1);
         s->GraphicsPreset = rngRange(0, 4);
         s->BloomScale = rngRange(0, 200) / 100.0f;

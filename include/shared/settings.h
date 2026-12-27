@@ -43,6 +43,8 @@ typedef struct Settings {
 }Settings;
 Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);
+// BlockSize clamped so the board, the vs-bot layout and the settings preview fit.
+int fitBlockSize(const Settings *settings);
 void saveSettings(Settings *settings, const char *filename);
 void setDefaultSettings(Settings *settings);
 void freeSettings(Settings *settings);

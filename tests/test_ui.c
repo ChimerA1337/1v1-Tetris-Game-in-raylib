@@ -935,3 +935,51 @@ void test_join_and_host_prompts_are_modal_for_clicks(void) {
     unsetenv("TETORISU_SCENARIO");
     freeGameState(gs);
 }
+static bool boardFitsWindow(const Settings *s) {
+    return s->StartY + s->GridHeight * s->BlockSize + 62 <= s->ScreenHeight;
+}
+void test_board_always_fits_the_window(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(fitBlockSize(s) == 30);  // defaults are untouched
+    CHECK(boardFitsWindow(s));
+    // 1080x720 with the 10x24 board used to run off the bottom
+    applyResolution(s, 0);
+    CHECK(s->ScreenWidth == 1080 && s->ScreenHeight == 720);
+    CHECK(s->BlockSize < 30 && boardFitsWindow(s));
+    applyResolution(s, 1);
+    CHECK(s->BlockSize == fitBlockSize(s) && boardFitsWindow(s));  // it never grows back on its own
+    // every resolution x a big grid: board, vs-bot row and settings preview all fit
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        setDefaultSettings(s);
+        s->GridWidth = 16;
+        s->BlockSize = 40;
+        applyResolution(s, r);
+        CHECK(boardFitsWindow(s));
+        CHECK(settingsPreviewX(s) + s->GridWidth * s->BlockSize + 3 * s->BlockSize + 2 * OUTLINE_THICKNESS + 8 <= 1600);
+        CHECK(2 * 260 + 140 + 2 * s->GridWidth * s->BlockSize + 3 * s->BlockSize + 2 * OUTLINE_THICKNESS <= s->ScreenWidth);
+    }
+    // a hand-edited settings file is clamped on load
+    FILE *f = fopen("/tmp/test_fit_settings.txt", "w");
+    fprintf(f, "GridWidth=16\nBlockSize=40\n");
+    fclose(f);
+    loadSettings(s, "/tmp/test_fit_settings.txt");
+    CHECK(s->GridWidth == 16 && s->BlockSize == fitBlockSize(s) && s->BlockSize < 40);
+    freeSettings(s);
+    // the real vs-bot layout at 1600x900 with GridWidth 16: nothing overlaps
+    GameState *gs = createGameState();
+    Settings *gset = gs->settings;
+    gset->GridWidth = 16;
+    gset->BlockSize = 40;
+    gset->BlockSize = fitBlockSize(gset);
+    rebuildBoardLayouts(gs);
+    startVsAiGame(gs);
+    Rectangle playerNext = previewPanelRect(gs->previewCol);
+    Rectangle botHold = holdPanelRect(gs->botState->hold->rect);
+    Rectangle botNext = previewPanelRect(gs->botState->previewCol);
+    CHECK(gset->StartX - 260 >= 0);
+    CHECK(playerNext.x + playerNext.width <= botHold.x);
+    CHECK(botNext.x + botNext.width <= gset->ScreenWidth);
+    stopVsAiGame(gs);
+    freeGameState(gs);
+}

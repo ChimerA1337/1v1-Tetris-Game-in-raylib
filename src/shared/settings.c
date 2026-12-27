@@ -109,6 +109,12 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->ShakeScale = clampf(settings->ShakeScale, 0.0f, 2.0f);
     settings->VignetteStrength = clampf(settings->VignetteStrength, 0.0f, 1.0f);
     settings->ParticleScale = clampf(settings->ParticleScale, 0.0f, 2.0f);
+#ifdef WEB_BUILD
+    // the page scales the fixed 1600x900 canvas to the browser (web/shell.html)
+    settings->ScreenWidth = SCREEN_WIDTH;
+    settings->ScreenHeight = SCREEN_HEIGHT;
+#endif
+    settings->BlockSize = fitBlockSize(settings);
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveSettings(Settings *settings, const char *filename) {
@@ -249,4 +255,26 @@ void applyGraphicsPreset(Settings *settings, int preset) {
             break;
         default: break;
     }
+}
+// The largest BlockSize (up to the chosen one) at which every board layout fits:
+// - height: the board with its buffer rows, plus the ability bar under it
+//   (10 + 52 px) and a small margin, inside the window;
+// - vs bot (the widest match): player stats, board, next, gap, bot stats, bot
+//   board and bot next side by side inside the window (startVsAiGame's layout);
+// - the settings preview: board and next panel right of the list, inside the
+//   1600-wide menu canvas (settingsPreviewX is 1050 for any size that fits).
+int fitBlockSize(const Settings *s) {
+    int bs = s->BlockSize;
+    int gw = s->GridWidth > 0 ? s->GridWidth : 1, gh = s->GridHeight > 0 ? s->GridHeight : 1;
+    int hMax = (s->ScreenHeight - s->StartY - 70) / gh;
+    // startVsAiGame centres T = 2*board + next(3bs+3) + 2*260 + 140 and then puts
+    // the bot's own next column (3 + 3bs) after the bot board, so the row ends at
+    // (W + T) / 2 + 3 + 3bs; that must be <= W.
+    int wMax = (s->ScreenWidth - 669) / (2 * gw + 9);
+    int pMax = (SCREEN_WIDTH - 1050 - (int)(2 * OUTLINE_THICKNESS) - 8 - 10) / (gw + 3);
+    if (hMax < bs) bs = hMax;
+    if (wMax < bs) bs = wMax;
+    if (pMax < bs) bs = pMax;
+    if (bs < 5) bs = 5;
+    return bs;
 }

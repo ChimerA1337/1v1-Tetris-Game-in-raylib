@@ -655,13 +655,13 @@ void test_theme_colors_and_removed_color_keys(void) {
     CHECK(THEME_GARBAGE.r == 0x4A && THEME_GARBAGE.g == 0x4F && THEME_GARBAGE.b == 0x68);
     // an old settings file with the removed keys still loads; the keys are ignored
     FILE *f = fopen("/tmp/test_old_color_settings.txt", "w");
-    fprintf(f, "BlockSize=33\nBoardOutlineThickness=4.00\nBoardlineThickness=7.00\n"
+    fprintf(f, "BlockSize=27\nBoardOutlineThickness=4.00\nBoardlineThickness=7.00\n"
                "BoardColorR=9\nTopRowsColorG=9\nOutlineColorB=9\nBoardEdgeColorA=9\nGarbageColorR=255\n"
                "MinoColorIR=12\nMinoColorZB=34\nAdvanced=1\nDas=0.25\n");
     fclose(f);
     Settings *s = createSettingsStruct();
     loadSettings(s, "/tmp/test_old_color_settings.txt");
-    CHECK(s->BlockSize == 33);
+    CHECK(s->BlockSize == 27);
     CHECK(fabsf(s->Das - 0.25f) < 0.001f);
     saveSettings(s, "/tmp/test_old_color_settings_out.txt");
     f = fopen("/tmp/test_old_color_settings_out.txt", "r");
@@ -669,7 +669,7 @@ void test_theme_colors_and_removed_color_keys(void) {
     bool stale = false, hasBlock = false;
     while (f != NULL && fgets(line, sizeof(line), f)) {
         if (strstr(line, "Color") || strstr(line, "Thickness")) stale = true;
-        if (strncmp(line, "BlockSize=33", 12) == 0) hasBlock = true;
+        if (strncmp(line, "BlockSize=27", 12) == 0) hasBlock = true;
     }
     if (f != NULL) fclose(f);
     CHECK(!stale);  // removed keys are never written again
