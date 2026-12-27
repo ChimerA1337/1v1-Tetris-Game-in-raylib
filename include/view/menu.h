@@ -304,6 +304,7 @@ void handleCharMenuInput(MenuState *menuState);
     LoginMenu *createLoginMenu();
     void freeLoginMenu(LoginMenu *menu);
     void handleLoginMenu(MenuState *menuState);
+    void loginSignup(MenuState *menuState);
     ProfileMenu *createProfileMenu();
     void freeProfileMenu(ProfileMenu *menu);
     void handleProfileMenu(MenuState *menuState);

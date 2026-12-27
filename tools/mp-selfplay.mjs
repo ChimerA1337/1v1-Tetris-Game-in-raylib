@@ -3,6 +3,7 @@
 //
 //   node tools/mp-selfplay.mjs [--build] [--pps 3] [--out DIR] [--only NAME[,NAME]]
 //                              [--round-limit 30] [--explore SECONDS]
+//   node tools/mp-selfplay.mjs --only accounts     (one browser, sign-up/login checks)
 //
 // Serves web/out on 127.0.0.1, opens two headless Chromes (own user-data-dirs,
 // muted, SwiftShader GL), takes both through Online -> Play as guest; A hosts,
@@ -230,20 +231,22 @@ class Game {
   async key(key, code, keyCode) {
     log(`${this.name}: key ${key}`);
     await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
-    await sleep(90);
+    await this.frames(2);
     await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
-    await sleep(120);
+    await this.frames(2);
   }
   async type(text) {
     log(`${this.name}: type ${text}`);
+    const special = { '@': ['Digit2', 50], '.': ['Period', 190], '-': ['Minus', 189] };
     for (const ch of text) {
       const up = ch.toUpperCase();
-      const kc = up.charCodeAt(0);
-      const code = /[A-Z]/.test(up) ? 'Key' + up : 'Digit' + up;
+      let kc = up.charCodeAt(0);
+      let code = /[A-Z]/.test(up) ? 'Key' + up : 'Digit' + up;
+      if (special[ch]) [code, kc] = special[ch];
       await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, code, text: ch, unmodifiedText: ch, windowsVirtualKeyCode: kc });
-      await sleep(50);
+      await this.frames(1);
       await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, code, windowsVirtualKeyCode: kc });
-      await sleep(70);
+      await this.frames(1);
     }
   }
   async shot(label) {
@@ -254,7 +257,67 @@ class Game {
   }
 }
 
-const brief = s => s ? `menu=${s.menu} phase=${s.phase} round=${s.round} Bo${s.seriesFormat} ${s.winsSelf}-${s.winsPeer} dead=${s.dead} peer=${s.peerConnected} cells=${s.leftCells}/${s.rightCells} pieces=${s.pieces} sent=${s.linesSent} toast="${s.toast || ''}"` : 'null';
+const brief = s => s ? `fps=${s.fps} menu=${s.menu} phase=${s.phase} round=${s.round} Bo${s.seriesFormat} ${s.winsSelf}-${s.winsPeer} dead=${s.dead} peer=${s.peerConnected} cells=${s.leftCells}/${s.rightCells} pieces=${s.pieces} sent=${s.linesSent} toast="${s.toast || ''}"` : 'null';
+
+// ---------- accounts (opt-in: --only accounts) ----------
+// Talks to the project's Supabase auth with inputs that can never create an
+// account or send mail: a too-short password (stopped before any request), a
+// malformed address and a wrong password for an address on the reserved
+// .invalid domain. Checks the request reached Supabase, its 4xx status, and
+// that the message on screen is readable (no bare HTTP codes).
+async function scenarioAccounts(A) {
+  const auth = [];
+  const byId = new Map();
+  A.cdp.on((method, p) => {
+    if (method === 'Network.requestWillBeSent' && p.request.url.includes('/auth/v1/')) {
+      const r = { method: p.request.method, url: p.request.url.replace(/\?.*$/, ''), status: null };
+      byId.set(p.requestId, r);
+      auth.push(r);
+    } else if (method === 'Network.responseReceived' && byId.has(p.requestId)) {
+      byId.get(p.requestId).status = p.response.status;
+    }
+  });
+  await A.click('online');
+  await A.waitFor(s => s.menu === MENU.login, 10000, 'login menu');
+  const fill = async (email, password) => {
+    const s = await A.state();
+    const [ex, ey, ew, eh] = s.targets.email, [px, py, pw, ph] = s.targets.password;
+    await A.clickAt(ex + ew / 2, ey + eh / 2);
+    for (let i = 0; i < 40; i++) await A.key('Backspace', 'Backspace', 8);
+    await A.type(email);
+    await A.clickAt(px + pw / 2, py + ph / 2);
+    for (let i = 0; i < 20; i++) await A.key('Backspace', 'Backspace', 8);
+    await A.type(password);
+  };
+  const settle = async n => { const end = Date.now() + 8000; while (Date.now() < end && auth.some(r => r.status === null)) await sleep(100); await A.frames(n); };
+  const posts = () => auth.filter(r => r.method === 'POST');
+  await fill('nobody@example.invalid', 'abc');
+  await A.click('signup');
+  await settle(4);
+  let s = await A.state();
+  check('accounts: short password stopped before any request', posts().length === 0, `requests ${JSON.stringify(auth)}`);
+  check('accounts: short password message', s.status === 'password needs at least 6 characters', `status "${s.status}"`);
+  await A.shot('accounts-short-password');
+  await fill('nobody@-invalid', 'longpassword1');
+  await A.click('signup');
+  await settle(4);
+  s = await A.state();
+  const signup = posts().find(r => r.url.endsWith('/auth/v1/signup'));
+  check('accounts: malformed address reaches Supabase, 4xx', signup && signup.status >= 400 && signup.status < 500, JSON.stringify(signup));
+  check('accounts: no bare HTTP code shown', s.status && !/HTTP/.test(s.status), `status "${s.status}"`);
+  check('accounts: still logged out', !s.loggedIn && s.menu === MENU.login, brief(s));
+  await A.shot('accounts-bad-email');
+  await fill('nobody@example.invalid', 'wrongpass1');
+  await A.click('login');
+  await settle(4);
+  s = await A.state();
+  const login = posts().find(r => r.url.endsWith('/auth/v1/token'));
+  check('accounts: wrong login reaches Supabase, 400', login && login.status === 400, JSON.stringify(login));
+  check('accounts: one POST per click, none succeeded', posts().length === 2 && posts().every(r => r.status >= 400), JSON.stringify(posts()));
+  check('accounts: wrong login message', /invalid login credentials/i.test(s.status || ''), `status "${s.status}"`);
+  await A.shot('accounts-wrong-login');
+  log(`auth requests: ${JSON.stringify(auth)}`);
+}
 
 // ---------- flows ----------
 async function toOnlineAsGuest(g) {
@@ -422,6 +485,26 @@ async function main() {
   const server = await serve(webOut);
   const url = `http://127.0.0.1:${server.address().port}/tetorisu.html?autoplay=${PPS}`;
   log(`serving ${webOut} at ${url}`);
+  if (ONLY && ONLY.length === 1 && ONLY[0] === 'accounts') {
+    const ca = await launchChrome('A');
+    const A = new Game('A', ca.cdp);
+    try {
+      await A.open(url);
+      await scenarioAccounts(A);
+      check('no page exceptions on A', A.errors.length === 0, A.errors.slice(0, 2).join(' | '));
+    } catch (e) {
+      check('scenario ran to completion', false, e.message);
+      try { await A.shot('zz-failure'); } catch {}
+    } finally {
+      A.cdp.close();
+      server.close();
+      cleanup();
+    }
+    const failed = results.filter(r => !r.ok);
+    log(`${results.length - failed.length}/${results.length} checks passed`);
+    writeFileSync(join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+    process.exit(failed.length ? 1 : 0);
+  }
   const ca = await launchChrome('A'), cb = await launchChrome('B');
   const A = new Game('A', ca.cdp), B = new Game('B', cb.cdp);
   try {
@@ -429,6 +512,11 @@ async function main() {
     log('both games loaded');
     await A.shot('00-main');
     await Promise.all([toOnlineAsGuest(A), toOnlineAsGuest(B)]);
+    await A.frames(30);  // the online menu fetches the leaderboard on entry
+    for (const g of [A, B]) {
+      const s = await g.state();
+      check(`guest ${g.name}: online menu without an HTTP error`, s && !/HTTP|failed/.test(s.status || ''), `status "${s && s.status}"`);
+    }
     await A.shot('01-online');
     A.code = await hostLobby(A);
     log(`lobby code ${A.code}`);

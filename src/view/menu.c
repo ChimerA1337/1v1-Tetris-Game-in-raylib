@@ -826,6 +826,7 @@ void handleMenus(MenuState *menuState) {
                     pm->usernameLen = (int)strlen(pm->username);
                     pm->editing = false;
                     account->statusMsg[0] = '\0';
+                    account->statusInfo = false;
                     menuState->whichMenu = profileMenu;
                 }
             }
@@ -1138,28 +1139,33 @@ static void loginLogin(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
     if (!strchr(menu->email, '@')) {
         snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+        account->statusInfo = false;
         return;
     }
     account->statusMsg[0] = '\0';
+    account->statusInfo = false;
     if (accountLogin(account, menu->email, menu->password) == 0 &&
         accountFetchProfile(account) == 0) {
         menuState->whichMenu = onlineMenu;
         menuState->leaderboardStale = true;
     }
 }
-static void loginSignup(MenuState *menuState) {
+void loginSignup(MenuState *menuState) {
     LoginMenu *menu = menuState->loginMenu;
     AccountState *account = menuState->gameState->account;
     if (!strchr(menu->email, '@')) {
         snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+        account->statusInfo = false;
         return;
     }
     account->statusMsg[0] = '\0';
-    if (accountSignup(account, menu->email, menu->password) == 0) {
-        if (account->session.valid && accountFetchProfile(account) == 0) {
-            menuState->whichMenu = onlineMenu;
-            menuState->leaderboardStale = true;
-        }
+    account->statusInfo = false;
+    // 0: the sign-up came back with a session (email confirmation off) - straight in.
+    // SIGNUP_PENDING: confirmation is on; the gold notice stays up until they log in.
+    if (accountSignup(account, menu->email, menu->password) == 0 &&
+        accountFetchProfile(account) == 0) {
+        menuState->whichMenu = onlineMenu;
+        menuState->leaderboardStale = true;
     }
 }
 void handleLoginMenu(MenuState *menuState) {
@@ -1180,7 +1186,8 @@ void handleLoginMenu(MenuState *menuState) {
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
-        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, THEME_VERMILION);
+        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY,
+                   account->statusInfo ? THEME_GOLD : THEME_VERMILION);
     uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, THEME_MUTED);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
@@ -1194,6 +1201,7 @@ void handleLoginMenu(MenuState *menuState) {
         if (menu->exit->isMouseOnTop(menu->exit)) {
             menuState->whichMenu = mainMenu;
             account->statusMsg[0] = '\0';
+            account->statusInfo = false;
         }
         if (menu->login->isMouseOnTop(menu->login)) loginLogin(menuState);
         if (menu->signup->isMouseOnTop(menu->signup)) loginSignup(menuState);
@@ -1213,6 +1221,7 @@ void handleLoginMenu(MenuState *menuState) {
     if (uiKeyPressed(KEY_ESCAPE)) {
         menuState->whichMenu = mainMenu;
         account->statusMsg[0] = '\0';
+        account->statusInfo = false;
     }
 }
 // W-153: Save is only enabled while the username is 3-16 chars.
@@ -1245,6 +1254,7 @@ void handleProfileMenu(MenuState *menuState) {
     if (exitHit(menu->exit)) {
         menuState->whichMenu = onlineMenu;
         account->statusMsg[0] = '\0';
+        account->statusInfo = false;
         return;
     }
     if (uiMousePressed()) {

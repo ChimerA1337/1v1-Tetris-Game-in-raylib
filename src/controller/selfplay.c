@@ -127,6 +127,10 @@ static void screenTargets(JsonOut *j, MenuState *m) {
         case loginMenu:
             jtarget(j, "guest", m->loginMenu->guest);
             jtarget(j, "back", m->loginMenu->exit);
+            jtarget(j, "login", m->loginMenu->login);
+            jtarget(j, "signup", m->loginMenu->signup);
+            jrect(j, "email", m->loginMenu->emailRect);
+            jrect(j, "password", m->loginMenu->passwordRect);
             break;
         case onlineMenu:
             jtarget(j, "host", m->onlineMenu->host->button);
@@ -186,6 +190,7 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
     AccountState *a = gs->account;
     jput(&j, "\"loggedIn\":%s,", a != NULL && a->session.valid ? "true" : "false");
     jstr(&j, "status", a != NULL ? a->statusMsg : "");
+    jput(&j, "\"statusInfo\":%s,", (a != NULL && a->statusInfo) ? "true" : "false");
     jput(&j, "\"autoplay\":%.2f,\"targets\":{", g_pps);
     screenTargets(&j, m);
     jput(&j, "}}");
