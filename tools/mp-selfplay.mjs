@@ -199,14 +199,27 @@ class Game {
     return this.eval(`(() => { const r = document.getElementById('canvas').getBoundingClientRect();
       return [r.x + ${x} * r.width / 1600, r.y + ${y} * r.height / 900]; })()`);
   }
+  // Waits until the game has run `n` more frames: under SwiftShader a frame
+  // can take longer than a quick press, and raylib only sees a press that
+  // spans a frame boundary.
+  async frames(n) {
+    const s0 = await this.state();
+    const f0 = s0 ? s0.frame : 0;
+    const end = Date.now() + 5000;
+    while (Date.now() < end) {
+      const s = await this.state();
+      if (s && s.frame >= f0 + n) return;
+      await sleep(15);
+    }
+  }
   async clickAt(x, y) {
     const [px, py] = await this.canvasToPage(x, y);
     await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py });
-    await sleep(60);
+    await this.frames(2);
     await this.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 });
-    await sleep(90);
+    await this.frames(2);
     await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 });
-    await sleep(120);
+    await this.frames(2);
   }
   async click(target) {
     const s = await this.waitFor(st => st.targets && st.targets[target], 10000, `target ${target}`);
@@ -274,8 +287,11 @@ async function pickAndReady(A, B, format, charA = 'charJiawei', charB = 'charLis
   await A.click('start');
   await A.waitFor(s => s.menu === MENU.charSelect, 10000, 'host char select');
   await B.waitFor(s => s.menu === MENU.charSelect, 10000, 'joiner char select');
+  const charId = { charJiawei: 1, charLisa: 2 };
   await A.click(charA);
   await B.click(charB);
+  await A.waitFor(s => s.selfChar === charId[charA] && s.peerChar === charId[charB], 10000, 'host sees both picks');
+  await B.waitFor(s => s.selfChar === charId[charB] && s.peerChar === charId[charA], 10000, 'joiner sees both picks');
   if (format) await A.click('bo' + format);
 }
 

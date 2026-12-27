@@ -264,6 +264,9 @@ bool matchLive(const GameState *gameState) {
     return !gameState->dead && (gameState->botState == NULL || !gameState->botState->dead);
 }
 void resetGame(GameState *gameState) {
+    resetGameSeeded(gameState, (unsigned int)time(NULL));
+}
+void resetGameSeeded(GameState *gameState, unsigned seed) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
     for (int x = 0; x < board->xBlocks; x++) {
@@ -273,7 +276,6 @@ void resetGame(GameState *gameState) {
             block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
         }
     }
-    unsigned seed = (unsigned int)time(NULL);
     srand(seed);
     replayReset(gameState, seed);
     if (gameState->bags != NULL) freeBags(gameState->bags);
@@ -314,12 +316,8 @@ void resetGame(GameState *gameState) {
     gameState->remoteParryFlash = 0;
     gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
-    if (gameState->networkState != NULL && gameState->networkState->inSeries) {
-        gameState->abilityCharge = fminf(100.0f, gameState->abilityCharge * 0.9f);
-    } else {
-        gameState->abilityCharge = 0;
-        gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
-    }
+    gameState->abilityCharge = 0;
+    gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
     gameState->undoFxTimer = 0;

@@ -28,6 +28,7 @@
 #include "view/hold.h"
 #include "view/menu.h"
 #include "view/stats.h"
+#include "view/scoreCard.h"
 #include "view/layout.h"
 #include "view/fonts.h"
 #include "net/network.h"
@@ -54,14 +55,9 @@ static void stepPlayerInputs(GameState *gameState, float frameDt) {
 static GameState *g_gameState;
 #ifdef WEB_BUILD
 EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
-    NetworkState *n = g_gameState->networkState;
     dbgLog(joined ? "peer connected: %s" : "peer left: %s", peerId);
-    if (joined) {
-        n->peerConnected = true;
-        sendHello(g_gameState);
-    } else {
-        handlePeerLeft(g_gameState);
-    }
+    if (joined) netOnPeerJoined(g_gameState);
+    else handlePeerLeft(g_gameState);
 }
 // W-200: read-only state for tools/mp-selfplay.mjs, and a forced top-out so
 // the harness can end a round on a chosen side.
@@ -137,6 +133,9 @@ static void frameBody(void) {
         }
         pollNetworkEvents(gameState);
         float dt = GetFrameTime() * gameState->timeScale;
+        // online: after a KO both boards stay frozen until the next round (W-201)
+        bool mpFrozen = gameState->menuState->whichMenu == multiplayerMenu &&
+                        !netRoundLive(gameState->networkState);
         float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
         // Solo / vs-bot pause: the whole match is frozen (no time, no input, no bot).
         bool pausedAtStart = gameState->paused && gameState->menuState->whichMenu == gamingMenu;
@@ -147,12 +146,12 @@ static void frameBody(void) {
         gameState->actionTextAge += GetFrameTime();
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
-            && gameState->countdown <= 0) {
+            && gameState->countdown <= 0 && !mpFrozen) {
             gameState->elapsedTime += dt;
         }
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
-            && gameState->countdown > 0) {
+            && gameState->countdown > 0 && !mpFrozen) {
             gameState->countdown -= dt;
             if (gameState->botState != NULL && gameState->botState->countdown > 0)
                 gameState->botState->countdown -= botDt;
@@ -164,7 +163,7 @@ static void frameBody(void) {
         }
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
-            && gameState->countdown <= 0) {
+            && gameState->countdown <= 0 && !mpFrozen) {
             gameState->stamina += gameState->staminaRegen * lastStandRegenMult(gameState) * dt;
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
             tickCharacterAbilities(gameState, dt);
@@ -330,37 +329,17 @@ static void frameBody(void) {
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
-                    if(gameState->dead) {
-                        NetworkState *network = gameState->networkState;
-                        if (!network->deathHandled) {
-                            network->deathHandled = true;
-                            seriesOnMatchEnd(gameState, false);
-                        }
-                        if (network->peer != NULL) {
-                            MultiplayerMenu *mu = gameState->menuState->multiplayerMenu;
-                            mu->rematchAccept->draw(mu->rematchAccept);
-                            mu->rematchAccept->highlight(mu->rematchAccept);
-                            mu->rematchDecline->draw(mu->rematchDecline);
-                            mu->rematchDecline->highlight(mu->rematchDecline);
-                            if (uiMousePressed()) {
-                                if (mu->rematchAccept->isMouseOnTop(mu->rematchAccept) && !network->rematchSelf) {
-                                    network->rematchSelf = true;
-                                    sendRematch(gameState, true);
-                                } else if (mu->rematchDecline->isMouseOnTop(mu->rematchDecline)) {
-                                    sendRematch(gameState, false);
-                                    sendBroadcast(gameState, BCAST_EMOTE, 0);
-                                    netLeaveMatch(gameState);
-                                }
-                            }
-                        } else if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
-                            resetGame(gameState);
-                            gameState->countdown = 3.0f;
-                            gameState->countdownStage = 0;
-                        }
-                    } else {
+                    NetworkState *network = gameState->networkState;
+                    if (gameState->dead) {
+                        netLocalTopOut(gameState);
+                    } else if (netRoundLive(network)) {
                         stepPlayerInputs(gameState, dt);
                         selfplayTick(gameState, dt);
                     }
+                    netTickSeries(gameState, GetFrameTime());
+                }
+                if(gameState->menuState->whichMenu == multiplayerMenu) {
+                    NetworkState *network = gameState->networkState;
                     drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, THEME_FRAME), THEME_FRAME);
                     drawGarbageWarning(gameState);
                     drawStaminaBar(gameState);
@@ -379,7 +358,7 @@ static void frameBody(void) {
                     drawActiveMinoFx(gameState);
                     drawGhostMinoPulsing(gameState);
                     if (gameState->foresightActive) drawForesightOutline(gameState);
-                    drawRemoteMino(gameState, settings);
+                    if (netRoundLive(network)) drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
                     drawCombatFx(gameState, settings);
                     drawCombatTicker(gameState);
@@ -396,23 +375,21 @@ static void frameBody(void) {
                                                  3.0f + 2.0f * pulse, ColorAlpha(THEME_VERMILION, 0.5f + 0.4f * pulse));
                         }
                     }
-                    if (gameState->networkState->inSeries) {
-                        Rectangle dr = duelRecordRect();
-                        uiPanel(dr, 10.0f, THEME_PANEL, THEME_GOLD, 2.0f);
-                        char rec[24];
-                        snprintf(rec, sizeof(rec), "%d - %d  Bo%d",
-                                 gameState->networkState->seriesWinsSelf,
-                                 gameState->networkState->seriesWinsPeer,
-                                 gameState->networkState->seriesFormat);
-                        float rw = uiTabularWidth(FACE_UI_BOLD, rec, TYPE_BODY);
-                        uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, uiCenteredY(FACE_UI_BOLD, dr, TYPE_BODY) }, TYPE_BODY, THEME_CREAM);
-                    }
+                    if (network->series.format > 1) drawSeriesRecord(gameState);
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
                     drawGameTimer(gameState);
-                    if (gameState->countdown > 0) drawCountdown(gameState);
-                    if(gameState->dead) drawDeathPopup(gameState);
+                    if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
+                    if (network->series.phase == MATCH_ROUND_OVER || network->series.phase == MATCH_SERIES_OVER) {
+                        bool selfWon = network->series.lastWinner == netSelfSide(network);
+                        drawEndSeal(gameState, !selfWon);
+                        drawRightEndSeal(gameState, selfWon);
+                        drawSeriesScoreCard(gameState);
+                    } else if (gameState->dead) {
+                        drawEndSeal(gameState, true);
+                    }
                 }
+            drawToast(gameState->menuState);
             drawParticles();
             if (g_menuFade > 0)
                 DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(),

@@ -1959,6 +1959,7 @@ void test_remote_lines_sent_delta(void) {
     gs->linesToRecieve = 0;
     gs->networkState->lastRemoteLinesSent = 0;
     gs->networkState->lastRemoteTick = 0;
+    gs->networkState->series.phase = MATCH_PLAYING;  // garbage only lands during a round (W-201)
     StateUpdate su;
     memset(&su, 0, sizeof(su));
     NetMessage msg = { MSG_STATE, sizeof(StateUpdate) };
@@ -1985,8 +1986,9 @@ void test_remote_lines_sent_delta(void) {
 void test_msg_start_twice_frees_bags_once(void) {
     GameState *gs = makeGame();
     gs->menuState = createMenuState(gs);
-    uint32_t seed = 424242;
-    NetMessage msg = { MSG_START, sizeof(uint32_t) };
+    gs->menuState->mpCharMenu->selfChar = CHARACTER_JIAWEI;
+    StartPayload seed = { { 0x12, 0x34, 0x06, 0x00 }, 1, 1 };
+    NetMessage msg = { MSG_START, sizeof(seed) };
     handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
     CHECK(gs->bags != NULL);
     CHECK(gs->menuState->whichMenu == multiplayerMenu);
@@ -2006,8 +2008,9 @@ void test_msg_start_mid_match_frees_mino_and_clears_board(void) {
     for (int x = 0; x < gs->settings->GridWidth; x++)
         getBlock(board, x, gs->settings->GridHeight - 1)->occupied = true;
     CHECK(countOccupied(board) == gs->settings->GridWidth);
-    uint32_t seed = 777;
-    NetMessage msg = { MSG_START, sizeof(uint32_t) };
+    gs->menuState->mpCharMenu->selfChar = CHARACTER_LISA;
+    StartPayload seed = { { 0x09, 0x03, 0, 0 }, 1, 1 };
+    NetMessage msg = { MSG_START, sizeof(seed) };
     handleNetMessage(gs, &msg, (char *)&seed, sizeof(seed));
     CHECK(gs->mino != NULL);
     CHECK(gs->ghostMino != NULL);
@@ -2063,6 +2066,7 @@ void test_msg_ready_duplicate_does_not_resend_start(void) {
     gs->menuState = createMenuState(gs);
     gs->networkState->player = server;
     MpCharMenu *mcm = gs->menuState->mpCharMenu;
+    gs->menuState->whichMenu = mpCharMenu;
     mcm->selfChar = CHARACTER_JIAWEI;
     mcm->selfReady = true;
     mcm->peerReady = false;

@@ -52,6 +52,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "model/minos.h"
 #include "model/lineSends.h"
 #include "view/stats.h"
+#include "net/series.h"
 #define NET_SNAPSHOT_INTERVAL 60
 void initializeENet() {
 #ifdef WEB_BUILD
@@ -65,32 +66,11 @@ void initializeENet() {
 #endif
 }
 NetworkState *createNetworkState() {
-    NetworkState *networkState = malloc(sizeof(NetworkState));
-    networkState->host = NULL;
-    networkState->peer = NULL;
-    networkState->hostUsername = malloc(25 * sizeof(char));
-    networkState->clientUsername = malloc(25 * sizeof(char));
-    networkState->hostUsername[0] = '\0';
-    networkState->lobbyCode[0] = '\0';
-    networkState->clientUsername[0] = '\0';
-    networkState->peerUserId[0] = '\0';
-    networkState->matchReported = false;
-    networkState->peerConnected = false;
+    NetworkState *networkState = calloc(1, sizeof(NetworkState));
+    networkState->hostUsername = calloc(25, sizeof(char));
+    networkState->clientUsername = calloc(25, sizeof(char));
     networkState->player = client;
-    networkState->tick = 0;
-    networkState->lastRemoteLinesSent = 0;
-    networkState->lastRemoteTick = 0;
-    networkState->lastStateSend = 0;
-    networkState->broadcastSeq = 0;
-    networkState->lastBroadcastSeq = 0;
-    networkState->rematchSelf = false;
-    networkState->rematchPeer = false;
-    networkState->startLatched = false;
-    networkState->seriesFormat = 0;
-    networkState->seriesWinsSelf = 0;
-    networkState->seriesWinsPeer = 0;
-    networkState->inSeries = false;
-    networkState->deathHandled = false;
+    seriesInit(&networkState->series);
     return networkState;
 }
 static uint32_t processEntropy(void) {
@@ -100,6 +80,24 @@ static uint32_t processEntropy(void) {
     return (uint32_t)_getpid();
 #else
     return (uint32_t)getpid();
+#endif
+}
+void netRandomBytes(uint8_t *out, size_t n) {
+#ifdef WEB_BUILD
+    webRandomBytes(out, (int)n);
+#else
+    size_t got = 0;
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (f != NULL) {
+        got = fread(out, 1, n, f);
+        fclose(f);
+    }
+    static uint32_t counter = 0;
+    uint32_t x = processEntropy() ^ (uint32_t)clock() ^ (uint32_t)time(NULL) ^ (++counter * 2654435761u);
+    for (size_t i = got; i < n; i++) {
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        out[i] = (uint8_t)x;
+    }
 #endif
 }
 void generateLobbyCode(char *out, size_t outSize) {
@@ -129,6 +127,10 @@ void generateLobbyCode(char *out, size_t outSize) {
 }
 bool createHost(NetworkState *networkState) {
     networkState->player = server;
+    seriesCancel(&networkState->series);
+    networkState->peerConnected = false;
+    networkState->clientUsername[0] = '\0';
+    networkState->peerUserId[0] = '\0';
 #ifdef WEB_BUILD
     generateLobbyCode(networkState->lobbyCode, sizeof(networkState->lobbyCode));
     webnetHost(networkState->lobbyCode);
@@ -147,6 +149,10 @@ bool createHost(NetworkState *networkState) {
 #endif
 }
 void createClient(NetworkState *networkState, const char *ipString) {
+    networkState->player = client;
+    seriesCancel(&networkState->series);
+    networkState->series.formatClock = 0;
+    networkState->hostUsername[0] = '\0';
 #ifdef WEB_BUILD
     webnetJoin(ipString);
     networkState->peer = (void *)1;
@@ -179,7 +185,9 @@ static uint32_t checksumCells(const uint8_t *cells, uint32_t cellCount) {
     return hash;
 }
 static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *state) {
+    memset(state, 0, sizeof(*state));
     state->tick = tick;
+    state->round = gameState->networkState->series.round;
     state->linesSent = (uint32_t)gameState->linesSent;
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
@@ -261,287 +269,13 @@ static void applySnapshot(GameState *gameState, const Snapshot *snapshot, const 
         memcpy(&block->color, payload + i * CELL_STRIDE + 1, sizeof(Color));
     }
 }
-void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
-    NetworkState *network = gameState->networkState;
-    dbgLog("net msg type=%d len=%u", (int)message->type, (unsigned)payloadLen);
-    switch (message->type) {
-        case MSG_START: {
-            if (payloadLen < sizeof(uint32_t)) break;
-            uint32_t seed;
-            memcpy(&seed, payload, sizeof(uint32_t));
-            srand(seed);
-            network->lastRemoteLinesSent = 0;
-            network->lastRemoteTick = 0;
-            network->matchReported = false;
-            network->rematchSelf = false;
-            network->rematchPeer = false;
-            network->startLatched = false;
-            network->deathHandled = false;
-            uint8_t format = payloadLen >= sizeof(uint32_t) + 1 ? (uint8_t)payload[sizeof(uint32_t)] : 0;
-            if (format > 0) {
-                if (!network->inSeries) {
-                    network->seriesWinsSelf = 0;
-                    network->seriesWinsPeer = 0;
-                }
-                network->seriesFormat = format;
-                network->inSeries = true;
-            }
-            float savedCharge = gameState->abilityCharge;
-            float savedCdA = gameState->cooldownA, savedCdS = gameState->cooldownS, savedCdD = gameState->cooldownD;
-            {
-                CharacterDef cd;
-                getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
-                applyCharacter(gameState, &cd);
-            }
-            if (network->inSeries) {
-                gameState->abilityCharge = fminf(100.0f, savedCharge * 0.9f);
-                gameState->cooldownA = savedCdA;
-                gameState->cooldownS = savedCdS;
-                gameState->cooldownD = savedCdD;
-            }
-            gameState->menuState->whichMenu = multiplayerMenu;
-            gameState->countdown = 3.0f;
-            gameState->countdownStage = 0;
-            {
-                Board *board = gameState->boards->leftBoard;
-                Settings *settings = gameState->settings;
-                for (int x = 0; x < board->xBlocks; x++)
-                    for (int y = 0; y < board->yBlocks; y++) {
-                        Block *block = getBlock(board, x, y);
-                        block->occupied = false;
-                        block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
-                    }
-            }
-            if (gameState->bags != NULL) {
-                freeBags(gameState->bags);
-                gameState->bags = NULL;
-            }
-            gameState->bags = createBags();
-            if (gameState->mino != NULL) {
-                freeMino(gameState->mino);
-                gameState->mino = NULL;
-            }
-            if (gameState->ghostMino != NULL) {
-                freeMino(gameState->ghostMino);
-                gameState->ghostMino = NULL;
-            }
-            spawnMinoNoDelete(gameState);
-            spawnGhostMinoNoDelete(gameState);
-            updatePreviewCol(gameState->previewCol, gameState->bags);
-            break;
-        }
-        case MSG_INPUT: {
-            InputEvent *event = (InputEvent *)payload;
-            if (network->player == server && network->peer != NULL) {
-            }
-            (void)event;
-            break;
-        }
-        case MSG_STATE: {
-            if (payloadLen < sizeof(StateUpdate)) break;
-            const StateUpdate *state = (const StateUpdate *)payload;
-            if (state->tick <= network->lastRemoteTick) break;
-            network->lastRemoteTick = state->tick;
-            applyStateUpdate(gameState, state);
-            break;
-        }
-        case MSG_SNAPSHOT: {
-            if (payloadLen < sizeof(Snapshot)) break;
-            Snapshot *snapshot = (Snapshot *)payload;
-            char *cells = payload + sizeof(Snapshot);
-            uint32_t boardCells = (uint32_t)(gameState->boards->rightBoard->xBlocks * gameState->boards->rightBoard->yBlocks);
-            if (snapshot->cellCount > boardCells) snapshot->cellCount = boardCells;
-            uint32_t avail = (uint32_t)((payloadLen - sizeof(Snapshot)) / CELL_STRIDE);
-            if (snapshot->cellCount > avail) snapshot->cellCount = avail;
-            uint32_t actual = checksumCells((const uint8_t *)cells, snapshot->cellCount);
-            if (actual != snapshot->checksum) {
-                printf("Snapshot checksum mismatch (got %u, want %u)\n", actual, snapshot->checksum);
-            }
-            applySnapshot(gameState, snapshot, cells);
-            break;
-        }
-        case MSG_HELLO: {
-            if (payloadLen < 25) break;
-            char name[25];
-            memcpy(name, payload, 25);
-            name[24] = '\0';
-            bool nameOk = name[0] != '\0';
-            for (int i = 0; name[i] && nameOk; i++) {
-                unsigned char c = (unsigned char)name[i];
-                if (c < 32 || c > 126) nameOk = false;
-            }
-            if (!nameOk) snprintf(name, sizeof(name), "player");
-            if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
-            else snprintf(network->hostUsername, 25, "%s", name);
-            network->peerUserId[0] = '\0';
-            if (payloadLen >= 25 + 8) {
-                size_t off = offsetof(HelloPayload, userId);
-                size_t avail = payloadLen > off ? payloadLen - off : 0;
-                size_t n = avail < 63 ? avail : 63;
-                char uid[64];
-                memcpy(uid, payload + off, n);
-                uid[n] = '\0';
-                size_t ulen = strnlen(uid, n);
-                bool valid = ulen >= 8;
-                for (size_t i = 0; i < ulen && valid; i++) {
-                    char c = uid[i];
-                    bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
-                              (c >= 'A' && c <= 'F') || c == '-';
-                    if (!ok) valid = false;
-                }
-                if (valid) snprintf(network->peerUserId, sizeof(network->peerUserId), "%s", uid);
-            }
-            dbgLog("peer hello, name=%s", name);
-            break;
-        }
-        case MSG_RESULT: {
-            if (payloadLen < 1) break;
-            bool senderWon = payload[0] != 0;
-            if (network->player == server &&
-                gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
-                network->matchReported = true;
-                AccountState *account = gameState->account;
-                if (account != NULL && account->session.valid && account->profileLoaded &&
-                    network->peerUserId[0] != '\0') {
-                    accountReportMatchResult(account, network->peerUserId, !senderWon);
-                    dbgLog("match reported via MSG_RESULT: %s", account->statusMsg);
-                }
-                seriesRecordResult(gameState, !senderWon);
-                sendSeriesState(gameState);
-            }
-            break;
-        }
-        case MSG_BROADCAST: {
-            if (payloadLen < sizeof(BroadcastPayload)) break;
-            BroadcastPayload *b = (BroadcastPayload *)payload;
-            if (b->seq <= network->lastBroadcastSeq) break;
-            network->lastBroadcastSeq = b->seq;
-            applyBroadcast(gameState, b);
-            break;
-        }
-        case MSG_REMATCH: {
-            if (payloadLen < 1) break;
-            bool accept = payload[0] != 0;
-            bool wasBoth = network->rematchSelf && network->rematchPeer;
-            network->rematchPeer = accept;
-            if (!accept && network->rematchSelf) sendBroadcast(gameState, BCAST_EMOTE, 0);
-            if (accept && network->rematchSelf && !wasBoth && network->player == server &&
-                !network->startLatched) {
-                network->startLatched = true;
-                sendSeriesState(gameState);
-                sendStart(gameState);
-            }
-            break;
-        }
-        case MSG_SERIES: {
-            if (payloadLen < sizeof(SeriesPayload)) break;
-            SeriesPayload *sp = (SeriesPayload *)payload;
-            if (sp->format > 0) {
-                if (!network->inSeries) {
-                    network->seriesWinsSelf = 0;
-                    network->seriesWinsPeer = 0;
-                }
-                network->seriesFormat = sp->format;
-                network->inSeries = true;
-            }
-            if (network->player == server) {
-                network->seriesWinsSelf = sp->hostWins;
-                network->seriesWinsPeer = sp->clientWins;
-            } else {
-                network->seriesWinsSelf = sp->clientWins;
-                network->seriesWinsPeer = sp->hostWins;
-            }
-            break;
-        }
-        case MSG_CHARSELECT: {
-            enterMpCharMenu(gameState->menuState);
-            break;
-        }
-        case MSG_CHAR_PICK: {
-            if (payloadLen < 1) break;
-            gameState->menuState->mpCharMenu->peerChar = (int)payload[0];
-            break;
-        }
-        case MSG_READY: {
-            MpCharMenu *mcm = gameState->menuState->mpCharMenu;
-            bool wasReady = mcm->peerReady;
-            mcm->peerReady = true;
-            if (!wasReady && mcm->selfReady && network->player == server) sendStart(gameState);
-            break;
-        }
-        default:
-            printf("Unknown message type: %d\n", message->type);
-    }
-}
-void pollNetworkEvents(GameState *gameState) {
-    NetworkState *network = gameState->networkState;
-#ifndef WEB_BUILD
-    if (network->host == NULL) return;
-#endif
-    network->tick++;
-    if (network->peer != NULL) {
-        double now = GetTime();
-        if (now - network->lastStateSend >= 1.0 / 60.0) {
-            sendState(gameState);
-            network->lastStateSend = now;
-        }
-        if (network->tick % NET_SNAPSHOT_INTERVAL == 0) {
-            sendSnapshot(gameState);
-        }
-    }
-#ifdef WEB_BUILD
-    char pkt[8192];
-    int n;
-    while ((n = webnetPoll((uint8_t *)pkt, sizeof(pkt))) > 0) {
-        if (n >= (int)sizeof(NetMessage)) {
-            NetMessage *message = (NetMessage *)pkt;
-            handleNetMessage(gameState, message, pkt + sizeof(NetMessage), n - sizeof(NetMessage));
-        }
-    }
-    return;
-#else
-    ENetEvent event;
-    while (enet_host_service(network->host, &event, 0) > 0) {
-        switch (event.type) {
-            case ENET_EVENT_TYPE_CONNECT:
-                printf("Peer connected on channel: %d\n", event.channelID);
-                dbgLog("peer connected (enet)");
-                network->peer = event.peer;
-                network->peerConnected = true;
-                sendHello(gameState);
-                break;
-            case ENET_EVENT_TYPE_DISCONNECT:
-                printf("Peer disconnected\n");
-                dbgLog("peer disconnected (enet)");
-                handlePeerLeft(gameState);
-                break;
-            case ENET_EVENT_TYPE_RECEIVE: {
-                ENetPacket *packet = event.packet;
-                if (packet->dataLength >= sizeof(NetMessage)) {
-                    NetMessage *message = (NetMessage *)packet->data;
-                    char *payload = (char *)packet->data + sizeof(NetMessage);
-                    handleNetMessage(gameState, message, payload, packet->dataLength - sizeof(NetMessage));
-                }
-                enet_packet_destroy(packet);
-                break;
-            }
-            default:
-                break;
-        }
-    }
-#endif
-}
-void freeNetworkState(NetworkState *network) {
-#ifdef WEB_BUILD
-    webnetLeave();
-#else
-    if (network->host != NULL) enet_host_destroy(network->host);
-#endif
-    free(network->hostUsername);
-    free(network->clientUsername);
-    free(network);
-}
+static NetSendHook g_sendHook = NULL;
+void netSetSendHook(NetSendHook hook) { g_sendHook = hook; }
 static void sendPacket(NetworkState *network, uint8_t channel, NetMessage *header, const void *payload, size_t payloadSize) {
+    if (g_sendHook != NULL) {
+        g_sendHook(network, header->type, payload, payloadSize);
+        return;
+    }
     if (network->peer == NULL) return;
 #ifdef WEB_BUILD
     size_t totalSize = sizeof(NetMessage) + payloadSize;
@@ -577,47 +311,482 @@ static void reportMatch(GameState *gameState, bool won) {
         dbgLog("match reported: %s", account->statusMsg);
     }
 }
-void handlePeerLeft(GameState *gameState) {
+int netSelfSide(const NetworkState *network) {
+    return network->player == server ? SERIES_SIDE_HOST : SERIES_SIDE_CLIENT;
+}
+int netWinsSelf(const NetworkState *network) {
+    return network->series.wins[netSelfSide(network)];
+}
+int netWinsPeer(const NetworkState *network) {
+    return network->series.wins[1 - netSelfSide(network)];
+}
+bool netRoundLive(const NetworkState *network) {
+    return network->series.phase == MATCH_PLAYING;
+}
+static uint16_t readU16(const uint8_t b[2]) { return (uint16_t)(b[0] | (b[1] << 8)); }
+static void writeU16(uint8_t b[2], uint16_t v) { b[0] = (uint8_t)(v & 0xFF); b[1] = (uint8_t)(v >> 8); }
+static uint32_t readU32(const uint8_t b[4]) {
+    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+}
+static void writeU32(uint8_t b[4], uint32_t v) {
+    for (int i = 0; i < 4; i++) b[i] = (uint8_t)(v >> (8 * i));
+}
+static bool validCharacter(int id) {
+    return id == CHARACTER_JIAWEI || id == CHARACTER_LISA;
+}
+static void clearRightBoard(GameState *gameState) {
+    Board *board = gameState->boards->rightBoard;
+    for (int x = 0; x < board->xBlocks; x++)
+        for (int y = 0; y < board->yBlocks; y++) {
+            Block *block = getBlock(board, x, y);
+            block->occupied = false;
+            block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
+        }
+    gameState->hasRemoteMino = false;
+    gameState->rightHold->hasMino = false;
+}
+void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t round) {
     NetworkState *network = gameState->networkState;
-    bool wasConnected = network->peerConnected || network->peer != NULL;
+    MenuState *menu = gameState->menuState;
+    if (round == 0) round = 1;
+    if (round == 1) {
+        seriesBegin(&network->series, format);
+        network->matchReported = false;
+    } else if (seriesValidFormat(format)) {
+        network->series.format = format;
+    }
+    // F5: later rounds of a series keep 90% of the charge and the cooldowns
+    float charge = gameState->abilityCharge;
+    float cdA = gameState->cooldownA, cdS = gameState->cooldownS, cdD = gameState->cooldownD;
+    CharacterDef cd;
+    getPredefinedCharacter(menu->mpCharMenu->selfChar, &cd);
+    applyCharacter(gameState, &cd);
+    resetGameSeeded(gameState, seed);
+    if (round > 1) {
+        gameState->abilityCharge = fminf(100.0f, charge * 0.9f);
+        gameState->cooldownA = cdA;
+        gameState->cooldownS = cdS;
+        gameState->cooldownD = cdD;
+    }
+    clearRightBoard(gameState);
+    network->lastRemoteLinesSent = 0;
+    network->lastRemoteTick = 0;
+    network->lastSnapshotSum = 0;
+    network->deathHandled = false;
+    seriesStartRound(&network->series, round);
+    menu->whichMenu = multiplayerMenu;
+    gameState->countdown = 3.0f;
+    gameState->countdownStage = 0;
+    dbgLog("round %d of Bo%d starts (seed %u)", (int)round, (int)network->series.format, (unsigned)seed);
+}
+static uint32_t roundSeed(void) {
+    char code[8];
+    generateLobbyCode(code, sizeof(code));
+    uint32_t h = (uint32_t)time(NULL);
+    for (int i = 0; code[i]; i++) h = h * 31u + (uint8_t)code[i];
+    return h;
+}
+void netStartRound(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->player != server) return;
+    Series *s = &network->series;
+    uint8_t round = s->phase == MATCH_IDLE ? 1 : (uint8_t)(s->round + 1);
+    uint32_t seed = roundSeed();
+    StartPayload p;
+    writeU32(p.seed, seed);
+    p.format = s->format;
+    p.round = round;
+    NetMessage header = { MSG_START, sizeof(p) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &p, sizeof(p));
+    netApplyStart(gameState, seed, s->format, round);
+}
+static void reportSeries(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->player != server || network->matchReported) return;
+    network->matchReported = true;
+    reportMatch(gameState, network->series.wins[SERIES_SIDE_HOST] > network->series.wins[SERIES_SIDE_CLIENT]);
+}
+void netDecideRound(GameState *gameState, int winnerSide) {
+    NetworkState *network = gameState->networkState;
+    if (network->player != server) return;
+    Series *s = &network->series;
+    if (!seriesRoundOver(s, s->round, winnerSide)) return;
+    RoundEndPayload p = { s->round, (uint8_t)winnerSide, s->wins[SERIES_SIDE_HOST], s->wins[SERIES_SIDE_CLIENT], s->format };
+    NetMessage header = { MSG_ROUND_END, sizeof(p) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &p, sizeof(p));
+    dbgLog("round %d to %s: %d-%d", (int)s->round, winnerSide == SERIES_SIDE_HOST ? "host" : "joiner",
+           (int)p.hostWins, (int)p.clientWins);
+    if (seriesDecided(s)) reportSeries(gameState);
+}
+void netLocalTopOut(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->deathHandled || network->series.phase != MATCH_PLAYING) return;
+    network->deathHandled = true;
+    sendSnapshot(gameState);  // the opponent's view ends on the exact final stack
+    network->lastSnapshotSum = netBoardChecksum(gameState);
+    if (network->player == server) {
+        netDecideRound(gameState, SERIES_SIDE_CLIENT);
+    } else {
+        KoPayload ko = { network->series.round };
+        NetMessage header = { MSG_KO, sizeof(ko) };
+        sendPacket(network, NET_CHANNEL_RELIABLE, &header, &ko, sizeof(ko));
+    }
+}
+void netTickSeries(GameState *gameState, float dt) {
+    NetworkState *network = gameState->networkState;
+    SeriesStep step = seriesTick(&network->series, dt);
+    if (step == SERIES_STEP_NEXT_ROUND && network->player == server) {
+        netStartRound(gameState);
+    } else if (step == SERIES_STEP_TO_LOBBY) {
+        MpCharMenu *mcm = gameState->menuState->mpCharMenu;
+        mcm->selfReady = false;
+        mcm->peerReady = false;
+        gameState->menuState->whichMenu = lobbyMenu;
+        dbgLog("series over: back to the lobby");
+    }
+}
+void sendFormat(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    FormatPayload p;
+    p.format = network->series.format;
+    writeU16(p.clock, network->series.formatClock);
+    NetMessage header = { MSG_FORMAT, sizeof(p) };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &p, sizeof(p));
+}
+void netPickFormat(GameState *gameState, uint8_t format) {
+    if (gameState->menuState->whichMenu == multiplayerMenu) return;
+    if (seriesLocalFormat(&gameState->networkState->series, format)) sendFormat(gameState);
+}
+void sendLeave(GameState *gameState) {
+    NetMessage header = { MSG_LEAVE, 0 };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, NULL, 0);
+}
+void netDisconnect(NetworkState *network) {
+#ifdef WEB_BUILD
+    if (network->peer != NULL) webnetLeave();
+#else
+    if (network->peer != NULL && network->host != NULL) {
+        enet_peer_disconnect_now(network->peer, 0);
+        enet_host_flush(network->host);
+    }
+    if (network->host != NULL) enet_host_destroy(network->host);
+    network->host = NULL;
+#endif
     network->peer = NULL;
     network->peerConnected = false;
-    if (wasConnected && gameState->menuState->whichMenu == multiplayerMenu && !network->matchReported) {
-        network->matchReported = true;
-        if (network->player == server) {
-            if (network->inSeries) {
-                if (network->seriesWinsSelf > network->seriesWinsPeer) reportMatch(gameState, true);
-                else if (network->seriesWinsSelf < network->seriesWinsPeer) reportMatch(gameState, false);
-            } else {
-                reportMatch(gameState, true);
+}
+static void forgetPeer(NetworkState *network) {
+    network->peerConnected = false;
+    network->peerHelloSeen = false;
+    network->peerUserId[0] = '\0';
+    if (network->player == server) network->clientUsername[0] = '\0';
+    else network->hostUsername[0] = '\0';
+}
+// Leaving mid-match keeps the W-89 rating rule: the host reports a win when the
+// joiner walks out of a single game, the games-won leader of a series (a level
+// series is a draw, no report), and a loss when the host itself leaves.
+static void reportForfeit(GameState *gameState, bool selfLeft) {
+    NetworkState *network = gameState->networkState;
+    if (network->player != server || network->matchReported) return;
+    if (network->series.phase == MATCH_IDLE) return;
+    network->matchReported = true;
+    if (selfLeft) { reportMatch(gameState, false); return; }
+    if (network->series.format <= 1) { reportMatch(gameState, true); return; }
+    int lead = seriesLeader(&network->series);
+    if (lead >= 0) reportMatch(gameState, lead == SERIES_SIDE_HOST);
+}
+int netCancelDestination(bool isHost) {
+    return isHost ? lobbyMenu : onlineMenu;
+}
+void netCancelMatch(GameState *gameState, bool selfLeft) {
+    NetworkState *network = gameState->networkState;
+    MenuState *menu = gameState->menuState;
+    if (menu->whichMenu == multiplayerMenu) reportForfeit(gameState, selfLeft);
+    if (selfLeft) sendLeave(gameState);
+    seriesCancel(&network->series);
+    network->deathHandled = false;
+    MpCharMenu *mcm = menu->mpCharMenu;
+    mcm->selfReady = false;
+    mcm->peerReady = false;
+    mcm->peerChar = 0;
+    bool host = network->player == server;
+    menu->whichMenu = netCancelDestination(host);
+    if (host) {
+        // still hosting the same code, waiting for the next player
+        menu->isHosting = true;
+        forgetPeer(network);
+    } else {
+        netDisconnect(network);
+        forgetPeer(network);
+        menu->isHosting = false;
+        menu->leaderboardStale = true;
+    }
+    if (!selfLeft) menuToast(menu, "opponent left");
+    dbgLog("match cancelled (%s left): %s -> %s", selfLeft ? "self" : "opponent", host ? "host" : "joiner",
+           host ? "lobby" : "online menu");
+}
+void netLeaveLobby(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    MenuState *menu = gameState->menuState;
+    if (network->peerConnected) sendLeave(gameState);
+    netDisconnect(network);
+    forgetPeer(network);
+    seriesCancel(&network->series);
+    network->lobbyCode[0] = '\0';
+    menu->isHosting = false;
+    menu->promptHost = false;
+    menu->whichMenu = onlineMenu;
+    menu->leaderboardStale = true;
+}
+void handlePeerLeft(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    MenuState *menu = gameState->menuState;
+    bool wasConnected = network->peerConnected;
+    WhichMenu w = menu->whichMenu;
+    bool inGame = w == mpCharMenu || w == multiplayerMenu || network->series.phase != MATCH_IDLE;
+    if (inGame || (network->player == client && w == lobbyMenu)) {
+        netCancelMatch(gameState, false);
+        return;
+    }
+    if (network->player == client) netDisconnect(network);
+    forgetPeer(network);
+    if (wasConnected && w == lobbyMenu) menuToast(menu, "opponent left");
+}
+void netOnPeerJoined(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    network->peerConnected = true;
+    network->peerHelloSeen = false;
+    network->helloRetryTick = network->tick;
+    sendHello(gameState);
+    if (network->player == server) sendFormat(gameState);
+}
+void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen) {
+    NetworkState *network = gameState->networkState;
+    MenuState *menu = gameState->menuState;
+    Series *series = &network->series;
+    bool inMatch = menu != NULL && menu->whichMenu == multiplayerMenu;
+    if (message->type != MSG_STATE && message->type != MSG_SNAPSHOT)
+        dbgLog("net msg type=%d len=%u", (int)message->type, (unsigned)payloadLen);
+    switch (message->type) {
+        case MSG_START: {
+            if (payloadLen < sizeof(StartPayload) || network->player != client) break;
+            StartPayload p;
+            memcpy(&p, payload, sizeof(p));
+            netApplyStart(gameState, readU32(p.seed), p.format, p.round);
+            break;
+        }
+        case MSG_INPUT:
+            break;
+        case MSG_STATE: {
+            if (payloadLen < sizeof(StateUpdate)) break;
+            StateUpdate state;
+            memcpy(&state, payload, sizeof(state));
+            if (inMatch && state.round != series->round) break;
+            if (state.tick <= network->lastRemoteTick) break;
+            network->lastRemoteTick = state.tick;
+            if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
+            applyStateUpdate(gameState, &state);
+            break;
+        }
+        case MSG_SNAPSHOT: {
+            if (payloadLen < sizeof(Snapshot)) break;
+            Snapshot snapshot;
+            memcpy(&snapshot, payload, sizeof(snapshot));
+            if (inMatch && snapshot.round != series->round) break;
+            char *cells = payload + sizeof(Snapshot);
+            uint32_t boardCells = (uint32_t)(gameState->boards->rightBoard->xBlocks * gameState->boards->rightBoard->yBlocks);
+            if (snapshot.cellCount > boardCells) snapshot.cellCount = boardCells;
+            uint32_t avail = (uint32_t)((payloadLen - sizeof(Snapshot)) / CELL_STRIDE);
+            if (snapshot.cellCount > avail) snapshot.cellCount = avail;
+            uint32_t actual = checksumCells((const uint8_t *)cells, snapshot.cellCount);
+            if (actual != snapshot.checksum) {
+                dbgLog("snapshot checksum mismatch (got %u, want %u)", actual, snapshot.checksum);
+                break;
             }
+            applySnapshot(gameState, &snapshot, cells);
+            break;
+        }
+        case MSG_HELLO: {
+            if (payloadLen < 25) break;
+            char name[25];
+            memcpy(name, payload, 25);
+            name[24] = '\0';
+            bool nameOk = name[0] != '\0';
+            for (int i = 0; name[i] && nameOk; i++) {
+                unsigned char c = (unsigned char)name[i];
+                if (c < 32 || c > 126) nameOk = false;
+            }
+            if (!nameOk) snprintf(name, sizeof(name), "player");
+            if (network->player == server) snprintf(network->clientUsername, 25, "%s", name);
+            else snprintf(network->hostUsername, 25, "%s", name);
+            network->peerConnected = true;
+            network->peerUserId[0] = '\0';
+            if (payloadLen >= 25 + 8) {
+                size_t off = offsetof(HelloPayload, userId);
+                size_t avail = payloadLen > off ? payloadLen - off : 0;
+                size_t n = avail < 63 ? avail : 63;
+                char uid[64];
+                memcpy(uid, payload + off, n);
+                uid[n] = '\0';
+                size_t ulen = strnlen(uid, n);
+                bool valid = ulen >= 8;
+                for (size_t i = 0; i < ulen && valid; i++) {
+                    char c = uid[i];
+                    bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+                              (c >= 'A' && c <= 'F') || c == '-';
+                    if (!ok) valid = false;
+                }
+                if (valid) snprintf(network->peerUserId, sizeof(network->peerUserId), "%s", uid);
+            }
+            bool needReply = payloadLen >= sizeof(HelloPayload) &&
+                             payload[offsetof(HelloPayload, needReply)] != 0;
+            network->peerHelloSeen = true;
+            dbgLog("peer hello, name=%s%s", name, needReply ? " (wants ours)" : "");
+            if (needReply) sendHello(gameState);
+            break;
+        }
+        case MSG_KO: {
+            if (payloadLen < sizeof(KoPayload) || network->player != server) break;
+            KoPayload ko;
+            memcpy(&ko, payload, sizeof(ko));
+            if (ko.round == series->round) netDecideRound(gameState, SERIES_SIDE_HOST);
+            break;
+        }
+        case MSG_ROUND_END: {
+            if (payloadLen < sizeof(RoundEndPayload) || network->player != client) break;
+            RoundEndPayload p;
+            memcpy(&p, payload, sizeof(p));
+            if (seriesApplyResult(series, p.round, p.winner, p.hostWins, p.clientWins, p.format))
+                dbgLog("round %d result: %d-%d", (int)p.round, (int)p.hostWins, (int)p.clientWins);
+            break;
+        }
+        case MSG_FORMAT: {
+            if (payloadLen < sizeof(FormatPayload)) break;
+            FormatPayload p;
+            memcpy(&p, payload, sizeof(p));
+            seriesRemoteFormat(series, p.format, readU16(p.clock), network->player == client);
+            break;
+        }
+        case MSG_LEAVE:
+            handlePeerLeft(gameState);
+            break;
+        case MSG_BROADCAST: {
+            if (payloadLen < sizeof(BroadcastPayload)) break;
+            BroadcastPayload b;
+            memcpy(&b, payload, sizeof(b));
+            if (b.seq <= network->lastBroadcastSeq) break;
+            network->lastBroadcastSeq = b.seq;
+            applyBroadcast(gameState, &b);
+            break;
+        }
+        case MSG_CHARSELECT: {
+            if (network->player != client) break;
+            if (menu->whichMenu == lobbyMenu || series->phase == MATCH_IDLE || series->phase == MATCH_SERIES_OVER)
+                enterMpCharMenu(menu);
+            break;
+        }
+        case MSG_CHAR_PICK: {
+            if (payloadLen < 1 || !validCharacter((int)(uint8_t)payload[0])) break;
+            menu->mpCharMenu->peerChar = (int)(uint8_t)payload[0];
+            break;
+        }
+        case MSG_READY: {
+            MpCharMenu *mcm = menu->mpCharMenu;
+            bool wasReady = mcm->peerReady;
+            mcm->peerReady = true;
+            if (!wasReady && mcm->selfReady && network->player == server && menu->whichMenu == mpCharMenu)
+                netStartRound(gameState);
+            break;
+        }
+        default:
+            dbgLog("unknown message type: %d", message->type);
+    }
+}
+uint32_t netBoardChecksum(GameState *gameState) {
+    Board *board = gameState->boards->leftBoard;
+    uint32_t hash = 2166136261u;
+    for (int i = 0; i < board->xBlocks * board->yBlocks; i++) {
+        Block *block = getBlock(board, i % board->xBlocks, i / board->xBlocks);
+        uint8_t bytes[5] = { block->occupied ? 1 : 0, block->color.r, block->color.g, block->color.b, block->color.a };
+        for (int k = 0; k < 5; k++) {
+            hash ^= bytes[k];
+            hash *= 16777619u;
         }
     }
-    network->inSeries = false;
-    network->rematchSelf = false;
-    network->rematchPeer = false;
-    network->startLatched = false;
-    if (gameState->menuState->whichMenu == multiplayerMenu) {
-        gameState->menuState->whichMenu = onlineMenu;
-        gameState->menuState->leaderboardStale = true;
-    }
+    return hash;
 }
-void sendResult(GameState *gameState, bool winnerIsSender) {
-    uint8_t flag = winnerIsSender ? 1 : 0;
-    NetMessage header = { MSG_RESULT, 1 };
-    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &flag, 1);
-}
-void netLeaveMatch(GameState *gameState) {
+void pollNetworkEvents(GameState *gameState) {
     NetworkState *network = gameState->networkState;
-    network->rematchSelf = false;
-    network->rematchPeer = false;
-    network->startLatched = false;
-    network->inSeries = false;
-    if (network->peer == NULL || network->matchReported) return;
-    if (gameState->menuState->whichMenu != multiplayerMenu) return;
-    network->matchReported = true;
-    if (network->player == server) reportMatch(gameState, false);
-    else sendResult(gameState, false);
+#ifndef WEB_BUILD
+    if (network->host == NULL) return;
+#endif
+    network->tick++;
+    if (network->peer != NULL && network->peerConnected) {
+        netHelloTick(gameState);
+        double now = GetTime();
+        if (now - network->lastStateSend >= 1.0 / 60.0) {
+            sendState(gameState);
+            network->lastStateSend = now;
+        }
+        // the board goes out whenever it changes (a lock, a clear, garbage),
+        // and once a second regardless
+        uint32_t sum = netBoardChecksum(gameState);
+        if (sum != network->lastSnapshotSum || network->tick % NET_SNAPSHOT_INTERVAL == 0) {
+            sendSnapshot(gameState);
+            network->lastSnapshotSum = sum;
+        }
+    }
+#ifdef WEB_BUILD
+    char pkt[8192];
+    int n;
+    while ((n = webnetPoll((uint8_t *)pkt, sizeof(pkt))) > 0) {
+        if (n >= (int)sizeof(NetMessage)) {
+            NetMessage message;
+            memcpy(&message, pkt, sizeof(message));
+            handleNetMessage(gameState, &message, pkt + sizeof(NetMessage), n - sizeof(NetMessage));
+        }
+    }
+    return;
+#else
+    ENetEvent event;
+    while (network->host != NULL && enet_host_service(network->host, &event, 0) > 0) {
+        switch (event.type) {
+            case ENET_EVENT_TYPE_CONNECT:
+                dbgLog("peer connected (enet)");
+                network->peer = event.peer;
+                netOnPeerJoined(gameState);
+                break;
+            case ENET_EVENT_TYPE_DISCONNECT:
+                dbgLog("peer disconnected (enet)");
+                network->peer = NULL;
+                handlePeerLeft(gameState);
+                break;
+            case ENET_EVENT_TYPE_RECEIVE: {
+                ENetPacket *packet = event.packet;
+                if (packet->dataLength >= sizeof(NetMessage)) {
+                    NetMessage message;
+                    memcpy(&message, packet->data, sizeof(message));
+                    char *payload = (char *)packet->data + sizeof(NetMessage);
+                    handleNetMessage(gameState, &message, payload, packet->dataLength - sizeof(NetMessage));
+                }
+                enet_packet_destroy(packet);
+                break;
+            }
+            default:
+                break;
+        }
+    }
+#endif
+}
+void freeNetworkState(NetworkState *network) {
+#ifdef WEB_BUILD
+    webnetLeave();
+#else
+    if (network->host != NULL) enet_host_destroy(network->host);
+#endif
+    free(network->hostUsername);
+    free(network->clientUsername);
+    free(network);
 }
 void sendHello(GameState *gameState) {
     NetworkState *network = gameState->networkState;
@@ -627,8 +796,21 @@ void sendHello(GameState *gameState) {
     snprintf(hello.name, sizeof(hello.name), "%s", name);
     if (gameState->account != NULL)
         snprintf(hello.userId, sizeof(hello.userId), "%s", gameState->account->session.userId);
+    hello.needReply = network->peerHelloSeen ? 0 : 1;
     NetMessage header = { MSG_HELLO, sizeof(HelloPayload) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, &hello, sizeof(HelloPayload));
+}
+// A hello sent the moment a WebRTC peer joins can go missing (seen on a quick
+// re-join to the same host: the host showed the peer but never its name). Until
+// the peer's hello arrives, ours goes out again once a second asking for a reply;
+// the side that hears needReply answers once, so the exchange stops by itself.
+void netHelloTick(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (!network->peerConnected || network->peerHelloSeen) return;
+    if (network->tick - network->helloRetryTick < NET_HELLO_RETRY_TICKS) return;
+    network->helloRetryTick = network->tick;
+    dbgLog("no hello from the peer yet: sending ours again");
+    sendHello(gameState);
 }
 void sendCharSelect(GameState *gameState) {
     NetMessage header = { MSG_CHARSELECT, 0 };
@@ -642,59 +824,6 @@ void sendCharPick(GameState *gameState, int characterId) {
 void sendReady(GameState *gameState) {
     NetMessage header = { MSG_READY, 0 };
     sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, NULL, 0);
-}
-void sendStart(GameState *gameState) {
-    NetworkState *network = gameState->networkState;
-    uint32_t rngSeed = (uint32_t)time(NULL);
-    network->lastRemoteLinesSent = 0;
-    network->lastRemoteTick = 0;
-    network->matchReported = false;
-    if (network->seriesFormat > 0) {
-        if (!network->inSeries) {
-            network->seriesWinsSelf = 0;
-            network->seriesWinsPeer = 0;
-        }
-        network->inSeries = true;
-    }
-    float savedCharge = gameState->abilityCharge;
-    float savedCdA = gameState->cooldownA, savedCdS = gameState->cooldownS, savedCdD = gameState->cooldownD;
-    {
-        CharacterDef cd;
-        getPredefinedCharacter(gameState->menuState->mpCharMenu->selfChar, &cd);
-        applyCharacter(gameState, &cd);
-    }
-    if (network->inSeries) {
-        gameState->abilityCharge = fminf(100.0f, savedCharge * 0.9f);
-        gameState->cooldownA = savedCdA;
-        gameState->cooldownS = savedCdS;
-        gameState->cooldownD = savedCdD;
-    }
-    gameState->menuState->whichMenu = multiplayerMenu;
-    gameState->countdown = 3.0f;
-    gameState->countdownStage = 0;
-    uint8_t payload[sizeof(uint32_t) + 1];
-    memcpy(payload, &rngSeed, sizeof(uint32_t));
-    payload[sizeof(uint32_t)] = network->seriesFormat;
-    NetMessage header = { MSG_START, sizeof(payload) };
-    sendPacket(network, NET_CHANNEL_RELIABLE, &header, payload, sizeof(payload));
-    srand(rngSeed);
-    if (gameState->bags != NULL) freeBags(gameState->bags);
-    gameState->bags = createBags();
-    if (gameState->mino != NULL) {
-        freeMino(gameState->mino);
-        gameState->mino = NULL;
-    }
-    if (gameState->ghostMino != NULL) {
-        freeMino(gameState->ghostMino);
-        gameState->ghostMino = NULL;
-    }
-    spawnMinoNoDelete(gameState);
-    spawnGhostMinoNoDelete(gameState);
-    updatePreviewCol(gameState->previewCol, gameState->bags);
-    network->rematchSelf = false;
-    network->rematchPeer = false;
-    network->startLatched = false;
-    network->deathHandled = false;
 }
 void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
     char name[25];
@@ -725,56 +854,18 @@ void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines) {
     snprintf(b.name, sizeof(b.name), "%s", name != NULL ? name : "player");
     network->lastBroadcastSeq = b.seq;
     applyBroadcast(gameState, &b);
-    if (network->peer == NULL) return;
     NetMessage header = { MSG_BROADCAST, sizeof(BroadcastPayload) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, &b, sizeof(BroadcastPayload));
 }
-void sendRematch(GameState *gameState, bool accept) {
-    uint8_t flag = accept ? 1 : 0;
-    NetMessage header = { MSG_REMATCH, 1 };
-    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, &flag, 1);
-}
-bool seriesWinnerSelf(NetworkState *network) {
-    return network->seriesWinsSelf > network->seriesWinsPeer;
-}
-void seriesOnMatchEnd(GameState *gameState, bool selfWon) {
-    NetworkState *network = gameState->networkState;
-    if (network->inSeries) {
-        seriesRecordResult(gameState, selfWon);
-        sendSeriesState(gameState);
-    }
-    if (network->player == client && network->peer != NULL && !network->matchReported)
-        sendResult(gameState, selfWon);
-}
-void seriesRecordResult(GameState *gameState, bool selfWon) {
-    NetworkState *network = gameState->networkState;
-    if (!network->inSeries || network->seriesFormat == 0) return;
-    if (selfWon) network->seriesWinsSelf++;
-    else network->seriesWinsPeer++;
-    if (network->seriesWinsSelf * 2 > network->seriesFormat ||
-        network->seriesWinsPeer * 2 > network->seriesFormat)
-        network->inSeries = false;
-}
-void sendSeriesState(GameState *gameState) {
-    NetworkState *network = gameState->networkState;
-    SeriesPayload sp;
-    sp.format = network->seriesFormat;
-    sp.hostWins = network->player == server ? network->seriesWinsSelf : network->seriesWinsPeer;
-    sp.clientWins = network->player == server ? network->seriesWinsPeer : network->seriesWinsSelf;
-    sp.lastWinner = 0;
-    NetMessage header = { MSG_SERIES, sizeof(SeriesPayload) };
-    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &sp, sizeof(SeriesPayload));
-}
 void sendInput(GameState *gameState, InputAction action) {
     NetworkState *network = gameState->networkState;
-    if (network->peer == NULL || action == INPUT_NONE) return;
+    if (action == INPUT_NONE) return;
     InputEvent event = { network->tick, (uint8_t)action };
     NetMessage header = { MSG_INPUT, sizeof(InputEvent) };
     sendPacket(network, NET_CHANNEL_UNRELIABLE, &header, &event, sizeof(InputEvent));
 }
 void sendState(GameState *gameState) {
     NetworkState *network = gameState->networkState;
-    if (network->peer == NULL) return;
     StateUpdate state;
     fillStateUpdate(gameState, network->tick, &state);
     NetMessage header = { MSG_STATE, sizeof(StateUpdate) };
@@ -785,18 +876,21 @@ void sendSnapshot(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     int width = board->xBlocks;
     uint32_t cellCount = (uint32_t)(board->xBlocks * board->yBlocks);
-    size_t cellsSize = cellCount * (sizeof(uint8_t) + sizeof(Color));
-    char *payload = malloc(sizeof(Snapshot) + cellsSize);
-    Snapshot *snapshot = (Snapshot *)payload;
-    snapshot->tick = network->tick;
-    snapshot->cellCount = cellCount;
+    size_t cellsSize = cellCount * CELL_STRIDE;
+    char *payload = calloc(1, sizeof(Snapshot) + cellsSize);
+    Snapshot snapshot;
+    memset(&snapshot, 0, sizeof(snapshot));
+    snapshot.tick = network->tick;
+    snapshot.round = network->series.round;
+    snapshot.cellCount = cellCount;
     char *cells = payload + sizeof(Snapshot);
     for (uint32_t i = 0; i < cellCount; i++) {
         Block *block = getBlock(board, i % width, i / width);
         cells[i * CELL_STRIDE] = block->occupied ? 1 : 0;
         memcpy(cells + i * CELL_STRIDE + 1, &block->color, sizeof(Color));
     }
-    snapshot->checksum = checksumCells((const uint8_t *)cells, cellCount);
+    snapshot.checksum = checksumCells((const uint8_t *)cells, cellCount);
+    memcpy(payload, &snapshot, sizeof(snapshot));
     NetMessage header = { MSG_SNAPSHOT, (uint32_t)(sizeof(Snapshot) + cellsSize) };
     sendPacket(network, NET_CHANNEL_RELIABLE, &header, payload, sizeof(Snapshot) + cellsSize);
     free(payload);

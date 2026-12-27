@@ -284,59 +284,6 @@ void test_broadcast_fires_once_per_transition(void) {
     CHECK(strstr(gs->combatTicker[2], "good duel") != NULL);
     freeGame(gs);
 }
-void test_rematch_latch_no_double_start(void) {
-    GameState *gs = makeGame();
-    gs->menuState = createMenuState(gs);
-    gs->networkState->player = server;
-    gs->networkState->seriesFormat = 3;
-    gs->networkState->rematchSelf = true;
-    uint8_t one = 1;
-    NetMessage msg = { MSG_REMATCH, 1 };
-    handleNetMessage(gs, &msg, (char *)&one, 1);
-    CHECK(gs->countdown == 3.0f);
-    CHECK(gs->networkState->inSeries);
-    CHECK(gs->networkState->seriesFormat == 3);
-    CHECK(!gs->networkState->rematchPeer);
-    CHECK(!gs->networkState->startLatched);
-    gs->countdown = 0.5f;
-    handleNetMessage(gs, &msg, (char *)&one, 1);
-    CHECK(gs->countdown == 0.5f);
-    freeMenuState(gs->menuState);
-    freeGame(gs);
-}
-void test_bo3_series_three_rounds_start(void) {
-    GameState *gs = makeGame();
-    gs->menuState = createMenuState(gs);
-    gs->networkState->player = server;
-    gs->networkState->seriesFormat = 3;
-    uint8_t one = 1;
-    NetMessage msg = { MSG_REMATCH, 1 };
-    for (int round = 0; round < 3; round++) {
-        gs->countdown = 0.5f;
-        gs->networkState->rematchSelf = true;
-        handleNetMessage(gs, &msg, (char *)&one, 1);
-        CHECK(gs->countdown == 3.0f);
-        CHECK(gs->networkState->inSeries);
-    }
-    CHECK(gs->networkState->seriesWinsSelf == 0);
-    freeMenuState(gs->menuState);
-    freeGame(gs);
-}
-void test_series_death_records_result_and_majority_ends(void) {
-    GameState *gs = makeGame();
-    gs->menuState = createMenuState(gs);
-    gs->networkState->player = server;
-    gs->networkState->inSeries = true;
-    gs->networkState->seriesFormat = 3;
-    seriesOnMatchEnd(gs, true);
-    CHECK(gs->networkState->seriesWinsSelf == 1);
-    CHECK(gs->networkState->inSeries);
-    seriesOnMatchEnd(gs, true);
-    CHECK(gs->networkState->seriesWinsSelf == 2);
-    CHECK(!gs->networkState->inSeries);
-    freeMenuState(gs->menuState);
-    freeGame(gs);
-}
 void test_key_repeat_timer_is_per_field(void) {
     float t1 = 0.0f, t2 = 0.0f;
     bool fired = false;
@@ -356,75 +303,6 @@ void test_ticker_text_clipped_to_rect(void) {
     tickerPush(gs, BCAST_PARRY, longText);
     CHECK(strlen(gs->combatTicker[0]) == 24);
     freeGame(gs);
-}
-void test_series_score_counting_and_completion(void) {
-    GameState *gs = makeGame();
-    NetworkState *net = gs->networkState;
-    net->inSeries = true;
-    net->seriesFormat = 3;
-    seriesRecordResult(gs, true);
-    CHECK(net->seriesWinsSelf == 1);
-    CHECK(net->inSeries);
-    seriesRecordResult(gs, true);
-    CHECK(net->seriesWinsSelf == 2);
-    CHECK(!net->inSeries);
-    net->inSeries = true;
-    net->seriesFormat = 5;
-    net->seriesWinsSelf = 0;
-    net->seriesWinsPeer = 0;
-    seriesRecordResult(gs, false);
-    seriesRecordResult(gs, false);
-    CHECK(net->seriesWinsPeer == 2);
-    CHECK(net->inSeries);
-    CHECK(seriesWinnerSelf(net) == false);
-    freeGame(gs);
-}
-void test_charge_carryover_series_decay(void) {
-    GameState *gs = makeGame();
-    gs->networkState->inSeries = true;
-    gs->abilityCharge = 100.0f;
-    gs->cooldownA = 7.0f;
-    resetGame(gs);
-    CHECK(gs->abilityCharge == 90.0f);
-    CHECK(gs->cooldownA == 7.0f);
-    gs->networkState->inSeries = false;
-    gs->abilityCharge = 100.0f;
-    gs->cooldownA = 7.0f;
-    resetGame(gs);
-    CHECK(gs->abilityCharge == 0);
-    CHECK(gs->cooldownA == 0);
-    freeGame(gs);
-}
-void test_msg_start_carries_series_format_and_charge(void) {
-    GameState *gs = makeGame();
-    gs->menuState = createMenuState(gs);
-    uint8_t payload[5];
-    uint32_t seed = 99;
-    memcpy(payload, &seed, sizeof(uint32_t));
-    payload[4] = 5;
-    NetMessage msg = { MSG_START, 5 };
-    handleNetMessage(gs, &msg, (char *)payload, 5);
-    CHECK(gs->networkState->seriesFormat == 5);
-    CHECK(gs->networkState->inSeries);
-    freeMenuState(gs->menuState);
-    freeGame(gs);
-    GameState *gs2 = makeGame();
-    gs2->menuState = createMenuState(gs2);
-    NetMessage msg2 = { MSG_START, 4 };
-    handleNetMessage(gs2, &msg2, (char *)&seed, 4);
-    CHECK(!gs2->networkState->inSeries);
-    freeMenuState(gs2->menuState);
-    freeGame(gs2);
-    GameState *gs3 = makeGame();
-    gs3->menuState = createMenuState(gs3);
-    gs3->networkState->inSeries = true;
-    gs3->abilityCharge = 100.0f;
-    gs3->cooldownS = 3.0f;
-    handleNetMessage(gs3, &msg, (char *)payload, 5);
-    CHECK(gs3->abilityCharge == 90.0f);
-    CHECK(gs3->cooldownS == 3.0f);
-    freeMenuState(gs3->menuState);
-    freeGame(gs3);
 }
 static int countOcc(Board *board) {
     int n = 0;

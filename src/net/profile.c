@@ -1,4 +1,5 @@
 #include "net/profile.h"
+#include "net/network.h"
 #ifndef TETORISU_SUPABASE_URL
 #define TETORISU_SUPABASE_URL ""
 #endif
@@ -412,8 +413,12 @@ bool isGuestId(const char *id) {
 int accountLoginGuest(AccountState *a) {
     Session *s = &a->session;
     memset(s, 0, sizeof(*s));
-    unsigned int r1 = (unsigned int)rand();
-    unsigned int r2 = (unsigned int)rand();
+    // W-207: not rand() - nothing seeds it before login on the web, so every
+    // browser drew the same "random" guest (two players both "Guest-FA16")
+    uint8_t rb[8];
+    netRandomBytes(rb, sizeof(rb));
+    unsigned int r1 = (unsigned int)rb[0] | ((unsigned int)rb[1] << 8) | ((unsigned int)rb[2] << 16) | ((unsigned int)rb[3] << 24);
+    unsigned int r2 = (unsigned int)rb[4] | ((unsigned int)rb[5] << 8) | ((unsigned int)rb[6] << 16) | ((unsigned int)rb[7] << 24);
     snprintf(s->userId, sizeof(s->userId), "guest-%08x%04x", r1, r2 & 0xffff);
     snprintf(s->accessToken, sizeof(s->accessToken), "%s", s->userId);
     snprintf(s->refreshToken, sizeof(s->refreshToken), "%s", s->userId);

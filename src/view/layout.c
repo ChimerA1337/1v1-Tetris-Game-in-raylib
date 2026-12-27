@@ -198,9 +198,15 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case mpCharMenu: {
             MpCharMenu *mcm = menu->mpCharMenu;
             count = addButton(out, count, maxElements, mcm->exit, "mpchar: back");
-            count = addButton(out, count, maxElements, mcm->lisa, "mpchar: lisa");
-            count = addButton(out, count, maxElements, mcm->jiawei, "mpchar: jiawei");
+            for (int i = 0; i < mcm->charCount; i++) {
+                Rectangle r = mpCharCardRect(i);
+                r.y -= CHAR_CARD_LIFT + 14;  // lifted, with its pick chip on the top edge
+                r.height += CHAR_CARD_LIFT + 14;
+                count = addElement(out, count, maxElements, r, "mpchar: card");
+            }
+            count = addElement(out, count, maxElements, mpOpponentPanelRect(), "mpchar: opponent");
             count = addButton(out, count, maxElements, mcm->ready, "mpchar: ready");
+            count = addButton(out, count, maxElements, mcm->bo1, "mpchar: bo1");
             count = addButton(out, count, maxElements, mcm->bo3, "mpchar: bo3");
             count = addButton(out, count, maxElements, mcm->bo5, "mpchar: bo5");
             return count;
@@ -275,13 +281,11 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");
         count = addElement(out, count, maxElements, statsPanelRect(rightX, settings),
             "opponent stats");
-        count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchAccept, "mp: rematch");
-        count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchDecline, "mp: good duel");
         const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
                                                                 : "WWWWWWWWWWWWWWWWWWWWWWWW";
         count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, TYPE_CAPTION);
         out[count - 1].face = FACE_UI_BOLD;
-        if (gameState->networkState != NULL && gameState->networkState->inSeries) {
+        if (gameState->networkState != NULL && gameState->networkState->series.format > 1) {
             count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", TYPE_BODY);
             out[count - 1].face = FACE_UI_BOLD;
         }

@@ -1,9 +1,12 @@
 #include "controller/selfplay.h"
+#include "raylib.h"
 #include "model/bot.h"
 #include "net/network.h"
 #include "net/profile.h"
 #include "view/menu.h"
 #include "view/block.h"
+#include "view/scoreCard.h"
+#include "shared/characters.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -138,21 +141,19 @@ static void screenTargets(JsonOut *j, MenuState *m) {
             MpCharMenu *c = m->mpCharMenu;
             jtarget(j, "back", c->exit);
             jtarget(j, "ready", c->ready);
+            jtarget(j, "bo1", c->bo1);
             jtarget(j, "bo3", c->bo3);
             jtarget(j, "bo5", c->bo5);
-            jtarget(j, "charLisa", c->lisa);
-            jtarget(j, "charJiawei", c->jiawei);
+            for (int i = 0; i < c->charCount; i++)
+                jrect(j, c->chars[i].characterId == CHARACTER_LISA ? "charLisa" : "charJiawei", mpCharCardRect(i));
             break;
         }
         case multiplayerMenu:
             jtarget(j, "back", m->multiplayerMenu->exit);
-            jtarget(j, "rematch", m->multiplayerMenu->rematchAccept);
-            jtarget(j, "decline", m->multiplayerMenu->rematchDecline);
             break;
         default:
             break;
     }
-    (void)jrect;
 }
 int selfplayStateJson(GameState *gs, char *out, int outSize) {
     JsonOut j = { out, outSize, 0 };
@@ -160,14 +161,19 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
     out[0] = '\0';
     MenuState *m = gs->menuState;
     NetworkState *n = gs->networkState;
-    jput(&j, "{\"menu\":%d,\"hosting\":%s,", (int)m->whichMenu, m->isHosting ? "true" : "false");
+    jput(&j, "{\"frame\":%ld,\"fps\":%d,\"menu\":%d,\"hosting\":%s,", gs->frameIndex, GetFPS(), (int)m->whichMenu,
+         m->isHosting ? "true" : "false");
     jstr(&j, "code", n->lobbyCode);
     jstr(&j, "hostName", n->hostUsername);
     jstr(&j, "clientName", n->clientUsername);
     jput(&j, "\"peerConnected\":%s,\"hasPeer\":%s,", n->peerConnected ? "true" : "false",
          n->peer != NULL ? "true" : "false");
-    jput(&j, "\"seriesFormat\":%d,\"inSeries\":%s,\"winsSelf\":%d,\"winsPeer\":%d,",
-         n->seriesFormat, n->inSeries ? "true" : "false", n->seriesWinsSelf, n->seriesWinsPeer);
+    jput(&j, "\"seriesFormat\":%d,\"formatClock\":%d,\"phase\":%d,\"round\":%d,\"winsSelf\":%d,\"winsPeer\":%d,"
+             "\"lastWinnerSelf\":%s,\"scoreCard\":%s,",
+         n->series.format, n->series.formatClock, (int)n->series.phase, n->series.round, netWinsSelf(n), netWinsPeer(n),
+         n->series.lastWinner < 0 ? "null" : (n->series.lastWinner == netSelfSide(n) ? "true" : "false"),
+         scoreCardVisible(gs) ? "true" : "false");
+    jstr(&j, "toast", m->toastTime > 0.0f ? m->toast : "");
     jput(&j, "\"selfChar\":%d,\"peerChar\":%d,\"selfReady\":%s,\"peerReady\":%s,",
          m->mpCharMenu->selfChar, m->mpCharMenu->peerChar,
          m->mpCharMenu->selfReady ? "true" : "false", m->mpCharMenu->peerReady ? "true" : "false");

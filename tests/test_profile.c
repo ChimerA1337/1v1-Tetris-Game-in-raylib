@@ -347,7 +347,7 @@ void test_session_file_private_and_atomic(void) {
     CHECK(strcmp(s2.accessToken, "AT") == 0);
     CHECK(strcmp(s2.userId, "uid-1") == 0);
 }
-void test_msg_result_host_authoritative(void) {
+void test_ko_report_host_authoritative(void) {
     profileSetTransport(mockTransport);
     GameState *gs = createGameState();
     AccountState *a = gs->account;
@@ -364,21 +364,29 @@ void test_msg_result_host_authoritative(void) {
     snprintf(gs->networkState->peerUserId, sizeof(gs->networkState->peerUserId), "uid-opp");
     gs->networkState->player = server;
     gs->networkState->matchReported = false;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     g_callCount = 0;
-    uint8_t flag = 0;
-    NetMessage msg = { MSG_RESULT, 1 };
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    KoPayload ko = { 1 };
+    NetMessage msg = { MSG_KO, sizeof(ko) };
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(gs->networkState->matchReported);
+    CHECK(gs->networkState->series.phase == MATCH_SERIES_OVER);
     int afterFirst = g_callCount;
     CHECK(afterFirst > 0);
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(g_callCount == afterFirst);
+    // a joiner never decides rounds or reports
     gs->networkState->player = client;
     gs->networkState->matchReported = false;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     g_callCount = 0;
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(!gs->networkState->matchReported);
+    CHECK(gs->networkState->series.phase == MATCH_PLAYING);
     CHECK(g_callCount == 0);
+    // the joiner walking out of a single game: the host reports a win, keeps its lobby
     gs->networkState->player = server;
     gs->networkState->matchReported = false;
     gs->menuState->whichMenu = multiplayerMenu;
@@ -388,15 +396,16 @@ void test_msg_result_host_authoritative(void) {
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount > 0);
-    CHECK(gs->menuState->whichMenu == onlineMenu);
+    CHECK(gs->menuState->whichMenu == lobbyMenu);
     gs->networkState->player = client;
     gs->networkState->matchReported = false;
     gs->menuState->whichMenu = multiplayerMenu;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     gs->networkState->peerConnected = true;
-    gs->networkState->peer = (void *)1;
+    gs->networkState->peer = NULL;
     g_callCount = 0;
     handlePeerLeft(gs);
-    CHECK(gs->networkState->matchReported);
     CHECK(g_callCount == 0);
     CHECK(gs->menuState->whichMenu == onlineMenu);
     freeGameState(gs);
@@ -454,17 +463,17 @@ void test_disconnect_mid_series_awards_by_games_won(void) {
     gs->networkState->matchReported = false;
     gs->networkState->peerConnected = true;
     gs->networkState->peer = (void *)1;
-    gs->networkState->inSeries = true;
-    gs->networkState->seriesFormat = 5;
-    gs->networkState->seriesWinsSelf = 2;
-    gs->networkState->seriesWinsPeer = 1;
-    CHECK(seriesWinnerSelf(gs->networkState) == true);
+    seriesBegin(&gs->networkState->series, 5);
+    seriesStartRound(&gs->networkState->series, 4);
+    gs->networkState->series.wins[SERIES_SIDE_HOST] = 2;
+    gs->networkState->series.wins[SERIES_SIDE_CLIENT] = 1;
+    CHECK(seriesLeader(&gs->networkState->series) == SERIES_SIDE_HOST);
     g_callCount = 0;
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount > 0);
-    CHECK(!gs->networkState->inSeries);
-    CHECK(gs->menuState->whichMenu == onlineMenu);
+    CHECK(gs->networkState->series.phase == MATCH_IDLE);
+    CHECK(gs->menuState->whichMenu == lobbyMenu);
     freeGameState(gs);
     profileSetTransport(NULL);
 }
@@ -574,16 +583,16 @@ void test_disconnect_series_tie_is_draw_no_report(void) {
     gs->networkState->matchReported = false;
     gs->networkState->peerConnected = true;
     gs->networkState->peer = (void *)1;
-    gs->networkState->inSeries = true;
-    gs->networkState->seriesFormat = 5;
-    gs->networkState->seriesWinsSelf = 1;
-    gs->networkState->seriesWinsPeer = 1;
-    CHECK(seriesWinnerSelf(gs->networkState) == false);
+    seriesBegin(&gs->networkState->series, 5);
+    seriesStartRound(&gs->networkState->series, 4);
+    gs->networkState->series.wins[SERIES_SIDE_HOST] = 1;
+    gs->networkState->series.wins[SERIES_SIDE_CLIENT] = 1;
+    CHECK(seriesLeader(&gs->networkState->series) == -1);
     g_callCount = 0;
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount == 0);
-    CHECK(!gs->networkState->inSeries);
+    CHECK(gs->networkState->series.phase == MATCH_IDLE);
     freeGameState(gs);
     profileSetTransport(NULL);
 }
