@@ -983,3 +983,23 @@ void test_board_always_fits_the_window(void) {
     stopVsAiGame(gs);
     freeGameState(gs);
 }
+void test_login_fields_scroll_and_password_dots_fit(void) {
+    CHECK(fontsLoadMetrics());
+    GameState *gs = createGameState();
+    LoginMenu *lm = gs->menuState->loginMenu;
+    float innerW = lm->emailRect.width - 24;
+    CHECK(textFieldVisibleStart("alice@example.com", TYPE_BODY, innerW) == 0);  // short: all shown
+    const char *longMail = "a.really.long.address.for.testing.overflow.of.the.login.field@example-domain.com";
+    CHECK(uiTextWidth(FACE_UI, longMail, TYPE_BODY) > innerW);  // the bug-finder's case
+    int start = textFieldVisibleStart(longMail, TYPE_BODY, innerW);
+    CHECK(start > 0);
+    CHECK(uiTextWidth(FACE_UI, longMail + start, TYPE_BODY) <= innerW);       // the tail fits...
+    CHECK(uiTextWidth(FACE_UI, longMail + start - 1, TYPE_BODY) > innerW);    // ...and is as long as can fit
+    CHECK(caretX(lm->emailRect, longMail + start, TYPE_BODY) <= lm->emailRect.x + lm->emailRect.width - 12);
+    // password: dots, never past the field, caret right after the last dot
+    Rectangle pr = lm->passwordRect;
+    CHECK(secretDotsX(pr, 0) == pr.x + 12);
+    CHECK(secretDotsX(pr, 3) > secretDotsX(pr, 2));
+    CHECK(secretDotsX(pr, LOGIN_PASSWORD_MAX - 1) <= pr.x + pr.width - 12);
+    freeGameState(gs);
+}

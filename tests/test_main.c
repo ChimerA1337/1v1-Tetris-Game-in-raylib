@@ -229,6 +229,7 @@ void test_key_bind_esc_cancels_and_is_never_bound(void);
 void test_lanterns_avoid_the_hud(void);
 void test_join_and_host_prompts_are_modal_for_clicks(void);
 void test_board_always_fits_the_window(void);
+void test_login_fields_scroll_and_password_dots_fit(void);
 void test_key_repeat_tick(void);
 void test_email_password_auth_flow(void);
 void test_foresight_finds_tspin_double_and_outlines(void);
@@ -472,6 +473,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_lanterns_avoid_the_hud);
     RUN_TEST(test_join_and_host_prompts_are_modal_for_clicks);
     RUN_TEST(test_board_always_fits_the_window);
+    RUN_TEST(test_login_fields_scroll_and_password_dots_fit);
     RUN_TEST(test_key_repeat_tick);
     RUN_TEST(test_email_password_auth_flow);
     RUN_TEST(test_foresight_finds_tspin_double_and_outlines);

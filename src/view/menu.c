@@ -963,12 +963,47 @@ static bool backspaceHit(float *timer) {
     bool held = uiKeyDown(KEY_BACKSPACE) || uiKeyDown(KEY_DELETE);
     return keyRepeatTick(held, GetFrameTime(), timer);
 }
+// First byte of `text` to show so its tail (where the caret is) fits innerW.
+int textFieldVisibleStart(const char *text, float size, float innerW) {
+    int start = 0, n = (int)strlen(text);
+    while (start < n && uiTextWidth(FACE_UI, text + start, size) > innerW) {
+        start++;
+        while (start < n && ((unsigned char)text[start] & 0xC0) == 0x80) start++;  // whole UTF-8 chars
+    }
+    return start;
+}
 static void drawTextField(Rectangle rect, const char *label, const char *value, bool active) {
     uiDrawText(FACE_UI, label, (Vector2){ (int)rect.x, (int)rect.y - 26 }, TYPE_BODY, THEME_CREAM_DIM);
     uiPanel(rect, 8.0f, ColorAlpha(THEME_SKY_LOW, 0.9f), active ? THEME_GOLD : THEME_PANEL_LINE, active ? 2.0f : 1.5f);
-    uiDrawText(FACE_UI, value, (Vector2){ (int)rect.x + 12, (int)rect.y + 12 }, TYPE_BODY, THEME_CREAM);
+    // long values scroll: the tail stays in view, nothing is drawn past the field
+    const char *shown = value + textFieldVisibleStart(value, TYPE_BODY, rect.width - 24);
+    float y = uiCenteredY(FACE_UI, rect, TYPE_BODY);
+    if (IsWindowReady()) BeginScissorMode((int)rect.x + 4, (int)rect.y, (int)rect.width - 8, (int)rect.height);
+    uiDrawText(FACE_UI, shown, (Vector2){ (int)rect.x + 12, y }, TYPE_BODY, THEME_CREAM);
+    if (IsWindowReady()) EndScissorMode();
     if (active && (int)(GetTime() * 2) % 2 == 0) {
-        float cx = caretX(rect, value, TYPE_BODY);
+        float cx = caretX(rect, shown, TYPE_BODY);
+        DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, THEME_GOLD);
+    }
+}
+// Password field: one dot per character, centred on the field's middle line;
+// long passwords scroll like text so the caret stays inside.
+#define SECRET_DOT_PITCH 14.0f
+float secretDotsX(Rectangle rect, int len) {
+    int fit = (int)((rect.width - 24) / SECRET_DOT_PITCH);
+    int shown = len < fit ? len : fit;
+    return rect.x + 12 + shown * SECRET_DOT_PITCH;  // caret x
+}
+static void drawSecretField(Rectangle rect, const char *label, int len, bool active) {
+    drawTextField(rect, label, "", false);
+    if (active) uiPanel(rect, 8.0f, BLANK, THEME_GOLD, 2.0f);
+    float cy = rect.y + rect.height / 2.0f;
+    int fit = (int)((rect.width - 24) / SECRET_DOT_PITCH);
+    int shown = len < fit ? len : fit;
+    for (int i = 0; i < shown; i++)
+        DrawCircleV((Vector2){ rect.x + 12 + SECRET_DOT_PITCH * i + SECRET_DOT_PITCH / 2 - 2, cy }, 4.0f, THEME_CREAM);
+    if (active && (int)(GetTime() * 2) % 2 == 0) {
+        float cx = secretDotsX(rect, len);
         DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, THEME_GOLD);
     }
 }
@@ -1032,10 +1067,7 @@ void handleLoginMenu(MenuState *menuState) {
     uiDrawText(FACE_DISPLAY, "tetorisu online", (Vector2){ 540, 126 }, TYPE_HEADING, THEME_CREAM);
     uiDrawText(FACE_UI, "email + password - no code needed", (Vector2){ 540, 172 }, TYPE_BODY, THEME_MUTED);
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
-    char mask[LOGIN_PASSWORD_MAX];
-    for (int i = 0; i < menu->passwordLen; i++) mask[i] = '*';
-    mask[menu->passwordLen] = '\0';
-    drawTextField(menu->passwordRect, "Password", mask, menu->activeField == 1);
+    drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
         uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, RED);
     uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, THEME_MUTED);

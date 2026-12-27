@@ -362,6 +362,8 @@ void promptJoin(MenuState *menuState);
 Rectangle lobbyCodeCopyRect(MenuState *menuState);
 float measureTextWidth(const char *text, float fontSize);
 float caretX(Rectangle field, const char *text, float fontSize);
+int textFieldVisibleStart(const char *text, float size, float innerW);
+float secretDotsX(Rectangle rect, int len);
 bool keyRepeatTick(bool held, float dt, float *timer);
 #define KEY_REPEAT_DELAY 0.45f
 #define KEY_REPEAT_RATE 0.05f
