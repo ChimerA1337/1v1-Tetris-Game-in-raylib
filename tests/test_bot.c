@@ -34,7 +34,7 @@ static void stackHigh(GameState *gs) {
 void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
     GameState *gs = createGameState();
     CHECK(botPresetCount() == 6);
-    const char *names[6] = { "All-rounder", "LST Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide" };
+    const char *names[6] = { "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid" };
     for (int p = 0; p < 6; p++) CHECK(strcmp(botPresetName(p), names[p]) == 0);
     for (int p = 0; p < botPresetCount(); p++) {
         gs->botWeights.damageMultiplier = 2.5;
@@ -54,10 +54,11 @@ void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
     }
     applyBotPreset(gs, 0);
     double baseTSpin = gs->botWeights.tSpin;
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_STANDARD);
     applyBotPreset(gs, 1);
     CHECK(gs->botWeights.tSpin > baseTSpin);
-    CHECK(gs->botWeights.strategy == BOT_STRATEGY_STANDARD);
-    applyBotPreset(gs, 5);
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_LST);
+    applyBotPreset(gs, 2);
     CHECK(gs->botWeights.strategy == BOT_STRATEGY_4WIDE_SIDE);
     double holes = gs->botWeights.holes;
     applyBotPreset(gs, 99);
@@ -466,5 +467,72 @@ void test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack(void) {
     applyBotPreset(gs, 0);
     CHECK(botEvaluateGrid(well, 10, 24, 0, 0, false, 0, &gs->botWeights) >
           botEvaluateGrid(towers, 10, 24, 0, 0, false, 0, &gs->botWeights));
+    freeGameState(gs);
+}
+
+// W-181: exactly six playstyles, each with the character it always plays, and
+// old saved BotPreset indexes migrate to the new roster.
+void test_bot_roster_and_character_mapping(void) {
+    CHECK(botPresetCount() == 6);
+    const struct { int preset; const char *name; int character; int strategy; } roster[6] = {
+        { BOT_PRESET_ALLROUNDER, "All-rounder", 0, BOT_STRATEGY_STANDARD },
+        { BOT_PRESET_LST, "LST Stacker", CHARACTER_LISA, BOT_STRATEGY_LST },
+        { BOT_PRESET_4WIDE, "4-Wide", CHARACTER_JIAWEI, BOT_STRATEGY_4WIDE_SIDE },
+        { BOT_PRESET_PERFECTIONIST, "Perfectionist", CHARACTER_LISA, BOT_STRATEGY_PC },
+        { BOT_PRESET_SIX_THREE, "6-3 Stacker", CHARACTER_LISA, BOT_STRATEGY_SIX_THREE },
+        { BOT_PRESET_OPENER_KID, "Opener Kid", CHARACTER_JIAWEI, BOT_STRATEGY_OPENER_KID },
+    };
+    GameState *gs = createGameState();
+    for (int i = 0; i < 6; i++) {
+        CHECK(strcmp(botPresetName(roster[i].preset), roster[i].name) == 0);
+        CHECK(botPresetCharacter(roster[i].preset) == roster[i].character);
+        gs->botCharacterId = 99;
+        applyBotPreset(gs, roster[i].preset);
+        CHECK(gs->botCharacterId == roster[i].character);
+        CHECK(gs->botWeights.strategy == roster[i].strategy);
+    }
+    for (int p = 0; p < 6; p++) {
+        CHECK(strstr(botPresetName(p), "Combo Rusher") == NULL);
+        CHECK(strstr(botPresetName(p), "Cheese Tank") == NULL);
+    }
+    CHECK(botPresetCharacter(-1) == 0 && botPresetCharacter(6) == 0);
+    // old roster: 0 All-rounder, 1 LST Spinner, 2 Combo Rusher, 3 Cheese Tank, 4 Perfectionist, 5 4-Wide
+    CHECK(botPresetFromLegacy(0) == BOT_PRESET_ALLROUNDER);
+    CHECK(botPresetFromLegacy(1) == BOT_PRESET_LST);
+    CHECK(botPresetFromLegacy(2) == BOT_PRESET_ALLROUNDER);
+    CHECK(botPresetFromLegacy(3) == BOT_PRESET_ALLROUNDER);
+    CHECK(botPresetFromLegacy(4) == BOT_PRESET_PERFECTIONIST);
+    CHECK(botPresetFromLegacy(5) == BOT_PRESET_4WIDE);
+    CHECK(botPresetFromLegacy(42) == BOT_PRESET_ALLROUNDER);
+    const char *path = "/tmp/tetorisu_test_roster_settings.txt";
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL);
+    if (f != NULL) {
+        fprintf(f, "BotPreset=5\nBotDifficulty=2\n");
+        fclose(f);
+        Settings *s = createSettingsStruct();
+        loadSettings(s, path);
+        CHECK(s->BotPreset == BOT_PRESET_4WIDE);   // old 4-Wide index migrated
+        s->BotPreset = BOT_PRESET_OPENER_KID;
+        saveSettings(s, path);
+        loadSettings(s, path);
+        CHECK(s->BotPreset == BOT_PRESET_OPENER_KID);   // new files carry BotRoster and are not migrated
+        f = fopen(path, "w");
+        fprintf(f, "BotPreset=77\nBotRoster=2\n");
+        fclose(f);
+        loadSettings(s, path);
+        CHECK(s->BotPreset == BOT_PRESET_COUNT - 1);   // clamped
+        freeSettings(s);
+        remove(path);
+    }
+    // the bot menu shows each playstyle's character and follows it in "Plays as"
+    BotMenu *menu = gs->menuState->botMenu;
+    menu->settingsPath = "/tmp/tetorisu_test_roster_menu.txt";
+    botMenuSetPreset(menu, BOT_PRESET_LST);
+    CHECK(gs->botCharacterId == CHARACTER_LISA);
+    CHECK(menu->selectedChar >= 0 && menu->chars[menu->selectedChar].characterId == CHARACTER_LISA);
+    botMenuSetPreset(menu, BOT_PRESET_ALLROUNDER);
+    CHECK(gs->botCharacterId == 0 && menu->selectedChar == -1);
+    remove("/tmp/tetorisu_test_roster_menu.txt");
     freeGameState(gs);
 }

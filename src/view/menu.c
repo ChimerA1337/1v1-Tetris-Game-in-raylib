@@ -1644,6 +1644,8 @@ static void addBotField(BotMenu *menu, int index, const char *label, void *targe
     field->maxValue = maxValue;
     field->enabled = enabled;
 }
+static void botMenuSyncCharacter(BotMenu *menu);
+static const char *botCharacterName(int characterId);
 BotMenu *createBotMenu(GameState *gameState) {
     BotMenu *menu = malloc(sizeof(BotMenu));
     BotWeights *w = &gameState->botWeights;
@@ -1699,9 +1701,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->charButtons[0] = createCharButton("None", BOTMENU_LEFT, 256.0f, 112.0f, 40.0f);
     for (int c = 0; c < menu->charCount; c++)
         menu->charButtons[c + 1] = createCharButton(menu->chars[c].name, BOTMENU_LEFT + 128.0f + c * 152.0f, 256.0f, 136.0f, 40.0f);
-    menu->selectedChar = -1;
-    for (int c = 0; c < menu->charCount; c++)
-        if (menu->chars[c].characterId == gameState->botCharacterId) menu->selectedChar = c;
+    botMenuSyncCharacter(menu);
     menu->returnMenu = soloMenu;
     menu->handle = handleBotMenu;
     return menu;
@@ -1724,10 +1724,20 @@ void botMenuSetDifficulty(BotMenu *menu, int level) {
     menu->settings->BotDifficulty = level;
     saveBotChoice(menu->settingsPath, level, menu->settings->BotPreset);
 }
+// W-181: the playstyle fixes the character, so the "Plays as" row follows it.
+static void botMenuSyncCharacter(BotMenu *menu) {
+    menu->selectedChar = -1;
+    for (int c = 0; c < menu->charCount; c++)
+        if (menu->chars[c].characterId == menu->gameState->botCharacterId) menu->selectedChar = c;
+}
+static const char *botCharacterName(int characterId) {
+    return characterId == CHARACTER_LISA ? "Lisa" : characterId == CHARACTER_JIAWEI ? "Jiawei" : "any";
+}
 void botMenuSetPreset(BotMenu *menu, int preset) {
     if (preset < 0 || preset >= botPresetCount()) return;
     menu->activePreset = preset;
     applyBotPreset(menu->gameState, preset);
+    botMenuSyncCharacter(menu);
     menu->settings->BotPreset = preset;
     saveBotChoice(menu->settingsPath, menu->settings->BotDifficulty, preset);
 }
@@ -1763,8 +1773,15 @@ void handleBotMenu(BotMenu *menu) {
         menu->presetButtons[p]->selected = p == menu->activePreset;
         menu->presetButtons[p]->draw(menu->presetButtons[p]);
         menu->presetButtons[p]->highlight(menu->presetButtons[p]);
+        // the character this playstyle always plays, right-aligned in the button
+        Rectangle r = menu->presetButtons[p]->rect;
+        const char *who = botCharacterName(botPresetCharacter(p));
+        float tw = uiTextWidth(FACE_UI, who, TYPE_CAPTION);
+        uiDrawText(FACE_UI, who, (Vector2){ r.x + r.width - 8 - tw, r.y + 13 }, TYPE_CAPTION,
+                   p == menu->activePreset ? THEME_GOLD : THEME_MUTED);
     }
     uiDrawText(FACE_UI_BOLD, "Plays as", (Vector2){ BOTMENU_LEFT, 224 }, TYPE_BODY, THEME_GOLD);
+    uiDrawText(FACE_UI, "- set by the playstyle", (Vector2){ BOTMENU_LEFT + 96, 228 }, TYPE_CAPTION, THEME_MUTED);
     uiDrawText(FACE_UI_BOLD, "Difficulty", (Vector2){ BOTMENU_COL2, 224 }, TYPE_BODY, THEME_GOLD);
     uiDrawText(FACE_UI_BOLD, "Weights", (Vector2){ BOTMENU_LEFT, 312 }, TYPE_BODY, THEME_GOLD);
     uiDrawText(FACE_UI_BOLD, "Speed, stamina and rules", (Vector2){ BOTMENU_COL2, 312 }, TYPE_BODY, THEME_GOLD);
@@ -1922,14 +1939,7 @@ void handleBotMenuInput(MenuState *menuState) {
             botMenuSetDifficulty(menu, menu->difficulty + 1);
             return;
         }
-        for (int c = 0; c < menu->charButtonCount; c++) {
-            if (menu->charButtons[c]->isMouseOnTop(menu->charButtons[c])) {
-                menu->selectedChar = c == 0 ? -1 : c - 1;
-                menuState->gameState->botCharacterId =
-                    menu->selectedChar >= 0 ? menu->chars[menu->selectedChar].characterId : 0;
-                return;
-            }
-        }
+        // W-181: the "Plays as" buttons only show the playstyle's fixed character.
     }
 }
 MenuButtonExtend *createOnlineButton() {

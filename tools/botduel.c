@@ -35,9 +35,10 @@
 #define MAX_GAME_SECONDS 300.0f
 #define MAX_JOBS 32
 
+// character -1 = the playstyle's own fixed character (W-181)
 typedef struct { int preset, difficulty, character; } BotSpec;
 typedef struct {
-    int pieces, sent, attack, parries, tspins, pcs, pcsBlowup, maxCombo, casts;
+    int pieces, sent, attack, openers, tspins, pcs, pcsBlowup, maxCombo, casts;
     float charge;
 } SideStats;
 typedef struct {
@@ -93,7 +94,7 @@ static GameState *makeBot(BotSpec spec) {
     applyBotDifficulty(gs, spec.difficulty);
     applyOverrides(&gs->botWeights, spec.preset);
     BotWeights w = gs->botWeights;
-    configureBotState(gs, &w, spec.character);
+    configureBotState(gs, &w, spec.character >= 0 ? spec.character : botPresetCharacter(spec.preset));
     return gs;
 }
 
@@ -150,7 +151,6 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
         if (st != NULL) {
             int cancelled = pendingBefore - s->linesToRecieve;
             st->attack += (s->linesSent - sentBefore) + (cancelled > 0 ? cancelled : 0);
-            if (pendingBefore > 0 && s->linesToRecieve == 0 && s->linesCleared == cleared) st->parries++;
         }
         if (st != NULL && s->linesCleared > cleared) {
             if (isFullTSpinText(s)) st->tspins++;
@@ -227,7 +227,7 @@ typedef struct { BotSpec a, b; } Pairing;
 // Plays games over all pairings with `jobs` forked workers; results[task] is
 // filled with totals. Game i of a pairing uses seed base + i and swaps seats on odd i.
 typedef struct {
-    long pieces, sent, attack, parries, tspins, pcs, pcsBlowup, casts;
+    long pieces, sent, attack, openers, tspins, pcs, pcsBlowup, casts;
     int maxCombo;
     double charge;
 } SideTally;
@@ -239,7 +239,7 @@ typedef struct {
 } Tally;
 static void addSide(SideTally *t, const SideStats *s) {
     t->pieces += s->pieces; t->sent += s->sent; t->tspins += s->tspins;
-    t->attack += s->attack; t->parries += s->parries;
+    t->attack += s->attack; t->openers += s->openers;
     t->pcs += s->pcs; t->pcsBlowup += s->pcsBlowup; t->casts += s->casts;
     t->charge += s->charge;
     if (s->maxCombo > t->maxCombo) t->maxCombo = s->maxCombo;
@@ -292,15 +292,15 @@ static void printStats(const char *name, const SideTally *t, double seconds, int
     fprintf(g_out, "| %s | %.2f | %.3f | %.3f | %.1f | %.1f | %.2f | %.2f | %ld | %ld | %ld | %d |\n", name,
             t->pieces / seconds, t->pieces ? (double)t->attack / t->pieces : 0.0,
             t->pieces ? (double)t->sent / t->pieces : 0.0, t->attack / minutes, t->charge / minutes,
-            (double)t->tspins / games, (double)t->parries / games, t->pcs, t->pcsBlowup, t->casts, t->maxCombo);
+            (double)t->tspins / games, (double)t->openers / games, t->pcs, t->pcsBlowup, t->casts, t->maxCombo);
 }
 static void printStatsHeader(void) {
-    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | parries/game | PCs | PCs at combo %d+ | casts | max combo |\n"
+    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | openers done/game | PCs | PCs at combo %d+ | casts | max combo |\n"
                    "|---|---|---|---|---|---|---|---|---|---|---|---|\n", PC_BLOWUP_COMBO);
 }
 static void mergeSide(SideTally *into, const SideTally *t) {
     into->pieces += t->pieces; into->sent += t->sent; into->tspins += t->tspins;
-    into->attack += t->attack; into->parries += t->parries;
+    into->attack += t->attack; into->openers += t->openers;
     into->pcs += t->pcs; into->pcsBlowup += t->pcsBlowup; into->casts += t->casts;
     into->charge += t->charge;
     if (t->maxCombo > into->maxCombo) into->maxCombo = t->maxCombo;
@@ -311,7 +311,7 @@ static void roundRobin(int difficulty, int games, int jobs) {
     int np = 0;
     for (int i = 0; i < n; i++)
         for (int j = i + 1; j < n; j++)
-            pairs[np++] = (Pairing){ { i, difficulty, 0 }, { j, difficulty, 0 } };
+            pairs[np++] = (Pairing){ { i, difficulty, -1 }, { j, difficulty, -1 } };
     Tally tally[64];
     runPairings(pairs, np, games, jobs, 1000u + (unsigned)difficulty, tally);
     double win[16][16] = {{0}}, overall[16] = {0};
@@ -404,7 +404,7 @@ static void ladder(int games, int jobs) {
     int count = 0;
     for (int d = 0; d + 1 < nd; d++)
         for (int p = 0; p < np; p++)
-            pairs[count++] = (Pairing){ { p, d + 1, 0 }, { p, d, 0 } };
+            pairs[count++] = (Pairing){ { p, d + 1, -1 }, { p, d, -1 } };
     Tally tally[64];
     int perPreset = (games + np - 1) / np;
     runPairings(pairs, count, perPreset, jobs, 5000u, tally);
@@ -447,7 +447,7 @@ static void solo(int preset, int difficulty, int pieces, int seeds) {
     double secs = 0;
     int tetrises = 0, deaths = 0;
     for (int k = 0; k < seeds; k++) {
-        GameState *gs = makeBot((BotSpec){ preset, difficulty, 0 });
+        GameState *gs = makeBot((BotSpec){ preset, difficulty, -1 });
         seedGame(gs, 777u + (unsigned)k * 31u);
         srand(4242u + (unsigned)k);
         SideStats st;
@@ -512,7 +512,7 @@ int main(int argc, char **argv) {
     } else if (strcmp(argv[1], "ladder") == 0 && argc >= 3) {
         ladder(atoi(argv[2]), argc > 3 ? atoi(argv[3]) : 1);
     } else if (strcmp(argv[1], "pair") == 0 && argc >= 7) {
-        pair((BotSpec){ atoi(argv[2]), atoi(argv[3]), 0 }, (BotSpec){ atoi(argv[4]), atoi(argv[5]), 0 },
+        pair((BotSpec){ atoi(argv[2]), atoi(argv[3]), -1 }, (BotSpec){ atoi(argv[4]), atoi(argv[5]), -1 },
              atoi(argv[6]), argc > 7 ? atoi(argv[7]) : 1);
     } else if (strcmp(argv[1], "chars") == 0 && argc >= 5) {
         characters(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), argc > 5 ? atoi(argv[5]) : 1);

@@ -12,6 +12,17 @@ bool botHasStamina(GameState *gameState);
 #define BOT_STRATEGY_STANDARD 0
 #define BOT_STRATEGY_4WIDE_SIDE 1
 #define BOT_STRATEGY_4WIDE_CENTER 2
+#define BOT_STRATEGY_LST 3
+#define BOT_STRATEGY_SIX_THREE 4
+#define BOT_STRATEGY_PC 5
+#define BOT_STRATEGY_OPENER_KID 6
+// W-181 roster: exactly six playstyles, each with a fixed character.
+#define BOT_PRESET_ALLROUNDER 0
+#define BOT_PRESET_LST 1
+#define BOT_PRESET_4WIDE 2
+#define BOT_PRESET_PERFECTIONIST 3
+#define BOT_PRESET_SIX_THREE 4
+#define BOT_PRESET_OPENER_KID 5
 typedef struct BotDifficulty {
     const char *name;
     float pps;
@@ -36,6 +47,11 @@ float botPaceInterval(GameState *gameState);
 void configureBotState(GameState *bot, const BotWeights *weights, int characterId);
 int botPresetCount(void);
 const char *botPresetName(int preset);
+// The character a playstyle always plays (0 = none, the All-rounder).
+int botPresetCharacter(int preset);
+// Maps a BotPreset index saved by a W-139 build to the W-181 roster.
+int botPresetFromLegacy(int oldPreset);
+// Sets the weights, the strategy and gameState->botCharacterId.
 void applyBotPreset(GameState *gameState, int preset);
 void botUseAbilities(GameState *gameState);
 void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]);

@@ -19,6 +19,7 @@ EM_JS(void, webSaveFileStr, (const char *path, const char *data), {
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "model/minos.h"
+#include "model/bot.h"
 typedef struct Settings Settings;
 Settings *createSettingsStruct() {
     Settings *settings = malloc(sizeof(Settings));
@@ -47,6 +48,7 @@ void loadSettings(Settings *settings, const char *filename) {
     }
     char key[64];
     float value;
+    bool sawRoster = false;
     // Keys of removed settings (Advanced, W-110; the colour and outline keys,
     // W-119) fall through every branch and are ignored.
     while(fscanf(file, "%63[^=]=%f\n", key, &value) == 2) {
@@ -89,7 +91,10 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Parry") == 0) { /* W-180: legacy parry key from old settings files, ignored */ }
         else if(strcmp(key, "BotDifficulty") == 0) settings->BotDifficulty = (int)value;
         else if(strcmp(key, "BotPreset") == 0) settings->BotPreset = (int)value;
+        else if(strcmp(key, "BotRoster") == 0) sawRoster = (int)value >= BOT_ROSTER_VERSION;
     }
+    // W-181: a file without BotRoster indexes the old six-style roster.
+    if (!sawRoster) settings->BotPreset = botPresetFromLegacy(settings->BotPreset);
     fclose(file);
 #ifdef WEB_BUILD
     free(webData);
@@ -178,6 +183,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "Hold=%d\n", settings->Hold);
     fprintf(file, "BotDifficulty=%d\n", settings->BotDifficulty);
     fprintf(file, "BotPreset=%d\n", settings->BotPreset);
+    fprintf(file, "BotRoster=%d\n", BOT_ROSTER_VERSION);
     fclose(file);
 #ifdef WEB_BUILD
     webSaveFileStr(filename, memBuf);

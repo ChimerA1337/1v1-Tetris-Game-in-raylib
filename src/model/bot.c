@@ -20,39 +20,39 @@
 // Speed, search depth, mistakes and garbage reaction come from the difficulty
 // step (DIFFICULTIES below), and the multipliers stay at 1.0.
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
-    "All-rounder", "LST Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide"
+    "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid"
 };
+// W-181: every playstyle but the All-rounder always plays one character.
+static const int PRESET_CHARACTERS[BOT_PRESET_COUNT] = {
+    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, CHARACTER_JIAWEI
+};
+#define ALLROUNDER_WEIGHTS \
+    .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2, \
+    .colTransitions = -9.0, .holes = -8.0, .wellSums = -3.0, \
+    .bumpiness = -0.5, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0, \
+    .attack = 3.0, .tSlot = 2.0
 static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
     // All-rounder: flat stacking with a right well, Tetrises, TSDs when offered.
-    { .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2,
-      .colTransitions = -9.0, .holes = -8.0, .wellSums = -3.0,
-      .bumpiness = -0.5, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
-      .attack = 3.0, .tSlot = 2.0, .strategy = BOT_STRATEGY_STANDARD },
-    // LST Spinner: builds T-slots (overhang + cavity) and spends Ts on them.
+    { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_STANDARD },
+    // LST Stacker: TKI opener, then L/S/T on the left, J/Z on the right (botplan.c).
     { .landingHeight = -3.0, .linesCleared = -1.0, .rowTransitions = -3.0,
       .colTransitions = -8.0, .holes = -8.0, .wellSums = -2.0,
       .bumpiness = -0.6, .tSpin = 6.0, .tetorisu = 1.0, .perfectClear = 3.0, .combo = 0.5,
-      .attack = 3.0, .tSlot = 4.0, .strategy = BOT_STRATEGY_STANDARD },
-    // Combo Rusher: keeps clearing to chain combos, tolerates a taller stack.
-    { .landingHeight = -2.5, .linesCleared = 2.5, .rowTransitions = -3.0,
-      .colTransitions = -7.0, .holes = -7.0, .wellSums = -2.0,
-      .bumpiness = -0.6, .tSpin = 3.0, .tetorisu = 0.0, .perfectClear = 4.0, .combo = 4.0,
-      .attack = 2.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
-    // Cheese Tank: clean, low and safe; digs and cancels, counters small.
-    { .landingHeight = -6.0, .linesCleared = 0.5, .rowTransitions = -3.5,
-      .colTransitions = -9.0, .holes = -12.0, .wellSums = -3.0,
-      .bumpiness = -1.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 3.0, .combo = 1.0,
-      .attack = 2.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
-    // Perfectionist: flat and low, goes for perfect clears.
-    { .landingHeight = -5.0, .linesCleared = 0.0, .rowTransitions = -3.5,
-      .colTransitions = -8.0, .holes = -9.0, .wellSums = -3.0,
-      .bumpiness = -2.0, .tSpin = 3.0, .tetorisu = 0.5, .perfectClear = 20.0, .combo = 1.0,
-      .attack = 2.5, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
-    // 4-Wide: side 6-4 well; builds the stack, then runs the combo down it.
+      .attack = 3.0, .tSlot = 4.0, .strategy = BOT_STRATEGY_LST },
+    // 4-Wide: side 6-4 well; upstacks until danger, then runs the longest combo.
     { .landingHeight = -1.0, .linesCleared = 1.0, .rowTransitions = -1.5,
       .colTransitions = -6.0, .holes = -9.0, .wellSums = 0.0,
       .bumpiness = 0.0, .tSpin = 2.0, .tetorisu = 0.0, .perfectClear = 4.0, .combo = 2.0,
       .attack = 3.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_4WIDE_SIDE },
+    // Perfectionist: PCO opener, then PCs from the solver; All-rounder between.
+    { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_PC },
+    // 6-3 Stacker: well at x = 6, 6-wide left block, 3-wide right block of 3x4 boxes.
+    { .landingHeight = -3.0, .linesCleared = -1.0, .rowTransitions = -3.0,
+      .colTransitions = -8.0, .holes = -8.0, .wellSums = -1.0,
+      .bumpiness = -0.4, .tSpin = 5.0, .tetorisu = 4.0, .perfectClear = 4.0, .combo = 0.5,
+      .attack = 3.0, .tSlot = 3.0, .strategy = BOT_STRATEGY_SIX_THREE },
+    // Opener Kid: SDPC or MS2, then DPC; All-rounder once garbage lands.
+    { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_OPENER_KID },
 };
 // Difficulty is skill (FOUR_LOL_GUIDE.md section A, PPT pace). Every step but
 // Godmode obeys the bot's stamina. Steps 1-6 sit below every character's cap;
@@ -76,6 +76,18 @@ const char *botPresetName(int preset) {
     if (preset < 0 || preset >= BOT_PRESET_COUNT) return "?";
     return PRESET_NAMES[preset];
 }
+int botPresetCharacter(int preset) {
+    if (preset < 0 || preset >= BOT_PRESET_COUNT) return 0;
+    return PRESET_CHARACTERS[preset];
+}
+int botPresetFromLegacy(int oldPreset) {
+    // W-139 roster: All-rounder, LST Spinner, Combo Rusher, Cheese Tank,
+    // Perfectionist, 4-Wide. Removed styles become the All-rounder.
+    static const int MAP[6] = { BOT_PRESET_ALLROUNDER, BOT_PRESET_LST, BOT_PRESET_ALLROUNDER,
+                                BOT_PRESET_ALLROUNDER, BOT_PRESET_PERFECTIONIST, BOT_PRESET_4WIDE };
+    if (oldPreset < 0 || oldPreset >= 6) return BOT_PRESET_ALLROUNDER;
+    return MAP[oldPreset];
+}
 void applyBotPreset(GameState *gameState, int preset) {
     if (preset < 0 || preset >= BOT_PRESET_COUNT) return;
     const BotWeights *p = &PRESETS[preset];
@@ -96,6 +108,7 @@ void applyBotPreset(GameState *gameState, int preset) {
     w->tSlot = p->tSlot;
     w->damageMultiplier = 1.0;
     w->defenceMultiplier = 1.0;
+    gameState->botCharacterId = PRESET_CHARACTERS[preset];
 }
 int botDifficultyCount(void) { return BOT_DIFFICULTY_COUNT; }
 const BotDifficulty *botDifficulty(int level) {

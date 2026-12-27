@@ -98,6 +98,7 @@ void test_last_stand_reset_on_rematch(void);
 void test_last_stand_regen_mult(void);
 void test_broadcast_fires_once_per_transition(void);
 void test_no_parry_remains(void);
+void test_bot_roster_and_character_mapping(void);
 void test_combat_ticker_initialized_and_hostile_broadcast_safe(void);
 void test_recieve_lines_zero_defence_no_trap(void);
 void test_rematch_latch_no_double_start(void);
@@ -371,6 +372,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_last_stand_regen_mult);
     RUN_TEST(test_broadcast_fires_once_per_transition);
     RUN_TEST(test_no_parry_remains);
+    RUN_TEST(test_bot_roster_and_character_mapping);
     RUN_TEST(test_rematch_latch_no_double_start);
     RUN_TEST(test_series_score_counting_and_completion);
     RUN_TEST(test_charge_carryover_series_decay);
