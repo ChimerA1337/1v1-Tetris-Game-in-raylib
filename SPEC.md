@@ -247,3 +247,5 @@
 | (session 117) | key-bind Esc (W-127) | bug fix: Esc cancels the key-bind prompt and is never bound; +1 test |
 | (session 118) | lanterns vs HUD (W-128) | bug fix: lanterns that would touch HUD bars, panels, timer, ticker, duel record or titles are left out (decided on the rest pose); +1 test over all lantern screens and resolutions |
 | (session 119) | modal prompts (W-129) | bug fix: Join/Host prompts own the mouse; a click outside closes them and hits nothing under them; +1 test |
+
+- **W-160** — Lisa's 8-bag switch never discards already-generated pieces: at the 3rd `refreshBags` (`lisaBag` && `bagsUsed == 3`), the current bag2 (the bag shown in the next-piece preview) is kept as the new bag1 — realloc'd to 8 slots and padded with a trailing 0 — and only the new bag2 is created at size 8. `getNextMino`/`peekBag` skip 0 slots, so bags of mixed allocation are handled by the single `bags->size` bound and the preview queue is identical across the switch (test `test_lisa_bag_switch_keeps_preview_queue`: `peekBag` offsets 0..6 snapshot before the switch match after it, and the same pieces draw out in order).

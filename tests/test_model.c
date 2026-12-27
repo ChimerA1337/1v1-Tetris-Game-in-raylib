@@ -918,12 +918,39 @@ void test_lisa_double_t_bag(void) {
     int tCount = 0;
     for (int i = 0; i < bags->size; i++) if (bags->bag1[i] == T_MINO) tCount++;
     for (int i = 0; i < bags->size; i++) if (bags->bag2[i] == T_MINO) tCount++;
-    CHECK(tCount == 4);
+    CHECK(tCount == 3);
     freeBags(bags);
     bags = createBagsDoubleT(false);
     CHECK(bags->size == BAG_SIZE && !bags->lisaBag);
     refreshBags(bags);
     CHECK(bags->size == BAG_SIZE);
+    freeBags(bags);
+}
+void test_lisa_bag_switch_keeps_preview_queue(void) {
+    Bags *bags = createBagsDoubleT(true);
+    int refreshes = 0;
+    int before[BAG_SIZE];
+    while (refreshes < 3) {
+        int m = getNextMino(bags->bag1, bags->size);
+        if (m == 0) {
+            if (refreshes == 2) {
+                for (int i = 0; i < BAG_SIZE; i++) before[i] = peekBag(bags, i);
+                refreshBags(bags);
+                refreshes++;
+                CHECK(bags->size == BAG_SIZE + 1);
+                int kept = 0;
+                for (int i = 0; i < bags->size; i++) if (bags->bag1[i] != 0) kept++;
+                CHECK(kept == BAG_SIZE);
+                for (int i = 0; i < BAG_SIZE; i++) CHECK(peekBag(bags, i) == before[i]);
+                for (int i = 0; i < BAG_SIZE; i++)
+                    CHECK(getNextMino(bags->bag1, bags->size) == before[i] + 1);
+                break;
+            }
+            refreshBags(bags);
+            refreshes++;
+            continue;
+        }
+    }
     freeBags(bags);
 }
 void test_lisa_spike_boosts_tspin_only(void) {

@@ -151,6 +151,7 @@ void test_prop_garbage_count_and_autolose(void);
 void test_undo_can_remove_last_theory_piece_at_game_start(void);
 void test_predefined_lisa_roster(void);
 void test_lisa_double_t_bag(void);
+void test_lisa_bag_switch_keeps_preview_queue(void);
 void test_lisa_spike_boosts_tspin_only(void);
 void test_lisa_clean_stacking_passive_and_ultimate(void);
 void test_autolose_when_garbage_reaches_top_buffer_rows(void);
@@ -392,6 +393,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_undo_can_remove_last_theory_piece_at_game_start);
     RUN_TEST(test_predefined_lisa_roster);
     RUN_TEST(test_lisa_double_t_bag);
+    RUN_TEST(test_lisa_bag_switch_keeps_preview_queue);
     RUN_TEST(test_lisa_spike_boosts_tspin_only);
     RUN_TEST(test_lisa_clean_stacking_passive_and_ultimate);
     RUN_TEST(test_autolose_when_garbage_reaches_top_buffer_rows);
