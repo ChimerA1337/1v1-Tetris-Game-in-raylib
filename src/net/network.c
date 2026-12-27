@@ -1,7 +1,7 @@
 #ifndef WEB_BUILD
 #include <enet/enet.h>
-#include "view/theme.h"
 #endif
+#include "view/theme.h"
 #include <stdio.h>
 #ifdef WEB_BUILD
 #include <emscripten.h>

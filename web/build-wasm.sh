@@ -64,7 +64,7 @@ emcc src/model/*.c src/view/*.c src/controller/*.c src/net/*.c src/shared/*.c \
     -s EXPORT_ES6=0 -s MODULARIZE=0 \
     "$RAYLIB_WASM/libraylib.web.a" \
     -s USE_PTHREADS=0 \
-    -lm -ldl
+    -lm -ldl || { echo "ERROR: emcc failed - web/out was not updated"; exit 1; }
 if [ -f "$HOME/pwtest/node_modules/trystero/src/torrent.js" ]; then
   npx --prefix "$HOME/pwtest" esbuild "$HOME/pwtest/node_modules/trystero/src/torrent.js" --bundle --format=iife --global-name=trystero --outfile="$OUT_DIR/trystero-torrent.min.js" >/dev/null 2>&1
 fi
