@@ -352,14 +352,19 @@ Rectangle joinCodeSlotRect(int i);
 bool promptOwnsClicks(MenuState *menuState, bool *open);
 bool lobbyCanStart(MenuState *menu);
 void drawDeathPopup(GameState *gameState);
+// W-151: game over stamps a KO seal (vermilion) on the loser's board and a WIN
+// seal (gold) on the winner's side, instead of a modal box over the stack.
+void drawWinPopup(GameState *player, GameState *bot);
+Rectangle endSealRectAt(float boardX, float boardY, const Settings *s);
+Color endSealColor(bool loser);
+void drawEndSeal(GameState *gs, bool loser);
+void drawRightEndSeal(GameState *gs, bool loser);
 // Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
 // game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.
 bool gamingMenuInput(MenuState *menuState, bool escBack);
 void drawPauseOverlay(MenuState *menuState);
-void drawWinPopup(GameState *gameState);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);
-Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);

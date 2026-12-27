@@ -313,7 +313,7 @@ static void frameBody(void) {
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     if(bot != NULL && bot->dead)
-                        drawWinPopup(bot);
+                        drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }

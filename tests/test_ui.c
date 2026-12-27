@@ -47,22 +47,65 @@ void test_settings_menu_covers_all_sections(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
 }
-static void checkPopupFits(const char *title) {
+// W-151: game over is a seal over the board (vermilion KO ring on the
+// desaturated loser, gold WIN ring on the winner), not a modal panel.
+void test_end_seal_fits_the_board(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(s, title, sub);
-    CHECK(panel.x >= 0 && panel.x + panel.width <= s->ScreenWidth);
-    CHECK(panel.y >= 0 && panel.y + panel.height <= s->ScreenHeight);
-    CHECK(uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) <= panel.width - 80.0f);
-    CHECK(uiTextWidth(FACE_UI, sub, TYPE_BODY) <= panel.width - 80.0f);
-    CHECK(28.0f + TYPE_HEADING <= panel.height - 60.0f);
-    CHECK(88.0f + 18.0f <= panel.height);
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        applyResolution(s, r);
+        Rectangle board = { (float)s->StartX, (float)s->StartY,
+                            s->GridWidth * s->BlockSize, s->GridHeight * s->BlockSize };
+        Rectangle seal = endSealRectAt(board.x, board.y, s);
+        CHECK(seal.x >= board.x && seal.y >= board.y &&
+              seal.x + seal.width <= board.x + board.width &&
+              seal.y + seal.height <= board.y + board.height);
+        CHECK(seal.width == seal.height);
+        CHECK(seal.width >= 0.40f * board.width && seal.width <= 0.50f * board.width);
+        // the stamp text is fitted into the ring and stays readable
+        float fs = uiFitSize(FACE_DISPLAY, "KO", seal.width * 0.72f, seal.height * 0.40f, 10.0f);
+        CHECK(uiTextWidth(FACE_DISPLAY, "KO", fs) <= seal.width * 0.72f + 0.5f);
+        CHECK(fs >= 16.0f);
+        fs = uiFitSize(FACE_DISPLAY, "WIN", seal.width * 0.72f, seal.height * 0.40f, 10.0f);
+        CHECK(uiTextWidth(FACE_DISPLAY, "WIN", fs) <= seal.width * 0.72f + 0.5f);
+        CHECK(fs >= 16.0f);
+    }
+    CHECK(endSealColor(true).r == THEME_VERMILION.r && endSealColor(true).g == THEME_VERMILION.g);
+    CHECK(endSealColor(false).r == THEME_GOLD.r && endSealColor(false).b == THEME_GOLD.b);
     freeSettings(s);
 }
-void test_popup_text_fits_panel(void) {
-    checkPopupFits("GAME OVER");
-    checkPopupFits("YOU WIN!");
+void test_end_seal_clamped_to_screen(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    s->StartX = s->ScreenWidth - 100;  // the board runs off the right edge
+    Rectangle seal = endSealRectAt((float)s->StartX, (float)s->StartY, s);
+    CHECK(seal.x >= 0);
+    CHECK(seal.x + seal.width <= s->ScreenWidth);
+    CHECK(seal.y >= 0 && seal.y + seal.height <= s->ScreenHeight);
+    freeSettings(s);
+}
+// Game-over state: the seals draw safely headless, and the match is dead.
+void test_game_over_seals_are_safe_headless(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->dead = true;
+    CHECK(!matchLive(gs));
+    drawDeathPopup(gs);  // KO on the loser's board (no winner side solo)
+    startVsAiGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->botState->dead = true;
+    CHECK(!matchLive(gs));
+    drawWinPopup(gs, gs->botState);  // KO on the bot + WIN on the player side
+    gs->dead = true;
+    drawDeathPopup(gs);             // KO on the player + WIN on the bot side
+    gs->dead = false;
+    gs->botState->dead = false;
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->dead = true;
+    drawDeathPopup(gs);             // KO left + WIN right
+    stopVsAiGame(gs);
+    freeGameState(gs);
 }
 void test_character_descriptions_exist_and_fit(void) {
     CHECK(characterLore(0) == NULL);
@@ -117,18 +160,6 @@ void test_character_descriptions_exist_and_fit(void) {
             CHECK(wrapped * 24 <= 460);
         }
     }
-}
-void test_popup_clamped_to_screen_on_right_board(void) {
-    Settings *s = createSettingsStruct();
-    setDefaultSettings(s);
-    s->StartX = s->ScreenWidth - 100;
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(s, "YOU WIN!", sub);
-    CHECK(panel.x >= 0);
-    CHECK(panel.x + panel.width <= s->ScreenWidth);
-    CHECK(panel.x < s->StartX - 40);
-    CHECK(panel.x == s->ScreenWidth - panel.width);
-    freeSettings(s);
 }
 static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     gs->menuState->whichMenu = whichMenu;

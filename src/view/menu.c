@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "rlgl.h"
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/theme.h"
@@ -2004,28 +2005,78 @@ void drawActionText(GameState *gameState) {
         (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
         TYPE_HEADING * scale, color);
 }
-Rectangle endPopupPanel(Settings *s, const char *title, const char *sub) {
-    float w = fmaxf(uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING), uiTextWidth(FACE_UI, sub, TYPE_BODY)) + 90.0f;
-    if (w < 380.0f) w = 380.0f;
-    float x = s->StartX - 40;
-    if (x + w > s->ScreenWidth) x = s->ScreenWidth - w;
+// W-151: game over is a seal stamped over the board, not a modal box. The
+// loser's board is desaturated/dimmed to ~40% and gets a vermilion KO ring in
+// Dela Gothic One rotated -8 deg; the winner's side gets a gold WIN ring.
+Rectangle endSealRectAt(float boardX, float boardY, const Settings *s) {
+    float bw = s->GridWidth * s->BlockSize, bh = s->GridHeight * s->BlockSize;
+    float side = (bw < bh ? bw : bh) * 0.46f;
+    float x = boardX + (bw - side) / 2.0f, y = boardY + (bh - side) / 2.0f;
+    if (x + side > s->ScreenWidth) x = s->ScreenWidth - side;
     if (x < 0) x = 0;
-    return (Rectangle){ x, s->StartY + 200, w, 150 };
+    if (y + side > s->ScreenHeight) y = s->ScreenHeight - side;
+    if (y < 0) y = 0;
+    return (Rectangle){ x, y, side, side };
 }
-static void drawEndPopup(GameState *gameState, const char *title, Color titleColor) {
-    Settings *settings = gameState->settings;
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(settings, title, sub);
-    uiPanel(panel, 16.0f, ColorAlpha(THEME_PANEL, 0.96f), titleColor, 2.0f);
-    // a short accent rule under the title, in the same colour
-    float ruleW = 56.0f;
-    DrawRectangleRounded((Rectangle){ panel.x + (panel.width - ruleW) / 2, panel.y + 70, ruleW, 3 }, 1.0f, 4, titleColor);
-    uiDrawTextCentered(FACE_DISPLAY, title, (Rectangle){ panel.x, panel.y + 26, panel.width, 30 }, TYPE_HEADING, titleColor);
-    uiDrawTextCentered(FACE_UI, sub, (Rectangle){ panel.x, panel.y + 94, panel.width, 20 }, TYPE_BODY, THEME_CREAM_DIM);
+Color endSealColor(bool loser) { return loser ? THEME_VERMILION : THEME_GOLD; }
+static void drawSealOnBoard(Rectangle board, const Settings *s, bool loser) {
+    if (!IsWindowReady()) return;
+    if (loser)
+        DrawRectangleRec(board, ColorAlpha((Color){ 0x8E, 0x8E, 0x9C, 0xFF }, 0.60f));
+    Color col = endSealColor(loser);
+    const char *txt = loser ? "KO" : "WIN";
+    Rectangle sr = endSealRectAt(board.x, board.y, s);
+    Vector2 c = { sr.x + sr.width / 2.0f, sr.y + sr.height / 2.0f };
+    float fontSize = uiFitSize(FACE_DISPLAY, txt, sr.width * 0.72f, sr.height * 0.40f, 10.0f);
+    float tw = uiTextWidth(FACE_DISPLAY, txt, fontSize);
+    float cap = uiCapHeight(FACE_DISPLAY, fontSize);
+    rlPushMatrix();
+    rlTranslatef(c.x, c.y, 0.0f);
+    rlRotatef(-8.0f, 0.0f, 0.0f, 1.0f);
+    DrawRing((Vector2){ 0, 0 }, sr.width * 0.34f, sr.width * 0.44f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.92f));
+    DrawRing((Vector2){ 0, 0 }, sr.width * 0.27f, sr.width * 0.30f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.55f));
+    uiDrawText(FACE_DISPLAY, txt, (Vector2){ -tw / 2.0f, -cap / 2.0f }, fontSize, ColorAlpha(col, 0.97f));
+    rlPopMatrix();
 }
-// Losing is the one red (danger) popup; a win is gold.
-void drawDeathPopup(GameState *gameState) { drawEndPopup(gameState, "GAME OVER", THEME_VERMILION); }
-void drawWinPopup(GameState *gameState)   { drawEndPopup(gameState, "YOU WIN!", THEME_GOLD); }
+static Rectangle leftBoardRect(GameState *gs) {
+    Board *b = gs->boards->leftBoard;
+    return (Rectangle){ (float)b->startX, (float)b->startY,
+                       b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize };
+}
+void drawEndSeal(GameState *gs, bool loser) {
+    if (gs == NULL || gs->boards == NULL) return;
+    drawSealOnBoard(leftBoardRect(gs), gs->settings, loser);
+}
+void drawRightEndSeal(GameState *gs, bool loser) {
+    if (gs == NULL || gs->boards == NULL || gs->boards->rightBoard == NULL) return;
+    Board *b = gs->boards->rightBoard;
+    drawSealOnBoard((Rectangle){ (float)b->startX, (float)b->startY,
+                                 b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize },
+                    gs->settings, loser);
+}
+// "Enter: rematch - Esc: menu" under the board in solo/vs-bot; online matches
+// keep their Rematch / Good duel buttons instead.
+static void drawEndHint(GameState *gs) {
+    if (!IsWindowReady()) return;
+    if (gs->menuState->whichMenu != gamingMenu) return;
+    Rectangle board = leftBoardRect(gs);
+    uiDrawTextCentered(FACE_UI, "Enter: rematch  \u00B7  Esc: menu",
+                       (Rectangle){ board.x, board.y + board.height + 12, board.width, 18 },
+                       TYPE_CAPTION, THEME_CREAM_DIM);
+}
+void drawDeathPopup(GameState *gameState) {
+    drawEndSeal(gameState, true);
+    if (gameState->menuState->whichMenu == multiplayerMenu) drawRightEndSeal(gameState, false);
+    else if (gameState->botState != NULL) drawEndSeal(gameState->botState, false);
+    drawEndHint(gameState);
+}
+void drawWinPopup(GameState *player, GameState *bot) {
+    if (bot != NULL) drawEndSeal(bot, true);
+    if (player != NULL) {
+        drawEndSeal(player, false);
+        drawEndHint(player);
+    }
+}
 // Dims everything under a modal panel (pause, prompts, key binding).
 void uiModalBackdrop(void) {
     DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), ColorAlpha(THEME_SKY_LOW, 0.72f));
