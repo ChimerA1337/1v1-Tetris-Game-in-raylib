@@ -2061,14 +2061,14 @@ void drawRightEndSeal(GameState *gs, bool loser) {
                                  b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize },
                     gs->settings, loser);
 }
-// "Enter: rematch - Esc: menu" under the board in solo/vs-bot; online matches
+// "Enter: rematch - Esc: menu" under the timer (the ability bar sits below the
+// board, so the hint goes top-centre, in the lantern-free gap); online matches
 // keep their Rematch / Good duel buttons instead.
 static void drawEndHint(GameState *gs) {
     if (!IsWindowReady()) return;
     if (gs->menuState->whichMenu != gamingMenu) return;
-    Rectangle board = leftBoardRect(gs);
     uiDrawTextCentered(FACE_UI, "Enter: rematch  \u00B7  Esc: menu",
-                       (Rectangle){ board.x, board.y + board.height + 12, board.width, 18 },
+                       (Rectangle){ 0, 56, (float)gs->settings->ScreenWidth, 18 },
                        TYPE_CAPTION, THEME_CREAM_DIM);
 }
 void drawDeathPopup(GameState *gameState) {
