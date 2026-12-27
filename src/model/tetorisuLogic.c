@@ -510,12 +510,16 @@ bool isRightLegal(GameState *gameState) {
     ) return false;
     return true;
 }
+// TETR.IO base table: single 0, double 1, triple 2, tetorisu 4; a full spin
+// sends 2 per line (TSS 2, TSD 4, TST 6); a mini spin sends what the plain
+// clear sends (mini single 0, mini double 1). Perfect clear stays 8.
 // TETR.IO "multiplier" combo (tetrio.wiki.gg/wiki/Mechanics): x = combo count with
 // 0 on the first clear of a chain, attack = base * (1 + 0.25x), at least ln(1 + 1.25x)
-// from x = 2 up (only matters for a 0-base clear), rounded DOWN.
-int attackLines(int lineCount, bool spin, bool perfectClear, int combo, double dmgMult) {
+// from x = 2 up (the only way a 0-base clear sends), rounded DOWN.
+int attackLines(int lineCount, int spinKind, bool perfectClear, int combo, double dmgMult) {
+    static const int PLAIN[5] = { 0, 0, 1, 2, 4 };
     if (lineCount <= 0) return 0;
-    int base = perfectClear ? 8 : spin ? 2 * lineCount : lineCount;
+    int base = perfectClear ? 8 : spinKind == SPIN_FULL ? 2 * lineCount : PLAIN[lineCount > 4 ? 4 : lineCount];
     int x = combo > 0 ? combo - 1 : 0;
     double attack = base * (1.0 + 0.25 * x);
     if (x >= 2 && log1p(1.25 * x) > attack) attack = log1p(1.25 * x);
@@ -568,8 +572,9 @@ int clearLines(GameState *gameState) {
             double dmgMult = gameState->damageMultiplier;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
                 dmgMult *= SPIKE_MULT;
-            int sent = attackLines(lineCount, gameState->pendingSpinType >= 0, perfectClear,
-                                   gameState->combo, dmgMult);
+            int spinKind = gameState->pendingSpinType < 0 ? SPIN_NONE
+                         : gameState->spinTier == 1 ? SPIN_MINI : SPIN_FULL;
+            int sent = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
             gameState->linesSent += sent;
             gameState->comboSent += sent;
             gameState->abilityCharge += sent;

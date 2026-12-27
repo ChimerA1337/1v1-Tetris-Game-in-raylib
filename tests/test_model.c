@@ -363,7 +363,7 @@ void test_no_perfect_clear_at_game_start(void) {
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(strcmp(gs->actionText, "single") == 0);
-    CHECK(gs->linesSent == 1);
+    CHECK(gs->linesSent == 0);
     freeGame(gs);
 }
 void test_no_perfect_clear_when_blocks_remain(void) {
@@ -387,7 +387,7 @@ void test_stats_tracking(void) {
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     CHECK(clearLines(gs) == 1);
     CHECK(gs->linesCleared == 1);
-    CHECK(gs->linesSent == 1);
+    CHECK(gs->linesSent == 0);
     resetGame(gs);
     CHECK(gs->piecesPlaced == 0);
     CHECK(gs->linesCleared == 0);
@@ -971,7 +971,7 @@ void test_lisa_spike_boosts_tspin_only(void) {
     gs->comboSent = 0;
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
-    CHECK(gs->linesSent == 3 + 1);
+    CHECK(gs->linesSent == 3 + 0);
     tickCharacterAbilities(gs, SPIKE_DURATION + 0.1f);
     CHECK(gs->spikeTimer == 0.0f);
     freeGame(gs);
@@ -1134,7 +1134,8 @@ void test_normal_clear_sends_single_lines(void) {
     GameState *gs = makeGame();
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     gs->pendingSpinType = -1;
     clearLines(gs);
     CHECK(gs->linesSent == 1);
@@ -1339,15 +1340,29 @@ void test_combo_multiplier_scales_lines_sent(void) {
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    getBlock(board, 0, 10)->occupied = true;
+    for (int y = 20; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(gs->combo == 1);
-    CHECK(gs->linesSent == 1);
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    CHECK(gs->linesSent == 4);
+    for (int y = 20; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(gs->combo == 2);
-    CHECK(gs->linesSent == 1 + 1);
+    CHECK(gs->linesSent == 4 + 5);
     freeGame(gs);
+}
+void test_tetrio_base_table_pinned(void) {
+    const int plain[5] = { 0, 0, 1, 2, 4 };
+    for (int lines = 1; lines <= 4; lines++) {
+        CHECK(attackLines(lines, SPIN_NONE, false, 1, 1.0) == plain[lines]);
+        CHECK(attackLines(lines, SPIN_MINI, false, 1, 1.0) == plain[lines]);
+    }
+    CHECK(attackLines(1, SPIN_FULL, false, 1, 1.0) == 2);
+    CHECK(attackLines(2, SPIN_FULL, false, 1, 1.0) == 4);
+    CHECK(attackLines(3, SPIN_FULL, false, 1, 1.0) == 6);
+    CHECK(attackLines(4, SPIN_NONE, true, 1, 1.0) == 8);
 }
 void test_tetrio_combo_table_pinned(void) {
     GameState *gs = makeGame();
@@ -1355,7 +1370,7 @@ void test_tetrio_combo_table_pinned(void) {
     Board *board = gs->boards->leftBoard;
     int width = gs->settings->GridWidth;
     getBlock(board, 0, 10)->occupied = true;
-    const int singles[11] = { 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3 };
+    const int singles[11] = { 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2 };
     for (int x = 0; x <= 10; x++) {
         for (int c = 0; c < width; c++) getBlock(board, c, 23)->occupied = true;
         int before = gs->linesSent;
@@ -1363,13 +1378,14 @@ void test_tetrio_combo_table_pinned(void) {
         CHECK(gs->combo == x + 1);
         CHECK(gs->linesSent - before == singles[x]);
     }
-    CHECK(attackLines(4, false, false, 5, 1.0) == 8);
-    CHECK(attackLines(4, false, false, 1, 1.0) == 4);
-    CHECK(attackLines(2, true, false, 1, 1.0) == 4);
-    CHECK(attackLines(2, true, false, 3, 1.0) == 6);
-    CHECK(attackLines(1, false, true, 1, 1.0) == 8);
-    CHECK(attackLines(1, false, false, 1, 0.8) == 0);
-    CHECK(attackLines(0, false, false, 7, 1.0) == 0);
+    CHECK(attackLines(4, SPIN_NONE, false, 5, 1.0) == 8);
+    CHECK(attackLines(4, SPIN_NONE, false, 1, 1.0) == 4);
+    CHECK(attackLines(2, SPIN_FULL, false, 1, 1.0) == 4);
+    CHECK(attackLines(2, SPIN_FULL, false, 3, 1.0) == 6);
+    CHECK(attackLines(1, SPIN_NONE, true, 1, 1.0) == 8);
+    CHECK(attackLines(1, SPIN_NONE, true, 5, 1.0) == 16);
+    CHECK(attackLines(2, SPIN_NONE, false, 1, 0.8) == 0);
+    CHECK(attackLines(0, SPIN_NONE, false, 7, 1.0) == 0);
     freeGame(gs);
 }
 void test_damage_multiplier_scales_tetorisu(void) {
@@ -1657,10 +1673,12 @@ void test_combo_sent_accumulates_and_resets_on_break(void) {
     int width = gs->settings->GridWidth;
     gs->piecesPlaced = 1;
     getBlock(board, 0, 10)->occupied = true;
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(gs->comboSent == 1);
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(gs->comboSent == 2);
     gs->mino = spawnO(gs->boards->leftBoard);
