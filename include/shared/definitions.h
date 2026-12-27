@@ -29,23 +29,25 @@
 #define STAMINA_COST 20.0f
 #define SLOW_DROP_RATE 12.0f
 #define UNDO_COOLDOWN 10.0f
-#define ZEN_COST 70.0f
+// Ability costs: x0.6 of the pre-W-130 values (70/8/20/50), because the TETR.IO
+// table and 1:1 cancel cut charge gained per minute by 30-46% (W-163).
+#define ZEN_COST 42.0f
 #define ZONE_DURATION 20.0f
 #define ZONE_MAX_LINES 20
 #define ZEN_PASSIVE_INTERVAL 30.0f
 #define ZEN_PASSIVE_BONUS 0.05f
 #define FORGET_THEORY_PIECES 3
 #define THEORY_FX_DURATION 0.25f
-#define FORESIGHT_COST 8.0f
+#define FORESIGHT_COST 5.0f
 #define FORESIGHT_COOLDOWN 30.0f
 #define FORESIGHT_MAX_PIECES 6
 #define FORESIGHT_MAX_CELLS (FORESIGHT_MAX_PIECES * 4)
 #define FORESIGHT_BEAM 4
-#define SPIKE_COST 20.0f
+#define SPIKE_COST 12.0f
 #define SPIKE_COOLDOWN 20.0f
 #define SPIKE_MULT 1.5f
 #define SPIKE_DURATION 3.0f
-#define CLEANSTACK_COST 50.0f
+#define CLEANSTACK_COST 30.0f
 #define CLEANSTACK_COOLDOWN 120.0f
 #define TSPIN_STREAK_CHARGE 3
 #define UNDO_FX_DURATION 0.6f

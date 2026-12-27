@@ -981,7 +981,7 @@ void test_lisa_spike_boosts_tspin_only(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_LISA;
     gs->damageMultiplier = 1.0f;
-    gs->abilityCharge = 20.0f;
+    gs->abilityCharge = SPIKE_COST;
     CHECK(tryAbility(gs, 1));
     CHECK(gs->spikeTimer == SPIKE_DURATION && gs->abilityCharge == 0.0f);
     Board *board = gs->boards->leftBoard;
@@ -1028,7 +1028,7 @@ void test_lisa_clean_stacking_passive_and_ultimate(void) {
     CHECK(gs->lastTSpinAnchorX == 6);
     gs->doubleTBag = true;
     for (int x = 0; x < width; x++) getBlock(board, x, 22)->occupied = true;
-    gs->abilityCharge = 50.0f;
+    gs->abilityCharge = CLEANSTACK_COST;
     CHECK(countOccupied(board) > 0);
     CHECK(tryAbility(gs, 2));
     CHECK(countOccupied(board) == 0);

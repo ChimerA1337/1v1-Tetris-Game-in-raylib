@@ -226,15 +226,15 @@ static const char *JIAWEI_LORE =
 static const char *JIAWEI_ABILITY[4] = {
     "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.",
     "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.",
-    "D - Zen (70 charge): 20s meditation zone - cleared lines rest, then all detonate at once.",
+    "D - Zen (42 charge): 20s meditation zone - cleared lines rest, then all detonate at once.",
     "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
 };
 static const char *LISA_LORE =
     "Lisa, Librarian of Last Chances - a battle-mage who duels with foresight.";
 static const char *LISA_ABILITY[4] = {
-    "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your own board.",
-    "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.",
-    "D - Clean Stacking (50 charge, 120s cooldown): resets the board; your piece queue is kept.",
+    "A - Foresight (5 charge, 30s cooldown): outlines a t-spin clear on your own board.",
+    "S - Spike (12 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.",
+    "D - Clean Stacking (30 charge, 120s cooldown): resets the board; your piece queue is kept.",
     "Passive: after the first 3 bags, the bag becomes an 8-bag with an extra T.\n"
     "Passive: consecutive t-spins in the same column grant +3 charge."
 };

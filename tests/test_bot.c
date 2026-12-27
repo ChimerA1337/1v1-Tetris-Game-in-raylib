@@ -239,7 +239,7 @@ void test_bot_policy_jiawei_undo_and_zen_on_danger(void) {
     CHECK(!gs->hasLastPlaced);
     CHECK(countOccupied(gs->boards->leftBoard) == before - 4);
     CHECK(gs->zoneActive);
-    CHECK(gs->abilityCharge == 30.0f);
+    CHECK(gs->abilityCharge == 100.0f - ZEN_COST);
     freeGameState(gs);
 }
 void test_bot_policy_lisa_spike_cleanstack(void) {
@@ -339,7 +339,7 @@ void test_ability_policy_round_trip_and_costs(void) {
     getAbilityPolicy(CHARACTER_JIAWEI, &pol);
     CHECK(pol.useA == 1 && pol.useS == 0 && pol.useD == 1);
     CHECK(abilityBaseCost(CHARACTER_LISA, 0) == FORESIGHT_COST);
-    CHECK(abilityBaseCost(CHARACTER_LISA, 0) == 8);
+    CHECK(abilityBaseCost(CHARACTER_LISA, 0) == 5);
     CHECK(abilityBaseCost(CHARACTER_LISA, 1) == SPIKE_COST);
     CHECK(abilityBaseCost(CHARACTER_LISA, 2) == CLEANSTACK_COST);
     CHECK(abilityBaseCost(CHARACTER_JIAWEI, 0) == 0);
