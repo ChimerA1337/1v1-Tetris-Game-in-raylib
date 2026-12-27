@@ -20,33 +20,39 @@
 // Speed, search depth, mistakes, garbage reaction and parry come from the
 // difficulty step (DIFFICULTIES below), and the multipliers stay at 1.0.
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
-    "All-rounder", "T-Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide"
+    "All-rounder", "LST Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide"
 };
 static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
-    { .landingHeight = -4.500158825, .linesCleared = 3.418126810, .rowTransitions = -3.217888286,
-      .colTransitions = -9.348695305, .holes = -7.898265927, .wellSums = -3.385597224,
-      .bumpiness = -0.36, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
-      .attack = 1.0, .strategy = BOT_STRATEGY_STANDARD },
-    { .landingHeight = -3.0, .linesCleared = 2.0, .rowTransitions = -3.0,
-      .colTransitions = -8.0, .holes = -8.0, .wellSums = -1.0,
-      .bumpiness = -0.8, .tSpin = 9.0, .tetorisu = 2.0, .perfectClear = 3.0, .combo = 0.5,
-      .attack = 1.5, .strategy = BOT_STRATEGY_STANDARD },
-    { .landingHeight = -3.5, .linesCleared = 5.0, .rowTransitions = -3.0,
+    // All-rounder: flat stacking with a right well, Tetrises, TSDs when offered.
+    { .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2,
+      .colTransitions = -9.0, .holes = -8.0, .wellSums = -3.0,
+      .bumpiness = -0.5, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0,
+      .attack = 3.0, .tSlot = 2.0, .strategy = BOT_STRATEGY_STANDARD },
+    // LST Spinner: builds T-slots (overhang + cavity) and spends Ts on them.
+    { .landingHeight = -3.0, .linesCleared = -1.0, .rowTransitions = -3.0,
+      .colTransitions = -8.0, .holes = -8.0, .wellSums = -2.0,
+      .bumpiness = -0.6, .tSpin = 6.0, .tetorisu = 1.0, .perfectClear = 3.0, .combo = 0.5,
+      .attack = 3.0, .tSlot = 4.0, .strategy = BOT_STRATEGY_STANDARD },
+    // Combo Rusher: keeps clearing to chain combos, tolerates a taller stack.
+    { .landingHeight = -2.5, .linesCleared = 2.5, .rowTransitions = -3.0,
       .colTransitions = -7.0, .holes = -7.0, .wellSums = -2.0,
-      .bumpiness = -0.6, .tSpin = 3.0, .tetorisu = 2.0, .perfectClear = 4.0, .combo = 3.0,
-      .attack = 1.5, .strategy = BOT_STRATEGY_STANDARD },
-    { .landingHeight = -7.0, .linesCleared = 4.5, .rowTransitions = -3.5,
-      .colTransitions = -8.0, .holes = -10.0, .wellSums = -3.0,
+      .bumpiness = -0.6, .tSpin = 3.0, .tetorisu = 0.0, .perfectClear = 4.0, .combo = 4.0,
+      .attack = 2.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
+    // Cheese Tank: clean, low and safe; digs and cancels, counters small.
+    { .landingHeight = -6.0, .linesCleared = 0.5, .rowTransitions = -3.5,
+      .colTransitions = -9.0, .holes = -12.0, .wellSums = -3.0,
       .bumpiness = -1.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 3.0, .combo = 1.0,
-      .attack = 0.5, .strategy = BOT_STRATEGY_STANDARD },
-    { .landingHeight = -6.0, .linesCleared = 3.0, .rowTransitions = -3.5,
+      .attack = 2.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
+    // Perfectionist: flat and low, goes for perfect clears.
+    { .landingHeight = -5.0, .linesCleared = 0.0, .rowTransitions = -3.5,
       .colTransitions = -8.0, .holes = -9.0, .wellSums = -3.0,
-      .bumpiness = -1.5, .tSpin = 3.0, .tetorisu = 2.0, .perfectClear = 14.0, .combo = 1.0,
-      .attack = 1.0, .strategy = BOT_STRATEGY_STANDARD },
+      .bumpiness = -2.0, .tSpin = 3.0, .tetorisu = 0.5, .perfectClear = 20.0, .combo = 1.0,
+      .attack = 2.5, .tSlot = 0.0, .strategy = BOT_STRATEGY_STANDARD },
+    // 4-Wide: side 6-4 well; builds the stack, then runs the combo down it.
     { .landingHeight = -1.0, .linesCleared = 1.0, .rowTransitions = -1.5,
       .colTransitions = -6.0, .holes = -9.0, .wellSums = 0.0,
-      .bumpiness = 0.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 4.0, .combo = 2.0,
-      .attack = 1.5, .strategy = BOT_STRATEGY_4WIDE_SIDE },
+      .bumpiness = 0.0, .tSpin = 2.0, .tetorisu = 0.0, .perfectClear = 4.0, .combo = 2.0,
+      .attack = 3.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_4WIDE_SIDE },
 };
 // Difficulty is skill (FOUR_LOL_GUIDE.md section A, PPT pace). Every step but
 // Godmode obeys the bot's stamina. Steps 1-6 sit below every character's cap;
@@ -87,6 +93,7 @@ void applyBotPreset(GameState *gameState, int preset) {
     w->combo = p->combo;
     w->attack = p->attack;
     w->strategy = p->strategy;
+    w->tSlot = p->tSlot;
     w->damageMultiplier = 1.0;
     w->defenceMultiplier = 1.0;
 }
@@ -282,10 +289,11 @@ void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[
     memcpy(cells, g_pieceCells[t][rotation & 3], sizeof(g_pieceCells[t][0]));
 }
 // Strategy hook for 4-wide: a phase-aware shape term the plain weights cannot
-// express. Build phase: raise the non-well columns evenly and keep at most 3
-// cells (the combo residue) in the 4-column well. Combo phase (stack at least
-// FW_START tall, or a running combo while it is at least FW_END tall): keep the
-// residue at 3, never overfill the well, and keep the combo alive.
+// express. Build phase: raise the non-well columns evenly, keep at most 3 cells
+// (the combo residue) in the 4-column well, and do not clear (a clear there
+// wastes the build). Combo phase (stack at least FW_START tall, or a run that
+// started there and is still FW_END tall): keep the residue at 3, never overfill
+// the well, and keep the combo alive.
 #define FW_START 8
 #define FW_END 2
 static double fourWideTerm(bool occ[10][24], int width, int height, const int heights[10],
@@ -304,7 +312,10 @@ static double fourWideTerm(bool occ[10][24], int width, int height, const int he
     for (int x = wellLeft; x < wellLeft + 4; x++)
         for (int y = 0; y < height; y++)
             if (occ[x][y]) { if (y >= stackTop) residue++; else overflow++; }
-    bool comboPhase = minStack >= FW_START || (combo > 0 && minStack >= FW_END);
+    // The first clear of a run drops the stack one row below FW_START; from the
+    // second clear on the run may continue down to FW_END.
+    bool comboPhase = minStack >= FW_START || (combo == 1 && minStack >= FW_START - 1) ||
+                      (combo >= 2 && minStack >= FW_END);
     if (comboPhase) {
         int off = residue - 3;
         if (off < 0) off = -off;
@@ -312,7 +323,41 @@ static double fourWideTerm(bool occ[10][24], int width, int height, const int he
     }
     int extra = residue + overflow - 3;
     if (extra < 0) extra = 0;
-    return 2.0 * minStack - 6.0 * extra - 1.0 * stackBump;
+    return 2.0 * minStack - 6.0 * extra - 1.0 * stackBump - (combo > 0 ? 10.0 : 0.0);
+}
+// T-slot setups (FOUR_LOL_GUIDE.md B, "LST Spinner"): a T-down cavity with its
+// wings supported, one overhang, the centre column open above and the other
+// side open for the tuck. Worth the lines a T-spin there would clear now (0-2);
+// the best slot on the board counts.
+static int tSlotLines(bool occ[10][24], int width, int height, const int heights[10]) {
+    int best = -1;
+    for (int y = 1; y + 1 < height; y++) {
+        int emptyMid = 0, emptyLow = 0;
+        bool rowsCounted = false;
+        for (int x = 1; x + 1 < width; x++) {
+            if (occ[x][y] || occ[x][y + 1] || occ[x - 1][y] || occ[x + 1][y]) continue;
+            if (!occ[x - 1][y + 1] || !occ[x + 1][y + 1]) continue;
+            bool ovL = occ[x - 1][y - 1], ovR = occ[x + 1][y - 1];
+            if (ovL == ovR) continue;
+            int open = ovL ? x + 1 : x - 1;
+            if (height - heights[x] < y + 2 || height - heights[open] != y + 1) continue;
+            if (!rowsCounted) {
+                for (int i = 0; i < width; i++) { emptyMid += !occ[i][y]; emptyLow += !occ[i][y + 1]; }
+                rowsCounted = true;
+            }
+            int lines = (emptyMid == 3) + (emptyLow == 1);
+            if (lines > best) best = lines;
+        }
+    }
+    return best;
+}
+// A recognised slot's overhang covers one empty cell: that hole and its two
+// column transitions are the setup, not damage, so their penalty is refunded.
+static double tSlotTerm(bool occ[10][24], int width, int height, const int heights[10], const BotWeights *wt) {
+    if (wt->tSlot <= 0) return 0.0;
+    int lines = tSlotLines(occ, width, height, heights);
+    if (lines < 0) return 0.0;
+    return wt->tSlot * (1 + lines) - wt->holes - 2.0 * wt->colTransitions;
 }
 double botEvaluateGrid(bool occ[10][24], int width, int height,
                        int linesCleared, int landingHeight, bool tSpin,
@@ -335,8 +380,20 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
         }
         if (!occ[x][height - 1]) colTransitions++;
     }
+    // The main well: the lowest column (ties to the right). Bumpiness and well
+    // sums skip it, and its depth up to 4 counts as Tetris readiness instead.
+    int wellCol = 0;
+    for (int x = 1; x < width; x++) if (heights[x] <= heights[wellCol]) wellCol = x;
+    int wellDepth = 0;
+    {
+        int l = wellCol > 0 ? heights[wellCol - 1] : height;
+        int r = wellCol < width - 1 ? heights[wellCol + 1] : height;
+        wellDepth = (l < r ? l : r) - heights[wellCol];
+        if (wellDepth > 4) wellDepth = 4;
+    }
     int bumpiness = 0;
     for (int x = 1; x < width; x++) {
+        if (x == wellCol || x - 1 == wellCol) continue;
         int d = heights[x] - heights[x - 1];
         bumpiness += d < 0 ? -d : d;
     }
@@ -345,22 +402,27 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
     for (int y = stackTop; y < height; y++) {
         bool prev = true;
         for (int x = 0; x < width; x++) {
+            if (x == wellCol) continue;
             if (occ[x][y] != prev) rowTransitions++;
             prev = occ[x][y];
         }
-        if (!occ[width - 1][y]) rowTransitions++;
+        if (!prev) rowTransitions++;
     }
     for (int x = 0; x < width; x++) {
         int leftH = x > 0 ? heights[x - 1] : 0;
         int rightH = x < width - 1 ? heights[x + 1] : 0;
         int well = heights[x];
         int depth = (leftH > well ? leftH : well) - well;
-        if (x > 0 && x < width - 1 && leftH > well && rightH > well) {
+        if (x != wellCol && x > 0 && x < width - 1 && leftH > well && rightH > well) {
             for (int d = 1; d <= depth; d++) wellSums += d;
         }
     }
     bool perfectClear = linesCleared > 0 && maxHeight == 0;
-    return wt->landingHeight * landingHeight
+    // Survival, the same for every playstyle: past half the visible field the
+    // stack height costs quadratically, so waiting on an I or a T never tops out.
+    int over = maxHeight - (height - BUFFER_ROWS) / 2;
+    double danger = over > 0 ? -1.5 * over * over : 0.0;
+    return danger + wt->landingHeight * landingHeight
            + wt->linesCleared * linesCleared
            + wt->rowTransitions * rowTransitions
            + wt->colTransitions * colTransitions
@@ -369,10 +431,12 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
            + wt->bumpiness * bumpiness
            + (tSpin ? wt->tSpin * (1 + linesCleared) : 0.0)
            + (linesCleared == 4 ? wt->tetorisu : 0.0)
+           + wt->tetorisu * 0.25 * wellDepth
            + (perfectClear ? wt->perfectClear : 0.0)
            + wt->combo * combo
            + wt->attack * attackLines(linesCleared, tSpin ? SPIN_FULL : SPIN_NONE, perfectClear, combo, 1.0)
-           + fourWideTerm(occ, width, height, heights, combo, wt->strategy);
+           + fourWideTerm(occ, width, height, heights, combo, wt->strategy)
+           + tSlotTerm(occ, width, height, heights, wt);
 }
 bool botSimulatePlacement(bool occ[10][24], int width, int height,
                          const int cells[4][2], int anchorX, bool isT,

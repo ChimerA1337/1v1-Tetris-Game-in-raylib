@@ -1641,7 +1641,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->start->fontSize = TYPE_BODY;
     menu->settings = gameState->settings;
     menu->gameState = gameState;
-    menu->fieldCount = 21;
+    menu->fieldCount = 22;
     menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -1664,6 +1664,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Tetorisu bonus", &w->tetorisu, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Combo focus", &w->combo, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "T-slot setup", &w->tSlot, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 8, true);
     addBotField(menu, i++, "Bot speed (PPS)", &w->pps, BOTFIELD_PPS_SLIDER, 0.1, 20, true);
     addBotField(menu, i++, "Bot hold piece", &w->allowHold, BOTFIELD_BOOL, 0, 1, true);

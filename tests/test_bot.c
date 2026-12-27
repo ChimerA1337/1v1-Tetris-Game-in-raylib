@@ -34,7 +34,7 @@ static void stackHigh(GameState *gs) {
 void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
     GameState *gs = createGameState();
     CHECK(botPresetCount() == 6);
-    const char *names[6] = { "All-rounder", "T-Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide" };
+    const char *names[6] = { "All-rounder", "LST Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide" };
     for (int p = 0; p < 6; p++) CHECK(strcmp(botPresetName(p), names[p]) == 0);
     for (int p = 0; p < botPresetCount(); p++) {
         gs->botWeights.damageMultiplier = 2.5;
@@ -430,5 +430,45 @@ void test_low_steps_jitter_keeps_the_average_pace(void) {
     applyBotDifficulty(gs, 4);
     botTickAuto(gs);
     CHECK(fabsf(botPaceInterval(gs) - 1.0f / gs->botWeights.pps) < 1e-6f);
+    freeGameState(gs);
+}
+void test_bot_values_a_tsd_slot_and_refunds_its_overhang(void) {
+    // Rows 22-23 of a 10x24 field: the bottom row is full but column 4, the row
+    // above is full but columns 3-5, and an overhang sits at (3, 21) with
+    // column 4 and column 5 open above: a TSD slot worth 2 lines.
+    bool occ[10][24] = {{false}};
+    for (int x = 0; x < 10; x++) {
+        if (x != 4) occ[x][23] = true;
+        if (x < 3 || x > 5) occ[x][22] = true;
+    }
+    for (int x = 0; x <= 3; x++) occ[x][21] = true;
+    GameState *gs = createGameState();
+    applyBotPreset(gs, 1);
+    BotWeights with = gs->botWeights, without = gs->botWeights;
+    without.tSlot = 0;
+    CHECK(with.tSlot > 0);
+    double a = botEvaluateGrid(occ, 10, 24, 0, 0, false, 0, &with);
+    double b = botEvaluateGrid(occ, 10, 24, 0, 0, false, 0, &without);
+    CHECK(fabs((a - b) - (with.tSlot * 3 - with.holes - 2 * with.colTransitions)) < 1e-9);
+    // Without the overhang there is no slot, and the term is silent.
+    occ[3][21] = false;
+    a = botEvaluateGrid(occ, 10, 24, 0, 0, false, 0, &with);
+    b = botEvaluateGrid(occ, 10, 24, 0, 0, false, 0, &without);
+    CHECK(fabs(a - b) < 1e-9);
+    freeGameState(gs);
+}
+void test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack(void) {
+    // Same 36 cells: a flat 4-high stack with an empty right column (Tetris
+    // ready) beats the same cells piled as two towers.
+    bool well[10][24] = {{false}}, towers[10][24] = {{false}};
+    for (int x = 0; x < 9; x++)
+        for (int y = 20; y < 24; y++) well[x][y] = true;
+    for (int x = 0; x < 9; x += 2)
+        for (int y = 24 - 8; y < 24; y++) if (x < 8) towers[x][y] = true;
+    for (int y = 20; y < 24; y++) towers[8][y] = true;
+    GameState *gs = createGameState();
+    applyBotPreset(gs, 0);
+    CHECK(botEvaluateGrid(well, 10, 24, 0, 0, false, 0, &gs->botWeights) >
+          botEvaluateGrid(towers, 10, 24, 0, 0, false, 0, &gs->botWeights));
     freeGameState(gs);
 }

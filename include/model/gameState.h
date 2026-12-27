@@ -41,6 +41,7 @@ typedef struct BotWeights {
     int strategy;
     int staminaPace;
     double thinkJitter;
+    double tSlot;
 } BotWeights;
 typedef struct GameState {
     struct GameState *botState;

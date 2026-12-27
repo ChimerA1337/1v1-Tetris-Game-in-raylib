@@ -334,13 +334,13 @@ void test_key_repeat_tick(void) {
 void test_bot_menu_always_shows_all_weights(void) {
     GameState *gs = createGameState();
     BotMenu *menu = gs->menuState->botMenu;
-    CHECK(menu->fieldCount == 21);
+    CHECK(menu->fieldCount == 22);
     CHECK(menu->charButtonCount >= 3);
     layoutBotFields(menu);
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 21);
+    CHECK(visible == 22);
     freeGameState(gs);
 }
 

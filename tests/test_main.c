@@ -201,6 +201,8 @@ void test_bot_tucks_a_t_spin_double(void);
 void test_bot_stashes_into_empty_hold_for_a_tetris(void);
 void test_character_bot_keeps_character_stamina(void);
 void test_bot_difficulty_and_preset_settings_round_trip(void);
+void test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack(void);
+void test_bot_values_a_tsd_slot_and_refunds_its_overhang(void);
 void test_low_steps_jitter_keeps_the_average_pace(void);
 void test_lst_master_banks_stamina_and_bursts(void);
 void test_bot_menu_applies_and_saves_difficulty_and_preset(void);
@@ -464,6 +466,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_bot_stashes_into_empty_hold_for_a_tetris);
     RUN_TEST(test_character_bot_keeps_character_stamina);
     RUN_TEST(test_bot_difficulty_and_preset_settings_round_trip);
+    RUN_TEST(test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack);
+    RUN_TEST(test_bot_values_a_tsd_slot_and_refunds_its_overhang);
     RUN_TEST(test_low_steps_jitter_keeps_the_average_pace);
     RUN_TEST(test_lst_master_banks_stamina_and_bursts);
     RUN_TEST(test_bot_menu_applies_and_saves_difficulty_and_preset);
