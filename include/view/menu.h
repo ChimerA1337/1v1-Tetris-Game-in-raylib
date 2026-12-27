@@ -342,6 +342,7 @@ void drawButton(MenuButton *button);
 void highlightButton(MenuButton *button);
 void extendButton(MenuButtonExtend *extendButton);
 void promptBindingListen(MenuState *menuState);
+void bindListenInput(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
 // Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
 // game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.

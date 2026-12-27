@@ -223,6 +223,7 @@ void test_profile_username_esc_cancels_edit(void);
 void test_text_drawing_without_window_is_a_no_op(void);
 void test_leaving_a_screen_closes_its_prompts(void);
 void test_esc_mid_match_pauses_instead_of_quitting(void);
+void test_key_bind_esc_cancels_and_is_never_bound(void);
 void test_key_repeat_tick(void);
 void test_email_password_auth_flow(void);
 void test_foresight_finds_tspin_double_and_outlines(void);
@@ -460,6 +461,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_text_drawing_without_window_is_a_no_op);
     RUN_TEST(test_leaving_a_screen_closes_its_prompts);
     RUN_TEST(test_esc_mid_match_pauses_instead_of_quitting);
+    RUN_TEST(test_key_bind_esc_cancels_and_is_never_bound);
     RUN_TEST(test_key_repeat_tick);
     RUN_TEST(test_email_password_auth_flow);
     RUN_TEST(test_foresight_finds_tspin_double_and_outlines);

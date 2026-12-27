@@ -828,3 +828,24 @@ void test_esc_mid_match_pauses_instead_of_quitting(void) {
     CHECK(!menuEscBack(m, true));
     freeGameState(gs);
 }
+void test_key_bind_esc_cancels_and_is_never_bound(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    m->whichMenu = settingsMenu;
+    int bound = KEY_SPACE;
+    m->listeningForBind = true;
+    m->bindTarget = &bound;
+    CHECK(!menuEscBack(m, true));  // Esc goes to the bind prompt, not Back
+    scenarioKey(gs, "ESC");
+    bindListenInput(m);
+    CHECK(bound == KEY_SPACE);     // unchanged: Esc only cancels
+    CHECK(!m->listeningForBind && m->bindTarget == NULL);
+    m->listeningForBind = true;
+    m->bindTarget = &bound;
+    scenarioKey(gs, "C");
+    bindListenInput(m);
+    CHECK(bound == KEY_C && !m->listeningForBind);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
+}

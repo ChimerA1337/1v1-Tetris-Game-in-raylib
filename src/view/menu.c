@@ -2012,12 +2012,16 @@ void promptBindingListen(MenuState *menuState) {
     DrawRectangleRec(rec, (Color){0, 60, 140, 255});
     DrawRectangleLinesEx(rec, 1.5, SKYBLUE);
     uiDrawText(FACE_DISPLAY, "Enter a key...", (Vector2){ 1600/2 - 150 + 20, 900/2 - 150 + 10 }, TYPE_HEADING, SKYBLUE);
+    bindListenInput(menuState);
+}
+// Esc only cancels (it can never be bound); any other key is bound.
+void bindListenInput(MenuState *menuState) {
+    if (!menuState->listeningForBind) return;
     int key = uiKeyPressedAny();
-    if(key == KEY_ESCAPE) menuState->listeningForBind = false;
-    if(key != 0) {
-        *menuState->bindTarget = key;
-        menuState->listeningForBind = false;
-    }
+    if (key == 0) return;
+    if (key != KEY_ESCAPE && menuState->bindTarget != NULL) *menuState->bindTarget = key;
+    menuState->listeningForBind = false;
+    menuState->bindTarget = NULL;
 }
 Rectangle lobbyCodeCopyRect(MenuState *menuState) {
     (void)menuState;
