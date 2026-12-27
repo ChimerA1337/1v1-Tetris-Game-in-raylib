@@ -1,0 +1,88 @@
+# shipped by tools/openers_ship.py from design-refs/openers/sdpc.txt;
+# only blocks VERIFY.md marks PASS. Format: design-refs/openers/FORMAT.md
+setup SDPC bag-1 TSS build
+  placements
+    O 0 0 0 -
+    S 0 3 0 -
+    J 2 6 1 -
+    L L 8 1 -
+    I R 9 2 -
+    Z R 0 3 -
+end
+
+setup SDPC bag-1 TSS
+  clears 1
+  placements
+    T 2 2 2 -
+  grid
+    .Z........
+    ZZ.......I
+    ZTTT...LLI
+    OOTSSJJJLI
+    OOSS...JLI
+end
+
+setup SDPC bag-2 TSD build
+  placements
+    S 0 5 0 -
+    Z R 2 3 -
+    L 0 7 2 -
+    I R 0 5 -
+    J 2 8 4 -
+    O 0 1 4 -
+end
+
+setup SDPC bag-2 TSD
+  clears 2
+  placements
+    T 2 4 2 -
+  grid
+    I.........
+    IOO.......
+    IOOZ...JJJ
+    IXZZ....LJ
+    XXZTTTLLLX
+    XXXXTSSXXX
+    XXXXSS.XXX
+end
+
+setup SDPC PC TSIOLJ
+  clears 5
+  grid
+    XJJJILLLOO
+    XXXJILSSOO
+    XXXXISSXXX
+    XXXXITTTXX
+    XXXXXXTXXX
+end
+
+setup SDPC PC TLOZJI
+  clears 5
+  grid
+    XIIIIJJZOO
+    XXXLLJZZOO
+    XXXXLJZXXX
+    XXXXLTTTXX
+    XXXXXXTXXX
+end
+
+setup SDPC PC TSS-route SIOLJ
+  clears 5
+  grid
+    XJJJILLLOO
+    XXXJILSSOO
+    XXXXISSXXX
+    XXXXITTTXX
+    XXXXXXTXXX
+end
+
+setup SDPC PC TSS-route LOZJI
+  clears 5
+  grid
+    XIIIIJJZOO
+    XXXLLJZZOO
+    XXXXLJZXXX
+    XXXXLTTTXX
+    XXXXXXTXXX
+end
+

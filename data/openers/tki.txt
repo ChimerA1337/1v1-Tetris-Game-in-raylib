@@ -1,0 +1,270 @@
+# shipped by tools/openers_ship.py from design-refs/openers/tki.txt;
+# only blocks VERIFY.md marks PASS. Format: design-refs/openers/FORMAT.md
+setup TKI-3 core + TSD (reference; real bag 1 adds J per variation)
+  clears 2
+  placements
+    L R 0 1 -
+    I 0 4 0 -
+    S R 6 1 -
+    O 0 8 0 -
+    Z 0 4 1 -
+    T 2 2 1 -
+  grid
+    L..ZZ.S...
+    LTTTZZSSOO
+    LLTIIIISOO
+end
+
+setup TKI-3 fonzie variation (J horizontal on S and O)
+  clears 2
+  placements
+    L R 0 1 -
+    I 0 4 0 -
+    S R 6 1 -
+    O 0 8 0 -
+    Z 0 4 1 -
+    J 0 8 2 -
+    T 2 2 1 -
+  grid
+    .......J..
+    L..ZZ.SJJJ
+    LTTTZZSSOO
+    LLTIIIISOO
+end
+
+setup TKI-3 flat top variation (J upside down on Z)
+  clears 2
+  placements
+    L R 0 1 -
+    I 0 4 0 -
+    S R 6 1 -
+    O 0 8 0 -
+    Z 0 4 1 -
+    J 2 4 3 -
+    T 2 2 1 -
+  grid
+    ...JJJ....
+    L..ZZJS...
+    LTTTZZSSOO
+    LLTIIIISOO
+end
+
+setup TKI-3 castle top variation (J vertical on O)
+  clears 2
+  placements
+    L R 0 1 -
+    I 0 4 0 -
+    S R 6 1 -
+    O 0 8 0 -
+    Z 0 4 1 -
+    J L 9 3 -
+    T 2 2 1 -
+  grid
+    .........J
+    .........J
+    L..ZZ.S.JJ
+    LTTTZZSSOO
+    LLTIIIISOO
+end
+
+setup TKI-3 late-I variant (S left, J bottom left)
+  clears 2
+  placements
+    J 0 1 0 -
+    I 0 5 0 -
+    O 0 8 0 -
+    S R 0 2 -
+    Z 0 5 1 -
+    L 2 8 2 -
+    T 2 3 1 -
+  grid
+    S.........
+    SS..ZZ.LLL
+    JSTTTZZLOO
+    JJJTIIIIOO
+end
+
+setup TKI-3 unnamed variation (kazu)
+  clears 2
+  placements
+    L R 0 1 -
+    I 0 4 0 -
+    J 0 8 0 -
+    S R 3 2 -
+    O 0 5 1 -
+    Z 0 8 1 -
+    T 2 2 1 -
+  grid
+    ...S......
+    L..SSOOZZ.
+    LTTTSOOJZZ
+    LLTIIIIJJJ
+end
+
+setup TKI flat-top 2nd TSD shape A
+  grid
+    ......J...
+    ...ZZ.JJJI
+    S...ZZLLLI
+    SS.XXXLOOI
+    XS.XXXXOOI
+end
+
+setup TKI flat-top 2nd TSD shape B
+  grid
+    ......I...
+    ...ZZ.IJJJ
+    S...ZZIOOJ
+    SS.XXXIOOL
+    XS.XXXXLLL
+end
+
+setup TKI flat-top 2nd TSD shape C
+  grid
+    .........I
+    .........I
+    ...ZZ..OOI
+    S...ZZJOOI
+    SS.XXXJJJL
+    XS.XXXXLLL
+end
+
+setup TKI flat-top 2nd TSD shape D
+  grid
+    .........I
+    .........I
+    ...ZZLL..I
+    S...ZZLJJI
+    SS.XXXLJOO
+    XS.XXXXJOO
+end
+
+setup TKI flat-top 2nd TSD shape E
+  grid
+    .....L....
+    ...LLLZZ.I
+    S...JJJZZI
+    SS.XXXJOOI
+    XS.XXXXOOI
+end
+
+setup TKI flat-top 2nd TSD shape F
+  grid
+    ......I...
+    ...ZZ.IJ..
+    S...ZZIJJJ
+    SS.XXXILLL
+    XS.XXXXL..
+end
+
+setup TKI flat-top 2nd TSD shape G (late-O donation form)
+  grid
+    ......I...
+    ...ZZ.I..L
+    S...ZZILLL
+    SS.XXXIJJJ
+    XS.XXXX..J
+end
+
+setup TKI flat-top 2nd TSD shape H (late-O donation form)
+  grid
+    ...ZZ...LI
+    S...ZZLLLI
+    SS.XXXJJJI
+    XS.XXXX.JI
+end
+
+setup TKI flat-top 8-height PC with S - build 1
+  grid
+    ......I...
+    ...ZZ.IJJJ
+    STTTZZIOOJ
+    SSTXXXIOOL
+    XS.XXXXLLL
+end
+
+setup TKI flat-top 8-height PC with S - build 2
+  grid
+    ......X...
+    ...XX.XXXX
+    XX.XXXXXXX
+end
+
+setup TKI flat-top 8-height PC with Z - build 1
+  grid
+    .....J....
+    ...ZZJJJ.I
+    STTTZZLLLI
+    SSTXXXLOOI
+    XS.XXXXOOI
+end
+
+setup TKI flat-top 8-height PC with Z - build 2
+  grid
+    .....X....
+    ...XXXXX.X
+    XX.XXXXXXX
+end
+
+setup TKI flat-top Imperial Cross build 1
+  grid
+    ........SS
+    .......SSZ
+    ........ZZ
+    LLLIIII.ZJ
+    LOOXXX...J
+    XOOXXXX.JJ
+end
+
+setup TKI flat-top Imperial Cross build 2
+  grid
+    .......OO.
+    .......OOZ
+    ........ZZ
+    SLLIIII.ZJ
+    SSLXXX...J
+    XSLXXXX.JJ
+end
+
+setup TKI fonzie 6-height PC shape 1
+  grid
+    JIIII..LLL
+    JJJSS..LOO
+    ZZSS...XOO
+    XZZXX.XXXX
+end
+
+setup TKI fonzie 6-height PC shape 2
+  grid
+    IIIIZ..OOJ
+    SLLZZ..OOJ
+    SSLZ...XJJ
+    XSLXX.XXXX
+end
+
+setup TKI fonzie 6-height PC shape 3
+  grid
+    IIIIZ.....
+    SLLZZ...OO
+    SSLZ...XOO
+    XSLXX.XXXX
+end
+
+setup TKI fonzie STSD fallback 1
+  grid
+    ........ZJ
+    .SS....ZZJ
+    SSIIII.ZJJ
+    XXXXX..XXX
+    XXXXX..XXX
+end
+
+setup TKI fonzie STSD fallback 2
+  grid
+    L...SS....
+    L.JSS.....
+    LLJJJ.IIII
+    XXXXX..XXX
+    XXXXX..XXX
+end
+

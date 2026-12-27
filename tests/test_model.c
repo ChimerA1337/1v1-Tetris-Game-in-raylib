@@ -130,6 +130,7 @@ static GameState *makeGame(void) {
     gs->menuState = NULL;
     gs->account = NULL;
     gs->botCharacterId = 0;
+    gs->botPlan = NULL;
     gs->botWeights.mistakeRate = 0;
     gs->botWeights.garbageReaction = 0;
     gs->botWeights.ignoreStamina = 0;

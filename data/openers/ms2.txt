@@ -1,0 +1,487 @@
+# shipped by tools/openers_ship.py from design-refs/openers/ms2.txt;
+# only blocks VERIFY.md marks PASS. Format: design-refs/openers/FORMAT.md
+setup MS2 bag-1 build
+  placements
+    I R 0 2 -
+    O 0 8 0 -
+    T L 7 1 -
+    J 0 2 0 -
+    S R 1 2 -
+    Z 0 5 0 -
+  grid
+    IS........
+    ISS....T..
+    IJS.ZZTTOO
+    IJJJ.ZZTOO
+end
+
+setup MS2 bag-1 build (mirror)
+  placements
+    I R 9 2 -
+    O 0 0 0 -
+    T R 2 1 -
+    L 0 7 0 -
+    S 0 4 0 -
+    Z R 7 2 -
+  grid
+    ........ZI
+    ..T....ZZI
+    OOTTSS.ZLI
+    OOTSS.LLLI
+end
+
+setup MS2 setup A d55 T-spin/clear
+  clears 3
+  grid
+    LL.......I
+    XL.......I
+    XLJJ.....I
+    XXJ....SSI
+    XXJXZZSSOO
+    XXXXXZZXOO
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup A d56 residue
+  grid
+    LL.......I
+    LL.......I
+    LLJJ.....I
+    LLJ....SSI
+    XXXX.XXXXX
+end
+
+setup MS2 setup A d57 PC
+  clears 5
+  grid
+    XXJIIIILLX
+    XXJJJSSZLX
+    XXXXSSZZLX
+    XXXTTTZXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup A d58 PC
+  clears 5
+  grid
+    XXJIIIIOOX
+    XXJJJSSOOX
+    XXXXSSLLLX
+    XXXTTTLXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup A d59 PC
+  clears 5
+  grid
+    XXIIIILLLX
+    XXJJJSLOOX
+    XXXXJSSOOX
+    XXXTTTSXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup B d60 T-spin/clear
+  clears 3
+  grid
+    IIII......
+    XLLL......
+    XLJJ......
+    XXJ....SS.
+    XXJXZZSSOO
+    XXXXXZZXOO
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup B d61 residue
+  grid
+    IIII......
+    LLLL......
+    LLJJ......
+    LLJ....SS.
+    XXXX.XXXXX
+end
+
+setup MS2 setup B d62 PC
+  clears 5
+  grid
+    XXXXOOIIII
+    XXXXOOZZLL
+    XXXXJJJZZL
+    XXXTTTJXXL
+    XXXXTXXXXX
+end
+
+setup MS2 setup B d63 PC
+  clears 5
+  grid
+    XXXXOOSLLI
+    XXXXOOSSLI
+    XXXXJJJSLI
+    XXXTTTJXXI
+    XXXXTXXXXX
+end
+
+setup MS2 setup B d64 PC
+  clears 5
+  grid
+    XXXXJJLLLI
+    XXXXJSLOOI
+    XXXXJSSOOI
+    XXXTTTSXXI
+    XXXXTXXXXX
+end
+
+setup MS2 setup C d65 T-spin/clear
+  clears 3
+  grid
+    JJOO......
+    JSOO..X..I
+    JSS...XLLI
+    XXSXZZXXLI
+    XXXXXZZXLI
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup C d66 residue
+  grid
+    JJOO......
+    JSOO..L..I
+    JSS...LLLI
+    XXXX.XXXXX
+end
+
+setup MS2 setup C d67 PC
+  clears 5
+  grid
+    IIIILLLJJJ
+    XXXXLSSOOJ
+    XXXXSSXOOX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup C d68 PC
+  clears 5
+  grid
+    IIIIJJJLLL
+    XXXXOOJLSS
+    XXXXOOXSSX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup C d69 PC
+  clears 5
+  grid
+    IIIIJJZLOO
+    XXXXJZZLOO
+    XXXXJZXLLX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup D d70 T-spin/clear
+  clears 3
+  grid
+    ........SS
+    IIII..XSSL
+    JJJ...XLLL
+    XXJXZZXXOO
+    XXXXXZZXOO
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup D d71 T-spin/clear
+  clears 3
+  grid
+    ........SS
+    OOJJ..XSSI
+    OOJ...XLLI
+    XXJXZZXXLI
+    XXXXXZZXLI
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup D d72 residue
+  grid
+    ........SS
+    OOJJ..LSSI
+    OOJ...LLLI
+    XXXX.XXXXX
+end
+
+setup MS2 setup D d73 PC
+  clears 5
+  grid
+    OOJIIIILLL
+    OOJJJSSLXX
+    XXXXSSXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup D d74 PC
+  clears 5
+  grid
+    OOLLLJIIII
+    OOLZZJJJXX
+    XXXXZZXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup D d75 PC
+  clears 5
+  grid
+    JIIIIOOLLL
+    JJJZZOOLXX
+    XXXXZZXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup MS2 setup bonus1 d76 T-spin/clear
+  clears 3
+  grid
+    XLLL......
+    XLJJ......
+    XXJ....SS.
+    XXJXZZSSOO
+    XXXXXZZXOO
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 setup bonus1 d77 residue
+  grid
+    LLLL......
+    LLJJ......
+    LLJ....SS.
+    XXXX.XXXXX
+end
+
+setup MS2 setup bonus1 d78 PC
+  clears 5
+  grid
+    IIIIOOIIII
+    XXXXOOZZLL
+    XXXXJJJZZL
+    XXXTTTJXXL
+    XXXXTXXXXX
+end
+
+setup MS2 setup bonus1 d79 PC
+  clears 5
+  grid
+    IIIIOOSLLI
+    XXXXOOSSLI
+    XXXXJJJSLI
+    XXXTTTJXXI
+    XXXXTXXXXX
+end
+
+setup MS2 setup bonus1 d80 PC
+  clears 5
+  grid
+    IIIIJJLLLI
+    XXXXJSLOOI
+    XXXXJSSOOI
+    XXXTTTSXXI
+    XXXXTXXXXX
+end
+
+setup MS2 compromise d81 T-spin/clear
+  clears 3
+  grid
+    .SS.......
+    SS........
+    OOJJ..X..I
+    OOJ...XLLI
+    XXJXZZXXLI
+    XXXXXZZXLI
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 compromise d82 residue
+  grid
+    .SS.......
+    SS........
+    OOJJ..L..I
+    OOJ...LLLI
+    XXXX.XXXXX
+end
+
+setup MS2 compromise d83 T-spin/clear
+  clears 2
+  grid
+    IZZ.......
+    IJZZ......
+    IJJJ......
+    IXXSS..LOO
+    XXSS...LOO
+    XXXX..XLLX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup MS2 compromise d84 T-spin/clear
+  clears 2
+  grid
+    IOO.......
+    IOOL......
+    ILLL......
+    IXXSS..JJZ
+    XXSS...JZZ
+    XXXX..XJZX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup MS2 compromise d85 residue
+  grid
+    IOO.......
+    IOOL......
+    ILLL......
+    IXXSS..JJZ
+    XXSS...JZZ
+    XXXX..XJZX
+end
+
+setup MS2 compromise d86 T-spin/clear
+  clears 2
+  grid
+    JJ........
+    JOO.......
+    JOO......I
+    XXX...SLLI
+    XXXX..SSLI
+    XXXXXXXSLI
+    XXXXXXZXXX
+    XXXX.ZZXXX
+    XXXX.ZXXXX
+end
+
+setup MS2 compromise d87 residue
+  grid
+    JJ........
+    JOO.......
+    JOO......I
+    XXX...SLLI
+    XXXX..SSLI
+    XXXX.ZZXXX
+    XXXX.ZXXXX
+end
+
+setup MS2 compromise d88 PC
+  clears 7
+  grid
+    XXTTTIIIIZ
+    XXXTSSOOZZ
+    XXXSSLOOZX
+    XXXLLLXXXX
+    XXXXJJXXXX
+    XXXXJXXXXX
+    XXXXJXXXXX
+end
+
+setup MS2 2C loop d89 T-spin/clear
+  clears 3
+  grid
+    JJOO......
+    JSOO..X..I
+    JSS...XLLI
+    XXSXZZXXLI
+    XXXXXZZXLI
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup MS2 2C loop d90 residue
+  grid
+    JJOO......
+    JSOO..L..I
+    JSS...LLLI
+    XXXX.XXXXX
+end
+
+setup MS2 2C loop d91 T-spin/clear
+  clears 2
+  grid
+    .J........
+    .J........
+    JJL....SS.
+    LLL...SSOO
+    XXXX..ZZOO
+    XXXX..XZZX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup MS2 2C loop d92 T-spin/clear
+  clears 2
+  grid
+    .L........
+    .L........
+    JLL....SS.
+    JJJ...SSOO
+    XXXX..ZZOO
+    XXXX..XZZX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup MS2 2C loop d93 stack/residue
+  grid
+    .........I
+    .L.......I
+    .L.......I
+    JLL....SSI
+    JJJ...SSOO
+    XXXX..ZZOO
+    XXXX..XZZX
+end
+
+setup MS2 2C loop d94 stack/residue
+  grid
+    .......JJJ
+    I.....XXXJ
+    I.....X..X
+    IXS...OO.X
+    IXSS..OO.X
+    XXXS...XXX
+    XXX...XXXX
+    XXXX..XXXX
+    XXXX..XXXX
+end
+
+setup MS2 2C loop d95 T-spin/clear
+  clears 1
+  grid
+    .......JJJ
+    I........J
+    I......LLX
+    IXS...OOLX
+    IXSS..OOLX
+    XXXS...XXX
+    XXXZZ.XXXX
+    XXXXZZXXXX
+    XXXX..XXXX
+end
+
+setup MS2 2C loop d97 residue
+  grid
+    .......JJJ
+    I........J
+    I......LLX
+    IXS...OOLX
+    IXSS..OOLX
+    XXXX..XXXX
+end
+

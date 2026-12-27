@@ -1,3 +1,4 @@
+#include "model/botplan.h"
 #include "model/gameState.h"
 #include "model/randomizer.h"
 #include "model/replay.h"
@@ -63,6 +64,7 @@ GameState *createGameState() {
     gameState->menuState = createMenuState(gameState);
     gameState->networkState = createNetworkState();
     gameState->botCharacterId = 0;
+    gameState->botPlan = NULL;
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;
     gameState->foresightLines = 0;
@@ -129,6 +131,7 @@ GameState *createGameState() {
 }
 void freeGameState(GameState *gameState) {
     if (gameState->botState != NULL) freeGameState(gameState->botState);
+    botPlanFree(gameState);
     freeBoards(gameState->boards);
     freeBags(gameState->bags);
     freeMino(gameState->mino);

@@ -12,6 +12,7 @@
 #include "shared/characters.h"
 #include "model/abilities.h"
 #include "model/combat.h"
+#include "model/botplan.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -784,6 +785,10 @@ static void applyMove(GameState *gameState, BotMove m) {
 }
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
+    if (botPlanTick(gameState)) {
+        if (botPlanAbilitiesAllowed(gameState)) botUseAbilities(gameState);
+        return;
+    }
     for (int t = MinoI; t <= MinoZ; t++) {
         int cells[4][2];
         botPieceCells(gameState, (MinoType)t, 0, cells);
@@ -819,11 +824,12 @@ void heuristicBotTick(GameState *gameState) {
         }
     }
     applyMove(gameState, pick.move);
-    botUseAbilities(gameState);
+    if (botPlanAbilitiesAllowed(gameState)) botUseAbilities(gameState);
 }
 void botTickAuto(GameState *gameState) {
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
+    botPlanAfterTick(gameState);
     botNextInterval(gameState);
 }
 // The stamina gate, the same rule as the player's. A pace step (LST Master)

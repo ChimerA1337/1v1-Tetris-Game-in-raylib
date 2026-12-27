@@ -1,0 +1,424 @@
+# shipped by tools/openers_ship.py from design-refs/openers/sdpc_spin.txt;
+# only blocks VERIFY.md marks PASS. Format: design-refs/openers/FORMAT.md
+setup SDPC-Spin First_bag d0 T-spin/clear
+  clears 1
+  grid
+    ........S.
+    I.......SS
+    ILJ...XXXS
+    ILJJJZZXOO
+    ILL...ZZOO
+end
+
+setup SDPC-Spin First_bag d1 T-spin/clear
+  clears 1
+  grid
+    ........S.
+    I.......SS
+    IJJ...XXXS
+    IJLLLZZXOO
+    IJL...ZZOO
+end
+
+setup SDPC-Spin First_bag d2 residue
+  grid
+    ........X.
+    X.......XX
+    XXX...XXXX
+    XXX...XXXX
+end
+
+setup SDPC-Spin Second_bag d3 T-spin/clear
+  clears 2
+  grid
+    .........I
+    .J.....OOI
+    .J....SOOI
+    JJ.L..SSXI
+    XLLLXXXSXX
+    XXXZZXXXXX
+    XXX.ZZXXXX
+end
+
+setup SDPC-Spin Second_bag d4 residue
+  grid
+    .........X
+    .X.....XXX
+    .X....XXXX
+    XX.X..XXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Third_bag d5 T-spin/clear
+  clears 3
+  grid
+    ........S.
+    ..Z.....SS
+    IZZ....OOS
+    IZ.....OOX
+    IXXLLJJXXX
+    IXXXLJXXXX
+    XXXXLJXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Third_bag d6 T-spin/clear
+  clears 3
+  grid
+    ..Z.......
+    IZZ..OO.SS
+    IZ...OOSSX
+    IXXLLJJXXX
+    IXXXLJXXXX
+    XXXXLJXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Third_bag d7 T-spin/clear
+  clears 3
+  grid
+    ........OO
+    ..Z.....OO
+    IZZ.....SS
+    IZ.....SSX
+    IXXLLJJXXX
+    IXXXLJXXXX
+    XXXXLJXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d8 T-spin/clear
+  clears 2
+  grid
+    .......S.I
+    .......SSI
+    ......LLSI
+    OOZZXXXLXI
+    OOXZZXJLXX
+    XXX...JXXX
+    XX...JJXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d9 T-spin/clear
+  clears 2
+  grid
+    ......S...
+    ......SS.Z
+    I....LLSZZ
+    I.....LXZX
+    IOOJJ.LXXX
+    IOOJ..XXXX
+    XXXJ..XXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d10 T-spin/clear
+  clears 2
+  grid
+    ......X...
+    ......XX.X
+    XOO..XXXXX
+    XOO...XXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d11 T-spin/clear
+  clears 2
+  grid
+    .........Z
+    I.SS..JJZZ
+    ISS...JXZX
+    IOO.LLJXXX
+    IOO..LXXXX
+    XXX..LXXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d12 T-spin/clear
+  clears 2
+  grid
+    .........X
+    X.XX..XXXX
+    XXX...XXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXXX.XXXXX
+end
+
+setup SDPC-Spin First_C-Spin_build d13 T-spin/clear
+  clears 1
+  grid
+    ..ZZ......
+    XXXZZSS..X
+    XXXXSSXXXX
+    XXX...XXXX
+    XXX.XXXXXX
+    XXX..XXXXX
+    XXX..XXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d14 T-spin/clear
+  clears 2
+  grid
+    I.........
+    IJJ....LLL
+    IJ...ZSLOO
+    IJX.ZZSSOO
+    XXX.ZXXSXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d15 T-spin/clear
+  clears 2
+  grid
+    ..Z.......
+    .ZZ.......
+    IZ........
+    IJJ....LLL
+    IJ...XSLOO
+    IJX.XXSSOO
+    XXX.XXXSXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d16 T-spin/clear
+  clears 2
+  grid
+    I.....Z...
+    IJJ..ZZLLL
+    IJ...ZSLOO
+    IJX...SSOO
+    XXX..XXSXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d17 T-spin/clear
+  clears 3
+  grid
+    .....XXXXX
+    .......XXX
+    ..........
+    ZZ...JJJOO
+    XZZ...XJOO
+    XXX..XXXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d18 T-spin/clear
+  clears 2
+  grid
+    JJZ....LLL
+    JZZ...SLOO
+    JZX...SSOO
+    XXX..XXSXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d19 T-spin/clear
+  clears 2
+  grid
+    LOO....JJJ
+    LOO...SZZJ
+    LLX...SSZZ
+    XXX..XXSXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d22 T-spin/clear
+  clears 2
+  grid
+    I.........
+    I.........
+    I.Z...OOS.
+    IZZ..JOOSS
+    XZ...JLLLS
+    XXX.JJLXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d23 T-spin/clear
+  clears 2
+  grid
+    I.........
+    I.........
+    I.Z...OOS.
+    IZZ..JOOSS
+    XZXXXJLLLS
+    XXXXJJLXXX
+    XX...XXXXX
+    XXX.XXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d24 T-spin/clear
+  clears 2
+  grid
+    .....Z....
+    S...ZZI.LL
+    SS..ZJIOOL
+    XS...JIOOL
+    XXX.JJIXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d25 T-spin/clear
+  clears 2
+  grid
+    .....Z....
+    S...ZZI.LL
+    SS..ZJIOOL
+    XSXXXJIOOL
+    XXXXJJIXXX
+    XX...XXXXX
+    XXX.XXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d26 T-spin/clear
+  clears 2
+  grid
+    .....Z...I
+    S...ZZ.OOI
+    SS..ZJ.OOI
+    XS...JLLLI
+    XXX.JJLXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d27 T-spin/clear
+  clears 2
+  grid
+    .....Z...I
+    S...ZZ.OOI
+    SS..ZJ.OOI
+    XSXXXJLLLI
+    XXXXJJLXXX
+    XX...XXXXX
+    XXX.XXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d28 T-spin/clear
+  clears 2
+  grid
+    .....Z....
+    S...ZZIOO.
+    SS..ZJIOOL
+    XS...JILLL
+    XXX.JJIXXX
+    XXXXXXXXXX
+    XXXXXXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Second_C-Spin_build d29 T-spin/clear
+  clears 2
+  grid
+    .....Z....
+    S...ZZIOO.
+    SS..ZJIOOL
+    XSXXXJILLL
+    XXXXJJIXXX
+    XX...XXXXX
+    XXX.XXXXXX
+    XXX.XXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d30 T-spin/clear
+  clears 2
+  grid
+    I......JJJ
+    I......SSJ
+    ILLL..SSXX
+    ILX...OOXX
+    XXXXZZOOXX
+    XXXX.ZZXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d31 PC
+  clears 6
+  grid
+    LLJJOOIIII
+    XLJSOOZXXX
+    XLJSSZZXXX
+    XXXXSZXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d32 PC
+  clears 6
+  grid
+    LLJJZZIIII
+    XLJOOZZXXX
+    XLJOOSSXXX
+    XXXXSSXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d33 PC
+  clears 6
+  grid
+    LLJJSSIIII
+    XLJSSOOXXX
+    XLJZZOOXXX
+    XXXXZZXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d34 PC
+  clears 6
+  grid
+    ZZJJJSIIII
+    XZZLJSSXXX
+    XLLLOOSXXX
+    XXXXOOXXXX
+    XXXTTTXXXX
+    XXXXTXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d35 T-spin/clear
+  clears 2
+  grid
+    I.........
+    IJJ....LLL
+    IJ...ZSLXX
+    IJX.ZZSSXX
+    XXX.ZOOSXX
+    XXXXXOOXXX
+    XXXXXXXXXX
+end
+
+setup SDPC-Spin Third_C-Spin_build d36 T-spin/clear
+  clears 2
+  grid
+    I.........
+    IJJ....LLL
+    IJ...ZZLXX
+    IJX.OOZZXX
+    XXX.OOSSXX
+    XXXXXSSXXX
+    XXXXXXXXXX
+end
+

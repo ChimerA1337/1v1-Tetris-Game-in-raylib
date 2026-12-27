@@ -12,6 +12,7 @@ typedef struct NetworkState NetworkState;
 typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
+typedef struct BotPlan BotPlan;
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -44,6 +45,7 @@ typedef struct BotWeights {
 } BotWeights;
 typedef struct GameState {
     struct GameState *botState;
+    BotPlan *botPlan;       // scripted bot play (model/botplan.c), NULL until used
     int botMode;
     BotWeights botWeights;
     int baseStartX;

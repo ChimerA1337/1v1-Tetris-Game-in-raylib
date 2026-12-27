@@ -1,0 +1,518 @@
+# shipped by tools/openers_ship.py from design-refs/openers/dpc.txt;
+# only blocks VERIFY.md marks PASS. Format: design-refs/openers/FORMAT.md
+setup DPC O1 build (leftover O)
+  condition leftover: O (the 8-height PC leftover, X cells in the grid)
+  grid
+    .Z........
+    ZZ.......I
+    Z...LLOOJI
+    XX.SSLOOJI
+    XXSS.L.JJI
+end
+
+setup DPC O1 TSD
+  clears 2
+  placements
+    T 2 2 2 -
+  grid
+    .Z........
+    ZZ.......I
+    ZTTTLLOOJI
+    XXTSSLOOJI
+    XXSS.L.JJI
+end
+
+setup DPC O2 build (leftover O)
+  condition leftover: O (the 8-height PC leftover, X cells in the grid)
+  grid
+    ..Z.......
+    IZZ.......
+    IZ...LLJJJ
+    IXX.SSLOOJ
+    IXXSS.LOO.
+end
+
+setup DPC O2 TSD
+  clears 2
+  placements
+    T 2 3 2 -
+  grid
+    ..Z.......
+    IZZ.......
+    IZTTTLLJJJ
+    IXXTSSLOOJ
+    IXXSS.LOO.
+end
+
+setup DPC O-other build (leftover O)
+  condition leftover: O (the 8-height PC leftover, X cells in the grid)
+  grid
+    OO..LLL...
+    OO.ZLSS..J
+    XXZZSS...J
+    XXZIIII.JJ
+end
+
+setup DPC O-other TSD
+  clears 2
+  placements
+    T 2 7 1 -
+  grid
+    OO..LLL...
+    OO.ZLSS..J
+    XXZZSSTTTJ
+    XXZIIIITJJ
+end
+
+setup DPC O-other alt build (from the same source image)
+  grid
+    OO..SSZ...
+    OO.SSZZ..J
+    XXLLLZ...J
+    XXLIIII.JJ
+end
+
+setup DPC I1 build (leftover I)
+  condition leftover: I (the 8-height PC leftover, X cells in the grid)
+  grid
+    L.........
+    L..Z.....I
+    LLZZSS..JI
+    OOZSS...JI
+    OOXXXX.JJI
+end
+
+setup DPC I1 TSD
+  clears 2
+  placements
+    T 2 6 1 -
+  grid
+    L.........
+    L..Z.....I
+    LLZZSS..JI
+    OOZSSTTTJI
+    OOXXXXTJJI
+end
+
+setup DPC I2 build (leftover I)
+  condition leftover: I (the 8-height PC leftover, X cells in the grid)
+  grid
+    OO...JJJ..
+    OOL..ZZJS.
+    LLL...ZZSS
+    IIII.XXXXS
+end
+
+setup DPC I2 TSD
+  clears 2
+  placements
+    T 2 4 1 -
+  grid
+    OO...JJJ..
+    OOL..ZZJS.
+    LLLTTTZZSS
+    IIIITXXXXS
+end
+
+setup DPC I2 alt build (from the same source image)
+  grid
+    ZZ...LLL..
+    JZZ..LOOS.
+    JJJ...OOSS
+    IIII.XXXXS
+    ..........
+    ..........
+    OO...SZZ..
+    OOL..SSZZ.
+    LLL...SJJJ
+    IIII.XXXXJ
+end
+
+setup DPC I3 build (leftover I)
+  condition leftover: I (the 8-height PC leftover, X cells in the grid)
+  grid
+    .........I
+    .........I
+    ...Z.....I
+    OOZZ..JJJI
+    OOZ...SSJL
+    XXXX.SSLLL
+end
+
+setup DPC I3 TSD
+  clears 2
+  placements
+    T 2 4 1 -
+  grid
+    .........I
+    .........I
+    ...Z.....I
+    OOZZ..JJJI
+    OOZTTTSSJL
+    XXXXTSSLLL
+end
+
+setup DPC I-other build (leftover I)
+  condition leftover: I (the 8-height PC leftover, X cells in the grid)
+  grid
+    ....J.....
+    ....JJJ...
+    IIIILS...Z
+    OOLLLSS.ZZ
+    OOXXXXS.Z.
+end
+
+setup DPC I-other TSD
+  clears 2
+  placements
+    T 2 7 2 -
+  grid
+    ....J.....
+    ....JJJ...
+    IIIILSTTTZ
+    OOLLLSSTZZ
+    OOXXXXS.Z.
+end
+
+setup DPC SZ1 build (leftover S)
+  condition leftover: S (the 8-height PC leftover, X cells in the grid)
+  grid
+    .......S..
+    .......SSI
+    XLLJJ...SI
+    XXLJZZ.OOI
+    .XLJ.ZZOOI
+end
+
+setup DPC SZ1 TSD
+  clears 2
+  placements
+    T 2 6 2 -
+  grid
+    .......S..
+    .......SSI
+    XLLJJTTTSI
+    XXLJZZTOOI
+    .XLJ.ZZOOI
+end
+
+setup DPC SZ2 build (leftover S)
+  condition leftover: S (the 8-height PC leftover, X cells in the grid)
+  grid
+    ...OO.....
+    I..OO.....
+    I...SSZZLL
+    IJ.SSXXZZL
+    IJJJXX...L
+end
+
+setup DPC SZ2 TSD
+  clears 2
+  placements
+    T 2 2 2 -
+  grid
+    ...OO.....
+    I..OO.....
+    ITTTSSZZLL
+    IJTSSXXZZL
+    IJJJXX...L
+end
+
+setup DPC LJ1 build (leftover J)
+  condition leftover: J (the 8-height PC leftover, X cells in the grid)
+  grid
+    .........I
+    J......LLI
+    JJJSS...LI
+    OOSSZZ.XLI
+    OO...ZZXXX
+end
+
+setup DPC LJ1 TSD
+  clears 2
+  placements
+    T 2 6 2 -
+  grid
+    .........I
+    J......LLI
+    JJJSSTTTLI
+    OOSSZZTXLI
+    OO...ZZXXX
+end
+
+setup DPC LJ2 build (leftover J)
+  condition leftover: J (the 8-height PC leftover, X cells in the grid)
+  grid
+    .J.......I
+    .J.....LLI
+    JJSZZ...LI
+    OOSSZZ.XLI
+    OO.S...XXX
+end
+
+setup DPC LJ2 TSD
+  clears 2
+  placements
+    T 2 6 2 -
+  grid
+    .J.......I
+    .J.....LLI
+    JJSZZTTTLI
+    OOSSZZTXLI
+    OO.S...XXX
+end
+
+setup DPC LJ3 build (leftover J)
+  condition leftover: J (the 8-height PC leftover, X cells in the grid)
+  grid
+    ...LL.Z..I
+    S...LZZOOI
+    SS.XLZJOOI
+    .S.XXXJJJI
+end
+
+setup DPC LJ3 TSD
+  clears 2
+  placements
+    T 2 2 2 -
+  grid
+    ...LL.Z..I
+    STTTLZZOOI
+    SSTXLZJOOI
+    .S.XXXJJJI
+end
+
+setup DPC T build (leftover T)
+  condition leftover: T (the 8-height PC leftover, X cells in the grid)
+  grid
+    ....L.....
+    ..OOL....I
+    .ZOOLL..JI
+    ZZSSX...JI
+    ZSSXXX.JJI
+end
+
+setup DPC T TSD
+  clears 2
+  placements
+    T 2 6 1 -
+  grid
+    ....L.....
+    ..OOL....I
+    .ZOOLL..JI
+    ZZSSXTTTJI
+    ZSSXXXTJJI
+end
+
+setup DPC T alt build (from the same source image)
+  grid
+    ....L.....
+    ..SSL....I
+    .SSZLL..JI
+    OOZZX...JI
+    OOZXXX.JJI
+end
+
+setup DPC-HD O-L-J-Kuruma-DPC build (leftover O)
+  condition leftover: O (highlighted cells in the source diagram)
+  grid
+    .......S..
+    .......SSI
+    LLLJJ...SI
+    LOOJZZ.OOI
+    .OOJ.ZZOOI
+end
+
+setup DPC-HD O-L-J-Kuruma-DPC TSD
+  clears 2
+  placements
+    T 2 6 2 -
+  grid
+    .......S..
+    .......SSI
+    LLLJJTTTSI
+    LOOJZZTOOI
+    .OOJ.ZZOOI
+end
+
+setup DPC-HD L-J-O-TSD-DPC build (leftover O)
+  condition leftover: O (highlighted cells in the source diagram)
+  grid
+    ........S.
+    I.......SS
+    ILOOJJ...S
+    ILOOJZZ.OO
+    ILL.J.ZZOO
+end
+
+setup DPC-HD L-J-O-TSD-DPC TSD
+  clears 2
+  placements
+    T 2 7 2 -
+  grid
+    ........S.
+    I.......SS
+    ILOOJJTTTS
+    ILOOJZZTOO
+    ILL.J.ZZOO
+end
+
+setup DPC-HD O-S-Z-Kuruma-DPC build (leftover S)
+  condition leftover: S (highlighted cells in the source diagram)
+  grid
+    .......S..
+    .......SSI
+    SLLJJ...SI
+    SSLJZZ.OOI
+    .SLJ.ZZOOI
+end
+
+setup DPC-HD O-S-Z-Kuruma-DPC TSD
+  clears 2
+  placements
+    T 2 6 2 -
+  grid
+    .......S..
+    .......SSI
+    SLLJJTTTSI
+    SSLJZZTOOI
+    .SLJ.ZZOOI
+end
+
+setup DPC-HD S-Z-O-Lime-DPC build (leftover S)
+  condition leftover: S (highlighted cells in the source diagram)
+  grid
+    ...OO.....
+    I..OO.....
+    I...SSZZLL
+    IJ.SSSSZZL
+    IJJJSS...L
+end
+
+setup DPC-HD S-Z-O-Lime-DPC TSD
+  clears 2
+  placements
+    T 2 2 2 -
+  grid
+    ...OO.....
+    I..OO.....
+    ITTTSSZZLL
+    IJTSSSSZZL
+    IJJJSS...L
+end
+
+setup DPC-HD JL-O-Pelican-DPC build (leftover I)
+  condition leftover: I (highlighted cells in the source diagram)
+  grid
+    .....OO..I
+    .....OO..I
+    SZZ...JJJI
+    SSZZ.LLLJI
+    .S...LIIII
+end
+
+setup DPC-HD JL-O-Pelican-DPC TSD
+  clears 2
+  placements
+    T 2 4 2 -
+  grid
+    .....OO..I
+    .....OO..I
+    SZZTTTJJJI
+    SSZZTLLLJI
+    .S...LIIII
+end
+
+setup DPC-HD I-O-L-Bad-TKI-DPC build (leftover I)
+  condition leftover: I (highlighted cells in the source diagram)
+  grid
+    .ZJ..LLL..
+    ZZJ..LOOS.
+    ZJJ...OOSS
+    IIII.IIIIS
+end
+
+setup DPC-HD I-O-L-Bad-TKI-DPC TSD
+  clears 2
+  placements
+    T 2 4 1 -
+  grid
+    .ZJ..LLL..
+    ZZJ..LOOS.
+    ZJJTTTOOSS
+    IIIITIIIIS
+end
+
+setup DPC-HD S-Z-MKO-SPC build (leftover J)
+  condition leftover: J (highlighted cells in the source diagram)
+  grid
+    ..ZZ.....I
+    ...ZZJ.OOI
+    LLLSSJJOOI
+    L.SSJJJJJI
+end
+
+setup DPC-HD S-Z-MKO-SPC TSD
+  clears 1
+  placements
+    T R 1 1 -
+  grid
+    .TZZ.....I
+    .TTZZJ.OOI
+    LTSSJJJJJI
+end
+
+setup DPC-HD Z-S-TSM-J-SPC-1 build (leftover J)
+  condition leftover: J (highlighted cells in the source diagram)
+  grid
+    ....J.....
+    ..SSJJJ..I
+    .SSZJ....I
+    OOZZJ...LI
+    OOZJJ.LLLI
+end
+
+setup DPC-HD Z-S-TSM-J-SPC-1 TSD
+  clears 1
+  placements
+    T R 5 1 -
+  grid
+    ....J.....
+    ..SSJJJ..I
+    .SSZJT...I
+    OOZZJTT.LI
+    OOZJJTLLLI
+end
+
+setup DPC-HD Z-S-TSM-J-SPC-2 build (leftover J)
+  condition leftover: J (highlighted cells in the source diagram)
+  grid
+    ....J.....
+    ..OOJJJ..I
+    .ZOOJ....I
+    ZZSSJ...LI
+    ZSSJJ.LLLI
+end
+
+setup DPC-HD Z-S-TSM-J-SPC-2 TSD
+  clears 1
+  placements
+    T R 5 1 -
+  grid
+    ....J.....
+    ..OOJJJ..I
+    .ZOOJT...I
+    ZZSSJTT.LI
+    ZSSJJTLLLI
+end
+
+setup DPC-HD T-OSZ-Ball-DPC build (leftover T)
+  condition leftover: T (highlighted cells in the source diagram)
+  grid
+    I.Z.......
+    IZZ.......
+    IZ.....LS.
+    ITJJJOOLSS
+    TTT.JOOLLS
+end
+
