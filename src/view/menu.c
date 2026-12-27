@@ -1621,6 +1621,18 @@ MenuButtonExtend *createJustMeButton() {
 MenuButtonExtend *createVsBotButton() {
     return createColumnButton("Vs Bot", 1);
 }
+// Bot menu geometry (8 px grid): panel 296..1472 x 56..848; content from
+// BOTMENU_LEFT to BOTMENU_RIGHT; the second column starts at BOTMENU_COL2.
+#define BOTMENU_LEFT 320.0f
+#define BOTMENU_RIGHT 1456.0f
+#define BOTMENU_GUTTER 16.0f
+#define BOTMENU_WEIGHT_ROWS 12
+#define BOTMENU_COL_W 560.0f
+#define BOTMENU_COL2 (BOTMENU_LEFT + BOTMENU_COL_W + BOTMENU_GUTTER)
+#define BOTMENU_TOP 344.0f
+#define BOTMENU_ROW_H 40.0f
+#define BOTMENU_LABEL_W 216.0f
+#define BOTMENU_VALUE_W 104.0f
 static void addBotField(BotMenu *menu, int index, const char *label, void *target,
                         BotFieldKind kind, double minValue, double maxValue, bool enabled) {
     BotField *field = &menu->fields[index];
@@ -1636,8 +1648,8 @@ BotMenu *createBotMenu(GameState *gameState) {
     BotWeights *w = &gameState->botWeights;
     menu->exit = createExitButton();
     menu->start = createStartButton();
-    menu->start->rect = (Rectangle){ 1240, 720, 180, 55 };
-    menu->start->textPos = (Vector2){ 1275, 735 };
+    menu->start->rect = (Rectangle){ BOTMENU_RIGHT - 184, 792, 184, 48 };
+    menu->start->textPos = (Vector2){ BOTMENU_RIGHT - 184 + 64, 804 };
     menu->start->fontSize = TYPE_BODY;
     menu->settings = gameState->settings;
     menu->gameState = gameState;
@@ -1661,10 +1673,10 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Well sums", &w->wellSums, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Bumpiness", &w->bumpiness, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "T-spin bonus", &w->tSpin, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "T-slot setup", &w->tSlot, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Tetorisu bonus", &w->tetorisu, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Combo focus", &w->combo, BOTFIELD_DOUBLE, -20, 20, true);
-    addBotField(menu, i++, "T-slot setup", &w->tSlot, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 8, true);
     addBotField(menu, i++, "Bot speed (PPS)", &w->pps, BOTFIELD_PPS_SLIDER, 0.1, 20, true);
     addBotField(menu, i++, "Bot hold piece", &w->allowHold, BOTFIELD_BOOL, 0, 1, true);
@@ -1676,7 +1688,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
     addBotField(menu, i++, "Parry", &w->parry, BOTFIELD_DOUBLE, 0, 1, true);
     for (int p = 0; p < BOT_PRESET_COUNT; p++)
-        menu->presetButtons[p] = createCharButton(botPresetName(p), 310.0f + p * 194.0f, 138.0f, 186.0f, 36.0f);
+        menu->presetButtons[p] = createCharButton(botPresetName(p), BOTMENU_LEFT + p * 192.0f, 168.0f, 176.0f, 40.0f);
     CharacterDef loaded[MAX_CHARACTERS];
     int loadedCount = loadCharacters(loaded, MAX_CHARACTERS);
     menu->charCount = 0;
@@ -1684,9 +1696,9 @@ BotMenu *createBotMenu(GameState *gameState) {
         if (loaded[c].characterId > 0)
             menu->chars[menu->charCount++] = loaded[c];
     menu->charButtonCount = 1 + menu->charCount;
-    menu->charButtons[0] = createCharButton("None", 310.0f, 200.0f, 110.0f, 36.0f);
+    menu->charButtons[0] = createCharButton("None", BOTMENU_LEFT, 256.0f, 112.0f, 40.0f);
     for (int c = 0; c < menu->charCount; c++)
-        menu->charButtons[c + 1] = createCharButton(menu->chars[c].name, 430.0f + c * 150.0f, 200.0f, 140.0f, 36.0f);
+        menu->charButtons[c + 1] = createCharButton(menu->chars[c].name, BOTMENU_LEFT + 128.0f + c * 152.0f, 256.0f, 136.0f, 40.0f);
     menu->selectedChar = -1;
     for (int c = 0; c < menu->charCount; c++)
         if (menu->chars[c].characterId == gameState->botCharacterId) menu->selectedChar = c;
@@ -1702,9 +1714,9 @@ void freeBotMenu(BotMenu *menu) {
     for (int c = 0; c < menu->charButtonCount; c++) free(menu->charButtons[c]);
     free(menu);
 }
-Rectangle botDifficultyMinusRect(void) { return (Rectangle){ 900, 200, 36, 36 }; }
-Rectangle botDifficultyPlusRect(void) { return (Rectangle){ 1424, 200, 36, 36 }; }
-Rectangle botDifficultyLabelRect(void) { return (Rectangle){ 944, 200, 472, 36 }; }
+Rectangle botDifficultyMinusRect(void) { return (Rectangle){ BOTMENU_COL2, 256, 40, 40 }; }
+Rectangle botDifficultyPlusRect(void) { return (Rectangle){ BOTMENU_RIGHT - 40, 256, 40, 40 }; }
+Rectangle botDifficultyLabelRect(void) { return (Rectangle){ BOTMENU_COL2 + 48, 256, BOTMENU_RIGHT - BOTMENU_COL2 - 96, 40 }; }
 void botMenuSetDifficulty(BotMenu *menu, int level) {
     if (level < 0 || level >= botDifficultyCount()) return;
     menu->difficulty = level;
@@ -1719,41 +1731,43 @@ void botMenuSetPreset(BotMenu *menu, int preset) {
     menu->settings->BotPreset = preset;
     saveBotChoice(menu->settingsPath, menu->settings->BotDifficulty, preset);
 }
-#define BOTMENU_TOP 246.0f
-#define BOTMENU_ROW_H 40.0f
-#define BOTMENU_COLS 2
-#define BOTMENU_COL_W 560.0f
+// Two columns on the 8 px grid: the BOTMENU_WEIGHT_ROWS evaluation weights on
+// the left, speed / stamina / rules on the right; a row is label | slider | value.
 void layoutBotFields(BotMenu *menu) {
-    int visible = 0;
-    int cols = (menu->fieldCount + 9) / 10;
-    if (cols < 1) cols = 1;
-    float colW = (1160.0f - (cols - 1) * 15.0f) / cols;
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *f = &menu->fields[i];
-        int col = visible / 10, row = visible % 10;
-        float x = 310.0f + col * (colW + 15);
+        int col = i < BOTMENU_WEIGHT_ROWS ? 0 : 1;
+        int row = col == 0 ? i : i - BOTMENU_WEIGHT_ROWS;
+        float x = BOTMENU_LEFT + col * (BOTMENU_COL_W + BOTMENU_GUTTER);
         float y = BOTMENU_TOP + row * BOTMENU_ROW_H;
-        f->rect = (Rectangle){ x, y, colW, BOTMENU_ROW_H };
-        f->minusRect = (Rectangle){ x + colW - 66, y + 4, 30, BOTMENU_ROW_H - 8 };
-        f->plusRect = (Rectangle){ x + colW - 32, y + 4, 30, BOTMENU_ROW_H - 8 };
-        visible++;
+        f->rect = (Rectangle){ x, y, BOTMENU_COL_W, BOTMENU_ROW_H };
+        f->minusRect = (Rectangle){ x + BOTMENU_COL_W - 80, y + 4, 32, BOTMENU_ROW_H - 8 };
+        f->plusRect = (Rectangle){ x + BOTMENU_COL_W - 40, y + 4, 32, BOTMENU_ROW_H - 8 };
     }
+}
+// The slider track sits between the label (BOTMENU_LABEL_W) and the value
+// column (BOTMENU_VALUE_W) so values never touch the track ends.
+static Rectangle botFieldTrack(const BotField *f) {
+    float x = f->rect.x + BOTMENU_LABEL_W;
+    return (Rectangle){ x, f->rect.y, f->rect.width - BOTMENU_LABEL_W - BOTMENU_VALUE_W, f->rect.height };
 }
 void handleBotMenu(BotMenu *menu) {
     layoutBotFields(menu);
     bool showStart = menu->returnMenu != createMenu;
-    uiPanel((Rectangle){ 300, 60, 1170, 790 }, 12.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
-    uiDrawText(FACE_DISPLAY, "Bot", (Vector2){ 320, 68 }, TYPE_HEADING, THEME_CREAM);
+    uiPanel((Rectangle){ 296, 56, 1176, 792 }, 12.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
+    uiDrawText(FACE_DISPLAY, "Bot", (Vector2){ BOTMENU_LEFT, 64 }, TYPE_HEADING, THEME_CREAM);
     uiDrawText(FACE_UI, "pick a playstyle and a difficulty, then tweak any weight - drag a slider or click a value, Enter confirms",
-               (Vector2){ 320, 102 }, TYPE_CAPTION, THEME_MUTED);
-    uiDrawText(FACE_UI, "Preset:", (Vector2){ 310, 120 }, TYPE_CAPTION, THEME_CREAM_DIM);
+               (Vector2){ BOTMENU_LEFT, 104 }, TYPE_CAPTION, THEME_MUTED);
+    uiDrawText(FACE_UI_BOLD, "Playstyle", (Vector2){ BOTMENU_LEFT, 136 }, TYPE_BODY, THEME_GOLD);
     for (int p = 0; p < BOT_PRESET_COUNT; p++) {
         menu->presetButtons[p]->selected = p == menu->activePreset;
         menu->presetButtons[p]->draw(menu->presetButtons[p]);
         menu->presetButtons[p]->highlight(menu->presetButtons[p]);
     }
-    uiDrawText(FACE_UI, "Plays as:", (Vector2){ 310, 182 }, TYPE_CAPTION, THEME_CREAM_DIM);
-    uiDrawText(FACE_UI, "Difficulty:", (Vector2){ 900, 182 }, TYPE_CAPTION, THEME_CREAM_DIM);
+    uiDrawText(FACE_UI_BOLD, "Plays as", (Vector2){ BOTMENU_LEFT, 224 }, TYPE_BODY, THEME_GOLD);
+    uiDrawText(FACE_UI_BOLD, "Difficulty", (Vector2){ BOTMENU_COL2, 224 }, TYPE_BODY, THEME_GOLD);
+    uiDrawText(FACE_UI_BOLD, "Weights", (Vector2){ BOTMENU_LEFT, 312 }, TYPE_BODY, THEME_GOLD);
+    uiDrawText(FACE_UI_BOLD, "Speed, stamina and rules", (Vector2){ BOTMENU_COL2, 312 }, TYPE_BODY, THEME_GOLD);
     {
         const BotDifficulty *d = botDifficulty(menu->difficulty);
         char diffText[64];
@@ -1781,33 +1795,32 @@ void handleBotMenu(BotMenu *menu) {
         menu->charButtons[c]->highlight(menu->charButtons[c]);
     }
     if (!showStart)
-        uiDrawText(FACE_UI, "(configure only - entered from Create menu)", (Vector2){ 320, 700 }, TYPE_CAPTION, THEME_MUTED);
+        uiDrawText(FACE_UI, "(configure only - entered from Create menu)", (Vector2){ BOTMENU_LEFT, 808 }, TYPE_CAPTION, THEME_MUTED);
     char valueText[64];
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *field = &menu->fields[i];
         if (field->rect.height == 0) continue;
         drawFieldRow(field->rect, i == menu->editingField);
         uiDrawText(FACE_UI, field->label, (Vector2){ field->rect.x + 10, field->rect.y + 8 }, TYPE_BODY, field->enabled ? THEME_CREAM_DIM : THEME_MUTED);
+        Rectangle track = botFieldTrack(field);
+        float valueX = field->rect.x + field->rect.width - BOTMENU_VALUE_W + 16;
         if (i == menu->editingField) {
-            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){ field->rect.x + 190, field->rect.y + 8 }, TYPE_BODY, THEME_GOLD);
+            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){ track.x, field->rect.y + 8 }, TYPE_BODY, THEME_GOLD);
         } else if (field->kind == BOTFIELD_BOOL) {
-            drawCheckbox((Rectangle){ field->rect.x + field->rect.width - 100, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
+            drawCheckbox((Rectangle){ valueX, field->rect.y + 8, 26, 24 }, *(int *)field->target != 0);
         } else if (field->kind == BOTFIELD_INT) {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 100, field->rect.y + 8 }, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->minusRect.x - 40, field->rect.y + 8 }, TYPE_BODY, THEME_CREAM);
             drawChoiceBox(field->minusRect, false);
             uiDrawTextCentered(FACE_UI_BOLD, "-", field->minusRect, TYPE_BODY, THEME_CREAM);
             drawChoiceBox(field->plusRect, false);
             uiDrawTextCentered(FACE_UI_BOLD, "+", field->plusRect, TYPE_BODY, THEME_CREAM);
         } else {
             double value = field->kind == BOTFIELD_PPS_SLIDER ? *(float *)field->target : *(double *)field->target;
-            float trackX = field->rect.x + 190;
-            float trackW = field->rect.width - 190 - 110;
-            Rectangle track = { trackX, field->rect.y + 14, trackW, 12 };
             float frac = (float)((value - field->minValue) / (field->maxValue - field->minValue));
-            drawSliderTrack(track, frac);
+            drawSliderTrack((Rectangle){ track.x, field->rect.y + 14, track.width, 12 }, frac);
             snprintf(valueText, sizeof(valueText), "%.2f", value);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 110, field->rect.y + 10 }, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){ valueX, field->rect.y + 10 }, TYPE_BODY, THEME_CREAM);
         }
     }
     menu->exit->draw(menu->exit);
@@ -1850,11 +1863,9 @@ void handleBotMenuInput(MenuState *menuState) {
             BotField *field = &menu->fields[i];
             if (field->rect.height == 0) continue;
             if (field->kind == BOTFIELD_INT || field->kind == BOTFIELD_BOOL || !field->enabled) continue;
-            float trackX = field->rect.x + 190;
-            float trackW = field->rect.width - 190 - 110;
-            Rectangle track = { trackX, field->rect.y, trackW, field->rect.height };
+            Rectangle track = botFieldTrack(field);
             if (CheckCollisionPointRec(mouse, track)) {
-                float frac = (mouse.x - trackX) / trackW;
+                float frac = (mouse.x - track.x) / track.width;
                 if (frac < 0) frac = 0;
                 if (frac > 1) frac = 1;
                 double value = field->minValue + frac * (field->maxValue - field->minValue);
