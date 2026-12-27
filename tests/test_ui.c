@@ -677,3 +677,43 @@ void test_char_cards_fit_and_keyboard(void) {
     unsetenv("TETORISU_SCENARIO");
     freeGameState(gs);
 }
+static void scenarioLines(GameState *gs, const char *lines) {
+    FILE *f = fopen("/tmp/tetorisu_test_keys.txt", "w");
+    fputs(lines, f);
+    fclose(f);
+    setenv("TETORISU_SCENARIO", "/tmp/tetorisu_test_keys.txt", 1);
+    apInit();
+    apPoll(gs);
+}
+void test_profile_username_esc_cancels_edit(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    ProfileMenu *pm = m->profileMenu;
+    snprintf(pm->username, sizeof(pm->username), "alice");
+    pm->usernameLen = 5;
+    m->whichMenu = profileMenu;
+    profileBeginEdit(pm);
+    CHECK(pm->editing);
+    CHECK(menuEscBack(m, true) == false);  // Esc belongs to the field while editing
+    scenarioLines(gs, "0 type Bob\n");
+    profileEditInput(pm);
+    CHECK(strcmp(pm->username, "alicebob") == 0);
+    profileBeginEdit(pm);  // clicking the field again keeps the original
+    scenarioKey(gs, "ESC");
+    profileEditInput(pm);
+    CHECK(!pm->editing);
+    CHECK(strcmp(pm->username, "alice") == 0 && pm->usernameLen == 5);  // Esc restored it
+    CHECK(m->whichMenu == profileMenu);
+    // Enter keeps the edit
+    profileBeginEdit(pm);
+    scenarioLines(gs, "0 type x\n");
+    profileEditInput(pm);
+    scenarioKey(gs, "ENTER");
+    profileEditInput(pm);
+    CHECK(!pm->editing && strcmp(pm->username, "alicex") == 0);
+    // with the field closed, Esc is Back again
+    CHECK(menuEscBack(m, true));
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
+}

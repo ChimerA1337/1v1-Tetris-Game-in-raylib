@@ -1056,8 +1056,7 @@ void handleProfileMenu(MenuState *menuState) {
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
-            menu->editing = true;
-            menu->repeatTimer = 0;
+            profileBeginEdit(menu);
         } else if (menu->save->isMouseOnTop(menu->save)) {
             if (accountUpdateUsername(account, menu->username) == 0)
                 menuState->leaderboardStale = true;
@@ -1068,22 +1067,34 @@ void handleProfileMenu(MenuState *menuState) {
             menu->editing = false;
         }
     }
-    if (menu->editing) {
-        int ch = uiCharPressed();
-        while (ch > 0) {
-            if (menu->usernameLen < PROFILE_USERNAME_MAX - 1 &&
-                (isalnum(ch) || ch == '_')) {
-                menu->username[menu->usernameLen] = (char)tolower(ch);
-                menu->usernameLen++;
-                menu->username[menu->usernameLen] = '\0';
-            }
-            ch = uiCharPressed();
-        }
-        if (backspaceHit(&menu->repeatTimer) && menu->usernameLen > 0) {
-            menu->usernameLen--;
+    profileEditInput(menu);
+}
+void profileBeginEdit(ProfileMenu *menu) {
+    if (!menu->editing) snprintf(menu->usernameBefore, sizeof(menu->usernameBefore), "%s", menu->username);
+    menu->editing = true;
+    menu->repeatTimer = 0;
+}
+void profileEditInput(ProfileMenu *menu) {
+    if (!menu->editing) return;
+    int ch = uiCharPressed();
+    while (ch > 0) {
+        if (menu->usernameLen < PROFILE_USERNAME_MAX - 1 &&
+            (isalnum(ch) || ch == '_')) {
+            menu->username[menu->usernameLen] = (char)tolower(ch);
+            menu->usernameLen++;
             menu->username[menu->usernameLen] = '\0';
         }
-        if (uiKeyPressed(KEY_ENTER)) menu->editing = false;
+        ch = uiCharPressed();
+    }
+    if (backspaceHit(&menu->repeatTimer) && menu->usernameLen > 0) {
+        menu->usernameLen--;
+        menu->username[menu->usernameLen] = '\0';
+    }
+    if (uiKeyPressed(KEY_ENTER)) menu->editing = false;
+    if (uiKeyPressed(KEY_ESCAPE)) {
+        snprintf(menu->username, sizeof(menu->username), "%s", menu->usernameBefore);
+        menu->usernameLen = (int)strlen(menu->username);
+        menu->editing = false;
     }
 }
 void handleLobbyMenu(MenuState *menu) {

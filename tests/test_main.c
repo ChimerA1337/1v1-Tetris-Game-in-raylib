@@ -219,6 +219,7 @@ void test_festival_background_stays_above_the_boards(void);
 void test_column_menus_component_keyboard_and_esc(void);
 void test_piece_symbols_toggle(void);
 void test_char_cards_fit_and_keyboard(void);
+void test_profile_username_esc_cancels_edit(void);
 void test_key_repeat_tick(void);
 void test_email_password_auth_flow(void);
 void test_foresight_finds_tspin_double_and_outlines(void);
@@ -452,6 +453,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_column_menus_component_keyboard_and_esc);
     RUN_TEST(test_piece_symbols_toggle);
     RUN_TEST(test_char_cards_fit_and_keyboard);
+    RUN_TEST(test_profile_username_esc_cancels_edit);
     RUN_TEST(test_key_repeat_tick);
     RUN_TEST(test_email_password_auth_flow);
     RUN_TEST(test_foresight_finds_tspin_double_and_outlines);

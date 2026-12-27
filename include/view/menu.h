@@ -146,6 +146,7 @@ typedef struct ProfileMenu {
     Rectangle usernameRect;
     Rectangle statsRect;
     char username[PROFILE_USERNAME_MAX];
+    char usernameBefore[PROFILE_USERNAME_MAX];  // restored when Esc cancels the edit
     int usernameLen;
     bool editing;
     float repeatTimer;
@@ -256,6 +257,9 @@ typedef struct MenuState {
 } MenuState;
 MenuState *createMenuState(GameState *gameState);
 CharMenu *createCharMenu();
+// Username field on the profile screen: Enter keeps the edit, Esc restores it.
+void profileBeginEdit(ProfileMenu *menu);
+void profileEditInput(ProfileMenu *menu);
 CreateMenu *createCreateMenu();
 void freeCreateMenu(CreateMenu *menu);
 void handleCreateMenu(CreateMenu *menu);
