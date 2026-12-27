@@ -136,8 +136,8 @@ int festivalLanterns(int w, int h, float t, const Rectangle *avoid, int nAvoid, 
         for (int k = 0; k < L.count && n < max; k++) {
             float u = (k + 0.5f) / L.count;
             Vector2 hang = stringPoint(L, u, stringSway(si, t));
-            // pendulum sway, period ~4 s, a little phase shift per lantern
-            float a = 0.12f * sinf(t * 2.0f * PI / 4.0f + si * 1.3f + k * 0.55f);
+            // pendulum sway, period ~4 s, +-3 degrees, a little phase shift per lantern
+            float a = 0.052f * sinf(t * 2.0f * PI / 4.0f + si * 1.3f + k * 0.55f);
             float rx = (10.0f + 3.0f * hash01(si * 31u + k)) * scale;
             float ry = rx * 1.3f;
             float cord = 8.0f * scale + ry;
@@ -162,22 +162,34 @@ static Color lanternTone(int tone) {
     if (tone == 1) return THEME_GOLD;
     return THEME_CREAM;
 }
+// W-146: the lanterns are lit. Paper body is cream (vermilion lanterns keep
+// their red paper); the additive glow is gold, vermilion for the red ones.
+Color festivalLanternBody(int tone) {
+    return tone == 2 ? THEME_CREAM : lanternTone(tone);
+}
+Color festivalLanternGlow(int tone) {
+    return tone == 0 ? THEME_VERMILION : THEME_GOLD;
+}
 static void drawLantern(const FestivalLantern *l, int detail, float t, int seed) {
-    Color base = lanternTone(l->tone);
+    Color base = festivalLanternBody(l->tone);
+    Color glow = festivalLanternGlow(l->tone);
     float flicker = 0.85f + 0.15f * sinf(t * (1.7f + hash01(seed) * 1.3f) + seed);
     Color ink = (Color){ 0x10, 0x10, 0x22, 0xD0 };
     DrawLineEx(l->hang, (Vector2){ l->center.x, l->center.y - l->ry }, 1.0f, ColorAlpha(THEME_CREAM_DIM, 0.35f));
-    if (detail >= 1)
-        DrawCircleGradient(l->center, l->ry * 2.4f,
-                           ColorAlpha(base, 0.16f * flicker), ColorAlpha(base, 0.0f));
-    DrawEllipseV(l->center, l->rx, l->ry, ColorAlpha(themeScale(base, 0.78f), 0.80f));
+    if (detail >= 1) {
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawCircleGradient(l->center, l->ry * 2.0f,
+                           ColorAlpha(glow, 0.25f * flicker), ColorAlpha(glow, 0.0f));
+        EndBlendMode();
+    }
+    DrawEllipseV(l->center, l->rx, l->ry, base);
     DrawEllipseV((Vector2){ l->center.x, l->center.y + l->ry * 0.08f }, l->rx * 0.6f, l->ry * 0.68f,
-                ColorAlpha(themeLighten(base, 0.30f), 0.45f * flicker));
+                ColorAlpha(themeLighten(base, 0.35f), 0.85f * flicker));
     for (int r = -1; r <= 1; r += 2) {
         float yy = l->center.y + r * l->ry * 0.45f;
         float hw = l->rx * 0.89f;
         DrawLineEx((Vector2){ l->center.x - hw, yy }, (Vector2){ l->center.x + hw, yy }, 1.0f,
-                   ColorAlpha(themeScale(base, 0.45f), 0.55f));
+                   ColorAlpha(themeScale(base, 0.55f), 0.60f));
     }
     DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y - l->ry - 2.0f, l->rx * 1.1f, 3.0f }, ink);
     DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y + l->ry - 1.0f, l->rx * 1.1f, 3.0f }, ink);

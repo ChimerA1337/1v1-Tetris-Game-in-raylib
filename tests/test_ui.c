@@ -1039,6 +1039,35 @@ void test_lobby_start_needs_a_peer(void) {
 static bool rectInside(Rectangle in, Rectangle out) {
     return in.x >= out.x && in.y >= out.y && in.x + in.width <= out.x + out.width && in.y + in.height <= out.y + out.height;
 }
+// W-146: lanterns are lit, not unlit grey — cream paper bodies (vermilion
+// keeps red), a gold additive glow, and a slow +-3 degree pendulum sway.
+void test_lanterns_are_lit(void) {
+    CHECK(festivalLanternBody(0).r == THEME_VERMILION.r && festivalLanternBody(0).g == THEME_VERMILION.g);
+    CHECK(festivalLanternBody(1).r == THEME_GOLD.r && festivalLanternBody(1).b == THEME_GOLD.b);
+    CHECK(festivalLanternBody(2).r == THEME_CREAM.r && festivalLanternBody(2).g == THEME_CREAM.g &&
+          festivalLanternBody(2).b == THEME_CREAM.b);  // cream paper core, full alpha
+    CHECK(festivalLanternBody(2).a == 255);
+    CHECK(festivalLanternGlow(0).r == THEME_VERMILION.r);          // red lanterns keep vermilion glow
+    CHECK(festivalLanternGlow(1).r == THEME_GOLD.r && festivalLanternGlow(1).b == THEME_GOLD.b);
+    CHECK(festivalLanternGlow(2).r == THEME_GOLD.r && festivalLanternGlow(2).b == THEME_GOLD.b);
+    // the sway is a slow pendulum of about +-3 degrees: over a full period the
+    // body swings only a couple of px sideways
+    FestivalLantern a[FESTIVAL_MAX_LANTERNS], b[FESTIVAL_MAX_LANTERNS];
+    int n = festivalLanterns(1600, 900, 0.0f, NULL, 0, a, FESTIVAL_MAX_LANTERNS);
+    CHECK(n == 14);
+    bool moved = false;
+    for (float t = 0.0f; t < 8.0f; t += 0.1f) {
+        int m = festivalLanterns(1600, 900, t, NULL, 0, b, FESTIVAL_MAX_LANTERNS);
+        CHECK(m == n);
+        for (int i = 0; i < n; i++) {
+            float dx = b[i].center.x - a[i].center.x;
+            if (fabsf(dx) > 0.5f) moved = true;
+            float cord = b[i].center.y - b[i].hang.y;
+            CHECK(fabsf(dx) <= 0.11f * cord + 0.5f);  // +-3 degrees each way vs the t=0 pose
+        }
+    }
+    CHECK(moved);
+}
 void test_restyled_screens_fit_and_ghost_reads(void) {
     GameState *gs = createGameState();
     MenuState *m = gs->menuState;
