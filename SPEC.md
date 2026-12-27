@@ -140,6 +140,96 @@
 - **W-138** — Playstyle presets from FOUR_LOL_GUIDE.md v2, section B, and an evaluation that attacks under the TETR.IO table. Under W-130..W-134 a single sends 0, so the old El-Tetris-style weights burned singles: 0.07 attack per piece alone, no Tetrises, and most duels ran to the harness's 300 s cap. Evaluation changes (`botEvaluateGrid`): (1) Main well: the lowest column (ties to the right) is skipped by bumpiness, well sums and row transitions. Its depth, up to 4, earns `tetorisu × 0.25` per row of Tetris readiness. (2) Survival: every playstyle pays −1.5·over² once the stack is `over` rows above half the visible field, so waiting for an I or a T never tops out. (3) T-slots (new weight `tSlot`, bot-menu field "T-slot setup", fieldCount 21 → 22): the best TSD slot on the board scores `tSlot × (1 + lines it would clear now)`. A slot is a T-down cavity with supported wings, exactly one overhang, the centre column open above and the other side open for the tuck. The slot's overhang hole and its two column transitions are refunded, because they are the setup, not damage. (4) 4-wide: the combo phase starts only from a full FW_START = 8 build (or one row below it on the run's first clear). A clear during the build costs 10, so the bot no longer starts 2-line combos on a 4-high stack. Presets (renamed T-Spinner → LST Spinner; weights in `PRESETS`, all with multipliers 1.0): All-rounder: right-well Tetrises, TSDs when offered (attack 3, burn −1, tSlot 2). LST Spinner: builds slots and spends Ts on them (tSlot 4, tSpin 6, tetorisu 1). Combo Rusher: chains clears (lines +2.5, combo 4, tetorisu 0, attack 2). Cheese Tank: low and clean (holes −12, landing −6, attack 2). Perfectionist: flat and low for perfect clears (PC 20, bumpiness −2). 4-Wide: the W-135 side 6-4 strategy (attack 3, combo 2). The centre 3-4-3 variant (`BOT_STRATEGY_4WIDE_CENTER`) stays available as a strategy value, but no preset uses it: it lost 85% against All-rounder at Duelist. Clean-board efficiency (alone, Mage, 300 pieces): All-rounder 0.31 attack per piece (7.3 Tetrises per 100 pieces), LST Spinner 0.39 (4.3 T-spins + 4.6 Tetrises per 100). +2 tests: `test_bot_values_a_tsd_slot_and_refunds_its_overhang` pins the slot term exactly, and removing the overhang silences it. `test_bot_eval_prefers_a_tetris_well_to_a_bumpy_stack`.
 - **W-139** — Headless bot-vs-bot harness, `tools/botduel.c` (build and run: `tools/botduel.sh <mode> ...`; the binary `tools/botduel` is gitignored). No window and no audio device. Each game reseeds the bags (`replaySeedBags`) and `rand()`, and re-rolls Jiawei's "Forget the theory" opening pieces from that seed (`resetGame` rolls them from a clock-seeded `rand()`), so a run is reproducible for any worker count. Workers are forked processes reporting over pipes. Bots are built with `configureBotState`, exactly like `startVsAiGame`. One frame follows main.c's order at 60 fps: abilities and combat, the bot paced by `botPaceInterval` and gated by `botHasStamina`, stamina regen, then the garbage timer and landing. Lines sent go to the other side's pending garbage. Every pairing plays half its games with the seats swapped. A game ends at a top-out or after 300 s of game time; a timeout goes to the side with more raw attack (lines sent plus lines cancelled), and an equal count is a draw. Modes: `roundrobin <step> <games/pair> [jobs]`, `ladder <games/step> [jobs]` (each step against the step below, presets rotated, mirror matches), `pair <presetA> <stepA> <presetB> <stepB> <games> [jobs]`, `chars <preset> <step> <games/pair> [jobs]` (None vs Jiawei vs Lisa), `solo <preset> <step> <pieces> <seeds>` (one bot, no garbage) and `stamina` (sustained PPS under stamina per character). Per-bot stats: PPS, attack per piece (raw, cancels included), sent per piece, attack per minute, ability charge per minute, T-spins (a full T-spin's clear text, or for a character the "tspin" spell yell that replaces it), parries, perfect clears, perfect clears at displayed combo ≥ PC_BLOWUP_COMBO, ability casts and max combo. Tuning aid: `BOTDUEL_W<preset>="attack=3,holes=-9,..."` overrides that preset's weights for one run. The shipped presets stay in bot.c. Results: see the W-139 tables below.
 
+### W-139 results (bot session 1)
+
+Measured with `tools/botduel` on the shipped presets and ladder (W-130..W-138 rules unless a table says OLD). A cell is the row's win % against the column. A timeout goes to the side with more raw attack (lines sent plus lines cancelled). OLD means the pre-W-130 damage rules (linear 1 + 0.5·(combo−1) combo, single = 1, the "tetorisu or spin double cancels all" rule), built from a scratch copy of tetorisuLogic.c that is not shipped.
+
+**Stamina caps** (`stamina`): None 100 max / 40 regen → 2.00 PPS sustained (24 pieces in the first 10 s); Jiawei 60 / 60 → 3.00 PPS (32); Lisa 100 / 40 → 2.00 PPS (24). LST Master plays at these caps; Godmode alone ignores stamina.
+
+**Difficulty ladder** (`ladder 30`: each step against the step below, presets rotated, mirror matches). Monotonic: every step beats the one below.
+
+| higher | lower | higher wins % | timeouts | PPS higher / lower |
+|---|---|---|---|---|
+| Student | Apprentice | 100 | 0 | 0.69 / 0.39 |
+| Duelist | Student | 87 | 0 | 0.99 / 0.69 |
+| Adept | Duelist | 87 | 10 | 1.27 / 0.99 |
+| Mage | Adept | 93 | 17 | 1.58 / 1.27 |
+| Archmage | Mage | 77 | 22 | 1.82 / 1.58 |
+| LST Master | Archmage | 93 | 26 | 2.00 / 1.82 |
+| Godmode | LST Master | 90 | 26 | 4.00 / 2.01 |
+
+**Round robin at Duelist, new rules** (100 games per pair; 1500 games, 557 timeouts, 10 draws, mean 205.5 s):
+
+| vs | All-rounder | LST Spinner | Combo Rusher | Cheese Tank | Perfectionist | 4-Wide | overall |
+|---|---|---|---|---|---|---|---|
+| All-rounder | - | 42 | 58 | 50 | 56 | 77 | 57 |
+| LST Spinner | 58 | - | 62 | 53 | 56 | 80 | 62 |
+| Combo Rusher | 42 | 38 | - | 40 | 52 | 78 | 50 |
+| Cheese Tank | 50 | 47 | 60 | - | 41 | 85 | 57 |
+| Perfectionist | 44 | 44 | 48 | 59 | - | 86 | 56 |
+| 4-Wide | 23 | 20 | 22 | 15 | 14 | - | 19 |
+
+Attack per piece: All-rounder 0.526, LST Spinner 0.545, Combo Rusher 0.473, Cheese Tank 0.478, Perfectionist 0.472, 4-Wide 0.377. T-spins per game: 3.07 / 5.36 / 0.24 / 0.10 / 0.19 / 0.14. Parries 3.5–4.4 per game. Perfect clears: 11 / 11 / 27 / 46 / 38 / 5, of which at displayed combo 6+: only one, by 4-Wide. All five guide presets sit inside 35–65% against each other; 4-Wide does not (14–23%).
+
+**Round robin at Duelist, OLD rules** (48 games per pair; 720 games, 0 timeouts, mean 55.5 s):
+
+| vs | All-rounder | LST Spinner | Combo Rusher | Cheese Tank | Perfectionist | 4-Wide | overall |
+|---|---|---|---|---|---|---|---|
+| All-rounder | - | 46 | 33 | 52 | 46 | 25 | 40 |
+| LST Spinner | 54 | - | 40 | 56 | 48 | 42 | 48 |
+| Combo Rusher | 67 | 60 | - | 50 | 56 | 46 | 56 |
+| Cheese Tank | 48 | 44 | 50 | - | 52 | 54 | 50 |
+| Perfectionist | 54 | 52 | 44 | 48 | - | 56 | 51 |
+| 4-Wide | 75 | 58 | 54 | 46 | 44 | - | 55 |
+
+Attack per piece 1.06–1.29, 4-Wide highest (1.288). The same bots that make 4-Wide the strongest combo style under the old rules make it the weakest under the new ones, so its weakness comes from the rules and not from the bot.
+
+**Round robin at LST Master, new rules, parry as shipped** (48 games per pair; 720 games, 702 timeouts, 43 draws, mean 296 s, 36–40 parries per game per bot):
+
+| vs | All-rounder | LST Spinner | Combo Rusher | Cheese Tank | Perfectionist | 4-Wide | overall |
+|---|---|---|---|---|---|---|---|
+| All-rounder | - | 55 | 60 | 64 | 59 | 78 | 63 |
+| LST Spinner | 45 | - | 66 | 72 | 56 | 80 | 64 |
+| Combo Rusher | 40 | 34 | - | 60 | 55 | 73 | 53 |
+| Cheese Tank | 36 | 28 | 40 | - | 58 | 64 | 45 |
+| Perfectionist | 41 | 44 | 45 | 42 | - | 79 | 50 |
+| 4-Wide | 22 | 20 | 27 | 36 | 21 | - | 25 |
+
+Perfect clears: Cheese Tank 134, Perfectionist 140, 4-Wide 54 (17 at combo 6+), LST Spinner 2 (1 at combo 6+), the rest 0–11. With a bot parrying at 0.95 on every incoming attack almost nothing lands, and 97.5% of games time out.
+
+**Round robin at LST Master, new rules, parry off** (`BOTDUEL_ALL="parry=0"`, 48 games per pair; 720 games, 305 timeouts, 2 draws, mean 202.6 s):
+
+| vs | All-rounder | LST Spinner | Combo Rusher | Cheese Tank | Perfectionist | 4-Wide | overall |
+|---|---|---|---|---|---|---|---|
+| All-rounder | - | 42 | 67 | 60 | 54 | 58 | 56 |
+| LST Spinner | 58 | - | 73 | 73 | 79 | 58 | 68 |
+| Combo Rusher | 33 | 27 | - | 55 | 46 | 42 | 41 |
+| Cheese Tank | 40 | 27 | 45 | - | 34 | 88 | 47 |
+| Perfectionist | 46 | 21 | 54 | 66 | - | 79 | 53 |
+| 4-Wide | 42 | 42 | 58 | 12 | 21 | - | 35 |
+
+T-spins per game: LST Spinner 13.8, All-rounder 7.3, the rest under 0.5. Perfect clears at combo 6+: LST Spinner 1, 4-Wide 6, nobody else.
+
+**Characters** (`chars`: All-rounder at Duelist, 48 games per pair). The win % are from the shipped build (W-163 costs). Attack and charge are compared before W-163 under the OLD and the new rules:
+
+| vs | None | Jiawei | Lisa |
+|---|---|---|---|
+| None | - | 71 | 75 |
+| Jiawei | 29 | - | 75 |
+| Lisa | 25 | 25 | - |
+
+| character | attack/min OLD → new | sent/piece OLD → new | charge/min OLD → new | charge/min with W-163 costs (casts) |
+|---|---|---|---|---|
+| None | 57.4 → 30.2 (−47%) | 0.678 → 0.352 | 38.2 → 23.0 (−40%) | 23.2 |
+| Jiawei | 53.8 → 26.0 (−52%) | 0.579 → 0.286 | 31.4 → 17.1 (−46%) | 15.9 (46 casts) |
+| Lisa | 50.9 → 29.0 (−43%) | 0.618 → 0.362 | 28.2 → 19.7 (−30%) | 18.4 (237 casts) |
+
+Jiawei's 0.8 damage multiplier rounds harder under the smaller TETR.IO values (a double sends 1 × 0.8 → 0), so Jiawei loses the most attack. The Lisa bot is behind under both rule sets (None beats Lisa 77% under the OLD rules too), so the damage rules are not the cause. Candidates are Lisa's 0.5 defence multiplier and the bot's ability policy, which casts often (237 casts in 96 games) without winning more. Neither is tuned here.
+
+**Why 4-wide is weak under the new rules.** Under the TETR.IO table a single sends 0 and the multiplier only scales a non-zero base, so a 4-wide run of singles lives on the ln(1 + 1.25x) floor: about 1 line per clear from combo 3, 2 from combo 7. An 8-clear run sends about 8 lines after a build of about 16 pieces, where the OLD rules sent 24. The open well also takes the opponent's garbage, and under 1:1 cancel one parry or one tetorisu cancels the whole spike. The centre 3-4-3 variant lost 85% against All-rounder, so the preset uses the side well. Combo Rusher (an ordinary stack with a combo bonus) stays viable (50% overall at Duelist, 41% at LST Master without parry), and 4-Wide does not (19% / 35%). Recommendation: merge 4-Wide into Combo Rusher or drop it; the two styles only separate under the OLD rules.
+
+**Perfect clears at combo 6+ (W-132 blow-up).** Reachable but rare: 1 in 1500 Duelist games, and at LST Master 18 with parry (17 by 4-Wide) and 7 without (6 by 4-Wide) in 720 games each. Only a 4-wide run reliably reaches combo 6 with a nearly empty board.
+
 ## End-of-session update log
 | Date | Session | Changes |
 |---|---|---|
@@ -287,3 +377,4 @@
 | (bot session 1) | bot menu layout (W-162) | festival review fixes on the 8 px grid: gold section headers clear of their rows, 2 columns (12 weights / 10 speed-stamina-rules), 240 px sliders with a 104 px value column, selected preset state, Start in the bottom-right cell; web screenshot checked |
 | (bot session 1) | ability costs x0.6 (W-163) | charge/min fell 30-46% under the new damage rules (harness, Duelist); Zen 70→42, Foresight 8→5, Spike 20→12, Clean Stacking 50→30; descriptions updated; tests use the constants |
 | (bot session 1) | harness reproducible with Jiawei (W-139 fix) | resetGame rolls Jiawei's "Forget the theory" opening from a clock-seeded rand(), so character runs varied run to run; the harness re-rolls them from the game seed; character T-spins counted via the "tspin" spell yell that replaces the clear text (Jiawei read 0.00) |
+| (bot session 1) | W-139 results tables | stamina caps, monotonic ladder, Duelist round robin (new and OLD rules), LST Master round robin (parry on and off), characters OLD vs new, the 4-wide analysis and the combo-6+ PC counts, under "W-139 results"; no rule change |
