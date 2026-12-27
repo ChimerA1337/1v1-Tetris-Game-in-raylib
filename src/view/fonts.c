@@ -196,6 +196,7 @@ int uiWrapText(FontFace face, const char *text, float size, float maxWidth, UiLi
 void uiDrawText(FontFace face, const char *text, Vector2 pos, float size, Color color) {
     if (text == NULL || text[0] == '\0') return;
     if (!faceDrawable(face)) {
+        if (!IsWindowReady()) return;  // headless / before InitWindow: no GL context to draw with
         Vector2 p = { roundf(pos.x), roundf(pos.y) };
         DrawTextEx(GetFontDefault(), text, p, size, fallbackSpacing(size), color);
         return;

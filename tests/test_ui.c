@@ -717,3 +717,15 @@ void test_profile_username_esc_cancels_edit(void) {
     unsetenv("TETORISU_SCENARIO");
     freeGameState(gs);
 }
+void test_text_drawing_without_window_is_a_no_op(void) {
+    // Headless (no window, no atlases): every text draw must return quietly,
+    // never reach DrawTextEx without a GL context.
+    CHECK(!IsWindowReady());
+    CHECK(!fontsHaveAtlases());
+    uiDrawText(FACE_UI, "hello", (Vector2){ 10, 10 }, TYPE_BODY, WHITE);
+    uiDrawText(FACE_DISPLAY, "\u9759", (Vector2){ 10, 10 }, TYPE_HEADING, WHITE);
+    uiDrawTextCentered(FACE_UI_BOLD, "Play", (Rectangle){ 0, 0, 300, 64 }, TYPE_HEADING, WHITE);
+    uiDrawTabular(FACE_DISPLAY, "00:11", (Vector2){ 0, 0 }, TYPE_HEADING, WHITE);
+    uiDrawTabularRight(FACE_UI, "1234", 200, 0, TYPE_BODY, WHITE);
+    CHECK(uiTextWidth(FACE_UI, "hello", TYPE_BODY) > 0.0f);  // measuring still works
+}
