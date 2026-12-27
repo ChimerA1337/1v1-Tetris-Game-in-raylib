@@ -24,14 +24,15 @@ EM_JS(int, webHttp, (const char *method, const char *url, const char *headers, c
             const i = h.indexOf(':');
             if (i > 0) xhr.setRequestHeader(h.substring(0, i).trim(), h.substring(i + 1).trim());
         }
-        xhr.timeout = 15000;
+        // No xhr.timeout: browsers throw InvalidAccessError for a timeout on a
+        // synchronous request in a window, which the catch turned into HTTP 0.
         xhr.send(body ? UTF8ToString(body) : null);
         const bytes = new TextEncoder().encode(xhr.responseText || "");
         const n = Math.min(bytes.length, outSize - 1);
         HEAPU8.set(bytes.subarray(0, n), out);
-        out[n] = 0;
+        HEAPU8[out + n] = 0;
         return xhr.status;
-    } catch (e) { return 0; }
+    } catch (e) { console.error("tetorisu http", e); return 0; }
 });
 EM_JS(int, webFetchText, (const char *path, char *out, int outSize), {
     try {
@@ -42,7 +43,7 @@ EM_JS(int, webFetchText, (const char *path, char *out, int outSize), {
         const bytes = new TextEncoder().encode(xhr.responseText || "");
         const n = Math.min(bytes.length, outSize - 1);
         HEAPU8.set(bytes.subarray(0, n), out);
-        out[n] = 0;
+        HEAPU8[out + n] = 0;
         return n;
     } catch (e) { return 0; }
 });
@@ -56,7 +57,7 @@ EM_JS(int, webLoadSession, (char *out, int outSize), {
         const bytes = new TextEncoder().encode(s);
         const n = Math.min(bytes.length, outSize - 1);
         HEAPU8.set(bytes.subarray(0, n), out);
-        out[n] = 0;
+        HEAPU8[out + n] = 0;
         return n;
     } catch (e) { return 0; }
 });
