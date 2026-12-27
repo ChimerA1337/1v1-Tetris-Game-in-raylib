@@ -80,6 +80,52 @@ bool isGarbageColor(Color c) {
     int lo = c.r < c.g ? (c.r < c.b ? c.r : c.b) : (c.g < c.b ? c.g : c.b);
     return hi - lo < 14;
 }
+int pieceSymbolType(Color color, const Settings *settings, float cellSize, bool garbage) {
+    if (settings == NULL || !settings->PieceSymbols || garbage || color.a < 255) return -1;
+    if (cellSize < PIECE_SYMBOL_MIN_CELL) return -1;
+    for (int t = MinoI; t <= MinoZ; t++) {
+        Color p = getMinoColor((MinoType)t);
+        if (p.r == color.r && p.g == color.g && p.b == color.b) return t;
+    }
+    return -1;
+}
+// One simple shape per type in faint ink: I bar, O dot, T triangle, L/J mirrored
+// corners, S/Z mirrored diagonals.
+static void drawPieceSymbol(Rectangle face, int type) {
+    Color ink = ColorAlpha(THEME_INK, 0.30f);
+    float cx = face.x + face.width / 2.0f, cy = face.y + face.height / 2.0f;
+    float s = face.width * 0.52f;
+    float t = face.width * 0.13f > 1.5f ? face.width * 0.13f : 1.5f;
+    float h = s / 2.0f;
+    switch (type) {
+        case MinoI:
+            DrawRectangleRounded((Rectangle){ cx - h, cy - t / 2, s, t }, 1.0f, 4, ink);
+            break;
+        case MinoO:
+            DrawCircleV((Vector2){ cx, cy }, s * 0.30f, ink);
+            break;
+        case MinoT:
+            DrawTriangle((Vector2){ cx, cy - s * 0.42f }, (Vector2){ cx - s * 0.48f, cy + s * 0.36f },
+                         (Vector2){ cx + s * 0.48f, cy + s * 0.36f }, ink);
+            break;
+        case MinoL:
+            DrawRectangleRec((Rectangle){ cx - h, cy - h, t, s }, ink);
+            DrawRectangleRec((Rectangle){ cx - h + t, cy + h - t, s - t, t }, ink);
+            break;
+        case MinoJ:
+            DrawRectangleRec((Rectangle){ cx + h - t, cy - h, t, s }, ink);
+            DrawRectangleRec((Rectangle){ cx - h, cy + h - t, s - t, t }, ink);
+            break;
+        case MinoS:
+            DrawLineEx((Vector2){ cx - h * 0.8f, cy + h * 0.8f }, (Vector2){ cx + h * 0.8f, cy - h * 0.8f }, t, ink);
+            break;
+        case MinoZ:
+            DrawLineEx((Vector2){ cx - h * 0.8f, cy - h * 0.8f }, (Vector2){ cx + h * 0.8f, cy + h * 0.8f }, t, ink);
+            break;
+        default:
+            break;
+    }
+}
 // Soft-bevel mino: darker rim, bottom-right shade, top-left highlight, flat face.
 // Translucent colours (the ghost) get an outline with a light fill instead.
 void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
@@ -105,11 +151,17 @@ void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
     Rectangle face = { in.x + bevel * 0.6f, in.y + bevel * 0.6f, in.width - bevel * 1.6f, in.height - bevel * 1.6f };
     DrawRectangleRounded(face, uiRoundness(face, inR), 6, color);
     if (garbage) {
+        // With piece symbols on, every live piece carries a mark, so garbage stays
+        // plain: its diagonal notch would read as an S mark.
+        if (settings != NULL && settings->PieceSymbols) return;
         float t = c.width * 0.09f > 1.5f ? c.width * 0.09f : 1.5f;
         DrawLineEx((Vector2){ face.x + face.width * 0.18f, face.y + face.height * 0.82f },
                    (Vector2){ face.x + face.width * 0.82f, face.y + face.height * 0.18f },
                    t, themeScale(color, 0.70f));
+        return;
     }
+    int symbol = pieceSymbolType(color, settings, r.width, false);
+    if (symbol >= 0) drawPieceSymbol(face, symbol);
 }
 void drawCellFx(Rectangle r, Color color, Settings *settings) {
     drawMinoCell(r, color, settings, false);

@@ -24,7 +24,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -277,7 +277,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     layoutFields(menu);
     int visible = 0;
@@ -288,7 +288,7 @@ void test_settings_menu_shows_every_field(void) {
         if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
         if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
     }
-    CHECK(visible == 33);
+    CHECK(visible == 34);
     CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);
@@ -534,4 +534,45 @@ void test_column_menus_component_keyboard_and_esc(void) {
     CHECK(!menuEscBack(m, true));
     m->botMenu->editingField = -1;
     freeGameState(gs);
+}
+void test_piece_symbols_toggle(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->PieceSymbols == 0);  // default off
+    float bs = (float)s->BlockSize;
+    for (int t = MinoI; t <= MinoZ; t++) CHECK(pieceSymbolType(getMinoColor((MinoType)t), s, bs, false) == -1);
+    s->PieceSymbols = 1;
+    for (int t = MinoI; t <= MinoZ; t++) CHECK(pieceSymbolType(getMinoColor((MinoType)t), s, bs, false) == t);
+    CHECK(pieceSymbolType(THEME_GARBAGE, s, bs, true) == -1);                          // garbage: no symbol
+    CHECK(pieceSymbolType(THEME_GARBAGE, s, bs, false) == -1);                         // not a piece colour
+    CHECK(pieceSymbolType(ColorAlpha(getMinoColor(MinoT), 0.5f), s, bs, false) == -1); // ghost: none
+    CHECK(pieceSymbolType(getMinoColor(MinoT), s, PIECE_SYMBOL_MIN_CELL - 1, false) == -1);  // too small
+    CHECK(pieceSymbolType(getMinoColor(MinoT), s, PIECE_SYMBOL_MIN_CELL, false) == MinoT);
+    CHECK(pieceSymbolType(getMinoColor(MinoT), NULL, bs, false) == -1);
+    // the hold piece and the first next piece are drawn large enough for a symbol
+    CHECK(bs * 0.62f >= PIECE_SYMBOL_MIN_CELL);
+    CHECK(bs * 0.70f >= PIECE_SYMBOL_MIN_CELL);
+    // saved like the other toggles; old files without the key keep it off
+    saveSettings(s, "/tmp/test_piece_symbols.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_piece_symbols.txt");
+    CHECK(s2->PieceSymbols == 1);
+    FILE *f = fopen("/tmp/test_piece_symbols_old.txt", "w");
+    fprintf(f, "BlockSize=30\nFinesseSound=1\n");
+    fclose(f);
+    loadSettings(s2, "/tmp/test_piece_symbols_old.txt");
+    CHECK(s2->PieceSymbols == 0);
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    bool found = false;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (strcmp(menu->fields[i].label, "Piece symbols") == 0) {
+            found = true;
+            CHECK(strcmp(menu->fields[i].section, "Gameplay") == 0);
+            CHECK(menu->fields[i].type == SETTING_BOOL);
+            CHECK(menu->fields[i].target == &s->PieceSymbols);
+        }
+    CHECK(found);
+    freeSettingsMenu(menu);
+    freeSettings(s);
+    freeSettings(s2);
 }

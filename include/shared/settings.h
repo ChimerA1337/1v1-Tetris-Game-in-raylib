@@ -18,6 +18,7 @@ typedef struct Settings {
     float Arr;
     int GarbageWarning;
     int FinesseSound;
+    int PieceSymbols;  // colour-blind aid: a faint per-type mark on each mino cell
     float VoiceVolume;
     float SfxVolume;
     int GlowEnabled;

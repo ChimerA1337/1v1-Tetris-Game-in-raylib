@@ -65,7 +65,9 @@ Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
 **Settings** (display, graphics, board size and position, gameplay including
 DAS/ARR, controls — all on one scrolling list, with a live playable preview
 board). Colours and board styling come from the Festival Night theme
-(`include/view/theme.h`) and are not settings.
+(`include/view/theme.h`) and are not settings. Settings → Gameplay → **Piece
+symbols** (off by default) adds a faint mark for each piece type to every cell,
+as a colour-blind aid.
 
 ### Graphics presets
 Settings → Graphics → **Preset**: Minimal / Low / Medium / High / Custom. Presets
