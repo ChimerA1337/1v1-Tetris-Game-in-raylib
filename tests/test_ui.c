@@ -729,3 +729,59 @@ void test_text_drawing_without_window_is_a_no_op(void) {
     uiDrawTabularRight(FACE_UI, "1234", 200, 0, TYPE_BODY, WHITE);
     CHECK(uiTextWidth(FACE_UI, "hello", TYPE_BODY) > 0.0f);  // measuring still works
 }
+void test_leaving_a_screen_closes_its_prompts(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    // repro: Online -> Join prompt -> Back -> Play Solo -> Esc must work
+    m->whichMenu = onlineMenu;
+    menuTrackScreen(m);
+    m->promptJoin = true;
+    CHECK(!menuEscBack(m, true));  // the prompt owns Esc while it is open
+    m->whichMenu = mainMenu;       // Back clicked
+    menuTrackScreen(m);
+    CHECK(!m->promptJoin);
+    m->whichMenu = soloMenu;
+    menuTrackScreen(m);
+    CHECK(menuEscBack(m, true));
+    // Host opens the lobby with its prompt in the same click: it must survive
+    m->whichMenu = onlineMenu;
+    menuTrackScreen(m);
+    m->promptHost = true;
+    m->whichMenu = lobbyMenu;
+    menuTrackScreen(m);
+    CHECK(m->promptHost);
+    m->whichMenu = onlineMenu;     // leaving the lobby closes it
+    menuTrackScreen(m);
+    CHECK(!m->promptHost);
+    // settings: an open number field or key-bind listen
+    m->whichMenu = settingsMenu;
+    menuTrackScreen(m);
+    m->settingsMenu->editingField = 2;
+    m->listeningForBind = true;
+    m->whichMenu = mainMenu;
+    menuTrackScreen(m);
+    CHECK(m->settingsMenu->editingField == -1 && !m->listeningForBind && m->bindTarget == NULL);
+    // bot menu number field
+    m->whichMenu = botMenu;
+    menuTrackScreen(m);
+    m->botMenu->editingField = 1;
+    m->whichMenu = soloMenu;
+    menuTrackScreen(m);
+    CHECK(m->botMenu->editingField == -1);
+    // profile username edit is cancelled (name restored)
+    ProfileMenu *pm = m->profileMenu;
+    snprintf(pm->username, sizeof(pm->username), "alice");
+    pm->usernameLen = 5;
+    m->whichMenu = profileMenu;
+    menuTrackScreen(m);
+    profileBeginEdit(pm);
+    snprintf(pm->username, sizeof(pm->username), "alicezz");
+    pm->usernameLen = 7;
+    m->whichMenu = onlineMenu;
+    menuTrackScreen(m);
+    CHECK(!pm->editing && strcmp(pm->username, "alice") == 0 && pm->usernameLen == 5);
+    m->whichMenu = soloMenu;
+    menuTrackScreen(m);
+    CHECK(menuEscBack(m, true));  // nothing stale left anywhere
+    freeGameState(gs);
+}

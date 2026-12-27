@@ -226,6 +226,7 @@ typedef struct CharMenu {
 } CharMenu;
 typedef struct MenuState {
     WhichMenu whichMenu;
+    WhichMenu lastMenu;  // whichMenu on the previous handleMenus frame
     bool running;
     GameState *gameState;
     Settings *settings;
@@ -259,6 +260,10 @@ MenuState *createMenuState(GameState *gameState);
 CharMenu *createCharMenu();
 // Username field on the profile screen: Enter keeps the edit, Esc restores it.
 void profileBeginEdit(ProfileMenu *menu);
+// Closes the prompts and fields owned by screen `left` (run when whichMenu changes).
+void menuLeaveScreen(MenuState *m, WhichMenu left);
+// Called first in handleMenus: runs menuLeaveScreen when whichMenu changed.
+void menuTrackScreen(MenuState *m);
 void profileEditInput(ProfileMenu *menu);
 CreateMenu *createCreateMenu();
 void freeCreateMenu(CreateMenu *menu);

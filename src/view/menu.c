@@ -47,6 +47,7 @@ MenuState *createMenuState(GameState *gameState) {
     MenuState *menuState = malloc(sizeof(MenuState));
     menuState->running = true;
     menuState->whichMenu = mainMenu;
+    menuState->lastMenu = mainMenu;
     menuState->gameState = gameState;
     menuState->settings = gameState->settings;
     menuState->listeningForBind = false;
@@ -566,7 +567,41 @@ void handleCreateMenu(CreateMenu *menu) {
     menu->charBtn->button->highlight(menu->charBtn->button);
     menu->charBtn->extend(menu->charBtn);
 }
+// Every way off a screen (Back, Esc, a match ending, a dropped connection)
+// changes whichMenu, so that change is where the screen's open prompt or
+// text field is closed. Otherwise a stale flag keeps menuModalOpen() true
+// and Esc-back dead on every later screen. promptHost belongs to the lobby
+// (it is set in the same click that opens it), so it is only cleared when
+// the lobby is left.
+void menuLeaveScreen(MenuState *m, WhichMenu left) {
+    switch (left) {
+        case onlineMenu: m->promptJoin = false; break;
+        case lobbyMenu: m->promptHost = false; break;
+        case settingsMenu:
+            m->listeningForBind = false;
+            m->bindTarget = NULL;
+            m->settingsMenu->editingField = -1;
+            break;
+        case botMenu: m->botMenu->editingField = -1; break;
+        case profileMenu: {
+            ProfileMenu *pm = m->profileMenu;
+            if (pm->editing) {
+                snprintf(pm->username, sizeof(pm->username), "%s", pm->usernameBefore);
+                pm->usernameLen = (int)strlen(pm->username);
+                pm->editing = false;
+            }
+            break;
+        }
+        default: break;
+    }
+}
+void menuTrackScreen(MenuState *m) {
+    if (m->whichMenu == m->lastMenu) return;
+    menuLeaveScreen(m, m->lastMenu);
+    m->lastMenu = m->whichMenu;
+}
 void handleMenus(MenuState *menuState) {
+    menuTrackScreen(menuState);
     g_escBack = menuEscBack(menuState, uiKeyPressed(KEY_ESCAPE));
     MainMenu *mMenu = menuState->mainMenu;
     SoloMenu *sSoloMenu = menuState->soloMenu;
