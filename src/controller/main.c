@@ -218,7 +218,7 @@ static void frameBody(void) {
                     static float botTimer = 0;
                     static int lastPlayerSent = 0, lastBotSent = 0;
                     botTimer += botDt;
-                    float botInterval = bot != NULL ? 1.0f / bot->botWeights.pps : 1.0f;
+                    float botInterval = bot != NULL ? botPaceInterval(bot) : 1.0f;
                     if (botTimer > botInterval) botTimer = botInterval;
                     bool frozen = pausedAtStart || gameState->paused;
                     if(bot != NULL && settings->BotEnabled && !frozen && botTimer >= botInterval && !bot->dead && !gameState->dead

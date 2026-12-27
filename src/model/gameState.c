@@ -43,6 +43,9 @@ GameState *createGameState() {
     gameState->botWeights.ignoreStamina = 0;
     gameState->botWeights.attack = 0;
     gameState->botWeights.strategy = 0;
+    gameState->botWeights.staminaPace = 0;
+    gameState->botWeights.thinkJitter = 0;
+    gameState->botInterval = 0;
     gameState->settings = createSettingsStruct();
     Settings *settings = gameState->settings;
     loadSettings(settings, "data/settings.txt");

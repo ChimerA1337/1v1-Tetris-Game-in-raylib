@@ -39,6 +39,8 @@ typedef struct BotWeights {
     int ignoreStamina;
     double attack;
     int strategy;
+    int staminaPace;
+    double thinkJitter;
 } BotWeights;
 typedef struct GameState {
     struct GameState *botState;
@@ -67,6 +69,7 @@ typedef struct GameState {
     float garbageTimer;
     int garbageAlarmStage;
     float stamina;
+    float botInterval;
     float staminaMax;
     float staminaRegen;
     float garbageInterval;

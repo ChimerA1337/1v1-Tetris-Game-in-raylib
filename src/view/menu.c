@@ -1756,7 +1756,10 @@ void handleBotMenu(BotMenu *menu) {
     {
         const BotDifficulty *d = botDifficulty(menu->difficulty);
         char diffText[64];
-        if (d->ignoreStamina)
+        if (d->staminaPace)
+            snprintf(diffText, sizeof(diffText), "%d/%d  %s  -  stamina cap, banks and bursts",
+                     menu->difficulty + 1, botDifficultyCount(), d->name);
+        else if (d->ignoreStamina)
             snprintf(diffText, sizeof(diffText), "%d/%d  %s  -  %.1f PPS, no stamina",
                      menu->difficulty + 1, botDifficultyCount(), d->name, d->pps);
         else

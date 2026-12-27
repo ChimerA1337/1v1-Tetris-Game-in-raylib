@@ -48,19 +48,22 @@ static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
       .bumpiness = 0.0, .tSpin = 2.0, .tetorisu = 2.0, .perfectClear = 4.0, .combo = 2.0,
       .attack = 1.5, .strategy = BOT_STRATEGY_4WIDE_SIDE },
 };
-// Difficulty is skill. Every step but Godmode obeys the bot's stamina, so the
-// default sustainable pace (STAMINA_REGEN / STAMINA_COST = 2 pieces/s) is the
-// ceiling: LST Master plays clean at exactly that pace, the lower steps scale
-// down to a casual 0.5 PPS, and Godmode cheats (no stamina, deepest search).
+// Difficulty is skill (FOUR_LOL_GUIDE.md section A, PPT pace). Every step but
+// Godmode obeys the bot's stamina. Steps 1-6 sit below every character's cap;
+// LST Master plays at the cap itself (regen / STAMINA_COST: 2.0 PPS for the
+// default and Lisa, 3.0 for Jiawei) by banking stamina and bursting; Godmode
+// cheats (no stamina, the whole queue the bags hold, always parries).
+// The PPS of the pace steps is the burst rate, twice the cap.
 static const BotDifficulty DIFFICULTIES[BOT_DIFFICULTY_COUNT] = {
-    { "Apprentice", 0.50f, 1, 0, 0.15,  0.0,  0.0,  0 },
-    { "Student",    0.80f, 2, 1, 0.08,  0.25, 0.0,  0 },
-    { "Duelist",    1.10f, 2, 1, 0.045, 0.5,  0.15, 0 },
-    { "Adept",      1.40f, 3, 1, 0.025, 0.7,  0.3,  0 },
-    { "Mage",       1.65f, 3, 1, 0.012, 0.85, 0.45, 0 },
-    { "Archmage",   1.85f, 4, 1, 0.005, 1.0,  0.6,  0 },
-    { "LST Master", STAMINA_REGEN / STAMINA_COST, 5, 1, 0.0, 1.0, 0.8, 0 },
-    { "Godmode",    4.00f, 6, 1, 0.0,   1.0,  1.0,  1 },
+    //  name          PPS    look hold misdrop garbage parry  noSta pace jitter
+    { "Apprentice", 0.40f, 1, 0, 0.12,  0.0,  0.0,  0, 0, 0.2 },
+    { "Student",    0.70f, 2, 1, 0.07,  0.25, 0.1,  0, 0, 0.2 },
+    { "Duelist",    1.00f, 3, 1, 0.04,  0.5,  0.3,  0, 0, 0.2 },
+    { "Adept",      1.30f, 4, 1, 0.025, 0.7,  0.5,  0, 0, 0.0 },
+    { "Mage",       1.60f, 5, 1, 0.015, 0.85, 0.7,  0, 0, 0.0 },
+    { "Archmage",   1.85f, 6, 1, 0.007, 1.0,  0.85, 0, 0, 0.0 },
+    { "LST Master", 0.0f,  6, 1, 0.002, 1.0,  0.95, 0, 1, 0.0 },
+    { "Godmode",    4.00f, 7, 1, 0.0,   1.0,  1.0,  1, 0, 0.0 },
 };
 int botPresetCount(void) { return BOT_PRESET_COUNT; }
 const char *botPresetName(int preset) {
@@ -108,6 +111,27 @@ void applyBotDifficulty(GameState *gameState, int level) {
     w->garbageReaction = d->garbageReaction;
     w->parry = d->parry;
     w->ignoreStamina = d->ignoreStamina;
+    w->staminaPace = d->staminaPace;
+    w->thinkJitter = d->thinkJitter;
+    if (d->staminaPace) w->pps = 2.0f * (float)w->staminaRegen / STAMINA_COST;
+}
+float botDifficultyPps(int level, float staminaRegen) {
+    const BotDifficulty *d = botDifficulty(level);
+    return d->staminaPace ? staminaRegen / STAMINA_COST : d->pps;
+}
+float botPaceInterval(GameState *gameState) {
+    if (gameState->botInterval > 0) return gameState->botInterval;
+    return 1.0f / gameState->botWeights.pps;
+}
+// After each piece: the next gap is 1/pps moved by up to +-thinkJitter, so low
+// steps pause unevenly like a person while keeping the same average pace.
+static void botNextInterval(GameState *gameState) {
+    const BotWeights *w = &gameState->botWeights;
+    float base = 1.0f / w->pps;
+    if (w->thinkJitter <= 0) { gameState->botInterval = 0; return; }
+    float j = (float)w->thinkJitter;
+    if (j > base * 0.5f) j = base * 0.5f;
+    gameState->botInterval = base + j * (2.0f * (rand() / ((float)RAND_MAX + 1.0f)) - 1.0f);
 }
 static void boardHeights(Board *board, int width, int heights[10], int *topRow) {
     *topRow = board->yBlocks;
@@ -738,9 +762,19 @@ void botTickAuto(GameState *gameState) {
         tryParry(gameState);
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
+    botNextInterval(gameState);
 }
+// The stamina gate, the same rule as the player's. A pace step (LST Master)
+// also banks: it places a piece when the regen would otherwise be wasted, and
+// bursts while a combo runs or garbage is about to land.
 bool botHasStamina(GameState *gameState) {
-    return gameState->botWeights.ignoreStamina || gameState->stamina >= STAMINA_COST;
+    const BotWeights *w = &gameState->botWeights;
+    if (w->ignoreStamina) return true;
+    if (gameState->stamina < STAMINA_COST) return false;
+    if (!w->staminaPace) return true;
+    if (gameState->stamina >= gameState->staminaMax - 0.5f * STAMINA_COST) return true;
+    if (gameState->combo > 0) return true;
+    return gameState->linesToRecieve > 0 && gameState->garbageTimer <= 1.0f;
 }
 void botTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
@@ -779,6 +813,32 @@ void botTick(GameState *gameState) {
     while (gameState->mino->anchor->x > column && guard++ < 12) moveLeft(gameState);
     spawnMino(gameState);
 }
+// A bot playing a character gets that character's stamina, timers and
+// multipliers, exactly like a human picking it; the bot-menu values apply only
+// to a character-less bot. A pace step bursts at twice the bot's own cap.
+void configureBotState(GameState *bot, const BotWeights *weights, int characterId) {
+    if (characterId > 0) {
+        CharacterDef cd;
+        getPredefinedCharacter(characterId, &cd);
+        applyCharacter(bot, &cd);
+    }
+    bot->botWeights = *weights;
+    if (characterId > 0) {
+        bot->allowHold = bot->allowHold && weights->allowHold;
+    } else {
+        bot->allowHold = weights->allowHold;
+        bot->staminaMax = (float)weights->staminaMax;
+        bot->staminaRegen = (float)weights->staminaRegen;
+        bot->garbageInterval = (float)weights->garbageInterval;
+        bot->garbageDrainInterval = (float)weights->garbageDrainInterval;
+        bot->damageMultiplier = (float)weights->damageMultiplier;
+        bot->defenceMultiplier = (float)weights->defenceMultiplier;
+    }
+    if (weights->staminaPace) bot->botWeights.pps = 2.0f * bot->staminaRegen / STAMINA_COST;
+    bot->botInterval = 0;
+    bot->stamina = bot->staminaMax;
+    bot->garbageTimer = bot->garbageInterval;
+}
 void startVsAiGame(GameState *gameState) {
     Settings *settings = gameState->settings;
     int boardW = settings->GridWidth * settings->BlockSize;
@@ -796,28 +856,7 @@ void startVsAiGame(GameState *gameState) {
     resetGame(gameState);
     if (gameState->botState != NULL) freeGameState(gameState->botState);
     gameState->botState = createGameState();
-    if (gameState->botCharacterId > 0) {
-        CharacterDef cd;
-        getPredefinedCharacter(gameState->botCharacterId, &cd);
-        applyCharacter(gameState->botState, &cd);
-    }
-    gameState->botState->botWeights = gameState->botWeights;
-    // A bot playing a character gets that character's stamina, timers and
-    // multipliers, exactly like a human picking it; the bot-menu values apply
-    // only to a character-less bot.
-    if (gameState->botCharacterId > 0) {
-        gameState->botState->allowHold = gameState->botState->allowHold && gameState->botWeights.allowHold;
-    } else {
-        gameState->botState->allowHold = gameState->botWeights.allowHold;
-        gameState->botState->staminaMax = (float)gameState->botWeights.staminaMax;
-        gameState->botState->staminaRegen = (float)gameState->botWeights.staminaRegen;
-        gameState->botState->garbageInterval = (float)gameState->botWeights.garbageInterval;
-        gameState->botState->garbageDrainInterval = (float)gameState->botWeights.garbageDrainInterval;
-        gameState->botState->damageMultiplier = (float)gameState->botWeights.damageMultiplier;
-        gameState->botState->defenceMultiplier = (float)gameState->botWeights.defenceMultiplier;
-    }
-    gameState->botState->stamina = gameState->botState->staminaMax;
-    gameState->botState->garbageTimer = gameState->botState->garbageInterval;
+    configureBotState(gameState->botState, &gameState->botWeights, gameState->botCharacterId);
     {
         int la = gameState->botWeights.lookahead;
         if (la < 0) la = 0;

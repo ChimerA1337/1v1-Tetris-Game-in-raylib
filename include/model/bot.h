@@ -21,11 +21,20 @@ typedef struct BotDifficulty {
     double garbageReaction;
     double parry;
     int ignoreStamina;
+    int staminaPace;     // 1: bank stamina and burst; sustained pace = the stamina cap
+    double thinkJitter;  // seconds: each piece's gap varies by up to +-this, same mean
 } BotDifficulty;
 int botDifficultyCount(void);
 const BotDifficulty *botDifficulty(int level);
 const char *botDifficultyName(int level);
 void applyBotDifficulty(GameState *gameState, int level);
+// Sustained pieces per second of a step for a bot with this stamina regen.
+float botDifficultyPps(int level, float staminaRegen);
+// Seconds the bot waits before its next piece (main.c and the harness pace with it).
+float botPaceInterval(GameState *gameState);
+// Sets up a bot's own GameState from the configured weights and character,
+// the way startVsAiGame does (stamina, timers, multipliers, hold, pace).
+void configureBotState(GameState *bot, const BotWeights *weights, int characterId);
 int botPresetCount(void);
 const char *botPresetName(int preset);
 void applyBotPreset(GameState *gameState, int preset);

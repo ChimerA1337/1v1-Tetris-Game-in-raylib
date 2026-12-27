@@ -136,6 +136,9 @@ static GameState *makeGame(void) {
     gs->botWeights.ignoreStamina = 0;
     gs->botWeights.attack = 0;
     gs->botWeights.strategy = 0;
+    gs->botWeights.staminaPace = 0;
+    gs->botWeights.thinkJitter = 0;
+    gs->botInterval = 0;
     gs->parryCooldown = 0;
     gs->parryWindow = 1.0f;
     gs->parryCounter = 2;

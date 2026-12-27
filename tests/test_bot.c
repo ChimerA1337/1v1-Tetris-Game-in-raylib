@@ -72,21 +72,25 @@ void test_bot_difficulty_ladder_is_monotonic_and_stamina_bound(void) {
     CHECK(BOT_DIFFICULTY_DEFAULT >= 0 && BOT_DIFFICULTY_DEFAULT < BOT_DIFFICULTY_COUNT);
     for (int i = 1; i < BOT_DIFFICULTY_COUNT; i++) {
         const BotDifficulty *lo = botDifficulty(i - 1), *hi = botDifficulty(i);
-        CHECK(hi->pps > lo->pps);
+        CHECK(botDifficultyPps(i, STAMINA_REGEN) > botDifficultyPps(i - 1, STAMINA_REGEN));
         CHECK(hi->lookahead >= lo->lookahead);
         CHECK(hi->mistakeRate <= lo->mistakeRate);
         CHECK(hi->garbageReaction >= lo->garbageReaction);
         CHECK(hi->parry >= lo->parry);
     }
     int top = BOT_DIFFICULTY_COUNT - 1;
-    // Every step but the top one obeys stamina, and the second-highest plays at
-    // exactly the sustainable pace: one piece per STAMINA_COST of regen.
+    // Every step but the top one obeys stamina, steps 1-6 sit below every
+    // character's cap, and the second-highest plays at the cap itself: one piece
+    // per STAMINA_COST of the bot's own regen (2.0 default/Lisa, 3.0 Jiawei).
     for (int i = 0; i < top; i++) {
         CHECK(!botDifficulty(i)->ignoreStamina);
-        CHECK(botDifficulty(i)->pps <= STAMINA_REGEN / STAMINA_COST + 1e-6f);
+        CHECK(botDifficultyPps(i, STAMINA_REGEN) <= STAMINA_REGEN / STAMINA_COST + 1e-6f);
+        CHECK(botDifficulty(i)->staminaPace == (i == top - 1));
     }
-    CHECK(fabsf(botDifficulty(top - 1)->pps - STAMINA_REGEN / STAMINA_COST) < 1e-6f);
-    CHECK(botDifficulty(top - 1)->mistakeRate == 0.0);
+    CHECK(fabsf(botDifficultyPps(top - 1, STAMINA_REGEN) - STAMINA_REGEN / STAMINA_COST) < 1e-6f);
+    CHECK(fabsf(botDifficultyPps(top - 1, 60.0f) - 3.0f) < 1e-6f);
+    CHECK(botDifficulty(top - 1)->mistakeRate <= 0.002);
+    CHECK(fabsf(botDifficultyPps(BOT_DIFFICULTY_DEFAULT, STAMINA_REGEN) - 1.0f) < 1e-6f);
     CHECK(botDifficulty(top)->ignoreStamina);
     CHECK(strcmp(botDifficultyName(top), "Godmode") == 0);
     CHECK(strcmp(botDifficultyName(-1), "?") == 0);
@@ -99,7 +103,7 @@ void test_bot_difficulty_sets_skill_not_weights(void) {
     for (int i = 0; i < botDifficultyCount(); i++) {
         applyBotDifficulty(gs, i);
         const BotDifficulty *d = botDifficulty(i);
-        CHECK(gs->botWeights.pps == d->pps);
+        CHECK(gs->botWeights.pps == (d->staminaPace ? 2.0f * STAMINA_REGEN / STAMINA_COST : d->pps));
         CHECK(gs->botWeights.lookahead == d->lookahead);
         CHECK(gs->botWeights.allowHold == d->allowHold);
         CHECK(gs->botWeights.mistakeRate == d->mistakeRate);
@@ -114,10 +118,13 @@ void test_bot_difficulty_sets_skill_not_weights(void) {
 void test_only_godmode_ignores_stamina(void) {
     GameState *gs = createGameState();
     gs->stamina = 0;
-    applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 2);
-    CHECK(!botHasStamina(gs));
-    gs->stamina = STAMINA_COST;
-    CHECK(botHasStamina(gs));
+    for (int i = 0; i < BOT_DIFFICULTY_COUNT - 1; i++) {
+        applyBotDifficulty(gs, i);
+        gs->stamina = 0;
+        CHECK(!botHasStamina(gs));
+        gs->stamina = gs->staminaMax;
+        CHECK(botHasStamina(gs));
+    }
     gs->stamina = 0;
     applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 1);
     CHECK(botHasStamina(gs));
@@ -364,12 +371,64 @@ void test_bot_menu_applies_and_saves_difficulty_and_preset(void) {
     CHECK(menu->difficulty == BOT_DIFFICULTY_COUNT - 2);
     CHECK(gs->settings->BotDifficulty == BOT_DIFFICULTY_COUNT - 2);
     CHECK(gs->settings->BotPreset == 2);
-    CHECK(gs->botWeights.pps == STAMINA_REGEN / STAMINA_COST);
+    CHECK(gs->botWeights.staminaPace == 1);
     loadSettings(saved, path);
     CHECK(saved->BotDifficulty == BOT_DIFFICULTY_COUNT - 2);
     CHECK(saved->BotPreset == 2);
     CHECK(saved->Hold == 33);
     freeSettings(saved);
     freeBotMenu(menu);
+    freeGameState(gs);
+}
+void test_lst_master_banks_stamina_and_bursts(void) {
+    GameState *gs = createGameState();
+    applyBotDifficulty(gs, BOT_DIFFICULTY_COUNT - 2);
+    BotWeights w = gs->botWeights;
+    configureBotState(gs, &w, 0);
+    CHECK(gs->botWeights.pps == 2.0f * STAMINA_REGEN / STAMINA_COST);
+    gs->stamina = gs->staminaMax;
+    CHECK(botHasStamina(gs));          // full: placing now wastes nothing
+    gs->stamina = 50;
+    gs->combo = 0;
+    gs->linesToRecieve = 0;
+    CHECK(!botHasStamina(gs));         // banking
+    gs->combo = 2;
+    CHECK(botHasStamina(gs));          // burst while the combo runs
+    gs->combo = 0;
+    gs->linesToRecieve = 3;
+    gs->garbageTimer = 0.5f;
+    CHECK(botHasStamina(gs));          // answer garbage about to land
+    gs->stamina = STAMINA_COST - 1;
+    CHECK(!botHasStamina(gs));         // never past the player's rule
+    freeGameState(gs);
+    GameState *jw = createGameState();
+    applyBotDifficulty(jw, BOT_DIFFICULTY_COUNT - 2);
+    w = jw->botWeights;
+    configureBotState(jw, &w, CHARACTER_JIAWEI);
+    CHECK(fabsf(jw->botWeights.pps - 2.0f * jw->staminaRegen / STAMINA_COST) < 1e-6f);
+    CHECK(jw->stamina == jw->staminaMax);
+    freeGameState(jw);
+}
+void test_low_steps_jitter_keeps_the_average_pace(void) {
+    GameState *gs = createGameState();
+    applyBotDifficulty(gs, BOT_DIFFICULTY_DEFAULT);
+    srand(7);
+    double sum = 0, lo = 1e9, hi = -1e9;
+    for (int i = 0; i < 2000; i++) {
+        gs->botInterval = 0;
+        CHECK(fabsf(botPaceInterval(gs) - 1.0f / gs->botWeights.pps) < 1e-6f);
+        botTickAuto(gs);
+        float t = botPaceInterval(gs);
+        sum += t;
+        if (t < lo) lo = t;
+        if (t > hi) hi = t;
+        if (gs->dead) resetGame(gs);
+    }
+    CHECK(fabs(sum / 2000 - 1.0) < 0.02);
+    CHECK(lo >= 0.8 - 1e-6 && hi <= 1.2 + 1e-6);
+    CHECK(hi - lo > 0.3);
+    applyBotDifficulty(gs, 4);
+    botTickAuto(gs);
+    CHECK(fabsf(botPaceInterval(gs) - 1.0f / gs->botWeights.pps) < 1e-6f);
     freeGameState(gs);
 }
