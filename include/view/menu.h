@@ -162,13 +162,20 @@ typedef struct LobbyMenu {
     Texture2D sitJiawei;
     void (*handle) (struct MenuState *self);
 } LobbyMenu;
+// Online character select layout (W-206): cards raised, a bar underneath.
+#define MP_TITLE_Y 46.0f
+#define MP_CARD_Y 104.0f
+#define MP_BAR_Y 704.0f
+#define MP_HINT_Y 858.0f
 typedef struct MpCharMenu {
     MenuButton *exit;
-    MenuButton *lisa;
-    MenuButton *jiawei;
     MenuButton *ready;
+    MenuButton *bo1;
     MenuButton *bo3;
     MenuButton *bo5;
+    CharacterDef chars[MAX_CHARACTERS];  // the duel-card roster (W-206)
+    int charCount;
+    float lift[MAX_CHARACTERS];
     int selfChar;
     int peerChar;
     bool selfReady;
@@ -215,8 +222,6 @@ typedef struct GamingMenu {
 } GamingMenu;
 struct MultiplayerMenu {
     MenuButton *exit;
-    MenuButton *rematchAccept;
-    MenuButton *rematchDecline;
     void (*handle) (struct MultiplayerMenu *self);
 };
 typedef struct CharMenu {
@@ -244,6 +249,8 @@ typedef struct MenuState {
     bool leaderboardStale;
     bool isHosting;
     double copiedAt;
+    char toast[48];      // short notice over every screen ("opponent left"), W-205
+    float toastTime;     // seconds left on screen
     int *bindTarget;
     char joinIpBuffer[16];
     int joinIpLength;
@@ -297,6 +304,7 @@ void handleCharMenuInput(MenuState *menuState);
     LoginMenu *createLoginMenu();
     void freeLoginMenu(LoginMenu *menu);
     void handleLoginMenu(MenuState *menuState);
+    void loginSignup(MenuState *menuState);
     ProfileMenu *createProfileMenu();
     void freeProfileMenu(ProfileMenu *menu);
     void handleProfileMenu(MenuState *menuState);
@@ -308,7 +316,9 @@ void handleCharMenuInput(MenuState *menuState);
     void freeMpCharMenu(MpCharMenu *menu);
     void handleMpCharMenu(MenuState *menuState);
     void enterMpCharMenu(MenuState *menuState);
-    MenuButton *createMpCharButton(const char *text, float x, float y);
+    Rectangle mpCharCardRect(int index);
+    Rectangle mpOpponentPanelRect(void);
+    Rectangle mpFormatButtonRect(int i);
     MenuButton *createReadyButton();
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
@@ -317,6 +327,9 @@ void handleCharMenuInput(MenuState *menuState);
     GamingMenu *createGamingMenu();
     MultiplayerMenu *createMultiplayerMenu();
 void freeMenuState(MenuState *menuState);
+#define TOAST_SECONDS 3.0f
+void menuToast(MenuState *menuState, const char *text);
+void drawToast(MenuState *menuState);
     void freeMainMenu(MainMenu *menu);
     void freeSoloMenu(SoloMenu *menu);
     void freeBotMenu(BotMenu *menu);

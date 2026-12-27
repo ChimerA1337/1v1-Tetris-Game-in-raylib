@@ -60,6 +60,8 @@ MenuState *createMenuState(GameState *gameState) {
     menuState->joinIpLength = 0;
     menuState->isHosting = false;
     menuState->copiedAt = -10.0;
+    menuState->toast[0] = '\0';
+    menuState->toastTime = 0.0f;
     menuState->pendingAction = 0;
     menuState->mainMenu = createMainMenu();
     menuState->soloMenu = createSoloMenu();
@@ -235,24 +237,10 @@ GamingMenu *createGamingMenu() {
     menu->handle = handleGamingMenu;
     return menu;
 }
-static MenuButton *createSmallButton(const char *text, float x, float y) {
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect = (Rectangle){ x, y, 140, 50 };
-    button->textPos = (Vector2){ x + 18, y + 14 };
-    button->fontSize = TYPE_BODY;
-    button->text = text;
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    return button;
-}
 MultiplayerMenu *createMultiplayerMenu() {
     MultiplayerMenu *menu = malloc(sizeof(MultiplayerMenu));
     menu->exit = createExitButton();
     menu->exit->text = "\u2190 Leave match";
-    menu->rematchAccept = createSmallButton("Rematch", 680, 740);
-    menu->rematchAccept->style = UI_BTN_PRIMARY;
-    menu->rematchDecline = createSmallButton("Good duel", 840, 740);
     menu->handle = handleMultiplayerMenu;
     return menu;
 }
@@ -307,26 +295,50 @@ void freeLobbyMenu(LobbyMenu *menu) {
     if (menu->sitJiawei.id != 0) UnloadTexture(menu->sitJiawei);
     free(menu);
 }
+// Online character select (W-206): the W-121 duel cards, raised to leave a
+// bar underneath for the opponent, the shared series format and Ready.
+Rectangle mpCharCardRect(int index) {
+    Rectangle r = charCardRect(index, 2);
+    r.y = MP_CARD_Y;
+    return r;
+}
+Rectangle mpOpponentPanelRect(void) {
+    Rectangle left = mpCharCardRect(0);
+    return (Rectangle){ left.x, MP_BAR_Y, 400, 100 };
+}
+Rectangle mpFormatButtonRect(int i) {
+    float w = 92, gap = 10, total = 3 * w + 2 * gap;
+    return (Rectangle){ 800 - total / 2 + i * (w + gap), MP_BAR_Y + 40, w, 52 };
+}
+static MenuButton *createFormatButton(const char *text, int i) {
+    MenuButton *b = calloc(1, sizeof(MenuButton));
+    b->rect = mpFormatButtonRect(i);
+    b->fontSize = TYPE_BODY;
+    b->textPos = (Vector2){ b->rect.x + (b->rect.width - uiTextWidth(FACE_UI_BOLD, text, TYPE_BODY)) / 2, b->rect.y + 14 };
+    b->text = text;
+    b->draw = drawButton;
+    b->isMouseOnTop = isMouseOnTop;
+    b->highlight = highlightButton;
+    return b;
+}
 MpCharMenu *createMpCharMenu() {
-    MpCharMenu *menu = malloc(sizeof(MpCharMenu));
+    MpCharMenu *menu = calloc(1, sizeof(MpCharMenu));
     menu->exit = createExitButton();
-    menu->lisa = createMpCharButton("Lisa", 380, 400);
-    menu->jiawei = createMpCharButton("Jiawei", 820, 400);
+    menu->exit->text = "\u2190 Leave \u00B7 Esc";
     menu->ready = createReadyButton();
-    menu->bo3 = createSmallButton("Bo3", 560, 600);
-    menu->bo5 = createSmallButton("Bo5", 720, 600);
-    menu->selfChar = 0;
-    menu->peerChar = 0;
-    menu->selfReady = false;
-    menu->peerReady = false;
+    menu->bo1 = createFormatButton("Bo1", 0);
+    menu->bo3 = createFormatButton("Bo3", 1);
+    menu->bo5 = createFormatButton("Bo5", 2);
+    int ids[2] = { CHARACTER_JIAWEI, CHARACTER_LISA };
+    for (int i = 0; i < 2; i++) getPredefinedCharacter(ids[i], &menu->chars[i]);
+    menu->charCount = 2;
     menu->handle = handleMpCharMenu;
     return menu;
 }
 void freeMpCharMenu(MpCharMenu *menu) {
     free(menu->exit);
-    free(menu->lisa);
-    free(menu->jiawei);
     free(menu->ready);
+    free(menu->bo1);
     free(menu->bo3);
     free(menu->bo5);
     free(menu);
@@ -337,62 +349,141 @@ void enterMpCharMenu(MenuState *menuState) {
     m->peerChar = 0;
     m->selfReady = false;
     m->peerReady = false;
+    Series *s = &menuState->gameState->networkState->series;
+    if (s->phase != MATCH_IDLE) seriesCancel(s);
     sendHello(menuState->gameState);
     menuState->whichMenu = mpCharMenu;
 }
+static const char *mpPeerName(MenuState *menuState) {
+    NetworkState *n = menuState->gameState->networkState;
+    const char *name = n->player == server ? n->clientUsername : n->hostUsername;
+    return name[0] ? name : "opponent";
+}
+static const char *mpCharName(MpCharMenu *m, int id) {
+    for (int i = 0; i < m->charCount; i++)
+        if (m->chars[i].characterId == id) return m->chars[i].name;
+    return NULL;
+}
+// A small pill riding on a card's top edge: who picked it.
+static float drawPickChip(float right, float y, const char *text, Color edge, Color ink) {
+    float w = uiTextWidth(FACE_UI_BOLD, text, TYPE_CAPTION) + 28;
+    Rectangle r = { right - w, y, w, 28 };
+    uiPanel(r, 14, THEME_PANEL, edge, 2.0f);
+    uiDrawTextCentered(FACE_UI_BOLD, text, r, TYPE_CAPTION, ink);
+    return r.x - 8;
+}
+static void mpPick(MenuState *menuState, int id) {
+    MpCharMenu *m = menuState->mpCharMenu;
+    if (m->selfReady || m->selfChar == id) return;
+    m->selfChar = id;
+    sendCharPick(menuState->gameState, id);
+}
+static void mpReady(MenuState *menuState) {
+    MpCharMenu *m = menuState->mpCharMenu;
+    if (m->selfChar == 0 || m->selfReady) return;
+    m->selfReady = true;
+    sendReady(menuState->gameState);
+    if (m->peerReady && menuState->gameState->networkState->player == server)
+        netStartRound(menuState->gameState);
+}
 void handleMpCharMenu(MenuState *menuState) {
     MpCharMenu *m = menuState->mpCharMenu;
-    int format = menuState->gameState->networkState->seriesFormat;
+    NetworkState *network = menuState->gameState->networkState;
+    int format = network->series.format;
+    m->bo1->selected = format == 1;
     m->bo3->selected = format == 3;
     m->bo5->selected = format == 5;
-    m->lisa->selected = m->selfChar == CHARACTER_LISA;
-    m->jiawei->selected = m->selfChar == CHARACTER_JIAWEI;
+    uiDrawTextCentered(FACE_DISPLAY, "Choose your duelist",
+                       (Rectangle){ 0, MP_TITLE_Y, 1600, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) }, TYPE_HEADING, THEME_CREAM);
     m->exit->draw(m->exit);
     m->exit->highlight(m->exit);
-    m->lisa->draw(m->lisa);
-    m->lisa->highlight(m->lisa);
-    m->jiawei->draw(m->jiawei);
-    m->jiawei->highlight(m->jiawei);
-    m->ready->draw(m->ready);
-    m->ready->highlight(m->ready);
-    m->bo3->draw(m->bo3);
-    m->bo3->highlight(m->bo3);
-    m->bo5->draw(m->bo5);
-    m->bo5->highlight(m->bo5);
-    uiDrawText(FACE_DISPLAY, "Pick your character", (Vector2){ 1600/2 - 190, 280 }, TYPE_HEADING, THEME_CREAM);
-    uiDrawText(FACE_UI, "series format (host):", (Vector2){ 1600/2 - 190, 566 }, TYPE_BODY, THEME_MUTED);
-    const char *peerName = m->peerChar == CHARACTER_LISA ? "Lisa" : m->peerChar == CHARACTER_JIAWEI ? "Jiawei" : "none";
-    char statusLine[96];
-    snprintf(statusLine, sizeof(statusLine), "opponent: %s %s", peerName, m->peerReady ? "(ready)" : "(not ready)");
-    uiDrawText(FACE_UI, statusLine, (Vector2){ 1600/2 - 190, 540 }, TYPE_BODY, m->peerReady ? THEME_GOLD : THEME_MUTED);
-    if (m->selfReady) uiDrawText(FACE_UI, "you are ready", (Vector2){ 1600/2 - 190, 660 }, TYPE_BODY, THEME_GOLD);
+    float dt = GetFrameTime();
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    const char *peer = mpPeerName(menuState);
+    for (int i = 0; i < m->charCount; i++) {
+        const CharacterDef *c = &m->chars[i];
+        bool mine = c->characterId == m->selfChar;
+        float target = mine ? 1.0f : 0.0f;
+        float step = dt / 0.16f;
+        if (m->lift[i] < target) m->lift[i] = fminf(target, m->lift[i] + step);
+        else if (m->lift[i] > target) m->lift[i] = fmaxf(target, m->lift[i] - step);
+        float e = m->lift[i] * m->lift[i] * (3.0f - 2.0f * m->lift[i]);
+        Rectangle rest = mpCharCardRect(i);
+        bool hover = !m->selfReady && CheckCollisionPointRec(mouse, rest);
+        drawCharCard(c, rest, e, mine, hover, (Texture2D){ 0 });
+        float chipY = rest.y - e * CHAR_CARD_LIFT - 14;
+        float right = rest.x + rest.width - 24;
+        if (mine) right = drawPickChip(right, chipY, m->selfReady ? "YOU \u00B7 READY" : "YOU", THEME_GOLD, THEME_GOLD);
+        if (c->characterId == m->peerChar) {
+            char chip[48];
+            snprintf(chip, sizeof(chip), "%s%s", peer, m->peerReady ? " \u00B7 READY" : "");
+            drawPickChip(right, chipY, chip, uiCharacterColor(c->characterId, THEME_CREAM), THEME_CREAM);
+        }
+    }
+    // the bar: opponent on the left, the shared format in the middle, Ready on the right
+    Rectangle op = mpOpponentPanelRect();
+    Color peerAccent = uiCharacterColor(m->peerChar, THEME_PANEL_LINE);
+    uiPanel(op, 14, THEME_PANEL, m->peerReady ? THEME_GOLD : peerAccent, m->peerReady ? 2.0f : 1.5f);
+    uiDrawText(FACE_UI_BOLD, "OPPONENT", (Vector2){ op.x + 22, op.y + 16 }, TYPE_CAPTION, THEME_MUTED);
+    float nameSize = uiFitSize(FACE_DISPLAY, peer, op.width - 44, TYPE_HEADING, 14.0f);
+    uiDrawText(FACE_DISPLAY, peer, (Vector2){ op.x + 22, op.y + 38 }, nameSize, THEME_CREAM);
+    const char *peerChar = mpCharName(m, m->peerChar);
+    char status[64];
+    if (peerChar == NULL) snprintf(status, sizeof(status), "choosing a duelist\u2026");
+    else snprintf(status, sizeof(status), "%s \u00B7 %s", peerChar, m->peerReady ? "ready" : "not ready yet");
+    uiDrawText(FACE_UI, status, (Vector2){ op.x + 22, op.y + op.height - 30 }, TYPE_CAPTION,
+               m->peerReady ? THEME_GOLD : THEME_CREAM_DIM);
+    uiDrawTextCentered(FACE_UI_BOLD, "SERIES", (Rectangle){ 600, MP_BAR_Y + 12, 400, 16 }, TYPE_CAPTION, THEME_MUTED);
+    MenuButton *fmt[3] = { m->bo1, m->bo3, m->bo5 };
+    for (int i = 0; i < 3; i++) {
+        fmt[i]->draw(fmt[i]);
+        fmt[i]->highlight(fmt[i]);
+    }
+    uiDrawTextCentered(FACE_UI, "either player can change it", (Rectangle){ 600, MP_BAR_Y + 100, 400, 14 },
+                       TYPE_CAPTION, THEME_MUTED);
+    MenuButton *ready = m->ready;
+    ready->disabled = m->selfChar == 0 || m->selfReady;
+    ready->text = m->selfReady ? "Waiting\u2026" : "Ready";
+    ready->textPos.x = ready->rect.x + (ready->rect.width - uiTextWidth(FACE_UI_BOLD, ready->text, ready->fontSize)) / 2;
+    ready->draw(ready);
+    ready->highlight(ready);
+    const char *readyHint = m->selfChar == 0 ? "pick a duelist first"
+                          : m->selfReady ? "the match starts when both are ready" : "you can't switch once ready";
+    uiDrawTextCentered(FACE_UI, readyHint, (Rectangle){ ready->rect.x, ready->rect.y + ready->rect.height + 10, ready->rect.width, 14 },
+                       TYPE_CAPTION, THEME_MUTED);
+    uiDrawTextCentered(FACE_UI, "\u2190 \u2192  or  A / D  switch   \u00B7   Enter  ready   \u00B7   Esc  leave",
+                       (Rectangle){ 0, MP_HINT_Y, 1600, uiCapHeight(FACE_UI, TYPE_CAPTION) }, TYPE_CAPTION, THEME_MUTED);
+    // input
     if (exitHit(m->exit)) {
-        menuState->whichMenu = lobbyMenu;
+        netCancelMatch(menuState->gameState, true);
         return;
     }
-    if (uiMousePressed()) {
-        if (m->lisa->isMouseOnTop(m->lisa)) {
-            m->selfChar = CHARACTER_LISA;
-            sendCharPick(menuState->gameState, m->selfChar);
+    if (!m->selfReady) {
+        int cur = -1;
+        for (int i = 0; i < m->charCount; i++) if (m->chars[i].characterId == m->selfChar) cur = i;
+        if (uiKeyPressed(KEY_LEFT) || uiKeyPressed(KEY_A))
+            mpPick(menuState, m->chars[cur <= 0 ? m->charCount - 1 : cur - 1].characterId);
+        else if (uiKeyPressed(KEY_RIGHT) || uiKeyPressed(KEY_D))
+            mpPick(menuState, m->chars[cur < 0 ? 0 : (cur + 1) % m->charCount].characterId);
+    }
+    if (uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_KP_ENTER)) mpReady(menuState);
+    if (!uiMousePressed()) return;
+    for (int i = 0; i < 3; i++)
+        if (fmt[i]->isMouseOnTop(fmt[i])) {
+            netPickFormat(menuState->gameState, (uint8_t)(1 + 2 * i));
             return;
         }
-        if (m->jiawei->isMouseOnTop(m->jiawei)) {
-            m->selfChar = CHARACTER_JIAWEI;
-            sendCharPick(menuState->gameState, m->selfChar);
+    if (ready->isMouseOnTop(ready)) {
+        mpReady(menuState);
+        return;
+    }
+    for (int i = 0; i < m->charCount; i++) {
+        Rectangle r = mpCharCardRect(i);
+        r.y -= CHAR_CARD_LIFT;
+        r.height += CHAR_CARD_LIFT;
+        if (CheckCollisionPointRec(mouse, r)) {
+            mpPick(menuState, m->chars[i].characterId);
             return;
-        }
-        if (m->bo3->isMouseOnTop(m->bo3)) {
-            menuState->gameState->networkState->seriesFormat = 3;
-            return;
-        }
-        if (m->bo5->isMouseOnTop(m->bo5)) {
-            menuState->gameState->networkState->seriesFormat = 5;
-            return;
-        }
-        if (m->ready->isMouseOnTop(m->ready) && m->selfChar != 0 && !m->selfReady) {
-            m->selfReady = true;
-            sendReady(menuState->gameState);
-            if (m->peerReady && menuState->isHosting) sendStart(menuState->gameState);
         }
     }
 }
@@ -411,8 +502,6 @@ void freeGamingMenu(GamingMenu *menu) {
 }
 void freeMultiplayerMenu(MultiplayerMenu *menu) {
     free(menu->exit);
-    free(menu->rematchAccept);
-    free(menu->rematchDecline);
     free(menu);
 }
 static void startSoloGame(MenuState *menuState, int botMode) {
@@ -606,8 +695,25 @@ void menuTrackScreen(MenuState *m) {
     menuLeaveScreen(m, m->lastMenu);
     m->lastMenu = m->whichMenu;
 }
+void menuToast(MenuState *menuState, const char *text) {
+    snprintf(menuState->toast, sizeof(menuState->toast), "%s", text);
+    menuState->toastTime = TOAST_SECONDS;
+}
+// A pill under the top edge, over whatever screen is up; fades out at the end.
+void drawToast(MenuState *menuState) {
+    if (menuState->toastTime <= 0.0f || menuState->toast[0] == '\0') return;
+    float a = menuState->toastTime < 0.4f ? menuState->toastTime / 0.4f : 1.0f;
+    float w = uiTextWidth(FACE_UI_BOLD, menuState->toast, TYPE_BODY) + 56;
+    Rectangle r = { (1600 - w) / 2, 70, w, 44 };
+    uiPanel(r, 22, ColorAlpha(THEME_PANEL, 0.96f * a), ColorAlpha(THEME_VERMILION, a), 2.0f);
+    uiDrawTextCentered(FACE_UI_BOLD, menuState->toast, r, TYPE_BODY, ColorAlpha(THEME_CREAM, a));
+}
 void handleMenus(MenuState *menuState) {
     menuTrackScreen(menuState);
+    if (menuState->toastTime > 0.0f) {
+        menuState->toastTime -= GetFrameTime();
+        if (menuState->toastTime <= 0.0f) menuState->toast[0] = '\0';
+    }
     g_escBack = menuEscBack(menuState, uiKeyPressed(KEY_ESCAPE));
     MainMenu *mMenu = menuState->mainMenu;
     SoloMenu *sSoloMenu = menuState->soloMenu;
@@ -719,6 +825,7 @@ void handleMenus(MenuState *menuState) {
                     pm->usernameLen = (int)strlen(pm->username);
                     pm->editing = false;
                     account->statusMsg[0] = '\0';
+                    account->statusInfo = false;
                     menuState->whichMenu = profileMenu;
                 }
             }
@@ -741,7 +848,7 @@ void handleMenus(MenuState *menuState) {
                 }
             }
             if(exitHit(lMenu->exit)) {
-                menuState->whichMenu = onlineMenu;
+                netLeaveLobby(menuState->gameState);
                 break;
             }
             if(uiMousePressed()) {
@@ -794,10 +901,8 @@ void handleMenus(MenuState *menuState) {
         case multiplayerMenu:
             handleMultiplayerMenu(muMenu);
             if(uiMousePressed()) {
-                if(muMenu->exit->isMouseOnTop(muMenu->exit)) {
-                    netLeaveMatch(menuState->gameState);
-                    menuState->whichMenu = lobbyMenu;
-                }
+                if(muMenu->exit->isMouseOnTop(muMenu->exit))
+                    netCancelMatch(menuState->gameState, true);
             }
             break;
         case createMenu: {
@@ -1033,28 +1138,33 @@ static void loginLogin(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
     if (!strchr(menu->email, '@')) {
         snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+        account->statusInfo = false;
         return;
     }
     account->statusMsg[0] = '\0';
+    account->statusInfo = false;
     if (accountLogin(account, menu->email, menu->password) == 0 &&
         accountFetchProfile(account) == 0) {
         menuState->whichMenu = onlineMenu;
         menuState->leaderboardStale = true;
     }
 }
-static void loginSignup(MenuState *menuState) {
+void loginSignup(MenuState *menuState) {
     LoginMenu *menu = menuState->loginMenu;
     AccountState *account = menuState->gameState->account;
     if (!strchr(menu->email, '@')) {
         snprintf(account->statusMsg, sizeof(account->statusMsg), "enter a valid email");
+        account->statusInfo = false;
         return;
     }
     account->statusMsg[0] = '\0';
-    if (accountSignup(account, menu->email, menu->password) == 0) {
-        if (account->session.valid && accountFetchProfile(account) == 0) {
-            menuState->whichMenu = onlineMenu;
-            menuState->leaderboardStale = true;
-        }
+    account->statusInfo = false;
+    // 0: the sign-up came back with a session (email confirmation off) - straight in.
+    // SIGNUP_PENDING: confirmation is on; the gold notice stays up until they log in.
+    if (accountSignup(account, menu->email, menu->password) == 0 &&
+        accountFetchProfile(account) == 0) {
+        menuState->whichMenu = onlineMenu;
+        menuState->leaderboardStale = true;
     }
 }
 void handleLoginMenu(MenuState *menuState) {
@@ -1075,7 +1185,8 @@ void handleLoginMenu(MenuState *menuState) {
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
-        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, THEME_VERMILION);
+        uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY,
+                   account->statusInfo ? THEME_GOLD : THEME_VERMILION);
     uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, THEME_MUTED);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
@@ -1089,6 +1200,7 @@ void handleLoginMenu(MenuState *menuState) {
         if (menu->exit->isMouseOnTop(menu->exit)) {
             menuState->whichMenu = mainMenu;
             account->statusMsg[0] = '\0';
+            account->statusInfo = false;
         }
         if (menu->login->isMouseOnTop(menu->login)) loginLogin(menuState);
         if (menu->signup->isMouseOnTop(menu->signup)) loginSignup(menuState);
@@ -1108,6 +1220,7 @@ void handleLoginMenu(MenuState *menuState) {
     if (uiKeyPressed(KEY_ESCAPE)) {
         menuState->whichMenu = mainMenu;
         account->statusMsg[0] = '\0';
+        account->statusInfo = false;
     }
 }
 // W-153: Save is only enabled while the username is 3-16 chars.
@@ -1140,6 +1253,7 @@ void handleProfileMenu(MenuState *menuState) {
     if (exitHit(menu->exit)) {
         menuState->whichMenu = onlineMenu;
         account->statusMsg[0] = '\0';
+        account->statusInfo = false;
         return;
     }
     if (uiMousePressed()) {
@@ -1983,27 +2097,10 @@ MenuButtonExtend *createSaveButton() {
     menuButtonExtend->extend = extendButton;
     return menuButtonExtend;
 }
-MenuButton *createMpCharButton(const char *text, float x, float y) {
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = x;
-    button->rect.y = y;
-    button->rect.width = 400;
-    button->rect.height = 120;
-    button->textPos = (Vector2) {x + 20, y + 30};
-    button->fontSize = TYPE_HEADING;
-    button->text = text;
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    return button;
-}
 MenuButton *createReadyButton() {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 700;
-    button->rect.width = 400;
-    button->rect.height = 80;
-    button->textPos = (Vector2) {620, 720};
+    button->rect = (Rectangle){ 1092, MP_BAR_Y + 14, 300, 64 };
+    button->textPos = (Vector2){ 1092 + 20, MP_BAR_Y + 14 };
     button->fontSize = TYPE_HEADING;
     button->style = UI_BTN_PRIMARY;
     button->text = "Ready";

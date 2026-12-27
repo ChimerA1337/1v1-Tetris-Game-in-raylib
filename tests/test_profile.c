@@ -11,6 +11,7 @@
 static char g_bodies[24][1024];
 static char g_methods[24][16];
 static char g_urls[24][1024];
+static char g_headers[24][1024];
 static int g_callCount;
 static int g_failNext;
 static bool bodiesContain(const char *needle) {
@@ -22,6 +23,7 @@ static int mockTransport(const HttpRequest *req, char *resp, size_t respSize, lo
     if (g_callCount < 24) {
         snprintf(g_methods[g_callCount], sizeof(g_methods[0]), "%s", req->method);
         snprintf(g_urls[g_callCount], sizeof(g_urls[0]), "%s", req->url);
+        snprintf(g_headers[g_callCount], sizeof(g_headers[0]), "%s", req->headers ? req->headers : "");
         snprintf(g_bodies[g_callCount], sizeof(g_bodies[0]), "%s", req->body ? req->body : "");
     }
     g_callCount++;
@@ -34,6 +36,17 @@ static int mockTransport(const HttpRequest *req, char *resp, size_t respSize, lo
         }
         *status = 200;
         snprintf(resp, respSize, "{\"access_token\":\"AT\",\"refresh_token\":\"RT\",\"user\":{\"id\":\"uid-self\",\"email\":\"neo@matrix.io\"}}");
+        return 0;
+    }
+    if (strstr(req->url, "/auth/v1/signup") && strstr(req->body, "\"email\":\"confirm@")) {
+        // email confirmation on: Supabase answers with the bare user, no session
+        *status = 200;
+        snprintf(resp, respSize, "{\"id\":\"uid-pending\",\"email\":\"confirm@matrix.io\",\"confirmation_sent_at\":\"2026-12-27T00:00:00Z\"}");
+        return 0;
+    }
+    if (strstr(req->url, "/auth/v1/signup") && strstr(req->body, "\"email\":\"weak@")) {
+        *status = 422;
+        snprintf(resp, respSize, "{\"code\":422,\"error_code\":\"weak_password\",\"msg\":\"Password should be at least 6 characters.\"}");
         return 0;
     }
     if (strstr(req->url, "/auth/v1/signup")) {
@@ -347,7 +360,7 @@ void test_session_file_private_and_atomic(void) {
     CHECK(strcmp(s2.accessToken, "AT") == 0);
     CHECK(strcmp(s2.userId, "uid-1") == 0);
 }
-void test_msg_result_host_authoritative(void) {
+void test_ko_report_host_authoritative(void) {
     profileSetTransport(mockTransport);
     GameState *gs = createGameState();
     AccountState *a = gs->account;
@@ -364,21 +377,29 @@ void test_msg_result_host_authoritative(void) {
     snprintf(gs->networkState->peerUserId, sizeof(gs->networkState->peerUserId), "uid-opp");
     gs->networkState->player = server;
     gs->networkState->matchReported = false;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     g_callCount = 0;
-    uint8_t flag = 0;
-    NetMessage msg = { MSG_RESULT, 1 };
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    KoPayload ko = { 1 };
+    NetMessage msg = { MSG_KO, sizeof(ko) };
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(gs->networkState->matchReported);
+    CHECK(gs->networkState->series.phase == MATCH_SERIES_OVER);
     int afterFirst = g_callCount;
     CHECK(afterFirst > 0);
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(g_callCount == afterFirst);
+    // a joiner never decides rounds or reports
     gs->networkState->player = client;
     gs->networkState->matchReported = false;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     g_callCount = 0;
-    handleNetMessage(gs, &msg, (char *)&flag, 1);
+    handleNetMessage(gs, &msg, (char *)&ko, sizeof(ko));
     CHECK(!gs->networkState->matchReported);
+    CHECK(gs->networkState->series.phase == MATCH_PLAYING);
     CHECK(g_callCount == 0);
+    // the joiner walking out of a single game: the host reports a win, keeps its lobby
     gs->networkState->player = server;
     gs->networkState->matchReported = false;
     gs->menuState->whichMenu = multiplayerMenu;
@@ -388,15 +409,16 @@ void test_msg_result_host_authoritative(void) {
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount > 0);
-    CHECK(gs->menuState->whichMenu == onlineMenu);
+    CHECK(gs->menuState->whichMenu == lobbyMenu);
     gs->networkState->player = client;
     gs->networkState->matchReported = false;
     gs->menuState->whichMenu = multiplayerMenu;
+    seriesBegin(&gs->networkState->series, 1);
+    seriesStartRound(&gs->networkState->series, 1);
     gs->networkState->peerConnected = true;
-    gs->networkState->peer = (void *)1;
+    gs->networkState->peer = NULL;
     g_callCount = 0;
     handlePeerLeft(gs);
-    CHECK(gs->networkState->matchReported);
     CHECK(g_callCount == 0);
     CHECK(gs->menuState->whichMenu == onlineMenu);
     freeGameState(gs);
@@ -426,9 +448,9 @@ void test_email_password_auth_flow(void) {
     CHECK(strcmp(g_bodies[0], "{\"email\":\"neo@matrix.io\",\"password\":\"a\"}") == 0);
     CHECK(b->session.valid);
     g_callCount = 0;
-    CHECK(accountSignup(b, "new@matrix.io", "p w!\"") == 0);
+    CHECK(accountSignup(b, "new@matrix.io", "p w!\"x") == 0);
     CHECK(strstr(g_urls[0], "/auth/v1/signup") != NULL);
-    CHECK(strcmp(g_bodies[0], "{\"email\":\"new@matrix.io\",\"password\":\"p w!\\\"\"}") == 0);
+    CHECK(strcmp(g_bodies[0], "{\"email\":\"new@matrix.io\",\"password\":\"p w!\\\"x\"}") == 0);
     CHECK(b->session.valid);
     CHECK(strcmp(b->session.userId, "uid-new") == 0);
     freeAccountState(a);
@@ -454,17 +476,17 @@ void test_disconnect_mid_series_awards_by_games_won(void) {
     gs->networkState->matchReported = false;
     gs->networkState->peerConnected = true;
     gs->networkState->peer = (void *)1;
-    gs->networkState->inSeries = true;
-    gs->networkState->seriesFormat = 5;
-    gs->networkState->seriesWinsSelf = 2;
-    gs->networkState->seriesWinsPeer = 1;
-    CHECK(seriesWinnerSelf(gs->networkState) == true);
+    seriesBegin(&gs->networkState->series, 5);
+    seriesStartRound(&gs->networkState->series, 4);
+    gs->networkState->series.wins[SERIES_SIDE_HOST] = 2;
+    gs->networkState->series.wins[SERIES_SIDE_CLIENT] = 1;
+    CHECK(seriesLeader(&gs->networkState->series) == SERIES_SIDE_HOST);
     g_callCount = 0;
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount > 0);
-    CHECK(!gs->networkState->inSeries);
-    CHECK(gs->menuState->whichMenu == onlineMenu);
+    CHECK(gs->networkState->series.phase == MATCH_IDLE);
+    CHECK(gs->menuState->whichMenu == lobbyMenu);
     freeGameState(gs);
     profileSetTransport(NULL);
 }
@@ -574,16 +596,111 @@ void test_disconnect_series_tie_is_draw_no_report(void) {
     gs->networkState->matchReported = false;
     gs->networkState->peerConnected = true;
     gs->networkState->peer = (void *)1;
-    gs->networkState->inSeries = true;
-    gs->networkState->seriesFormat = 5;
-    gs->networkState->seriesWinsSelf = 1;
-    gs->networkState->seriesWinsPeer = 1;
-    CHECK(seriesWinnerSelf(gs->networkState) == false);
+    seriesBegin(&gs->networkState->series, 5);
+    seriesStartRound(&gs->networkState->series, 4);
+    gs->networkState->series.wins[SERIES_SIDE_HOST] = 1;
+    gs->networkState->series.wins[SERIES_SIDE_CLIENT] = 1;
+    CHECK(seriesLeader(&gs->networkState->series) == -1);
     g_callCount = 0;
     handlePeerLeft(gs);
     CHECK(gs->networkState->matchReported);
     CHECK(g_callCount == 0);
-    CHECK(!gs->networkState->inSeries);
+    CHECK(gs->networkState->series.phase == MATCH_IDLE);
     freeGameState(gs);
+    profileSetTransport(NULL);
+}
+
+static GameState *signupGame(const char *email, const char *password) {
+    remove(SESSION_FILE);
+    GameState *gs = createGameState();
+    // a guest session left over from earlier must not hide the confirmation notice
+    gs->account->session.valid = true;
+    gs->account->session.guest = true;
+    AccountState *a = gs->account;
+    snprintf(a->config.supabaseUrl, sizeof(a->config.supabaseUrl), "https://example.supabase.co");
+    snprintf(a->config.anonKey, sizeof(a->config.anonKey), "anon-key");
+    a->config.loaded = true;
+    LoginMenu *m = gs->menuState->loginMenu;
+    snprintf(m->email, sizeof(m->email), "%s", email);
+    snprintf(m->password, sizeof(m->password), "%s", password);
+    m->passwordLen = (int)strlen(password);
+    gs->menuState->whichMenu = loginMenu;
+    return gs;
+}
+void test_signup_short_password_never_hits_the_network(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    GameState *gs = signupGame("new@matrix.io", "abc");
+    loginSignup(gs->menuState);
+    CHECK(g_callCount == 0);
+    CHECK(strcmp(gs->account->statusMsg, SIGNUP_SHORT_PASSWORD_MSG) == 0);
+    CHECK(!gs->account->statusInfo);
+    CHECK(strstr(gs->account->statusMsg, "HTTP") == NULL);
+    CHECK(gs->menuState->whichMenu == loginMenu);
+    CHECK(accountSignup(gs->account, "new@matrix.io", "12345") == 4);
+    CHECK(g_callCount == 0);
+    freeGameState(gs);
+    // the server's own weak_password answer reads the same way
+    g_callCount = 0;
+    AccountState *a = mockAccount();
+    CHECK(accountSignup(a, "weak@matrix.io", "longenough") == 3);
+    CHECK(g_callCount == 1);
+    CHECK(strcmp(a->statusMsg, SIGNUP_SHORT_PASSWORD_MSG) == 0);
+    freeAccountState(a);
+    profileSetTransport(NULL);
+}
+void test_signup_with_autoconfirm_logs_straight_in(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    GameState *gs = signupGame("new@matrix.io", "hunter22");
+    loginSignup(gs->menuState);
+    CHECK(gs->account->session.valid);
+    CHECK(gs->account->profileLoaded);
+    CHECK(gs->menuState->whichMenu == onlineMenu);
+    CHECK(gs->menuState->leaderboardStale);
+    freeGameState(gs);
+    remove(SESSION_FILE);
+    profileSetTransport(NULL);
+}
+void test_signup_needing_confirmation_says_check_your_email(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    GameState *gs = signupGame("confirm@matrix.io", "hunter22");
+    loginSignup(gs->menuState);
+    CHECK(g_callCount == 1);
+    CHECK(accountSignup(gs->account, "confirm@matrix.io", "hunter22") == SIGNUP_PENDING);
+    CHECK(gs->menuState->whichMenu == loginMenu);
+    CHECK(strcmp(gs->account->statusMsg, "check your email to confirm, then log in") == 0);
+    CHECK(gs->account->statusInfo);
+    // a later failure is an error again, not the gold notice
+    g_callCount = 0;
+    CHECK(accountLogin(gs->account, "neo@matrix.io", "wrong") == 3);
+    CHECK(!gs->account->statusInfo);
+    freeGameState(gs);
+    remove(SESSION_FILE);
+    profileSetTransport(NULL);
+}
+void test_guest_leaderboard_sends_no_bearer(void) {
+    profileSetTransport(mockTransport);
+    g_callCount = 0;
+    g_failNext = 0;
+    AccountState *a = mockAccount();
+    CHECK(accountLoginGuest(a) == 0);
+    g_callCount = 0;
+    CHECK(accountFetchLeaderboard(a) == 0);
+    CHECK(g_callCount == 1);
+    CHECK(strstr(g_headers[0], "apikey: anon-key") != NULL);
+    CHECK(strstr(g_headers[0], "Authorization") == NULL);
+    CHECK(a->leaderboardCount == 2);
+    // a real session still sends its token
+    CHECK(accountLogin(a, "neo@matrix.io", "hunter2") == 0);
+    g_callCount = 0;
+    CHECK(accountFetchLeaderboard(a) == 0);
+    CHECK(strstr(g_headers[0], "Authorization: Bearer AT") != NULL);
+    freeAccountState(a);
+    remove(SESSION_FILE);
     profileSetTransport(NULL);
 }

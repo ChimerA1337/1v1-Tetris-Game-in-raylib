@@ -34,6 +34,8 @@ int clearLines(GameState *gameState);
 #define SPIN_FULL 2
 int attackLines(int lineCount, int spinKind, bool perfectClear, int combo, double dmgMult);
 void resetGame(GameState *gameState);
+// resetGame with a given bag seed (online rounds: both sides share the seed).
+void resetGameSeeded(GameState *gameState, unsigned seed);
 bool matchLive(const GameState *gameState);
 void tickGarbageTimer(GameState *gameState, float dt);
 float garbageBarFraction(GameState *gameState);

@@ -9,10 +9,11 @@ typedef void ENetPeer;
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "net/series.h"
 typedef struct NetworkState NetworkState;
 typedef struct GameState GameState;
 typedef enum MessageType {
-    MSG_START = 1,
+    MSG_START = 1,     // host -> joiner: StartPayload, round r begins
     MSG_INPUT,
     MSG_STATE,
     MSG_SNAPSHOT,
@@ -20,10 +21,11 @@ typedef enum MessageType {
     MSG_CHARSELECT,
     MSG_CHAR_PICK,
     MSG_READY,
-    MSG_RESULT,
+    MSG_KO,            // joiner -> host: KoPayload, I topped out in round r
     MSG_BROADCAST,
-    MSG_REMATCH,
-    MSG_SERIES
+    MSG_ROUND_END,     // host -> joiner: RoundEndPayload, authoritative result + score
+    MSG_FORMAT,        // either way: FormatPayload, Bo1/Bo3/Bo5 with its clock
+    MSG_LEAVE          // either way: I left, the match is cancelled
 } MessageType;
 #define BCAST_LASTSTAND 2
 #define BCAST_EMOTE 3
@@ -33,12 +35,27 @@ typedef struct BroadcastPayload {
     uint8_t lines;
     char name[25];
 } BroadcastPayload;
-typedef struct SeriesPayload {
+// Fixed little wire layouts (W-201); every field is a byte or a byte array so
+// the structs have no padding.
+typedef struct StartPayload {
+    uint8_t seed[4];       // little-endian bag seed
     uint8_t format;
+    uint8_t round;
+} StartPayload;
+typedef struct KoPayload {
+    uint8_t round;
+} KoPayload;
+typedef struct RoundEndPayload {
+    uint8_t round;
+    uint8_t winner;        // SERIES_SIDE_HOST / SERIES_SIDE_CLIENT
     uint8_t hostWins;
     uint8_t clientWins;
-    uint8_t lastWinner;
-} SeriesPayload;
+    uint8_t format;
+} RoundEndPayload;
+typedef struct FormatPayload {
+    uint8_t format;
+    uint8_t clock[2];      // little-endian
+} FormatPayload;
 typedef enum InputAction {
     INPUT_NONE = 0,
     INPUT_MOVE_LEFT,
@@ -63,6 +80,7 @@ typedef struct InputEvent {
 } InputEvent;
 typedef struct StateUpdate {
     uint32_t tick;
+    uint32_t round;
     uint32_t linesSent;
     uint8_t hasMino;
     uint8_t minoType;
@@ -75,13 +93,16 @@ typedef struct StateUpdate {
 } StateUpdate;
 typedef struct Snapshot {
     uint32_t tick;
+    uint32_t round;
     uint32_t checksum;
     uint32_t cellCount;
 } Snapshot;
 typedef struct HelloPayload {
     char name[25];
     char userId[64];
+    uint8_t needReply;   // 1 until this side has the peer's hello (W-208)
 } HelloPayload;
+#define NET_HELLO_RETRY_TICKS 60
 typedef enum Player {
     server,
     client
@@ -102,14 +123,11 @@ struct NetworkState {
     double lastStateSend;
     uint32_t broadcastSeq;
     uint32_t lastBroadcastSeq;
-    bool rematchSelf;
-    bool rematchPeer;
-    bool startLatched;
-    uint8_t seriesFormat;
-    uint8_t seriesWinsSelf;
-    uint8_t seriesWinsPeer;
-    bool inSeries;
-    bool deathHandled;
+    bool peerHelloSeen;         // the peer's hello arrived on this connection
+    uint32_t helloRetryTick;
+    uint32_t lastSnapshotSum;   // own board checksum at the last snapshot sent
+    Series series;
+    bool deathHandled;          // this round's top-out was already reported
 };
 void initializeENet();
 NetworkState *createNetworkState();
@@ -117,25 +135,59 @@ bool createHost(NetworkState *networkState);
 void createClient(NetworkState *networkState, const char *ipString);
 void pollNetworkEvents(GameState *gameState);
 void freeNetworkState(NetworkState *network);
-void sendStart(GameState *gameState);
 void sendInput(GameState *gameState, InputAction action);
 void sendState(GameState *gameState);
 void sendSnapshot(GameState *gameState);
+// Own board checksum (occupancy + colour), what a snapshot carries.
+uint32_t netBoardChecksum(GameState *gameState);
 void sendHello(GameState *gameState);
+void netHelloTick(GameState *gameState);
 void sendCharSelect(GameState *gameState);
 void sendCharPick(GameState *gameState, int characterId);
 void sendReady(GameState *gameState);
-void sendResult(GameState *gameState, bool winnerIsSender);
 void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines);
-void sendRematch(GameState *gameState, bool accept);
-void sendSeriesState(GameState *gameState);
-void seriesRecordResult(GameState *gameState, bool selfWon);
-void seriesOnMatchEnd(GameState *gameState, bool selfWon);
-bool seriesWinnerSelf(NetworkState *network);
 void applyBroadcast(GameState *gameState, const BroadcastPayload *b);
-void netLeaveMatch(GameState *gameState);
+void sendFormat(GameState *gameState);
+void sendLeave(GameState *gameState);
+// Series side of this peer, and the score from its point of view.
+int netSelfSide(const NetworkState *network);
+int netWinsSelf(const NetworkState *network);
+int netWinsPeer(const NetworkState *network);
+// True while a round is being played (countdown included): input, clocks and
+// garbage only run then; a KO freezes both boards until the next round.
+bool netRoundLive(const NetworkState *network);
+// Host: starts the next round of the series (a new series from idle).
+void netStartRound(GameState *gameState);
+// Both sides: resets the local board for round `round` with the shared seed.
+void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t round);
+// Called once when the local board tops out during a round.
+void netLocalTopOut(GameState *gameState);
+// Host: records the round's winner and tells the joiner.
+void netDecideRound(GameState *gameState, int winnerSide);
+// Per frame while in a match: score-card hold, next round, back to the lobby.
+void netTickSeries(GameState *gameState, float dt);
+// Either player picks Bo1/Bo3/Bo5 in character select (synced, W-204).
+void netPickFormat(GameState *gameState, uint8_t format);
+// Leaving cancels the game (W-205): the host lands on its lobby (same code),
+// the joiner on the Online menu. selfLeft: this player pressed Back (the peer
+// is told); otherwise the peer left and an "opponent left" toast shows.
+void netCancelMatch(GameState *gameState, bool selfLeft);
+// Leaves the lobby itself: the host stops hosting, the joiner leaves the room.
+void netLeaveLobby(GameState *gameState);
+// Drops the transport (web room / ENet host).
+void netDisconnect(NetworkState *network);
+// Where a cancelled match leaves this side: a WhichMenu (lobbyMenu for the
+// host, onlineMenu for the joiner).
+int netCancelDestination(bool isHost);
+// The transport reports the peer: hello (+ the host's format) goes out.
+void netOnPeerJoined(GameState *gameState);
+// Tests: every outgoing message goes to the hook instead of the transport.
+typedef void (*NetSendHook)(NetworkState *from, uint8_t type, const void *payload, size_t payloadLen);
+void netSetSendHook(NetSendHook hook);
 void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent);
 void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, size_t payloadLen);
 void handlePeerLeft(GameState *gameState);
 void generateLobbyCode(char *out, size_t outSize);
+// Bytes from the OS / browser CSPRNG; never touches the game rand().
+void netRandomBytes(uint8_t *out, size_t n);
 #endif

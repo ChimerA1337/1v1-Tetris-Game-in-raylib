@@ -2,7 +2,7 @@
 cd "$(dirname "$0")"
 
 LIBS="-lraylib -lGL -lm -lpthread -ldl -lrt -lX11 -lenet"
-SRC="tests/*.c src/model/*.c src/view/*.c src/controller/input.c src/controller/autopilot.c src/net/*.c src/shared/*.c"
+SRC="tests/*.c src/model/*.c src/view/*.c src/controller/input.c src/controller/autopilot.c src/controller/selfplay.c src/net/*.c src/shared/*.c"
 
 # Regression guard: the test suite must never modify the tracked roster file
 # (a past bug left data/characters.txt empty after a cross-device rename failed).

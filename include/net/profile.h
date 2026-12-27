@@ -55,6 +55,7 @@ typedef struct AccountState {
     LeaderboardEntry leaderboard[LEADERBOARD_MAX];
     int leaderboardCount;
     char statusMsg[PROFILE_STATUS_MAX];
+    bool statusInfo;
 } AccountState;
 AccountState *createAccountState(void);
 void freeAccountState(AccountState *account);
@@ -79,6 +80,10 @@ bool jsonGetString(const char *json, const char *key, char *out, size_t outSize)
 bool jsonGetInt(const char *json, const char *key, long *out);
 int accountLogin(AccountState *account, const char *email, const char *password);
 int accountSignup(AccountState *account, const char *email, const char *password);
+#define PASSWORD_MIN_LEN 6
+#define SIGNUP_PENDING 5 /* accountSignup: account made, email confirmation required, no session */
+#define SIGNUP_CONFIRM_MSG "check your email to confirm, then log in"
+#define SIGNUP_SHORT_PASSWORD_MSG "password needs at least 6 characters"
 int accountLoginGuest(AccountState *account);
 bool isGuestId(const char *id);
 int accountFetchProfile(AccountState *account);

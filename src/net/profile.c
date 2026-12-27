@@ -1,4 +1,5 @@
 #include "net/profile.h"
+#include "net/network.h"
 #ifndef TETORISU_SUPABASE_URL
 #define TETORISU_SUPABASE_URL ""
 #endif
@@ -412,8 +413,12 @@ bool isGuestId(const char *id) {
 int accountLoginGuest(AccountState *a) {
     Session *s = &a->session;
     memset(s, 0, sizeof(*s));
-    unsigned int r1 = (unsigned int)rand();
-    unsigned int r2 = (unsigned int)rand();
+    // W-207: not rand() - nothing seeds it before login on the web, so every
+    // browser drew the same "random" guest (two players both "Guest-FA16")
+    uint8_t rb[8];
+    netRandomBytes(rb, sizeof(rb));
+    unsigned int r1 = (unsigned int)rb[0] | ((unsigned int)rb[1] << 8) | ((unsigned int)rb[2] << 16) | ((unsigned int)rb[3] << 24);
+    unsigned int r2 = (unsigned int)rb[4] | ((unsigned int)rb[5] << 8) | ((unsigned int)rb[6] << 16) | ((unsigned int)rb[7] << 24);
     snprintf(s->userId, sizeof(s->userId), "guest-%08x%04x", r1, r2 & 0xffff);
     snprintf(s->accessToken, sizeof(s->accessToken), "%s", s->userId);
     snprintf(s->refreshToken, sizeof(s->refreshToken), "%s", s->userId);
@@ -522,7 +527,9 @@ void freeAccountState(AccountState *a) {
     free(a);
 }
 static void baseHeaders(const AccountState *a, char *out, size_t outSize) {
-    if (a->session.accessToken[0]) {
+    // a guest's "token" is its local id, not a Supabase JWT: sending it as a
+    // bearer got every guest request a 401 (W-209); guests read with the key alone
+    if (a->session.accessToken[0] && !a->session.guest) {
         snprintf(out, outSize, "apikey: %s\nAuthorization: Bearer %s\nAccept: application/json",
                  a->config.anonKey, a->session.accessToken);
     } else {
@@ -542,6 +549,7 @@ static int supabaseRequest(const AccountState *a, const char *method, const char
     return httpRequest(&req, resp, respSize, status);
 }
 static int authRequest(AccountState *a, const char *endpoint, const char *email, const char *password, bool requireTokens) {
+    a->statusInfo = false;
     if (!a->config.loaded) {
         snprintf(a->statusMsg, sizeof(a->statusMsg), "anon key not baked \u2014 rebuild wasm");
         return 2;
@@ -561,7 +569,9 @@ static int authRequest(AccountState *a, const char *endpoint, const char *email,
     }
     if (status < 200 || status >= 300) {
         char msg[128];
-        if (jsonGetString(resp, "error_description", msg, sizeof(msg)) ||
+        if (jsonGetString(resp, "error_code", msg, sizeof(msg)) && strcmp(msg, "weak_password") == 0) {
+            snprintf(a->statusMsg, sizeof(a->statusMsg), SIGNUP_SHORT_PASSWORD_MSG);
+        } else if (jsonGetString(resp, "error_description", msg, sizeof(msg)) ||
             jsonGetString(resp, "msg", msg, sizeof(msg)) ||
             jsonGetString(resp, "message", msg, sizeof(msg))) {
             snprintf(a->statusMsg, sizeof(a->statusMsg), "%s", msg);
@@ -576,8 +586,9 @@ static int authRequest(AccountState *a, const char *endpoint, const char *email,
             snprintf(a->statusMsg, sizeof(a->statusMsg), "no session in response");
             return 3;
         }
-        snprintf(a->statusMsg, sizeof(a->statusMsg), "sign up ok - confirm your email, then log in");
-        return 0;
+        snprintf(a->statusMsg, sizeof(a->statusMsg), SIGNUP_CONFIRM_MSG);
+        a->statusInfo = true;
+        return SIGNUP_PENDING;
     }
     a->session = s;
     accountSaveSession(a);
@@ -587,6 +598,11 @@ int accountLogin(AccountState *a, const char *email, const char *password) {
     return authRequest(a, "/auth/v1/token?grant_type=password", email, password, true);
 }
 int accountSignup(AccountState *a, const char *email, const char *password) {
+    if (strlen(password) < PASSWORD_MIN_LEN) {
+        snprintf(a->statusMsg, sizeof(a->statusMsg), SIGNUP_SHORT_PASSWORD_MSG);
+        a->statusInfo = false;
+        return 4;
+    }
     return authRequest(a, "/auth/v1/signup", email, password, false);
 }
 static int extractErrorMsg(const char *resp, char *out, size_t outSize, long status) {

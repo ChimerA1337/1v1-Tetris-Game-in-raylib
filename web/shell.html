@@ -18,37 +18,75 @@
 <script>
 (function () {
   const inbox = [];
-  let room = null, sendData = null;
+  let room = null, sendData = null, peer = null;
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function makeCode() {
     let c = '';
     for (let i = 0; i < 4; i++) c += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
     return c;
   }
+  function peerEvent(joined, id) {
+    try { Module.ccall('webnetPeerEvent', null, ['number', 'string'], [joined, String(id)]); } catch (e) {}
+  }
+  // One opponent per room: the first peer to join (or to send, since its data
+  // can arrive before onPeerJoin fires) is the opponent; a third tab with the
+  // same code is ignored until that opponent leaves (W-205).
+  function adopt(id) {
+    if (peer === null) {
+      peer = id;
+      peerEvent(1, id);
+    }
+    return id === peer;
+  }
+  let leaving = null;
+  function open(code) {
+    leave(true);
+    const mine = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
+    room = mine;
+    const [send, get] = mine.makeAction('data');
+    sendData = send;
+    // a room being left keeps firing for a moment: only the current room counts
+    get((data, id) => {
+      if (room === mine && adopt(id)) inbox.push(new Uint8Array(data));
+      else console.log('[net] dropped data from ' + id + (room === mine ? ' (not our opponent)' : ' (old room)'));
+    });
+    mine.onPeerJoin(id => { if (room === mine) adopt(id); });
+    mine.onPeerLeave(id => {
+      if (room !== mine || id !== peer) return;
+      peer = null;
+      inbox.length = 0;
+      peerEvent(0, id);
+    });
+  }
+  // now: leave at once (tab closing, joining another room); otherwise give
+  // the last message (MSG_LEAVE) a moment to go out first
+  function leave(now) {
+    if (leaving) { try { leaving.leave(); } catch (e) {} leaving = null; }
+    if (room) {
+      const r = room;
+      if (now === true) { try { r.leave(); } catch (e) {} }
+      else { leaving = r; setTimeout(() => { if (leaving === r) { try { r.leave(); } catch (e) {} leaving = null; } }, 250); }
+    }
+    room = null; sendData = null; peer = null;
+    inbox.length = 0;
+  }
   window.tetorisuNet = {
     init: function () {},
     host: function (roomId) {
-      const code = (roomId && roomId.length === 4) ? roomId.toUpperCase() : makeCode();
-      room = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
-      wire();
+      open((roomId && roomId.length === 4) ? roomId.toUpperCase() : makeCode());
     },
     join: function (roomId) {
       const code = (roomId || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-      if (code.length !== 4) return;
-      room = trystero.joinRoom({ appId: 'tetorisu-v1' }, 'tetorisu-' + code);
-      wire();
+      if (code.length === 4) open(code);
     },
-    leave: function () { if (room) room.leave(); room = null; },
-    send: function (bytes, reliable) { if (sendData) sendData(bytes); },
+    leave: function () { leave(false); },
+    send: function (bytes, reliable) { if (sendData && peer !== null) sendData(bytes, peer); },
     recv: function () { return inbox.length ? inbox.shift() : null; }
   };
-  function wire() {
-    const [send, get] = room.makeAction('data');
-    sendData = send;
-    get((data, peerId) => { inbox.push(new Uint8Array(data)); });
-    room.onPeerJoin(id => { try { Module.ccall('webnetPeerEvent', null, ['number', 'string'], [1, String(id)]); } catch (e) {} });
-    room.onPeerLeave(id => { try { Module.ccall('webnetPeerEvent', null, ['number', 'string'], [0, String(id)]); } catch (e) {} });
-  }
+  // closing the tab leaves the room at once, so the opponent's game is
+  // cancelled right away instead of after the WebRTC timeout
+  window.addEventListener('pagehide', () => leave(true));
+  window.addEventListener('beforeunload', () => leave(true));
   document.addEventListener('keydown', function (e) {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
   });
