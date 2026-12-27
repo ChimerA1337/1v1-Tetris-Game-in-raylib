@@ -1068,6 +1068,14 @@ void test_lanterns_are_lit(void) {
     }
     CHECK(moved);
 }
+// W-147: the sky gradient tops out at the spec #0E1430 and a plum-indigo glow
+// (#2A1E3F) sits just above the rooftops.
+void test_sky_palette_matches_visual_direction(void) {
+    CHECK(THEME_SKY.r == 0x0E && THEME_SKY.g == 0x14 && THEME_SKY.b == 0x30);
+    CHECK(THEME_PLUM_GLOW.r == 0x2A && THEME_PLUM_GLOW.g == 0x1E && THEME_PLUM_GLOW.b == 0x3F);
+    CHECK(THEME_SKY_LOW.r < THEME_SKY.r);  // the gradient darkens toward the horizon
+    drawFestivalSky(1600, 900);            // headless: safe no-op
+}
 void test_restyled_screens_fit_and_ghost_reads(void) {
     GameState *gs = createGameState();
     MenuState *m = gs->menuState;

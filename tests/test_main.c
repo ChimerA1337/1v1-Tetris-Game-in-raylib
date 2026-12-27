@@ -220,6 +220,7 @@ void test_bundled_fonts_metrics_and_tabular_digits(void);
 void test_garbage_cells_and_side_panels(void);
 void test_festival_background_stays_above_the_boards(void);
 void test_lanterns_are_lit(void);
+void test_sky_palette_matches_visual_direction(void);
 void test_column_menus_component_keyboard_and_esc(void);
 void test_piece_symbols_toggle(void);
 void test_char_cards_fit_and_keyboard(void);
@@ -469,6 +470,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_garbage_cells_and_side_panels);
     RUN_TEST(test_festival_background_stays_above_the_boards);
     RUN_TEST(test_lanterns_are_lit);
+    RUN_TEST(test_sky_palette_matches_visual_direction);
     RUN_TEST(test_column_menus_component_keyboard_and_esc);
     RUN_TEST(test_piece_symbols_toggle);
     RUN_TEST(test_char_cards_fit_and_keyboard);

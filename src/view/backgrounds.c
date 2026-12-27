@@ -199,7 +199,8 @@ static void drawLantern(const FestivalLantern *l, int detail, float t, int seed)
 }
 void drawFestivalSky(int w, int h) {
     if (!IsWindowReady()) return;
-    DrawRectangleGradientV(0, 0, w, h, THEME_SKY_LOW, THEME_SKY);
+    // W-147: the top of the gradient is the spec sky #0E1430, darkening toward the horizon
+    DrawRectangleGradientV(0, 0, w, h, THEME_SKY, THEME_SKY_LOW);
 }
 void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
     if (!IsWindowReady()) return;
@@ -219,6 +220,10 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
     // warm festival glow rising from the horizon
     int gy = (int)(h * 0.62f);
     DrawRectangleGradientV(0, gy, w, h - gy, ColorAlpha(THEME_VERMILION, 0.0f), ColorAlpha(THEME_VERMILION, 0.10f));
+    // W-147: faint plum-indigo glow just above the rooftops, as if lantern
+    // light were bouncing off the street (the roofline below silhouettes it)
+    int py = (int)(h * 0.58f);
+    DrawRectangleGradientV(0, py, w, h - py, ColorAlpha(THEME_PLUM_GLOW, 0.0f), ColorAlpha(THEME_PLUM_GLOW, 0.55f));
     // academy roofline silhouette
     Color roof = (Color){ 0x06, 0x08, 0x16, 0xFF };
     float x = -20.0f * scale;
