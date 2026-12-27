@@ -7,5 +7,19 @@ void backgroundsLoad(void);
 void backgroundsFree(void);
 int backgroundsCount(void);
 void backgroundsAdvance(void);
+#define FESTIVAL_STRINGS 2
+#define FESTIVAL_MAX_LANTERNS 24
+typedef struct FestivalLantern {
+    Vector2 hang;
+    Vector2 center;
+    float rx, ry;
+    int tone;
+} FestivalLantern;
+// 0 = Minimal ... 3 = High; Custom follows the glow toggle.
+int backgroundDetail(const Settings *settings);
+int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max);
+void drawFestivalSky(int w, int h);
+void drawFestivalBackground(const Settings *settings, int w, int h, float t);
+// Sky always; festival scene (or a custom PNG) when BackgroundsEnabled.
 void drawBackgroundIfEnabled(Settings *settings, int screenW, int screenH);
 #endif

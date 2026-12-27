@@ -1,4 +1,6 @@
 #include "view/ui.h"
+#include "view/theme.h"
+#include "shared/characters.h"
 float uiRoundness(Rectangle r, float radius) {
     float m = r.width < r.height ? r.width : r.height;
     if (m <= 0.0f) return 0.0f;
@@ -12,4 +14,9 @@ void uiPanel(Rectangle r, float radius, Color fill, Color line, float lineThick)
     float k = uiRoundness(r, radius);
     if (fill.a > 0) DrawRectangleRounded(r, k, 8, fill);
     if (lineThick > 0.0f && line.a > 0) DrawRectangleRoundedLinesEx(r, k, 8, lineThick, line);
+}
+Color uiCharacterColor(int characterId, Color neutral) {
+    if (characterId == CHARACTER_JIAWEI) return THEME_JADE;
+    if (characterId == CHARACTER_LISA) return THEME_PLUM;
+    return neutral;
 }

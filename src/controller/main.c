@@ -20,6 +20,7 @@
 #endif
 #include "view/block.h"
 #include "view/backgrounds.h"
+#include "view/ui.h"
 #include "view/preview.h"
 #include "view/hold.h"
 #include "view/menu.h"
@@ -190,21 +191,13 @@ static void frameBody(void) {
             if (glow) BeginTextureMode(g_target);
             else { BeginDrawing(); ClearBackground(BLACK); }
             {
-                float bt = (float)GetTime();
-                Color bgTop = { (unsigned char)fmaxf(0, 16 + 5 * sinf(bt * 0.23f)),
-                                (unsigned char)fmaxf(0, 20 + 5 * sinf(bt * 0.31f + 1.0f)),
-                                (unsigned char)fmaxf(0, 38 + 8 * sinf(bt * 0.17f + 2.0f)), 255 };
-                DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), bgTop, (Color){ 8, 10, 20, 255 });
-            }
-            {
                 WhichMenu now = gameState->menuState->whichMenu;
                 static WhichMenu lastMenu = mainMenu;
                 if ((now == gamingMenu || now == multiplayerMenu) &&
                     lastMenu != gamingMenu && lastMenu != multiplayerMenu)
                     backgroundsAdvance();
                 lastMenu = now;
-                if (now == mainMenu || now == gamingMenu || now == multiplayerMenu || now == lobbyMenu)
-                    drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight());
+                drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight());
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
@@ -251,7 +244,7 @@ static void frameBody(void) {
                         if(dPlayer > 0) bot->linesToRecieve += dPlayer;
                         if(dBot > 0) gameState->linesToRecieve += dBot;
                         if(!bot->dead && gameState->countdown <= 0) bot->elapsedTime += botDt;
-                        drawBoard(gameState->boards->leftBoard, settings);
+                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor));
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
                         drawStaminaBar(gameState);
@@ -263,14 +256,14 @@ static void frameBody(void) {
                         drawClearFx(gameState);
                         drawLockFx(gameState);
                         if (bot != NULL) drawTheoryFx(bot);
-                        drawBoard(bot->boards->leftBoard, bot->settings);
+                        drawBoardFramed(bot->boards->leftBoard, bot->settings, uiCharacterColor(bot->characterId, bot->settings->BoardEdgeColor));
                         drawClearFx(bot);
                         drawLockFx(bot);
                         drawGarbageWarning(bot);
                         drawStaminaBar(bot);
                         drawGarbageTimerBar(bot);
                     } else {
-                        drawBoard(gameState->boards->leftBoard, settings);
+                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor));
                         drawGarbageWarning(gameState);
                         drawStaminaBar(gameState);
                         drawGarbageTimerBar(gameState);
@@ -337,7 +330,7 @@ static void frameBody(void) {
                     } else {
                         stepPlayerInputs(gameState, dt);
                     }
-                    drawBoards(gameState->boards, settings);
+                    drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor), settings->BoardEdgeColor);
                     drawGarbageWarning(gameState);
                     drawStaminaBar(gameState);
                     drawGarbageTimerBar(gameState);

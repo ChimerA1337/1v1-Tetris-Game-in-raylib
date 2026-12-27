@@ -105,6 +105,8 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
     float t = settings->BoardlineThickness;
     if (t <= 0.0f) return;
     Rectangle edge = { well.x - t, well.y - t, well.width + 2 * t, well.height + 2 * t };
+    Rectangle halo = uiInset(edge, -2.0f, -2.0f);
+    DrawRectangleRoundedLinesEx(halo, uiRoundness(halo, 8.0f), 6, 2.0f, ColorAlpha(frame, 0.22f));
     DrawRectangleRoundedLinesEx(edge, uiRoundness(edge, 6.0f), 6, t, frame);
     if (bufH > 0) {
         Color clear = ColorAlpha(frame, 0.0f);
@@ -118,6 +120,10 @@ void drawBoard(Board *board, Settings *settings) {
 void drawBoards(Boards *boards, Settings *settings) {
     drawBoard(boards->leftBoard, settings);
     drawBoard(boards->rightBoard, settings);
+}
+void drawBoardsFramed(Boards *boards, Settings *settings, Color left, Color right) {
+    drawBoardFramed(boards->leftBoard, settings, left);
+    drawBoardFramed(boards->rightBoard, settings, right);
 }
 void setBoardStartX(Board *board, int startX, int blockSize) {
     board->startX = startX;

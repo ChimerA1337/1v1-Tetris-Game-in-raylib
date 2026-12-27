@@ -26,5 +26,6 @@ void freeBoards(Boards *boards);
 void drawBoard(Board *board, Settings *settings);
 void drawBoardFramed(Board *board, Settings *settings, Color frame);
 void drawBoards(Boards *boards, Settings *settings);
+void drawBoardsFramed(Boards *boards, Settings *settings, Color left, Color right);
 void setBoardStartX(Board *board, int startX, int blockSize);
 #endif

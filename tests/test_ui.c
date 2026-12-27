@@ -9,6 +9,9 @@
 #include "view/hold.h"
 #include "model/minos.h"
 #include "view/backgrounds.h"
+#include "view/ui.h"
+#include "model/board.h"
+#include <math.h>
 #include "model/bot.h"
 #include "model/tetorisuLogic.h"
 #include <string.h>
@@ -421,4 +424,36 @@ void test_garbage_cells_and_side_panels(void) {
     CHECK(held.x + held.width <= s->StartX - s->BoardlineThickness);
     CHECK(held.width >= 4 * s->BlockSize * 0.62f);
     freeGameState(gs);
+}
+void test_festival_background_stays_above_the_boards(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    for (int p = 0; p <= 3; p++) {
+        applyGraphicsPreset(s, p);
+        CHECK(backgroundDetail(s) == p);
+    }
+    CHECK(backgroundDetail(NULL) == 0);
+    FestivalLantern a[FESTIVAL_MAX_LANTERNS], b[FESTIVAL_MAX_LANTERNS];
+    int n = festivalLanterns(1600, 900, 0.0f, a, FESTIVAL_MAX_LANTERNS);
+    CHECK(n >= 12 && n <= FESTIVAL_MAX_LANTERNS);
+    CHECK(festivalLanterns(1600, 900, 1.0f, b, FESTIVAL_MAX_LANTERNS) == n);
+    float boardTop = (float)s->StartY;
+    bool moved = false, allAbove = true, bounded = true;
+    for (float t = 0.0f; t < 8.0f; t += 0.25f) {
+        festivalLanterns(1600, 900, t, b, FESTIVAL_MAX_LANTERNS);
+        for (int i = 0; i < n; i++) {
+            if (b[i].center.y + b[i].ry + 8.0f > boardTop) allAbove = false;
+            if (b[i].center.x > 0.42f * 1600 && b[i].center.x < 0.58f * 1600) allAbove = false;
+            if (fabsf(b[i].center.x - a[i].center.x) > 12.0f) bounded = false;
+            if (fabsf(b[i].center.x - a[i].center.x) > 0.5f) moved = true;
+        }
+    }
+    CHECK(allAbove);  // lanterns hang above the boards (buffer rows included), clear of the timer
+    CHECK(bounded);   // slow, small sway
+    CHECK(moved);
+    drawBackgroundIfEnabled(s, 1600, 900);  // headless: no window, must be a safe no-op
+    CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
+    CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
+    CHECK(uiCharacterColor(0, s->BoardEdgeColor).b == s->BoardEdgeColor.b);
+    freeSettings(s);
 }

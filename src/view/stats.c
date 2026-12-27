@@ -1,5 +1,7 @@
 #include "raylib.h"
 #include "view/stats.h"
+#include "view/theme.h"
+#include "view/ui.h"
 #include "view/menu.h"
 #include "view/block.h"
 #include "view/fonts.h"
@@ -279,11 +281,14 @@ void drawGarbageWarning(GameState *gameState) {
     float boardRight = board->startX + board->xBlocks * settings->BlockSize;
     if (gameState->garbageEdgeGlow) {
         float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 8.0f);
-        Rectangle edge = { board->startX - 5, board->startY - 5,
-                            board->xBlocks * settings->BlockSize + 10,
-                            board->yBlocks * settings->BlockSize + 10 };
-        DrawRectangleLinesEx(edge, 3.0f + 2.0f * pulse,
-                             (Color){ 255, 45, 45, (unsigned char)(140 + 100 * pulse) });
+        // danger pulses the well's frame in vermilion (never tints the cells)
+        float bs = (float)settings->BlockSize;
+        int buf = board->yBlocks > BUFFER_ROWS ? BUFFER_ROWS : 0;
+        float pad = settings->BoardlineThickness + 3.0f;
+        Rectangle edge = { board->startX - pad, board->startY + buf * bs - pad,
+                           board->xBlocks * bs + 2 * pad, (board->yBlocks - buf) * bs + 2 * pad };
+        DrawRectangleRoundedLinesEx(edge, uiRoundness(edge, 9.0f), 6, 2.0f + 2.0f * pulse,
+                                    ColorAlpha(THEME_VERMILION, (140 + 100 * pulse) / 255.0f));
     }
     if (bottom >= 0) {
         int row = bottom - gameState->linesToRecieve;
