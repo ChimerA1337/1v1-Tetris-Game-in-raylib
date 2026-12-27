@@ -216,6 +216,7 @@ void test_caret_x_matches_measured_width(void);
 void test_bundled_fonts_metrics_and_tabular_digits(void);
 void test_garbage_cells_and_side_panels(void);
 void test_festival_background_stays_above_the_boards(void);
+void test_column_menus_component_keyboard_and_esc(void);
 void test_key_repeat_tick(void);
 void test_email_password_auth_flow(void);
 void test_foresight_finds_tspin_double_and_outlines(void);
@@ -446,6 +447,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_bundled_fonts_metrics_and_tabular_digits);
     RUN_TEST(test_garbage_cells_and_side_panels);
     RUN_TEST(test_festival_background_stays_above_the_boards);
+    RUN_TEST(test_column_menus_component_keyboard_and_esc);
     RUN_TEST(test_key_repeat_tick);
     RUN_TEST(test_email_password_auth_flow);
     RUN_TEST(test_foresight_finds_tspin_double_and_outlines);

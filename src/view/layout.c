@@ -30,6 +30,12 @@ static int addTextElement(LayoutElement *out, int count, int max, Rectangle rect
     }
     return count;
 }
+static int addFaceText(LayoutElement *out, int count, int max, Rectangle rect, const char *name,
+                       const char *text, float fontSize, FontFace face) {
+    count = addTextElement(out, count, max, rect, name, text, fontSize);
+    if (count > 0 && out[count - 1].name == name) out[count - 1].face = face;
+    return count;
+}
 static int addButton(LayoutElement *out, int count, int max, MenuButton *button, const char *name) {
     count = addElement(out, count, max, button->rect, name);
     if (count > 0 && out[count - 1].name == name) {
@@ -52,7 +58,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     bool multiplayer = menu->whichMenu == multiplayerMenu;
     switch (menu->whichMenu) {
         case mainMenu:
-            count = addButton(out, count, maxElements, menu->mainMenu->exit, "main: back");
+            count = addButton(out, count, maxElements, menu->mainMenu->exit, "main: quit");
+            count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X + 40, MENU_LOGO_Y - 8, MENU_BTN_W - 40, 60 },
+                                "main: logo", "tetorisu", TYPE_LOGO, FACE_DISPLAY);
             count = addExtendButton(out, count, maxElements, menu->mainMenu->solo, "main: solo");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
@@ -64,6 +72,10 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             return count;
         case soloMenu:
             count = addButton(out, count, maxElements, menu->soloMenu->exit, "solo: back");
+            count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X + 40, MENU_LOGO_Y - 8, MENU_BTN_W - 40, 60 },
+                                "solo: logo", "tetorisu", TYPE_LOGO, FACE_DISPLAY);
+            count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X, MENU_COL_Y - 36, 120, 20 },
+                                "solo: section", "SOLO", TYPE_CAPTION, FACE_UI_BOLD);
             count = addExtendButton(out, count, maxElements, menu->soloMenu->justMe, "solo: just me");
             count = addExtendButton(out, count, maxElements, menu->soloMenu->vsBot, "solo: vs bot");
             return count;

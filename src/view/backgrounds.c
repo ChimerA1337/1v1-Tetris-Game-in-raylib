@@ -68,9 +68,10 @@ static float hash01(unsigned i) {
 // Two strings of paper lanterns across the top band of the screen. Positions
 // are pure functions of (screen, time) so tests can check where they go.
 typedef struct LanternString { float x0, y0, x1, y1, sag; int count; } LanternString;
-// Strings hang in the top strip above the boards and leave the centre (timer) clear.
+// Strings hang in the top strip above the boards and leave the centre (timer)
+// and the top-left Back button clear.
 static LanternString lanternString(int i, int w, int h) {
-    if (i == 0) return (LanternString){ -0.02f * w, 0.026f * h, 0.40f * w, 0.010f * h, 0.030f * h, 8 };
+    if (i == 0) return (LanternString){ 0.13f * w, 0.020f * h, 0.40f * w, 0.010f * h, 0.026f * h, 6 };
     return (LanternString){ 0.60f * w, 0.010f * h, 1.02f * w, 0.026f * h, 0.030f * h, 8 };
 }
 static Vector2 stringPoint(LanternString L, float u, float sway) {
@@ -133,7 +134,7 @@ void drawFestivalSky(int w, int h) {
     if (!IsWindowReady()) return;
     DrawRectangleGradientV(0, 0, w, h, THEME_SKY_LOW, THEME_SKY);
 }
-void drawFestivalBackground(const Settings *settings, int w, int h, float t) {
+void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
     if (!IsWindowReady()) return;
     int detail = backgroundDetail(settings);
     float scale = h / 900.0f;
@@ -172,6 +173,7 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t) {
         }
         x += bw + (6.0f + 30.0f * hash01(i * 29u + 1u)) * scale;
     }
+    if (!lanterns) return;
     // lantern strings
     for (int si = 0; si < FESTIVAL_STRINGS; si++) {
         LanternString L = lanternString(si, w, h);
@@ -189,11 +191,11 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t) {
 }
 // The sky is always drawn; the Backgrounds setting adds the festival scene (or
 // a custom data/backgrounds/*.png when one is installed).
-void drawBackgroundIfEnabled(Settings *settings, int screenW, int screenH) {
+void drawBackgroundIfEnabled(Settings *settings, int screenW, int screenH, bool lanterns) {
     drawFestivalSky(screenW, screenH);
     if (settings == NULL || !settings->BackgroundsEnabled) return;
     if (bgCount == 0 || bgIndex < 0 || bgIndex >= bgCount || bgTex[bgIndex].id == 0) {
-        drawFestivalBackground(settings, screenW, screenH, (float)GetTime());
+        drawFestivalBackground(settings, screenW, screenH, (float)GetTime(), lanterns);
         return;
     }
     Texture2D t = bgTex[bgIndex];

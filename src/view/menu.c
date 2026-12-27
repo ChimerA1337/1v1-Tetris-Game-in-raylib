@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+#include "view/theme.h"
 static bool backspaceHit(float *timer);
 #include "controller/autopilot.h"
 #include "shared/characters.h"
@@ -23,6 +24,24 @@ static bool backspaceHit(float *timer);
 #include "view/preview.h"
 #include "view/hold.h"
 static MenuButton *createCharButton(const char *text, float x, float y, float w, float h);
+// Esc acts as the "<- Back . Esc" button, unless a text field, prompt, key bind
+// or colour picker is open (those use Esc to cancel themselves).
+static bool g_escBack = false;
+static bool menuModalOpen(MenuState *m) {
+    return m->promptHost || m->promptJoin || m->listeningForBind ||
+           m->settingsMenu->editingField >= 0 || m->settingsMenu->colorPickerOpen ||
+           m->botMenu->editingField >= 0 || m->profileMenu->editing;
+}
+// Main menu has Quit (no Esc), login handles Esc itself, and an online match
+// is never left by a stray Esc.
+bool menuEscBack(MenuState *m, bool escPressed) {
+    return escPressed && !menuModalOpen(m) && m->whichMenu != mainMenu &&
+           m->whichMenu != loginMenu && m->whichMenu != multiplayerMenu;
+}
+static bool exitHit(MenuButton *exit) {
+    if (g_escBack) return true;
+    return uiMousePressed() && exit->isMouseOnTop(exit);
+}
 MenuState *createMenuState(GameState *gameState) {
     MenuState *menuState = malloc(sizeof(MenuState));
     menuState->running = true;
@@ -61,6 +80,8 @@ MainMenu *createMainMenu() {
     menu->solo = createSoloButton();
     menu->online = createOnlineButton();
     menu->settings = createSettingsButton();
+    menu->exit->text = "Quit";
+    menu->focus = -1;
     menu->handle = handleMainMenu;
     return menu;
 }
@@ -69,6 +90,7 @@ SoloMenu *createSoloMenu() {
     menu->exit = createExitButton();
     menu->justMe = createJustMeButton();
     menu->vsBot = createVsBotButton();
+    menu->focus = -1;
     menu->handle = handleSoloMenu;
     return menu;
 }
@@ -85,6 +107,7 @@ LoginMenu *createLoginMenu() {
     LoginMenu *menu = calloc(1, sizeof(LoginMenu));
     menu->exit = createExitButton();
     menu->login = createCharButton("Login", 540, 388, 250, 56);
+    menu->login->style = UI_BTN_PRIMARY;
     menu->signup = createCharButton("Sign up", 810, 388, 250, 56);
     menu->guest = createCharButton("Play as guest", 540, 456, 520, 48);
     menu->emailRect = (Rectangle){ 540, 226, 520, 46 };
@@ -109,6 +132,7 @@ ProfileMenu *createProfileMenu() {
     menu->exit = createExitButton();
     menu->save = createCharButton("Save", 500, 410, 200, 60);
     menu->logout = createCharButton("Log out", 720, 410, 200, 60);
+    menu->logout->style = UI_BTN_DANGER;
     menu->usernameRect = (Rectangle){ 500, 330, 600, 50 };
     menu->statsRect = (Rectangle){ 500, 196, 600, 100 };
     menu->username[0] = '\0';
@@ -126,7 +150,9 @@ void freeProfileMenu(ProfileMenu *menu) {
 LobbyMenu *createLobbyMenu() {
     LobbyMenu *menu = malloc(sizeof(LobbyMenu));
     menu->exit = createExitButton();
-    menu->start =createStartButton();
+    menu->start = createStartButton();
+    menu->start->rect = (Rectangle){ 1000, 600, 400, 64 };
+    menu->start->textPos = (Vector2){ 1000 + 28, 600 };
     menu->sitLisa = (Texture2D){0};
     menu->sitJiawei = (Texture2D){0};
     if (IsWindowReady() && FileExists("data/chars/sprite_lisa_sit_book.png"))
@@ -234,6 +260,7 @@ static MenuButton *createSmallButton(const char *text, float x, float y, Color c
 MultiplayerMenu *createMultiplayerMenu() {
     MultiplayerMenu *menu = malloc(sizeof(MultiplayerMenu));
     menu->exit = createExitButton();
+    menu->exit->text = "\u2190 Leave match";
     menu->rematchAccept = createSmallButton("Rematch", 680, 740, DARKPURPLE_TRANSPARENT);
     menu->rematchDecline = createSmallButton("Good duel", 840, 740, DARKGRAY_TRANSPARENT);
     menu->handle = handleMultiplayerMenu;
@@ -325,6 +352,11 @@ void enterMpCharMenu(MenuState *menuState) {
 }
 void handleMpCharMenu(MenuState *menuState) {
     MpCharMenu *m = menuState->mpCharMenu;
+    int format = menuState->gameState->networkState->seriesFormat;
+    m->bo3->selected = format == 3;
+    m->bo5->selected = format == 5;
+    m->lisa->selected = m->selfChar == CHARACTER_LISA;
+    m->jiawei->selected = m->selfChar == CHARACTER_JIAWEI;
     m->exit->draw(m->exit);
     m->exit->highlight(m->exit);
     m->lisa->draw(m->lisa);
@@ -339,22 +371,16 @@ void handleMpCharMenu(MenuState *menuState) {
     m->bo5->highlight(m->bo5);
     uiDrawText(FACE_DISPLAY, "Pick your character", (Vector2){ 1600/2 - 190, 280 }, TYPE_HEADING, LIGHTGRAY);
     uiDrawText(FACE_UI, "series format (host):", (Vector2){ 1600/2 - 190, 566 }, TYPE_BODY, GRAY);
-    if (menuState->gameState->networkState->seriesFormat == 3)
-        DrawRectangleLinesEx(m->bo3->rect, 4, GREEN);
-    if (menuState->gameState->networkState->seriesFormat == 5)
-        DrawRectangleLinesEx(m->bo5->rect, 4, GREEN);
-    if (m->selfChar == CHARACTER_LISA) DrawRectangleLinesEx(m->lisa->rect, 4, GREEN);
-    if (m->selfChar == CHARACTER_JIAWEI) DrawRectangleLinesEx(m->jiawei->rect, 4, GREEN);
     const char *peerName = m->peerChar == CHARACTER_LISA ? "Lisa" : m->peerChar == CHARACTER_JIAWEI ? "Jiawei" : "none";
     char statusLine[96];
     snprintf(statusLine, sizeof(statusLine), "opponent: %s %s", peerName, m->peerReady ? "(ready)" : "(not ready)");
     uiDrawText(FACE_UI, statusLine, (Vector2){ 1600/2 - 190, 540 }, TYPE_BODY, m->peerReady ? GREEN : GRAY);
     if (m->selfReady) uiDrawText(FACE_UI, "you are ready", (Vector2){ 1600/2 - 190, 660 }, TYPE_BODY, GREEN);
+    if (exitHit(m->exit)) {
+        menuState->whichMenu = lobbyMenu;
+        return;
+    }
     if (uiMousePressed()) {
-        if (m->exit->isMouseOnTop(m->exit)) {
-            menuState->whichMenu = lobbyMenu;
-            return;
-        }
         if (m->lisa->isMouseOnTop(m->lisa)) {
             m->selfChar = CHARACTER_LISA;
             sendCharPick(menuState->gameState, m->selfChar);
@@ -432,6 +458,7 @@ CharMenu *createCharMenu() {
     CharMenu *menu = calloc(1, sizeof(CharMenu));
     menu->exit = createExitButton();
     menu->play = createCharButton("Play", 60, 660, 140, 50);
+    menu->play->style = UI_BTN_PRIMARY;
     for (int i = 0; i < MAX_CHARACTERS; i++)
         menu->charButton[i] = createCharButton("", 60, 150.0f + i * 56, 320, 48);
     menu->charCount = loadCharacters(menu->chars, MAX_CHARACTERS);
@@ -471,8 +498,7 @@ void handleCharMenu(MenuState *menuState) {
     cm->exit->highlight(cm->exit);
     for (int i = 0; i < cm->charCount; i++) {
         cm->charButton[i]->text = cm->chars[i].name;
-        if (i == cm->selected) cm->charButton[i]->color = BLUE_TRANSPARENT;
-        else cm->charButton[i]->color = DARKGRAY_TRANSPARENT;
+        cm->charButton[i]->selected = i == cm->selected;
         cm->charButton[i]->draw(cm->charButton[i]);
         cm->charButton[i]->highlight(cm->charButton[i]);
     }
@@ -626,6 +652,7 @@ void handleCreateMenu(CreateMenu *menu) {
     menu->charBtn->extend(menu->charBtn);
 }
 void handleMenus(MenuState *menuState) {
+    g_escBack = menuEscBack(menuState, uiKeyPressed(KEY_ESCAPE));
     MainMenu *mMenu = menuState->mainMenu;
     SoloMenu *sSoloMenu = menuState->soloMenu;
     OnlineMenu *oMenu = menuState->onlineMenu;
@@ -634,52 +661,56 @@ void handleMenus(MenuState *menuState) {
     GamingMenu *gMenu = menuState->gamingMenu;
     MultiplayerMenu *muMenu = menuState->multiplayerMenu;
     switch(menuState->whichMenu) {
-        case mainMenu:
+        case mainMenu: {
             handleMainMenu(mMenu);
-            if(uiMousePressed()) {
-                if(mMenu->exit->isMouseOnTop(mMenu->exit))
-                    menuState->running = false;
-                if(mMenu->solo->button->isMouseOnTop(mMenu->solo->button)) {
-                    menuState->whichMenu = soloMenu;
-                }
-                if(mMenu->online->button->isMouseOnTop(mMenu->online->button)) {
-                    AccountState *account = menuState->gameState->account;
-                    if (account->session.valid) {
-                        if (!account->profileLoaded) accountFetchProfile(account);
-                        menuState->whichMenu = account->profileLoaded ? onlineMenu : loginMenu;
-                        menuState->leaderboardStale = true;
-                    } else {
-                        menuState->whichMenu = loginMenu;
-                    }
-                }
-                if(mMenu->settings->button->isMouseOnTop(mMenu->settings->button))
-                    menuState->whichMenu = settingsMenu;
+            if(uiMousePressed() && mMenu->exit->isMouseOnTop(mMenu->exit))
+                menuState->running = false;
+            MenuButtonExtend *items[3] = { mMenu->solo, mMenu->online, mMenu->settings };
+            int hit = menuColumnInput(items, 3, &mMenu->focus);
+            if (hit == 0) {
+                menuState->whichMenu = soloMenu;
+                if (!uiMousePressed()) sSoloMenu->focus = 0;
             }
+            if (hit == 1) {
+                AccountState *account = menuState->gameState->account;
+                if (account->session.valid) {
+                    if (!account->profileLoaded) accountFetchProfile(account);
+                    menuState->whichMenu = account->profileLoaded ? onlineMenu : loginMenu;
+                    menuState->leaderboardStale = true;
+                } else {
+                    menuState->whichMenu = loginMenu;
+                }
+            }
+            if (hit == 2) menuState->whichMenu = settingsMenu;
             break;
-        case soloMenu:
+        }
+        case soloMenu: {
             handleSoloMenu(sSoloMenu);
-            if(uiMousePressed()) {
-                if(sSoloMenu->exit->isMouseOnTop(sSoloMenu->exit))
-                    menuState->whichMenu = mainMenu;
-                if(sSoloMenu->justMe->button->isMouseOnTop(sSoloMenu->justMe->button)) {
-                    menuState->pendingAction = 1;
-                    menuState->charMenu->returnMenu = soloMenu;
-                    menuState->whichMenu = charMenu;
-                }
-                if(sSoloMenu->vsBot->button->isMouseOnTop(sSoloMenu->vsBot->button)) {
-                    menuState->botMenu->returnMenu = soloMenu;
-                    menuState->whichMenu = botMenu;
-                }
+            if(exitHit(sSoloMenu->exit)) {
+                menuState->whichMenu = mainMenu;
+                break;
+            }
+            MenuButtonExtend *items[2] = { sSoloMenu->justMe, sSoloMenu->vsBot };
+            int hit = menuColumnInput(items, 2, &sSoloMenu->focus);
+            if (hit == 0) {
+                menuState->pendingAction = 1;
+                menuState->charMenu->returnMenu = soloMenu;
+                menuState->whichMenu = charMenu;
+            }
+            if (hit == 1) {
+                menuState->botMenu->returnMenu = soloMenu;
+                menuState->whichMenu = botMenu;
             }
             break;
+        }
         case botMenu: {
             BotMenu *bMenu = menuState->botMenu;
             handleBotMenu(bMenu);
+            if(exitHit(bMenu->exit)) {
+                menuState->whichMenu = bMenu->returnMenu;
+                break;
+            }
             if(uiMousePressed()) {
-                if(bMenu->exit->isMouseOnTop(bMenu->exit)) {
-                    menuState->whichMenu = bMenu->returnMenu;
-                    break;
-                }
                 if(bMenu->returnMenu != createMenu && bMenu->start->isMouseOnTop(bMenu->start)) {
                     menuState->pendingAction = 2;
                     menuState->charMenu->returnMenu = botMenu;
@@ -700,9 +731,11 @@ void handleMenus(MenuState *menuState) {
             handleOnlineMenu(oMenu);
             drawOnlineExtras(menuState);
             promptJoin(menuState);
+            if(exitHit(oMenu->exit)) {
+                menuState->whichMenu = mainMenu;
+                break;
+            }
             if(uiMousePressed()) {
-                if(oMenu->exit->isMouseOnTop(oMenu->exit))
-                    menuState->whichMenu = mainMenu;
                 if(oMenu->host->button->isMouseOnTop(oMenu->host->button)) {
                     if (createHost(menuState->gameState->networkState)) {
                         menuState->promptHost = true;
@@ -737,9 +770,9 @@ void handleMenus(MenuState *menuState) {
             handleLobbyMenu(menuState);
             drawLobby(menuState);
             promptHost(menuState);
-            if(uiMousePressed()) {
-                if(lMenu->exit->isMouseOnTop(lMenu->exit))
-                    menuState->whichMenu = onlineMenu;
+            if(exitHit(lMenu->exit)) {
+                menuState->whichMenu = onlineMenu;
+                break;
             }
             if(uiMousePressed()) {
                 if(lMenu->start->isMouseOnTop(lMenu->start) && menuState->isHosting) {
@@ -767,12 +800,12 @@ void handleMenus(MenuState *menuState) {
                 processInputsFixed(gs, GetFrameTime());
             }
             promptBindingListen(menuState);
+            if(exitHit(sMenu->exit)) {
+                menuState->whichMenu = mainMenu;
+                stopVsAiGame(gs);
+                break;
+            }
             if(uiMousePressed()) {
-                if(sMenu->exit->isMouseOnTop(sMenu->exit)) {
-                    menuState->whichMenu = mainMenu;
-                    stopVsAiGame(gs);
-                    break;
-                }
                 if(sMenu->save->button->isMouseOnTop(sMenu->save->button)) {
                     dbgLog("settings saved");
                     saveSettings(menuState->settings, "data/settings.txt");
@@ -786,8 +819,8 @@ void handleMenus(MenuState *menuState) {
         }
         case gamingMenu:
             handleGamingMenu(gMenu);
-            if(uiMousePressed()) {
-                if(gMenu->exit->isMouseOnTop(gMenu->exit)) {
+            {
+                if(exitHit(gMenu->exit)) {
                     menuState->whichMenu = mainMenu;
                     menuState->gameState->settings->BotEnabled = 0;
                     menuState->gameState->botMode = 0;
@@ -809,11 +842,11 @@ void handleMenus(MenuState *menuState) {
         case createMenu: {
             CreateMenu *crMenu = menuState->createMenu;
             handleCreateMenu(crMenu);
+            if(exitHit(crMenu->exit)) {
+                menuState->whichMenu = mainMenu;
+                break;
+            }
             if(uiMousePressed()) {
-                if(crMenu->exit->isMouseOnTop(crMenu->exit)) {
-                    menuState->whichMenu = mainMenu;
-                    break;
-                }
                 if(crMenu->botBtn->button->isMouseOnTop(crMenu->botBtn->button)) {
                     menuState->botMenu->returnMenu = createMenu;
                     menuState->whichMenu = botMenu;
@@ -831,39 +864,67 @@ void handleMenus(MenuState *menuState) {
         case charMenu: {
             CharMenu *cMenu = menuState->charMenu;
             handleCharMenu(menuState);
-            if(uiMousePressed()) {
-                if(cMenu->exit->isMouseOnTop(cMenu->exit)) {
-                    menuState->whichMenu = cMenu->returnMenu;
-                    break;
-                }
+            if(exitHit(cMenu->exit)) {
+                menuState->whichMenu = cMenu->returnMenu;
+                break;
             }
             handleCharMenuInput(menuState);
             break;
         }
     }
 }
+// "tetorisu" in Dela Gothic One with a small lantern crest, above the column.
+static void drawMenuLogo(const char *section) {
+    float y = MENU_LOGO_Y;
+    float cap = uiCapHeight(FACE_DISPLAY, TYPE_LOGO);
+    Vector2 c = { MENU_COL_X + 14, y + cap / 2 };
+    DrawCircleGradient(c, 26, ColorAlpha(THEME_GOLD, 0.25f), ColorAlpha(THEME_GOLD, 0.0f));
+    DrawEllipseV(c, 12, 16, THEME_VERMILION);
+    DrawEllipseV((Vector2){ c.x, c.y + 1 }, 7, 11, ColorAlpha(themeLighten(THEME_VERMILION, 0.4f), 0.6f));
+    DrawRectangleRec((Rectangle){ c.x - 7, c.y - 18, 14, 3 }, THEME_INK);
+    DrawRectangleRec((Rectangle){ c.x - 7, c.y + 15, 14, 3 }, THEME_INK);
+    uiDrawText(FACE_DISPLAY, "tetorisu", (Vector2){ MENU_COL_X + 40, y }, TYPE_LOGO, THEME_CREAM);
+    if (section != NULL)
+        uiDrawText(FACE_UI_BOLD, section, (Vector2){ MENU_COL_X + 2, MENU_COL_Y - 34 }, TYPE_CAPTION, THEME_GOLD);
+}
+static void drawColumn(MenuButtonExtend **items, int n) {
+    for (int i = 0; i < n; i++) {
+        items[i]->button->draw(items[i]->button);
+        items[i]->button->highlight(items[i]->button);
+    }
+}
+// Column menus: the mouse (when it moves) or Up/Down/W/S moves the focus; a click
+// or Enter/Space activates. Returns the activated index or -1.
+int menuColumnInput(MenuButtonExtend **items, int n, int *focus) {
+    static int lastX = -1, lastY = -1;
+    bool moved = uiMouseX() != lastX || uiMouseY() != lastY;
+    lastX = uiMouseX();
+    lastY = uiMouseY();
+    for (int i = 0; i < n; i++)
+        if ((moved || uiMousePressed()) && items[i]->button->wasHovered) *focus = i;
+    if (uiKeyPressed(KEY_DOWN) || uiKeyPressed(KEY_S)) *focus = *focus < 0 ? 0 : (*focus + 1) % n;
+    if (uiKeyPressed(KEY_UP) || uiKeyPressed(KEY_W)) *focus = *focus < 0 ? n - 1 : (*focus + n - 1) % n;
+    int hit = -1;
+    if (uiMousePressed())
+        for (int i = 0; i < n; i++)
+            if (items[i]->button->isMouseOnTop(items[i]->button)) hit = i;
+    if (hit < 0 && *focus >= 0 && (uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_SPACE))) hit = *focus;
+    for (int i = 0; i < n; i++) items[i]->button->focused = i == *focus;
+    return hit;
+}
 void handleMainMenu(MainMenu *menu) {
+    drawMenuLogo(NULL);
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
-    menu->solo->button->draw(menu->solo->button);
-    menu->solo->button->highlight(menu->solo->button);
-    menu->solo->extend(menu->solo);
-    menu->online->button->draw(menu->online->button);
-    menu->online->button->highlight(menu->online->button);
-    menu->online->extend(menu->online);
-    menu->settings->button->draw(menu->settings->button);
-    menu->settings->button->highlight(menu->settings->button);
-    menu->settings->extend(menu->settings);
+    MenuButtonExtend *items[3] = { menu->solo, menu->online, menu->settings };
+    drawColumn(items, 3);
 }
 void handleSoloMenu(SoloMenu *menu) {
+    drawMenuLogo("SOLO");
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
-    menu->justMe->button->draw(menu->justMe->button);
-    menu->justMe->button->highlight(menu->justMe->button);
-    menu->justMe->extend(menu->justMe);
-    menu->vsBot->button->draw(menu->vsBot->button);
-    menu->vsBot->button->highlight(menu->vsBot->button);
-    menu->vsBot->extend(menu->vsBot);
+    MenuButtonExtend *items[2] = { menu->justMe, menu->vsBot };
+    drawColumn(items, 2);
 }
 void handleOnlineMenu(OnlineMenu *menu) {
     menu->exit->draw(menu->exit);
@@ -942,13 +1003,12 @@ static bool backspaceHit(float *timer) {
     return keyRepeatTick(held, GetFrameTime(), timer);
 }
 static void drawTextField(Rectangle rect, const char *label, const char *value, bool active) {
-    uiDrawText(FACE_UI, label, (Vector2){ (int)rect.x, (int)rect.y - 26 }, TYPE_BODY, LIGHTGRAY);
-    DrawRectangleRec(rect, (Color){ 20, 20, 30, 255 });
-    DrawRectangleLinesEx(rect, active ? 3 : 1.5, active ? YELLOW : GRAY);
-    uiDrawText(FACE_UI, value, (Vector2){ (int)rect.x + 12, (int)rect.y + 12 }, TYPE_BODY, WHITE);
+    uiDrawText(FACE_UI, label, (Vector2){ (int)rect.x, (int)rect.y - 26 }, TYPE_BODY, THEME_CREAM_DIM);
+    uiPanel(rect, 8.0f, ColorAlpha(THEME_SKY_LOW, 0.9f), active ? THEME_GOLD : THEME_PANEL_LINE, active ? 2.0f : 1.5f);
+    uiDrawText(FACE_UI, value, (Vector2){ (int)rect.x + 12, (int)rect.y + 12 }, TYPE_BODY, THEME_CREAM);
     if (active && (int)(GetTime() * 2) % 2 == 0) {
         float cx = caretX(rect, value, TYPE_BODY);
-        DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, YELLOW);
+        DrawLineEx((Vector2){ cx, rect.y + 10 }, (Vector2){ cx, rect.y + rect.height - 10 }, 2, THEME_GOLD);
     }
 }
 static void loginFieldInput(int maxLen, char *buf, int *len, float *repeatTimer) {
@@ -998,6 +1058,8 @@ static void loginSignup(MenuState *menuState) {
 void handleLoginMenu(MenuState *menuState) {
     LoginMenu *menu = menuState->loginMenu;
     AccountState *account = menuState->gameState->account;
+    Rectangle panel = { 480, 100, 640, 640 };
+    uiPanel(panel, 14.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
     menu->login->draw(menu->login);
@@ -1006,11 +1068,8 @@ void handleLoginMenu(MenuState *menuState) {
     menu->signup->highlight(menu->signup);
     menu->guest->draw(menu->guest);
     menu->guest->highlight(menu->guest);
-    Rectangle panel = { 480, 100, 640, 640 };
-    DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
-    DrawRectangleLinesEx(panel, 2, SKYBLUE);
-    uiDrawText(FACE_DISPLAY, "tetorisu online", (Vector2){ 540, 126 }, TYPE_HEADING, SKYBLUE);
-    uiDrawText(FACE_UI, "email + password - no code needed", (Vector2){ 540, 172 }, TYPE_BODY, GRAY);
+    uiDrawText(FACE_DISPLAY, "tetorisu online", (Vector2){ 540, 126 }, TYPE_HEADING, THEME_CREAM);
+    uiDrawText(FACE_UI, "email + password - no code needed", (Vector2){ 540, 172 }, TYPE_BODY, THEME_MUTED);
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     char mask[LOGIN_PASSWORD_MAX];
     for (int i = 0; i < menu->passwordLen; i++) mask[i] = '*';
@@ -1018,7 +1077,7 @@ void handleLoginMenu(MenuState *menuState) {
     drawTextField(menu->passwordRect, "Password", mask, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
         uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 540, 516 }, TYPE_BODY, RED);
-    uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, GRAY);
+    uiDrawText(FACE_UI, "Enter: login / sign up - Esc: back", (Vector2){ 540, 556 }, TYPE_BODY, THEME_MUTED);
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->emailRect)) {
@@ -1055,16 +1114,15 @@ void handleLoginMenu(MenuState *menuState) {
 void handleProfileMenu(MenuState *menuState) {
     ProfileMenu *menu = menuState->profileMenu;
     AccountState *account = menuState->gameState->account;
+    Rectangle panel = { 460, 110, 680, 560 };
+    uiPanel(panel, 14.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
     menu->save->draw(menu->save);
     menu->save->highlight(menu->save);
     menu->logout->draw(menu->logout);
     menu->logout->highlight(menu->logout);
-    Rectangle panel = { 460, 110, 680, 560 };
-    DrawRectangleRec(panel, (Color){ 12, 12, 22, 235 });
-    DrawRectangleLinesEx(panel, 2, PURPLE);
-    uiDrawText(FACE_DISPLAY, "Profile", (Vector2){ 500, 150 }, TYPE_HEADING, PURPLE);
+    uiDrawText(FACE_DISPLAY, "Profile", (Vector2){ 500, 150 }, TYPE_HEADING, THEME_CREAM);
     char stats[256];
     if (account->session.guest)
         snprintf(stats, sizeof(stats), "guest    ELO: \u2014    id %s", account->session.userId);
@@ -1075,12 +1133,14 @@ void handleProfileMenu(MenuState *menuState) {
     drawTextField(menu->usernameRect, "Username (3-16 chars)", menu->username, menu->editing);
     if (account->statusMsg[0] != '\0')
         uiDrawText(FACE_UI, account->statusMsg, (Vector2){ 500, 500 }, TYPE_BODY, strncmp(account->statusMsg, "username saved", 14) == 0 ? GREEN : RED);
+    if (exitHit(menu->exit)) {
+        menuState->whichMenu = onlineMenu;
+        account->statusMsg[0] = '\0';
+        return;
+    }
     if (uiMousePressed()) {
         Vector2 mouse = GetMousePosition();
-        if (menu->exit->isMouseOnTop(menu->exit)) {
-            menuState->whichMenu = onlineMenu;
-            account->statusMsg[0] = '\0';
-        } else if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
+        if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
             menu->editing = true;
             menu->repeatTimer = 0;
         } else if (menu->save->isMouseOnTop(menu->save)) {
@@ -1212,6 +1272,29 @@ float layoutFields(SettingsMenu *menu) {
     if (menu->scroll > maxScroll && maxScroll > 0) menu->scroll = maxScroll;
     return contentHeight;
 }
+// Shared settings/bot-menu widgets in the festival palette.
+static void drawFieldRow(Rectangle r, bool editing) {
+    DrawRectangleRec(r, editing ? ColorAlpha(THEME_PANEL_LINE, 0.9f) : ColorAlpha(THEME_SKY_LOW, 0.35f));
+    DrawRectangleRec((Rectangle){ r.x, r.y + r.height - 1, r.width, 1 }, ColorAlpha(THEME_PANEL_LINE, 0.9f));
+    if (editing) DrawRectangleRec((Rectangle){ r.x, r.y + 4, 3, r.height - 8 }, THEME_GOLD);
+}
+static void drawChoiceBox(Rectangle r, bool active) {
+    uiPanel(r, 6.0f, active ? THEME_GOLD : ColorAlpha(THEME_SKY_LOW, 0.6f), active ? THEME_GOLD : THEME_PANEL_LINE, 1.0f);
+}
+static void drawCheckbox(Rectangle box, bool on) {
+    uiPanel(box, 5.0f, on ? THEME_GOLD : ColorAlpha(THEME_SKY_LOW, 0.8f), on ? THEME_GOLD : THEME_PANEL_LINE, 1.5f);
+    if (on) {
+        DrawLineEx((Vector2){ box.x + 6, box.y + 12 }, (Vector2){ box.x + 11, box.y + 17 }, 3, THEME_INK);
+        DrawLineEx((Vector2){ box.x + 11, box.y + 17 }, (Vector2){ box.x + 20, box.y + 6 }, 3, THEME_INK);
+    }
+}
+static void drawSliderTrack(Rectangle track, float frac) {
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    uiPanel(track, 6.0f, ColorAlpha(THEME_SKY_LOW, 0.9f), THEME_PANEL_LINE, 1.0f);
+    if (frac > 0) DrawRectangleRounded((Rectangle){ track.x, track.y, track.width * frac, track.height }, 1.0f, 6, ColorAlpha(THEME_GOLD, 0.85f));
+    DrawCircleV((Vector2){ track.x + track.width * frac, track.y + track.height / 2 }, 7.0f, THEME_CREAM);
+}
 static void drawColorPicker(SettingsMenu *menu) {
     Color *color = (Color *)menu->fields[menu->colorField].target;
     DrawRectangleRec(menu->panelRect, (Color){28, 28, 38, 255});
@@ -1246,8 +1329,8 @@ static void drawColorPicker(SettingsMenu *menu) {
 }
 void handleSettingsMenu(SettingsMenu *menu) {
     layoutFields(menu);
-    DrawRectangleRec((Rectangle){40, SETTINGS_LIST_TOP - 6, 880, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, (Color){24, 24, 34, 255});
-    DrawRectangleLinesEx((Rectangle){40, SETTINGS_LIST_TOP - 6, 880, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 2, menu->settings->BoardEdgeColor);
+    uiPanel((Rectangle){40, SETTINGS_LIST_TOP - 6, 880, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 12.0f,
+            ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
     BeginScissorMode(40, (int)SETTINGS_LIST_TOP, 880, (int)(SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP));
     char valueText[64];
     const char *lastSection = NULL;
@@ -1256,76 +1339,63 @@ void handleSettingsMenu(SettingsMenu *menu) {
         if (field->rect.height == 0) continue;
         if (field->section != lastSection) {
             float headerY = field->rect.y - SETTINGS_HEADER_H;
-            uiDrawText(FACE_DISPLAY, field->section, (Vector2){60, headerY + 10}, TYPE_BODY, SKYBLUE);
+            uiDrawText(FACE_DISPLAY, field->section, (Vector2){60, headerY + 10}, TYPE_BODY, THEME_GOLD);
             lastSection = field->section;
         }
         if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
-        Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
-        DrawRectangleRec(field->rect, rowColor);
-        DrawRectangleLinesEx(field->rect, 1, menu->settings->BoardEdgeColor);
-        uiDrawText(FACE_UI, field->label, (Vector2){field->rect.x + 10, field->rect.y + 8}, TYPE_BODY, LIGHTGRAY);
+        drawFieldRow(field->rect, i == menu->editingField);
+        uiDrawText(FACE_UI, field->label, (Vector2){field->rect.x + 10, field->rect.y + 8}, TYPE_BODY, THEME_CREAM_DIM);
         if (i == menu->editingField) {
-            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, SKYBLUE);
+            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_GOLD);
         } else if (field->type == SETTING_SLIDER) {
             float value = *(float *)field->target;
             float trackX = field->rect.x + 430;
             float trackW = field->rect.width - 560;
             Rectangle track = { trackX, field->rect.y + 12, trackW, 12 };
             float frac = (value - field->minValue) / (field->maxValue - field->minValue);
-            DrawRectangleRec(track, DARKGRAY);
-            DrawRectangleRec((Rectangle){ trackX, track.y, trackW * frac, track.height }, SKYBLUE);
-            DrawRectangleLinesEx(track, 1, WHITE);
-            DrawLineEx((Vector2){ trackX + trackW * frac, track.y - 4 }, (Vector2){ trackX + trackW * frac, track.y + track.height + 4 }, 3, WHITE);
+            drawSliderTrack(track, frac);
             snprintf(valueText, sizeof(valueText), "%.2f", value);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, TYPE_BODY, YELLOW);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.2f", *(float *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, YELLOW);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_RESOLUTION) {
             for (int k = 0; k < 4; k++) {
                 Rectangle btn = resolutionButton(field->rect, k);
                 bool active = menu->settings->ScreenWidth == RESOLUTIONS[k][0] &&
                               menu->settings->ScreenHeight == RESOLUTIONS[k][1];
-                DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
-                DrawRectangleLinesEx(btn, 1, WHITE);
+                drawChoiceBox(btn, active);
                 float size = uiFitSize(FACE_UI, RESOLUTION_LABELS[k], btn.width - 8, TYPE_BODY, 10);
-                uiDrawTextCentered(FACE_UI, RESOLUTION_LABELS[k], btn, size, active ? BLACK : YELLOW);
+                uiDrawTextCentered(FACE_UI, RESOLUTION_LABELS[k], btn, size, active ? THEME_INK : THEME_CREAM);
             }
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
                 int row = k / 3, col = k % 3;
                 Rectangle btn = { field->rect.x + 430 + col * 143, field->rect.y + row * (SETTINGS_ROW_H + 3), 135, SETTINGS_ROW_H - 4 };
                 bool active = *(int *)field->target == k;
-                DrawRectangleRec(btn, active ? SKYBLUE : DARKGRAY_TRANSPARENT);
-                DrawRectangleLinesEx(btn, 1, WHITE);
-                uiDrawTextCentered(FACE_UI, PRESET_LABELS[k], btn, TYPE_CAPTION, active ? BLACK : YELLOW);
+                drawChoiceBox(btn, active);
+                uiDrawTextCentered(FACE_UI, PRESET_LABELS[k], btn, TYPE_CAPTION, active ? THEME_INK : THEME_CREAM);
             }
         } else if (field->type == SETTING_BOOL) {
-            Rectangle box = { field->rect.x + 430, field->rect.y + 5, 26, 24 };
-            DrawRectangleRec(box, DARKGRAY);
-            DrawRectangleLinesEx(box, 1, WHITE);
-            if (*(int *)field->target) {
-                DrawLineEx((Vector2){ box.x + 4, box.y + 13 }, (Vector2){ box.x + 10, box.y + 19 }, 3, GREEN);
-                DrawLineEx((Vector2){ box.x + 10, box.y + 19 }, (Vector2){ box.x + 22, box.y + 4 }, 3, GREEN);
-            }
+            drawCheckbox((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
         } else if (field->type == SETTING_KEY) {
-            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, YELLOW);
+            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_COLOR) {
             Color *c = (Color *)field->target;
             DrawRectangleRec((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *c);
             DrawRectangleLinesEx((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, 1, WHITE);
             snprintf(valueText, sizeof(valueText), "R%d G%d B%d A%d", c->r, c->g, c->b, c->a);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 470, field->rect.y + 8}, TYPE_BODY, YELLOW);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 470, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, YELLOW);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         }
     }
     EndScissorMode();
     const char *title = "Settings";
     const char *hint = "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel";
-    uiDrawText(FACE_DISPLAY, title, (Vector2){480 - uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) / 2, 34}, TYPE_HEADING, LIGHTGRAY);
-    uiDrawText(FACE_UI, hint, (Vector2){480 - uiTextWidth(FACE_UI, hint, TYPE_CAPTION) / 2, 82}, TYPE_CAPTION, GRAY);
+    uiDrawText(FACE_DISPLAY, title, (Vector2){480 - uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) / 2, 34}, TYPE_HEADING, THEME_CREAM);
+    uiDrawText(FACE_UI, hint, (Vector2){480 - uiTextWidth(FACE_UI, hint, TYPE_CAPTION) / 2, 82}, TYPE_CAPTION, THEME_MUTED);
     {
         GameState *gs = menu->gameState;
         Settings *s = menu->settings;
@@ -1499,76 +1569,39 @@ void handleMultiplayerMenu(MultiplayerMenu *menu) {
 }
 MenuButton *createExitButton() {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = MAROON_TRANSPARENT;
-    button->rect.x = 0;
-    button->rect.y = 50;
-    button->rect.width = 150;
-    button->rect.height = 50;
-    button->textPos = (Vector2) {0+20, 45 + 20};
+    button->rect = (Rectangle){ 20, 18, 168, 40 };
+    button->textPos = (Vector2){ 20 + 14, 18 };
     button->fontSize = TYPE_BODY;
-    button->textColor = RED;
-    button->text = "Back";
+    button->style = UI_BTN_GHOST;
+    button->text = "\u2190 Back \u00B7 Esc";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
     button->highlight = highlightButton;
     return button;
 }
-MenuButtonExtend *createSoloButton() {
+static MenuButtonExtend *createColumnButton(const char *text, int slot) {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 200;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 200 + 20};
+    float y = MENU_COL_Y + slot * (MENU_BTN_H + MENU_BTN_GAP);
+    button->rect = (Rectangle){ MENU_COL_X, y, MENU_BTN_W, MENU_BTN_H };
+    button->textPos = (Vector2){ MENU_COL_X + 28, y };
     button->fontSize = TYPE_HEADING;
-    button->textColor = PURPLE;
-    button->text = "Play Solo";
+    button->text = text;
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
     button->highlight = highlightButton;
     menuButtonExtend->button = button;
     menuButtonExtend->extend = extendButton;
     return menuButtonExtend;
+}
+MenuButtonExtend *createSoloButton() {
+    return createColumnButton("Play Solo", 0);
 }
 MenuButtonExtend *createJustMeButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKPURPLE_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 300;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 300 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->textColor = PURPLE;
-    button->text = "Just me";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
+    return createColumnButton("Just me", 0);
 }
 MenuButtonExtend *createVsBotButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKGRAY_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 450;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 450 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->textColor = LIGHTGRAY;
-    button->text = "Vs Bot";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
+    return createColumnButton("Vs Bot", 1);
 }
 static void addBotField(BotMenu *menu, int index, const char *label, void *target,
                         BotFieldKind kind, double minValue, double maxValue, bool enabled) {
@@ -1667,23 +1700,22 @@ void layoutBotFields(BotMenu *menu) {
 void handleBotMenu(BotMenu *menu) {
     layoutBotFields(menu);
     bool showStart = menu->returnMenu != createMenu;
-    DrawRectangleRec((Rectangle){ 300, 60, 1170, 790 }, (Color){24, 24, 34, 255});
-    DrawRectangleLinesEx((Rectangle){ 300, 60, 1170, 790 }, 2, SKYBLUE);
-    uiDrawText(FACE_DISPLAY, "Bot", (Vector2){ 320, 68 }, TYPE_HEADING, SKYBLUE);
+    uiPanel((Rectangle){ 300, 60, 1170, 790 }, 12.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
+    uiDrawText(FACE_DISPLAY, "Bot", (Vector2){ 320, 68 }, TYPE_HEADING, THEME_CREAM);
     uiDrawText(FACE_UI, "pick a personality preset, then tweak any weight - drag a slider or click a value, Enter confirms",
-               (Vector2){ 320, 102 }, TYPE_CAPTION, GRAY);
-    uiDrawText(FACE_UI, "Preset:", (Vector2){ 310, 120 }, TYPE_CAPTION, LIGHTGRAY);
+               (Vector2){ 320, 102 }, TYPE_CAPTION, THEME_MUTED);
+    uiDrawText(FACE_UI, "Preset:", (Vector2){ 310, 120 }, TYPE_CAPTION, THEME_CREAM_DIM);
     for (int p = 0; p < BOT_PRESET_COUNT; p++) {
+        menu->presetButtons[p]->selected = p == menu->activePreset;
         menu->presetButtons[p]->draw(menu->presetButtons[p]);
         menu->presetButtons[p]->highlight(menu->presetButtons[p]);
-        if (p == menu->activePreset) DrawRectangleLinesEx(menu->presetButtons[p]->rect, 3, GREEN);
     }
-    uiDrawText(FACE_UI, "Plays as:", (Vector2){ 310, 182 }, TYPE_CAPTION, LIGHTGRAY);
+    uiDrawText(FACE_UI, "Plays as:", (Vector2){ 310, 182 }, TYPE_CAPTION, THEME_CREAM_DIM);
     for (int c = 0; c < menu->charButtonCount; c++) {
+        int sel = c == 0 ? -1 : c - 1;
+        menu->charButtons[c]->selected = sel == menu->selectedChar;
         menu->charButtons[c]->draw(menu->charButtons[c]);
         menu->charButtons[c]->highlight(menu->charButtons[c]);
-        int sel = c == 0 ? -1 : c - 1;
-        if (sel == menu->selectedChar) DrawRectangleLinesEx(menu->charButtons[c]->rect, 3, GREEN);
     }
     if (!showStart)
         uiDrawText(FACE_UI, "(configure only - entered from Create menu)", (Vector2){ 320, 700 }, TYPE_CAPTION, GRAY);
@@ -1691,45 +1723,28 @@ void handleBotMenu(BotMenu *menu) {
     for (int i = 0; i < menu->fieldCount; i++) {
         BotField *field = &menu->fields[i];
         if (field->rect.height == 0) continue;
-        Color rowColor = (i == menu->editingField) ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT;
-        if (!field->enabled) rowColor = (Color){40, 40, 48, 255};
-        DrawRectangleRec(field->rect, rowColor);
-        DrawRectangleLinesEx(field->rect, 1, GRAY);
-        uiDrawText(FACE_UI, field->label, (Vector2){ field->rect.x + 10, field->rect.y + 8 }, TYPE_BODY, field->enabled ? LIGHTGRAY : GRAY);
+        drawFieldRow(field->rect, i == menu->editingField);
+        uiDrawText(FACE_UI, field->label, (Vector2){ field->rect.x + 10, field->rect.y + 8 }, TYPE_BODY, field->enabled ? THEME_CREAM_DIM : THEME_MUTED);
         if (i == menu->editingField) {
-            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){ field->rect.x + 190, field->rect.y + 8 }, TYPE_BODY, SKYBLUE);
+            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){ field->rect.x + 190, field->rect.y + 8 }, TYPE_BODY, THEME_GOLD);
         } else if (field->kind == BOTFIELD_BOOL) {
-            Rectangle box = { field->rect.x + field->rect.width - 100, field->rect.y + 5, 26, 24 };
-            DrawRectangleRec(box, DARKGRAY);
-            DrawRectangleLinesEx(box, 1, WHITE);
-            if (*(int *)field->target) {
-                DrawLineEx((Vector2){ box.x + 4, box.y + 13 }, (Vector2){ box.x + 10, box.y + 19 }, 3, GREEN);
-                DrawLineEx((Vector2){ box.x + 10, box.y + 19 }, (Vector2){ box.x + 22, box.y + 4 }, 3, GREEN);
-            }
+            drawCheckbox((Rectangle){ field->rect.x + field->rect.width - 100, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
         } else if (field->kind == BOTFIELD_INT) {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 100, field->rect.y + 8 }, TYPE_BODY, YELLOW);
-            DrawRectangleRec(field->minusRect, (Color){120, 30, 30, 255});
-            DrawRectangleLinesEx(field->minusRect, 1, RED);
-            uiDrawText(FACE_UI, "-", (Vector2){ field->minusRect.x + 12, field->minusRect.y + 8 }, TYPE_BODY, RED);
-            DrawRectangleRec(field->plusRect, (Color){30, 120, 30, 255});
-            DrawRectangleLinesEx(field->plusRect, 1, GREEN);
-            uiDrawText(FACE_UI, "+", (Vector2){ field->plusRect.x + 11, field->plusRect.y + 8 }, TYPE_BODY, GREEN);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 100, field->rect.y + 8 }, TYPE_BODY, THEME_CREAM);
+            drawChoiceBox(field->minusRect, false);
+            uiDrawTextCentered(FACE_UI_BOLD, "-", field->minusRect, TYPE_BODY, THEME_CREAM);
+            drawChoiceBox(field->plusRect, false);
+            uiDrawTextCentered(FACE_UI_BOLD, "+", field->plusRect, TYPE_BODY, THEME_CREAM);
         } else {
             double value = field->kind == BOTFIELD_PPS_SLIDER ? *(float *)field->target : *(double *)field->target;
             float trackX = field->rect.x + 190;
             float trackW = field->rect.width - 190 - 110;
             Rectangle track = { trackX, field->rect.y + 14, trackW, 12 };
             float frac = (float)((value - field->minValue) / (field->maxValue - field->minValue));
-            if (frac < 0) frac = 0;
-            if (frac > 1) frac = 1;
-            DrawRectangleRec(track, DARKGRAY);
-            DrawRectangleRec((Rectangle){ trackX, track.y, trackW * frac, track.height }, SKYBLUE);
-            DrawRectangleLinesEx(track, 1, WHITE);
-            DrawLineEx((Vector2){ trackX + trackW * frac, track.y - 4 },
-                       (Vector2){ trackX + trackW * frac, track.y + track.height + 4 }, 3, WHITE);
+            drawSliderTrack(track, frac);
             snprintf(valueText, sizeof(valueText), "%.2f", value);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 110, field->rect.y + 10 }, TYPE_BODY, YELLOW);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){ field->rect.x + field->rect.width - 110, field->rect.y + 10 }, TYPE_BODY, THEME_CREAM);
         }
     }
     menu->exit->draw(menu->exit);
@@ -1837,23 +1852,7 @@ void handleBotMenuInput(MenuState *menuState) {
     }
 }
 MenuButtonExtend *createOnlineButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = ORANGE_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 350;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 350 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->textColor = YELLOW;
-    button->text = "Play Online";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
+    return createColumnButton("Play Online", 1);
 }
 MenuButtonExtend *createLabeledButton(const char *text, float y) {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
@@ -1875,35 +1874,18 @@ MenuButtonExtend *createLabeledButton(const char *text, float y) {
     return menuButtonExtend;
 }
 MenuButtonExtend *createSettingsButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = DARKGRAY_TRANSPARENT;
-    button->rect.x = 600;
-    button->rect.y = 500;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 500 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->textColor = LIGHTGRAY;
-    button->text = "Settings";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
+    return createColumnButton("Settings", 2);
 }
 MenuButtonExtend *createSaveButton() {
     MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = BLUE_TRANSPARENT;
     button->rect.x = 560;
     button->rect.y = 700;
     button->rect.width = 340;
     button->rect.height = 60;
     button->textPos = (Vector2) {560 + 20, 700 + 18};
     button->fontSize = TYPE_HEADING;
-    button->textColor = SKYBLUE;
+    button->style = UI_BTN_PRIMARY;
     button->text = "Save";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -1987,14 +1969,13 @@ MenuButton *createMpCharButton(const char *text, float x, float y) {
 }
 MenuButton *createReadyButton() {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = MAROON_TRANSPARENT;
     button->rect.x = 600;
     button->rect.y = 700;
     button->rect.width = 400;
     button->rect.height = 80;
     button->textPos = (Vector2) {620, 720};
     button->fontSize = TYPE_HEADING;
-    button->textColor = RED;
+    button->style = UI_BTN_PRIMARY;
     button->text = "Ready";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
@@ -2003,33 +1984,29 @@ MenuButton *createReadyButton() {
 }
 MenuButton *createStartButton() {
     MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->color = MAROON_TRANSPARENT;
-    button->rect.x = (float) 1600/2 + 100;
-    button->rect.y = (float) 900/2 + 150;
-    button->rect.width = (float) 1600/2 - 200;
-    button->rect.height = (float) 900/2 - 200;
-    button->textPos = (Vector2) {(float) 1600/2 + 100 +20, (float) 900/2 + 150 + 20};
+    button->rect = (Rectangle){ 1150, 770, 300, 64 };
+    button->textPos = (Vector2){ 1150 + 28, 770 };
     button->fontSize = TYPE_HEADING;
-    button->textColor = RED;
+    button->style = UI_BTN_PRIMARY;
     button->text = "Start";
     button->draw = drawButton;
     button->isMouseOnTop = isMouseOnTop;
     button->highlight = highlightButton;
     return button;
 }
-void drawButton(MenuButton *button) {
-    DrawRectangleRec(button->rect, button->color);
-    DrawRectangleLinesEx(button->rect, 1.5, button->textColor);
-    float y = uiCenteredY(FACE_UI_BOLD, button->rect, button->fontSize);
-    uiDrawText(FACE_UI_BOLD, button->text, (Vector2){ button->textPos.x, y }, button->fontSize, button->textColor);
+static bool pointInButton(const MenuButton *b) {
+    return uiMouseX() > b->rect.x && uiMouseX() < b->rect.x + b->rect.width &&
+           uiMouseY() > b->rect.y && uiMouseY() < b->rect.y + b->rect.height;
 }
-#define HOVER_FADE_TIME 0.25f
+void drawButton(MenuButton *button) {
+    float hot = button->focused ? 1.0f : button->hoverAnim;
+    bool pressed = pointInButton(button) && uiMouseDown();
+    uiButton(button->rect, button->text, button->fontSize, button->textPos.x - button->rect.x,
+             button->style, hot, pressed, button->selected);
+}
+#define HOVER_FADE_TIME 0.15f
 bool isMouseOnTop(MenuButton *button) {
-    bool hovered =
-        uiMouseX() > button->rect.x &&
-        uiMouseX() < button->rect.x + button->rect.width &&
-        uiMouseY() > button->rect.y &&
-        uiMouseY() < button->rect.y + button->rect.height;
+    bool hovered = pointInButton(button);
     double now = GetTime();
     if (now - button->hoverClock >= GetFrameTime()) {
         button->hoverClock = now;
@@ -2047,36 +2024,13 @@ bool isMouseOnTop(MenuButton *button) {
     if (!uiMousePressed()) clickLatch = false;
     return hovered;
 }
+// Hover state is drawn by drawButton; this only ticks the ease and the hover sound.
 void highlightButton(MenuButton *button) {
-    if (button->isMouseOnTop(button) && button->hoverAnim > 0.01f) {
-        Color c = TRANSPARENT_WHITE;
-        c.a = (unsigned char)(c.a * button->hoverAnim);
-        DrawRectangleRec(button->rect, c);
-    }
+    button->isMouseOnTop(button);
 }
+// Buttons no longer slide (click targets stay put); the text eases instead.
 void extendButton(MenuButtonExtend *extendButton) {
-    float speed = 20;
-    float minX = 400;
-    float maxX = 600;
-    if(
-        extendButton->button->isMouseOnTop(extendButton->button) &&
-        extendButton->button->rect.x >= minX
-    ) {
-        extendButton->button->rect.x -= speed;
-        extendButton->button->textPos.x -= speed;
-        if(extendButton->button->rect.x < minX) {
-            extendButton->button->rect.x = minX;
-            extendButton->button->textPos.x = minX+20;
-        }
-    }
-    else if(extendButton->button->rect.x <= 600) {
-        extendButton->button->rect.x += speed;
-        extendButton->button->textPos.x += speed;
-        if(extendButton->button->rect.x > maxX) {
-            extendButton->button->rect.x = maxX;
-            extendButton->button->textPos.x = maxX+20;
-        }
-    }
+    (void)extendButton;
 }
 void drawActionText(GameState *gameState) {
     if (gameState->actionText[0] == '\0') return;

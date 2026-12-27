@@ -197,7 +197,9 @@ static void frameBody(void) {
                     lastMenu != gamingMenu && lastMenu != multiplayerMenu)
                     backgroundsAdvance();
                 lastMenu = now;
-                drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight());
+                bool lanterns = now == mainMenu || now == soloMenu || now == gamingMenu ||
+                                now == multiplayerMenu || now == charMenu;
+                drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {

@@ -9,6 +9,8 @@
 #include "view/hold.h"
 #include "model/minos.h"
 #include "view/backgrounds.h"
+#include "controller/autopilot.h"
+#include <stdlib.h>
 #include "view/ui.h"
 #include "model/board.h"
 #include <math.h>
@@ -197,9 +199,9 @@ void test_backgrounds_module_and_toggle_round_trip(void) {
     Settings *s3 = createSettingsStruct();
     setDefaultSettings(s3);
     s3->BackgroundsEnabled = 0;
-    drawBackgroundIfEnabled(s3, 1600, 900);
+    drawBackgroundIfEnabled(s3, 1600, 900, true);
     s3->BackgroundsEnabled = 1;
-    drawBackgroundIfEnabled(s3, 1600, 900);
+    drawBackgroundIfEnabled(s3, 1600, 900, true);
     backgroundsFree();
     backgroundsLoad();
     backgroundsFree();
@@ -444,16 +446,96 @@ void test_festival_background_stays_above_the_boards(void) {
         for (int i = 0; i < n; i++) {
             if (b[i].center.y + b[i].ry + 8.0f > boardTop) allAbove = false;
             if (b[i].center.x > 0.42f * 1600 && b[i].center.x < 0.58f * 1600) allAbove = false;
+            if (b[i].center.x - b[i].rx < 190.0f) allAbove = false;  // Back button (top-left) stays clear
             if (fabsf(b[i].center.x - a[i].center.x) > 12.0f) bounded = false;
             if (fabsf(b[i].center.x - a[i].center.x) > 0.5f) moved = true;
         }
     }
-    CHECK(allAbove);  // lanterns hang above the boards (buffer rows included), clear of the timer
+    CHECK(allAbove);  // lanterns hang above the boards (buffer rows included), clear of the timer and Back
     CHECK(bounded);   // slow, small sway
     CHECK(moved);
-    drawBackgroundIfEnabled(s, 1600, 900);  // headless: no window, must be a safe no-op
+    drawBackgroundIfEnabled(s, 1600, 900, true);  // headless: no window, must be a safe no-op
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
     CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
     CHECK(uiCharacterColor(0, s->BoardEdgeColor).b == s->BoardEdgeColor.b);
     freeSettings(s);
+}
+static void scenarioKey(GameState *gs, const char *key) {
+    FILE *f = fopen("/tmp/tetorisu_test_keys.txt", "w");
+    fprintf(f, "0 key %s\n", key);
+    fclose(f);
+    setenv("TETORISU_SCENARIO", "/tmp/tetorisu_test_keys.txt", 1);
+    apInit();
+    apPoll(gs);
+}
+void test_column_menus_component_keyboard_and_esc(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    MainMenu *mm = m->mainMenu;
+    MenuButtonExtend *items[3] = { mm->solo, mm->online, mm->settings };
+    for (int i = 0; i < 3; i++) {
+        Rectangle r = items[i]->button->rect;
+        CHECK(r.x == MENU_COL_X && r.width == MENU_BTN_W && r.height == MENU_BTN_H);
+        if (i > 0) CHECK(r.y - items[i - 1]->button->rect.y == MENU_BTN_H + MENU_BTN_GAP);
+    }
+    CHECK(mm->exit->style == UI_BTN_GHOST && strcmp(mm->exit->text, "Quit") == 0);
+    CHECK(m->soloMenu->exit->style == UI_BTN_GHOST && strstr(m->soloMenu->exit->text, "Esc") != NULL);
+    CHECK(m->soloMenu->exit->rect.x < 40 && m->soloMenu->exit->rect.y < 40);  // top-left
+    CHECK(m->botMenu->start->style == UI_BTN_PRIMARY);
+    CHECK(m->lobbyMenu->start->style == UI_BTN_PRIMARY);
+    CHECK(m->settingsMenu->save->button->style == UI_BTN_PRIMARY);
+    CHECK(m->charMenu->play->style == UI_BTN_PRIMARY);
+    // red is for danger only: no default button is DANGER except "Log out"
+    CHECK(m->profileMenu->logout->style == UI_BTN_DANGER);
+    CHECK(m->botMenu->exit->style != UI_BTN_DANGER && m->gamingMenu->exit->style != UI_BTN_DANGER);
+    // keyboard path through the main column (autopilot virtual keys)
+    CHECK(mm->focus == -1);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 0 && mm->solo->button->focused);
+    scenarioKey(gs, "S");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 1);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 2);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 0);  // wraps
+    scenarioKey(gs, "UP");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 2 && !mm->solo->button->focused);
+    scenarioKey(gs, "W");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 1);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == -1 && mm->focus == 2);
+    scenarioKey(gs, "ENTER");
+    CHECK(menuColumnInput(items, 3, &mm->focus) == 2);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    // Esc = Back everywhere except main (Quit), login (own Esc) and an online match
+    m->whichMenu = mainMenu;
+    CHECK(!menuEscBack(m, true));
+    int backs[] = { soloMenu, botMenu, settingsMenu, gamingMenu, charMenu, createMenu, onlineMenu, lobbyMenu, mpCharMenu, profileMenu };
+    for (int i = 0; i < 10; i++) {
+        m->whichMenu = backs[i];
+        CHECK(menuEscBack(m, true));
+        CHECK(!menuEscBack(m, false));
+    }
+    m->whichMenu = loginMenu;
+    CHECK(!menuEscBack(m, true));
+    m->whichMenu = multiplayerMenu;
+    CHECK(!menuEscBack(m, true));
+    // an open field/prompt/picker keeps Esc for itself
+    m->whichMenu = settingsMenu;
+    m->settingsMenu->editingField = 3;
+    CHECK(!menuEscBack(m, true));
+    m->settingsMenu->editingField = -1;
+    m->settingsMenu->colorPickerOpen = true;
+    CHECK(!menuEscBack(m, true));
+    m->settingsMenu->colorPickerOpen = false;
+    m->whichMenu = onlineMenu;
+    m->promptJoin = true;
+    CHECK(!menuEscBack(m, true));
+    m->promptJoin = false;
+    m->whichMenu = botMenu;
+    m->botMenu->editingField = 0;
+    CHECK(!menuEscBack(m, true));
+    m->botMenu->editingField = -1;
+    freeGameState(gs);
 }

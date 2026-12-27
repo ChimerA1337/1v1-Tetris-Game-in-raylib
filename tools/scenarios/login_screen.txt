@@ -1,5 +1,5 @@
 # W-90: login screen playtest — open Play Online, type email, backspace-spam (key repeat), click password field, type password, Login
-1.0 click 900 330
+1.0 click 300 442
 2.0 click 800 249
 3.0 type alice@example.com
 4.0 keydown BACKSPACE

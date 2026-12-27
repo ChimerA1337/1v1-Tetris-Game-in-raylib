@@ -1,8 +1,8 @@
 # Edge: rapid clicking everywhere, key mashing
-1.0 click 900 250
-1.05 click 900 250
-1.1 click 60 60
-1.15 click 900 330
+1.0 click 300 362
+1.05 click 300 362
+1.1 click 100 38
+1.15 click 300 442
 1.2 key SPACE
 1.25 key SPACE
 1.3 key X

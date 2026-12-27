@@ -1,6 +1,7 @@
 #ifndef BACKGROUNDS_H
 #define BACKGROUNDS_H
 #include "raylib.h"
+#include <stdbool.h>
 #include "shared/settings.h"
 #define MAX_BACKGROUNDS 32
 void backgroundsLoad(void);
@@ -19,7 +20,8 @@ typedef struct FestivalLantern {
 int backgroundDetail(const Settings *settings);
 int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max);
 void drawFestivalSky(int w, int h);
-void drawFestivalBackground(const Settings *settings, int w, int h, float t);
+// Lanterns are skipped on screens whose titles sit in the top strip.
+void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns);
 // Sky always; festival scene (or a custom PNG) when BackgroundsEnabled.
-void drawBackgroundIfEnabled(Settings *settings, int screenW, int screenH);
+void drawBackgroundIfEnabled(Settings *settings, int screenW, int screenH, bool lanterns);
 #endif

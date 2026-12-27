@@ -5,9 +5,17 @@
 #include "net/profile.h"
 #include "shared/characters.h"
 #include "view/fonts.h"
+#include "view/ui.h"
 #ifndef WEB_BUILD
 #include <enet/enet.h>
 #endif
+// Main/solo menus: a left column of buttons under the logotype (W-118).
+#define MENU_COL_X 80.0f
+#define MENU_COL_Y 330.0f
+#define MENU_BTN_W 440.0f
+#define MENU_BTN_H 64.0f
+#define MENU_BTN_GAP 16.0f
+#define MENU_LOGO_Y 196.0f
 typedef struct GameState GameState;
 typedef struct MultiplayerMenu MultiplayerMenu;
 typedef struct MenuState MenuState;
@@ -36,6 +44,9 @@ typedef struct MenuButton {
     bool wasHovered;
     float hoverAnim;
     double hoverClock;
+    UiButtonStyle style;
+    bool focused;   // keyboard focus (column menus); drawn like hover
+    bool selected;  // the chosen option in a group (preset, character, format)
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
     void (*highlight) (struct MenuButton *self);
@@ -49,6 +60,7 @@ typedef struct MainMenu {
     MenuButtonExtend *solo;
     MenuButtonExtend *online;
     MenuButtonExtend *settings;
+    int focus;
     void (*handle) (struct MainMenu *self);
 } MainMenu;
 typedef struct CreateMenu {
@@ -60,6 +72,7 @@ typedef struct SoloMenu {
     MenuButton *exit;
     MenuButtonExtend *justMe;
     MenuButtonExtend *vsBot;
+    int focus;
     void (*handle) (struct SoloMenu *self);
 } SoloMenu;
 typedef enum BotFieldKind {
@@ -304,6 +317,10 @@ void freeMenuState(MenuState *menuState);
     void freeGamingMenu(GamingMenu *menu);
     void freeMultiplayerMenu(MultiplayerMenu *menu);
 void handleMenus(MenuState *menuState);
+// Column menus: mouse movement or Up/Down/W/S moves focus; click or Enter/Space
+// activates. Returns the activated index or -1.
+int menuColumnInput(MenuButtonExtend **items, int n, int *focus);
+bool menuEscBack(MenuState *m, bool escPressed);
     void handleMainMenu(MainMenu *menu);
     void handleSoloMenu(SoloMenu *menu);
     void handleBotMenu(BotMenu *menu);

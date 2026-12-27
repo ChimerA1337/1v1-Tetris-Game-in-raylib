@@ -1,9 +1,9 @@
 # Settings: open, change shake slider by drag, save, play preview, hold
-1.0 click 900 410
-2.0 click 60 60
-3.0 click 900 410
+1.0 click 300 522
+2.0 click 100 38
+3.0 click 300 522
 4.0 drag 700,470 800,470 0.3
-6.0 click 700 655
+6.0 click 730 730
 8.0 key C
 9.0 key SPACE
 10.0 key C
