@@ -8,6 +8,7 @@
 #include "model/bot.h"
 #include "model/tetorisuLogic.h"
 #include <string.h>
+#include <stdio.h>
 void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
@@ -33,9 +34,9 @@ static void checkPopupFits(const char *title) {
     Rectangle panel = endPopupPanel(s, title, sub);
     CHECK(panel.x >= 0 && panel.x + panel.width <= s->ScreenWidth);
     CHECK(panel.y >= 0 && panel.y + panel.height <= s->ScreenHeight);
-    CHECK(textWidthUpper(title, 40.0f) <= panel.width - 80.0f);
-    CHECK(textWidthUpper(sub, 18.0f) <= panel.width - 80.0f);
-    CHECK(24.0f + 40.0f <= panel.height - 60.0f);
+    CHECK(uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) <= panel.width - 80.0f);
+    CHECK(uiTextWidth(FACE_UI, sub, TYPE_BODY) <= panel.width - 80.0f);
+    CHECK(28.0f + TYPE_HEADING <= panel.height - 60.0f);
     CHECK(88.0f + 18.0f <= panel.height);
     freeSettings(s);
 }
@@ -82,7 +83,7 @@ void test_character_descriptions_exist_and_fit(void) {
                 if (len > 255) len = 255;
                 memcpy(line, p, len); line[len] = '\0';
                 const char *wp = line;
-                while (textWidthUpper(wp, 16.0f) > 640.0f) {
+                while (uiTextWidth(FACE_UI, wp, TYPE_BODY) > 640.0f) {
                     int cut = (int)strlen(wp);
                     while (cut > 0 && wp[cut] != ' ') cut--;
                     if (cut == 0) cut = (int)strlen(wp);
@@ -93,7 +94,7 @@ void test_character_descriptions_exist_and_fit(void) {
                 wrapped++;
                 p = nl ? nl + 1 : p + len;
             }
-            CHECK(wrapped * 20 <= 460);
+            CHECK(wrapped * 24 <= 460);
         }
     }
 }
@@ -119,16 +120,25 @@ static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     for (int a = 0; a < n; a++) {
         if (els[a].rect.x < 0 || els[a].rect.y < 0 ||
             els[a].rect.x + els[a].rect.width > s->ScreenWidth ||
-            els[a].rect.y + els[a].rect.height > s->ScreenHeight) bad++;
+            els[a].rect.y + els[a].rect.height > s->ScreenHeight) {
+            printf("[sweep %d] off screen: %s\n", whichMenu, els[a].name);
+            bad++;
+        }
         if (els[a].text != NULL) {
-            float w = measureTextWidth(GetFontDefault(), els[a].text, els[a].fontSize);
-            if (w > els[a].rect.width + 0.5f) bad++;
+            float w = uiTextWidth(els[a].face, els[a].text, els[a].fontSize);
+            if (w > els[a].rect.width + 0.5f) {
+                printf("[sweep %d] text does not fit: %s (%.1f > %.1f)\n", whichMenu, els[a].name, w, els[a].rect.width);
+                bad++;
+            }
         }
         if (!pairwise) continue;
         for (int b = a + 1; b < n; b++) {
             Rectangle r1 = els[a].rect, r2 = els[b].rect;
             if (r1.x < r2.x + r2.width && r2.x < r1.x + r1.width &&
-                r1.y < r2.y + r2.height && r2.y < r1.y + r1.height) bad++;
+                r1.y < r2.y + r2.height && r2.y < r1.y + r1.height) {
+                printf("[sweep %d] overlap: %s / %s\n", whichMenu, els[a].name, els[b].name);
+                bad++;
+            }
         }
     }
     return bad;
@@ -286,8 +296,8 @@ void test_caret_x_matches_measured_width(void) {
     Rectangle field = { 540, 226, 520, 46 };
     const char *text = "alice@example.com";
     float cx = caretX(field, text, 24.0f);
-    CHECK(cx == field.x + 12.0f + measureTextWidth(GetFontDefault(), text, 24.0f));
-    CHECK(cx == field.x + 12.0f + textWidthUpper(text, 24.0f));
+    CHECK(cx == field.x + 12.0f + measureTextWidth(text, 24.0f));
+    CHECK(cx == field.x + 12.0f + uiTextWidth(FACE_UI, text, 24.0f));
     CHECK(cx > field.x + 12.0f);
     CHECK(cx < field.x + field.width);
     CHECK(caretX(field, "", 24.0f) == field.x + 12.0f);
@@ -352,4 +362,34 @@ void test_key_display_names_nonempty_for_defaults(void) {
         CHECK(name != NULL && name[0] != '\0' && name[1] == '\0');
     }
     freeSettings(s);
+}
+
+// W-115: bundled fonts load headless (CPU metrics), carry the crest glyphs, and
+// digits are drawn into equal cells so a running timer does not jitter.
+void test_bundled_fonts_metrics_and_tabular_digits(void) {
+    CHECK(fontsLoadMetrics());
+    CHECK(fontsHaveMetrics());
+    CHECK(!fontsHaveAtlases());
+    for (int f = 0; f < FACE_COUNT; f++) {
+        CHECK(uiHasGlyph((FontFace)f, 'A'));
+        CHECK(uiHasGlyph((FontFace)f, '0'));
+        CHECK(uiHasGlyph((FontFace)f, 0x9759));
+        CHECK(uiHasGlyph((FontFace)f, 0x5146));
+        CHECK(uiHasGlyph((FontFace)f, 0x2190));
+    }
+    CHECK(uiTextWidth(FACE_UI, "1", TYPE_BODY) < uiTextWidth(FACE_UI, "0", TYPE_BODY));
+    float a = uiTabularWidth(FACE_DISPLAY, "00:00", TYPE_HEADING);
+    CHECK(a > 0.0f);
+    CHECK(uiTabularWidth(FACE_DISPLAY, "11:11", TYPE_HEADING) == a);
+    CHECK(uiTabularWidth(FACE_DISPLAY, "71:48", TYPE_HEADING) == a);
+    CHECK(uiTabularWidth(FACE_UI_BOLD, "1.11", TYPE_BODY) == uiTabularWidth(FACE_UI_BOLD, "9.08", TYPE_BODY));
+    CHECK(uiTextWidth(FACE_UI, "", TYPE_BODY) == 0.0f);
+    CHECK(uiTextWidth(FACE_UI, "ab\nabcd", TYPE_BODY) == uiTextWidth(FACE_UI, "abcd", TYPE_BODY));
+    float big = uiTextWidth(FACE_UI, "Settings", TYPE_HEADING);
+    float small = uiTextWidth(FACE_UI, "Settings", TYPE_CAPTION);
+    CHECK(big > small * 1.5f);
+    CHECK(uiFitSize(FACE_UI, "2560x1440", 94.0f, TYPE_BODY, 10.0f) <= TYPE_BODY);
+    CHECK(uiTextWidth(FACE_UI, "2560x1440", uiFitSize(FACE_UI, "2560x1440", 94.0f, TYPE_BODY, 10.0f)) <= 94.0f);
+    Font f = uiFont(FACE_DISPLAY, TYPE_LOGO);
+    CHECK(f.texture.id == 0);
 }

@@ -2,6 +2,7 @@
 #include "view/stats.h"
 #include "view/menu.h"
 #include "view/block.h"
+#include "view/fonts.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "model/tetorisuLogic.h"
@@ -15,12 +16,12 @@ static void formatTime(float seconds, char *out, size_t outSize) {
     if (total < 0) total = 0;
     snprintf(out, outSize, "%02d:%02d", total / 60, total % 60);
 }
-void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues, Font font) {
+void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues) {
     Settings *settings = gameState->settings;
     float x = boardStartX - 260;
     float y = settings->StartY + 230;
     const float rowH = 30;
-    DrawTextEx(font, header, (Vector2){ x, y }, 24, 1, SKYBLUE);
+    uiDrawText(FACE_DISPLAY, header, (Vector2){ x, y }, TYPE_BODY, SKYBLUE);
     y += rowH;
     char timeText[16];
     char ppsText[16];
@@ -42,15 +43,14 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     const char *labels[8] = { "TIME", "PPS", "PIECES", "LINES", "SENT", "COMBO", "FINESSE", "CHARGE" };
     const char *values[8] = { timeText, ppsText, piecesText, linesText, sentText, comboText, finesseText, chargeText };
     for (int i = 0; i < 8; i++) {
-        DrawTextEx(font, labels[i], (Vector2){ x, y }, 20, 1, GRAY);
-        DrawTextEx(font, showValues ? values[i] : "-", (Vector2){ x + 110, y }, 20, 1, LIGHTGRAY);
+        uiDrawText(FACE_UI, labels[i], (Vector2){ x, y + 3 }, TYPE_CAPTION, GRAY);
+        uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", x + 190, y, TYPE_BODY, LIGHTGRAY);
         y += rowH;
     }
 }
 void drawAbilityBar(GameState *gameState) {
     if (gameState->characterId == 0) return;
     Settings *settings = gameState->settings;
-    Font font = gameState->menuState->settingsMenu->smallFont;
     Board *board = gameState->boards->leftBoard;
     float boardW = board->xBlocks * settings->BlockSize;
     float box = 52, gap = 12;
@@ -84,7 +84,7 @@ void drawAbilityBar(GameState *gameState) {
             DrawRectangleRec(r, (Color){ 120, 190, 255, ga });
             EndBlendMode();
         }
-        DrawTextEx(font, keys[i], (Vector2){ r.x + 4, r.y + 2 }, 16, 1, LIGHTGRAY);
+        uiDrawText(FACE_UI_BOLD, keys[i], (Vector2){ r.x + 5, r.y + 2 }, TYPE_CAPTION, LIGHTGRAY);
         Vector2 c = { r.x + box / 2, r.y + box / 2 + 4 };
         float rad = box * 0.30f;
         if (gameState->characterId == CHARACTER_JIAWEI) {
@@ -96,9 +96,8 @@ void drawAbilityBar(GameState *gameState) {
                              (Color){ 150, 220, 255, 255 });
             } else if (i == 1) {
                 const char *q = "?";
-                Vector2 qs = MeasureTextEx(font, q, 30, 1);
-                DrawTextEx(font, q, (Vector2){ c.x - qs.x / 2, c.y - qs.y / 2 }, 30, 1,
-                           (Color){ 255, 220, 120, 255 });
+                uiDrawTextCentered(FACE_DISPLAY, q, (Rectangle){ c.x - rad, c.y - rad, 2 * rad, 2 * rad },
+                                   TYPE_HEADING, (Color){ 255, 220, 120, 255 });
             } else {
                 DrawCircleV(c, 4, (Color){ 200, 160, 255, 255 });
                 for (int p = 0; p < 6; p++) {
@@ -224,11 +223,21 @@ void drawZenFlash(GameState *gameState) {
 }
 void drawGameTimer(GameState *gameState) {
     Settings *settings = gameState->settings;
-    Font font = gameState->menuState->settingsMenu->smallFont;
     char text[16];
     formatTime(gameState->elapsedTime, text, sizeof(text));
-    Vector2 size = MeasureTextEx(font, text, 40, 1);
-    DrawTextEx(font, text, (Vector2){ settings->ScreenWidth / 2.0f - size.x / 2.0f, 15 }, 40, 1, WHITE);
+    float w = uiTabularWidth(FACE_DISPLAY, text, TYPE_HEADING);
+    uiDrawTabular(FACE_DISPLAY, text, (Vector2){ settings->ScreenWidth / 2.0f - w / 2.0f, 18 }, TYPE_HEADING, WHITE);
+}
+void drawCountdown(GameState *gameState) {
+    if (gameState->countdown <= 0) return;
+    Settings *settings = gameState->settings;
+    Board *board = gameState->boards->leftBoard;
+    char num[8];
+    snprintf(num, sizeof(num), "%d", (int)ceilf(gameState->countdown));
+    float boardW = board->xBlocks * settings->BlockSize;
+    float w = uiTabularWidth(FACE_DISPLAY, num, TYPE_COUNTDOWN);
+    uiDrawTabular(FACE_DISPLAY, num, (Vector2){ board->startX + boardW / 2 - w / 2, settings->StartY + 280 },
+                  TYPE_COUNTDOWN, YELLOW);
 }
 void drawStaminaBar(GameState *gameState) {
     Settings *settings = gameState->settings;
@@ -343,7 +352,7 @@ void tickerPush(GameState *gameState, uint8_t event, const char *text) {
         gameState->combatTickerEvent[3] = event;
     }
 }
-void drawCombatTicker(GameState *gameState, Font font) {
+void drawCombatTicker(GameState *gameState) {
     Rectangle r = combatTickerRect();
     for (int i = 0; i < gameState->combatTickerCount; i++) {
         float age = gameState->combatTickerAge[i];
@@ -352,7 +361,7 @@ void drawCombatTicker(GameState *gameState, Font font) {
         uint8_t ev = gameState->combatTickerEvent[i];
         Color c = ev == BCAST_PARRY ? GOLD : ev == BCAST_LASTSTAND ? RED : SKYBLUE;
         float y = r.y + 4 + i * 23;
-        DrawTextEx(font, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, 18, 1, ColorAlpha(BLACK, alpha * 0.7f));
-        DrawTextEx(font, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, 18, 1, ColorAlpha(c, alpha));
+        uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(BLACK, alpha * 0.7f));
+        uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));
     }
 }

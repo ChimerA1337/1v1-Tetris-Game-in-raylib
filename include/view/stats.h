@@ -3,7 +3,7 @@
 #include "model/gameState.h"
 #include "raylib.h"
 #include <stdbool.h>
-void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues, Font font);
+void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues);
 void drawAbilityBar(GameState *gameState);
 void drawUndoFx(GameState *gameState);
 void drawClearFx(GameState *gameState);
@@ -11,8 +11,9 @@ void drawLockFx(GameState *gameState);
 void drawZenFlash(GameState *gameState);
 void drawTheoryFx(GameState *gameState);
 void drawGameTimer(GameState *gameState);
+void drawCountdown(GameState *gameState);
 void tickerPush(GameState *gameState, uint8_t event, const char *text);
-void drawCombatTicker(GameState *gameState, Font font);
+void drawCombatTicker(GameState *gameState);
 Rectangle combatTickerRect(void);
 Rectangle duelRecordRect(void);
 void drawStaminaBar(GameState *gameState);

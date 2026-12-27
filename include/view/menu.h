@@ -4,6 +4,7 @@
 #include "net/network.h"
 #include "net/profile.h"
 #include "shared/characters.h"
+#include "view/fonts.h"
 #ifndef WEB_BUILD
 #include <enet/enet.h>
 #endif
@@ -30,10 +31,8 @@ typedef struct MenuButton {
     Color color;
     Vector2 textPos;
     const char *text;
-    Font font;
     float fontSize;
     Color textColor;
-    float spacing;
     bool wasHovered;
     float hoverAnim;
     double hoverClock;
@@ -191,8 +190,6 @@ typedef struct SettingsMenu {
     Rectangle panelRect;
     Rectangle planeRect;
     Rectangle sliderRect;
-    Font smallFont;
-    bool customFontLoaded;
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
 typedef struct GamingMenu {
@@ -294,7 +291,6 @@ void handleCharMenuInput(MenuState *menuState);
         void drawLobby(MenuState *menu);
         MenuButton *createStartButton();
     SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState);
-        void loadSettingsMenuFont(SettingsMenu *menu);
         MenuButtonExtend *createSaveButton();
     GamingMenu *createGamingMenu();
     MultiplayerMenu *createMultiplayerMenu();
@@ -324,7 +320,6 @@ void extendButton(MenuButtonExtend *extendButton);
 void promptBindingListen(MenuState *menuState);
 void drawDeathPopup(GameState *gameState);
 void drawWinPopup(GameState *gameState);
-float textWidthUpper(const char *s, float fontSize);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);
 Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
@@ -332,7 +327,7 @@ void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);
 Rectangle lobbyCodeCopyRect(MenuState *menuState);
-float measureTextWidth(Font font, const char *text, float fontSize);
+float measureTextWidth(const char *text, float fontSize);
 float caretX(Rectangle field, const char *text, float fontSize);
 bool keyRepeatTick(bool held, float dt, float *timer);
 #define KEY_REPEAT_DELAY 0.45f

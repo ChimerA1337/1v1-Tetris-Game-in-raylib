@@ -19,6 +19,7 @@ static int addElement(LayoutElement *out, int count, int max, Rectangle rect, co
     out[count].name = name;
     out[count].text = NULL;
     out[count].fontSize = 0.0f;
+    out[count].face = FACE_UI;
     return count + 1;
 }
 static int addTextElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name, const char *text, float fontSize) {
@@ -34,6 +35,7 @@ static int addButton(LayoutElement *out, int count, int max, MenuButton *button,
     if (count > 0 && out[count - 1].name == name) {
         out[count - 1].text = button->text;
         out[count - 1].fontSize = button->fontSize;
+        out[count - 1].face = FACE_UI_BOLD;
     }
     return count;
 }
@@ -270,9 +272,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addButton(out, count, maxElements, menu->multiplayerMenu->rematchDecline, "mp: good duel");
         const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
                                                                 : "WWWWWWWWWWWWWWWWWWWWWWWW";
-        count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, 18.0f);
-        if (gameState->networkState != NULL && gameState->networkState->inSeries)
-            count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", 24.0f);
+        count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, TYPE_CAPTION);
+        out[count - 1].face = FACE_UI_BOLD;
+        if (gameState->networkState != NULL && gameState->networkState->inSeries) {
+            count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", TYPE_BODY);
+            out[count - 1].face = FACE_UI_BOLD;
+        }
     }
     return count;
 }

@@ -116,7 +116,7 @@ so the dependency direction is visible in the code.
 | Layer | Path | Responsibility |
 |---|---|---|
 | Model | `src/model/`, `include/model/` | Pure game rules/state: board grid, minos, rotation + wall kicks, line clears & finesse judging (`tetorisuLogic`), 7/8-bag randomizer, garbage (`lineSends`), characters & abilities, bot, `gameState`. No rendering. |
-| View | `src/view/`, `include/view/` | All raylib rendering: blocks (rounded + bevel), boards, preview, hold, menus, stats/ability bar, particles, fx. Reads model, never changes rules. |
+| View | `src/view/`, `include/view/` | All raylib rendering: blocks (rounded + bevel), boards, preview, hold, menus, stats/ability bar, particles, fx, fonts (`fonts.c`: bundled OFL faces, type scale, tabular digits). Reads model, never changes rules. |
 | Controller | `src/controller/`, `include/controller/` | `input.c` (poll → queue → fixed-step consume) and `main.c` (frame loop, post-process pipeline). |
 | Net | `src/net/`, `include/net/` | ENet multiplayer: shared-seed start, board snapshots with checksum (reliable), input events (unreliable). |
 | Shared | `src/shared/`, `include/shared/` | `settings` (persisted to `data/settings.txt`), `definitions.h`, `audio.h` (generated wavs), `characters`. |
@@ -130,8 +130,8 @@ toggleable/scalable from Settings → Graphics.
 ```
 src/ include/   the layers above
 tests/          test_main.c + per-layer test files, test.h harness
-data/           settings.txt, characters.txt, sounds/ (tools/audio/SFX_DESIGN.md), shaders/
-tools/          audio/gen_festival.py (all wavs but place.wav), gen_sounds.py (place.wav), setup.sh / setup.ps1 (dep install + build)
+data/           settings.txt, characters.txt, sounds/ (tools/audio/SFX_DESIGN.md), shaders/, fonts/ (OFL, subset)
+tools/          audio/gen_festival.py (all wavs but place.wav), gen_sounds.py (place.wav), subset_fonts.sh (data/fonts), setup.sh / setup.ps1 (dep install + build)
 build.bash      quick gcc one-liner build (Linux, system raylib + enet)
 test.bash       tests + sanitizer pass
 SPEC.md         full changelog/spec of every feature (W-xx entries)

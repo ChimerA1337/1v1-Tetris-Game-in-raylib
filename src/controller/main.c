@@ -25,6 +25,7 @@
 #include "view/menu.h"
 #include "view/stats.h"
 #include "view/layout.h"
+#include "view/fonts.h"
 #include "net/network.h"
 #include "shared/audio.h"
 #include "shared/spells.h"
@@ -297,17 +298,10 @@ static void frameBody(void) {
                     drawActionText(gameState);
                     drawCombatFx(gameState, settings);
                     if (bot != NULL) drawCombatFx(bot, bot->settings);
-                    Font uiFont = gameState->menuState->settingsMenu->smallFont;
-                    drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true, uiFont);
-                    if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true, uiFont);
+                    drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
+                    if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
                     drawGameTimer(gameState);
-                    if (gameState->countdown > 0) {
-                        char num[8];
-                        snprintf(num, sizeof(num), "%d", (int)ceilf(gameState->countdown));
-                        int boardW = settings->GridWidth * settings->BlockSize;
-                        DrawTextEx(uiFont, num, (Vector2){ settings->StartX + boardW / 2 - 30,
-                                                           settings->StartY + 300 }, 90, 1, YELLOW);
-                    }
+                    if (gameState->countdown > 0) drawCountdown(gameState);
                     if(bot != NULL && bot->dead)
                         drawWinPopup(bot);
                     if(gameState->dead) drawDeathPopup(gameState);
@@ -364,8 +358,7 @@ static void frameBody(void) {
                     drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
                     drawCombatFx(gameState, settings);
-                    Font uiFont = gameState->menuState->settingsMenu->smallFont;
-                    drawCombatTicker(gameState, uiFont);
+                    drawCombatTicker(gameState);
                     {
                         float rightX = gameState->boards->rightBoard->startX;
                         float bw = settings->GridWidth * settings->BlockSize;
@@ -388,18 +381,13 @@ static void frameBody(void) {
                                  gameState->networkState->seriesWinsSelf,
                                  gameState->networkState->seriesWinsPeer,
                                  gameState->networkState->seriesFormat);
-                        DrawTextEx(uiFont, rec, (Vector2){ dr.x + 14, dr.y + 13 }, 24, 1, GOLD);
+                        float rw = uiTabularWidth(FACE_UI_BOLD, rec, TYPE_BODY);
+                        uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, dr.y + (dr.height - TYPE_BODY) / 2 }, TYPE_BODY, GOLD);
                     }
-                    drawStatsPanel(gameState, settings->StartX, "YOU", true, uiFont);
-                    drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false, uiFont);
+                    drawStatsPanel(gameState, settings->StartX, "YOU", true);
+                    drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
                     drawGameTimer(gameState);
-                    if (gameState->countdown > 0) {
-                        char num[8];
-                        snprintf(num, sizeof(num), "%d", (int)ceilf(gameState->countdown));
-                        int boardW = settings->GridWidth * settings->BlockSize;
-                        DrawTextEx(uiFont, num, (Vector2){ settings->StartX + boardW / 2 - 30,
-                                                           settings->StartY + 300 }, 90, 1, YELLOW);
-                    }
+                    if (gameState->countdown > 0) drawCountdown(gameState);
                     if(gameState->dead) drawDeathPopup(gameState);
                 }
             drawParticles();
@@ -482,6 +470,7 @@ static void frameBody(void) {
             UnloadShader(g_blurShader);
             freeGameState(gameState);
             backgroundsFree();
+            fontsFree();
             freeAudio();
             CloseWindow();
 #ifdef WEB_BUILD
@@ -522,7 +511,7 @@ int main(void) {
     apInit();
     SetExitKey(KEY_NULL);
     SetTargetFPS(settings->FrameRate);
-    loadSettingsMenuFont(gameState->menuState->settingsMenu);
+    fontsLoad();
     initAudio();
     setSfxVolume(settings->SfxVolume);
     setVoiceVolume(settings->VoiceVolume);
@@ -556,6 +545,7 @@ int main(void) {
     UnloadShader(g_blurShader);
     freeGameState(gameState);
     backgroundsFree();
+    fontsFree();
     freeAudio();
     CloseWindow();
     return 0;
