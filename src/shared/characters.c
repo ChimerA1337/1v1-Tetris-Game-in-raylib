@@ -234,7 +234,7 @@ static const char *LISA_LORE =
 static const char *LISA_ABILITY[4] = {
     "A - Foresight (8 charge, 30s cooldown): outlines a t-spin clear on your own board.",
     "S - Spike (20 charge, 20s cooldown): 1.5x attack on t-spin clears for 3s.",
-    "D - Clean Stacking (50 charge, 120s cooldown): resets board + bag; first piece is an I.",
+    "D - Clean Stacking (50 charge, 120s cooldown): resets the board; your piece queue is kept.",
     "Passive: after the first 3 bags, the bag becomes an 8-bag with an extra T.\n"
     "Passive: consecutive t-spins in the same column grant +3 charge."
 };

@@ -318,9 +318,6 @@ static bool tryCleanStack(GameState *gameState) {
             b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE
                                          : THEME_WELL;
         }
-    freeBags(gameState->bags);
-    gameState->bags = createBagsDoubleT(gameState->doubleTBag);
-    forceFirstMino(gameState->bags, I_MINO);
     if (gameState->mino != NULL) freeMino(gameState->mino);
     gameState->hasLastPlaced = false;
     spawnMinoNoDelete(gameState);
