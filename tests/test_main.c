@@ -176,6 +176,7 @@ void test_heuristic_bot_lookahead_bounds(void);
 void test_settings_round_trip(void);
 void test_missing_file_falls_back_to_defaults(void);
 void test_corrupt_file_falls_back_to_defaults(void);
+void test_bloom_keeps_gold_hue_on_desktop_and_web(void);
 void test_settings_menu_covers_all_sections(void);
 void test_popup_text_fits_panel(void);
 void test_character_descriptions_exist_and_fit(void);
@@ -422,6 +423,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_settings_round_trip);
     RUN_TEST(test_missing_file_falls_back_to_defaults);
     RUN_TEST(test_corrupt_file_falls_back_to_defaults);
+    RUN_TEST(test_bloom_keeps_gold_hue_on_desktop_and_web);
     RUN_TEST(test_settings_menu_covers_all_sections);
     RUN_TEST(test_popup_text_fits_panel);
     RUN_TEST(test_character_descriptions_exist_and_fit);

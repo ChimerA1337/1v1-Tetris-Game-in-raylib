@@ -18,6 +18,8 @@ void main() {
     col *= 1.15;
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(luma), col, 1.12);
+    // Hue-preserving clamp: scale down instead of clipping each channel (W-144).
+    col /= max(1.0, max(col.r, max(col.g, col.b)));
     float d = distance(fragTexCoord, vec2(0.5, 0.5));
     col *= 1.0 - vignette * smoothstep(0.42, 0.85, d);
     gl_FragColor = vec4(col, 1.0) * fragColor;

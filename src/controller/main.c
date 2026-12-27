@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "rlgl.h"
 #include "view/theme.h"
 #ifdef WEB_BUILD
 #include <emscripten.h>
@@ -413,10 +414,15 @@ static void frameBody(void) {
                 EndShaderMode();
                 EndTextureMode();
                 BeginTextureMode(g_target);
-                BeginBlendMode(BLEND_ADDITIVE);
+                /* Screen blend (dst + src*(1-dst)) instead of additive: an 8-bit
+                 * channel that is already near 1 (gold's red) can't clip while
+                 * the others keep rising, so warm colours keep their hue (W-144). */
+                unsigned char bloomK = (unsigned char)(fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f) * 255.0f);
+                rlSetBlendFactors(RL_ONE_MINUS_DST_COLOR, RL_ONE, RL_FUNC_ADD);
+                BeginBlendMode(BLEND_CUSTOM);
                 DrawTextureRec(g_bloomTex.texture,
                                (Rectangle){ 0, 0, (float)g_bloomTex.texture.width, -(float)g_bloomTex.texture.height },
-                               (Vector2){ 0, 0 }, ColorAlpha(WHITE, fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f)));
+                               (Vector2){ 0, 0 }, (Color){ bloomK, bloomK, bloomK, 255 });
                 EndBlendMode();
                 EndTextureMode();
                 BeginDrawing();
