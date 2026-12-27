@@ -745,7 +745,7 @@ void handleMenus(MenuState *menuState) {
                 break;
             }
             if(uiMousePressed()) {
-                if(lMenu->start->isMouseOnTop(lMenu->start) && menuState->isHosting) {
+                if(lMenu->start->isMouseOnTop(lMenu->start) && lobbyCanStart(menuState)) {
                     sendCharSelect(menuState->gameState);
                     enterMpCharMenu(menuState);
                 }
@@ -1180,9 +1180,24 @@ void handleLobbyMenu(MenuState *menu) {
     menu->lobbyMenu->exit->draw(menu->lobbyMenu->exit);
     menu->lobbyMenu->exit->highlight(menu->lobbyMenu->exit);
     if(menu->isHosting) {
-        menu->lobbyMenu->start->draw(menu->lobbyMenu->start);
-        menu->lobbyMenu->start->highlight(menu->lobbyMenu->start);
+        MenuButton *start = menu->lobbyMenu->start;
+        if (lobbyCanStart(menu)) {
+            start->draw(start);
+            start->highlight(start);
+        } else {
+            // no one has joined yet: Start is shown but dimmed and does nothing
+            start->hoverAnim = 0.0f;
+            start->draw(start);
+            DrawRectangleRounded(start->rect, uiRoundness(start->rect, 12.0f), 8, ColorAlpha(THEME_SKY_LOW, 0.62f));
+            uiDrawText(FACE_UI, "waiting for a player to join\u2026",
+                       (Vector2){ start->rect.x, start->rect.y - 24 }, TYPE_CAPTION, THEME_MUTED);
+        }
     }
+    (void)network;
+}
+// The host can only start once a player has joined.
+bool lobbyCanStart(MenuState *menu) {
+    return menu->isHosting && menu->gameState->networkState->peerConnected;
 }
 const int RESOLUTIONS[RESOLUTION_COUNT][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
 // Picks resolution k and shrinks BlockSize if the board would no longer fit.

@@ -3,6 +3,7 @@
 #include "view/charSelect.h"
 #include "view/fonts.h"
 #include "view/stats.h"
+#include "net/network.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include "model/gameState.h"
@@ -1018,5 +1019,20 @@ void test_match_stops_when_either_side_is_out(void) {
     CHECK(!matchLive(gs));
     stopVsAiGame(gs);
     CHECK(gs->botState == NULL && matchLive(gs));
+    freeGameState(gs);
+}
+void test_lobby_start_needs_a_peer(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    NetworkState *net = gs->networkState;
+    m->whichMenu = lobbyMenu;
+    m->isHosting = true;
+    net->peerConnected = false;
+    CHECK(!lobbyCanStart(m));   // empty lobby: Start is disabled
+    net->peerConnected = true;
+    CHECK(lobbyCanStart(m));
+    m->isHosting = false;       // a joining client never has Start
+    CHECK(!lobbyCanStart(m));
+    net->peerConnected = false;
     freeGameState(gs);
 }

@@ -347,6 +347,7 @@ void bindListenInput(MenuState *menuState);
 // Join / Host prompt panel (both prompts use it).
 #define PROMPT_PANEL_RECT ((Rectangle){ 500, 300, 600, 200 })
 bool promptOwnsClicks(MenuState *menuState, bool *open);
+bool lobbyCanStart(MenuState *menu);
 void drawDeathPopup(GameState *gameState);
 // Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
 // game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.
