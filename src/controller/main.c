@@ -202,8 +202,11 @@ static void frameBody(void) {
                     lastMenu != gamingMenu && lastMenu != multiplayerMenu)
                     backgroundsAdvance();
                 lastMenu = now;
+                // W-148: the online screens (Online menu, and the lobby with its
+                // Join/Host prompts) share the festival lantern background too
                 bool lanterns = now == mainMenu || now == soloMenu || now == gamingMenu ||
-                                now == multiplayerMenu || now == charMenu;
+                                now == multiplayerMenu || now == charMenu ||
+                                now == onlineMenu || now == lobbyMenu;
                 festivalAvoidReset();
                 if (lanterns) {
                     Rectangle keep[FESTIVAL_MAX_AVOID];
@@ -310,7 +313,7 @@ static void frameBody(void) {
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     if(bot != NULL && bot->dead)
-                        drawWinPopup(bot);
+                        drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
@@ -463,12 +466,16 @@ static void frameBody(void) {
             if (dbgOverlayEnabled()) {
                 GameState *gs = gameState;
                 char info[512];
+                // W-149: the stats that left the match HUD (pieces, lines, finesse,
+                // charge, time) stay available here
                 snprintf(info, sizeof(info),
                     "fps %d  frame %.2fms  menu %d  queue %d  buf %d  mino %s  combo %d  lines %d\n"
+                    "pieces %d  sent %d  finesse %d  charge %.0f  time %.1f\n"
                     "shake %.3f x%.2f  bloom %.2f  preset %d  res %dx%d  dead %d",
                     GetFPS(), GetFrameTime() * 1000.0f, (int)gs->menuState->whichMenu,
                     gs->inputQueueLen, gs->inputBufferLen,
                     gs->mino ? "yes" : "null", gs->combo, gs->linesCleared,
+                    gs->piecesPlaced, gs->linesSent, gs->finesseErrors, gs->abilityCharge, gs->elapsedTime,
                     currentShake(), settings->ShakeScale, settings->BloomScale, settings->GraphicsPreset,
                     GetScreenWidth(), GetScreenHeight(), gs->dead);
                 drawDebugOverlay(info);

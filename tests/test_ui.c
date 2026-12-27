@@ -47,22 +47,65 @@ void test_settings_menu_covers_all_sections(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
 }
-static void checkPopupFits(const char *title) {
+// W-151: game over is a seal over the board (vermilion KO ring on the
+// desaturated loser, gold WIN ring on the winner), not a modal panel.
+void test_end_seal_fits_the_board(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(s, title, sub);
-    CHECK(panel.x >= 0 && panel.x + panel.width <= s->ScreenWidth);
-    CHECK(panel.y >= 0 && panel.y + panel.height <= s->ScreenHeight);
-    CHECK(uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) <= panel.width - 80.0f);
-    CHECK(uiTextWidth(FACE_UI, sub, TYPE_BODY) <= panel.width - 80.0f);
-    CHECK(28.0f + TYPE_HEADING <= panel.height - 60.0f);
-    CHECK(88.0f + 18.0f <= panel.height);
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        applyResolution(s, r);
+        Rectangle board = { (float)s->StartX, (float)s->StartY,
+                            s->GridWidth * s->BlockSize, s->GridHeight * s->BlockSize };
+        Rectangle seal = endSealRectAt(board.x, board.y, s);
+        CHECK(seal.x >= board.x && seal.y >= board.y &&
+              seal.x + seal.width <= board.x + board.width &&
+              seal.y + seal.height <= board.y + board.height);
+        CHECK(seal.width == seal.height);
+        CHECK(seal.width >= 0.40f * board.width && seal.width <= 0.50f * board.width);
+        // the stamp text is fitted into the ring and stays readable
+        float fs = uiFitSize(FACE_DISPLAY, "KO", seal.width * 0.72f, seal.height * 0.40f, 10.0f);
+        CHECK(uiTextWidth(FACE_DISPLAY, "KO", fs) <= seal.width * 0.72f + 0.5f);
+        CHECK(fs >= 16.0f);
+        fs = uiFitSize(FACE_DISPLAY, "WIN", seal.width * 0.72f, seal.height * 0.40f, 10.0f);
+        CHECK(uiTextWidth(FACE_DISPLAY, "WIN", fs) <= seal.width * 0.72f + 0.5f);
+        CHECK(fs >= 16.0f);
+    }
+    CHECK(endSealColor(true).r == THEME_VERMILION.r && endSealColor(true).g == THEME_VERMILION.g);
+    CHECK(endSealColor(false).r == THEME_GOLD.r && endSealColor(false).b == THEME_GOLD.b);
     freeSettings(s);
 }
-void test_popup_text_fits_panel(void) {
-    checkPopupFits("GAME OVER");
-    checkPopupFits("YOU WIN!");
+void test_end_seal_clamped_to_screen(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    s->StartX = s->ScreenWidth - 100;  // the board runs off the right edge
+    Rectangle seal = endSealRectAt((float)s->StartX, (float)s->StartY, s);
+    CHECK(seal.x >= 0);
+    CHECK(seal.x + seal.width <= s->ScreenWidth);
+    CHECK(seal.y >= 0 && seal.y + seal.height <= s->ScreenHeight);
+    freeSettings(s);
+}
+// Game-over state: the seals draw safely headless, and the match is dead.
+void test_game_over_seals_are_safe_headless(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->dead = true;
+    CHECK(!matchLive(gs));
+    drawDeathPopup(gs);  // KO on the loser's board (no winner side solo)
+    startVsAiGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->botState->dead = true;
+    CHECK(!matchLive(gs));
+    drawWinPopup(gs, gs->botState);  // KO on the bot + WIN on the player side
+    gs->dead = true;
+    drawDeathPopup(gs);             // KO on the player + WIN on the bot side
+    gs->dead = false;
+    gs->botState->dead = false;
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->dead = true;
+    drawDeathPopup(gs);             // KO left + WIN right
+    stopVsAiGame(gs);
+    freeGameState(gs);
 }
 void test_character_descriptions_exist_and_fit(void) {
     CHECK(characterLore(0) == NULL);
@@ -117,18 +160,6 @@ void test_character_descriptions_exist_and_fit(void) {
             CHECK(wrapped * 24 <= 460);
         }
     }
-}
-void test_popup_clamped_to_screen_on_right_board(void) {
-    Settings *s = createSettingsStruct();
-    setDefaultSettings(s);
-    s->StartX = s->ScreenWidth - 100;
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(s, "YOU WIN!", sub);
-    CHECK(panel.x >= 0);
-    CHECK(panel.x + panel.width <= s->ScreenWidth);
-    CHECK(panel.x < s->StartX - 40);
-    CHECK(panel.x == s->ScreenWidth - panel.width);
-    freeSettings(s);
 }
 static int sweepMenu(GameState *gs, int whichMenu, bool pairwise) {
     gs->menuState->whichMenu = whichMenu;
@@ -360,10 +391,10 @@ void test_key_display_names_nonempty_for_defaults(void) {
     CHECK(strcmp(keyDisplayName(s->Rotate180), "V") == 0);
     CHECK(strcmp(keyDisplayName(s->Hold), "C") == 0);
     CHECK(strcmp(keyDisplayName(KEY_SPACE), "Space") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_LEFT), "ArrowLeft") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_RIGHT), "ArrowRight") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_DOWN), "ArrowDown") == 0);
-    CHECK(strcmp(keyDisplayName(KEY_UP), "ArrowUp") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_LEFT), "Left") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_RIGHT), "Right") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_DOWN), "Down") == 0);
+    CHECK(strcmp(keyDisplayName(KEY_UP), "Up") == 0);
     CHECK(strcmp(keyDisplayName(KEY_ENTER), "Enter") == 0);
     CHECK(strcmp(keyDisplayName(KEY_ESCAPE), "Esc") == 0);
     // every letter and digit key has an explicit single-char label
@@ -567,7 +598,8 @@ void test_piece_symbols_toggle(void) {
     CHECK(pieceSymbolType(getMinoColor(MinoT), NULL, bs, false) == -1);
     // the hold piece and the first next piece are drawn large enough for a symbol
     CHECK(bs * 0.62f >= PIECE_SYMBOL_MIN_CELL);
-    CHECK(bs * 0.70f >= PIECE_SYMBOL_MIN_CELL);
+    CHECK(bs * PREVIEW_FIRST_CELL >= PIECE_SYMBOL_MIN_CELL);
+    CHECK(fabsf(PREVIEW_FIRST_CELL / PREVIEW_REST_CELL - 1.3f) < 0.01f);  // W-155: first next ~1.3x the rest
     // saved like the other toggles; old files without the key keep it off
     saveSettings(s, "/tmp/test_piece_symbols.txt");
     Settings *s2 = createSettingsStruct();
@@ -866,6 +898,12 @@ static int lanternHudHits(GameState *gs, int w, int h, int *kept) {
                 if (CheckCollisionRecs(body, keep[k])) hits++;
         }
     }
+    // W-150: the keep-out decision uses the full swept reach (rest pose + sway
+    // margin), so even the swing envelope of a kept lantern clears the HUD
+    int n0 = festivalLanterns(w, h, 0.0f, keep, nk, ls, FESTIVAL_MAX_LANTERNS);
+    for (int i = 0; i < n0; i++)
+        for (int k = 0; k < nk; k++)
+            if (CheckCollisionRecs(festivalLanternReach(&ls[i]), keep[k])) hits++;
     return hits;
 }
 void test_lanterns_avoid_the_hud(void) {
@@ -888,11 +926,12 @@ void test_lanterns_avoid_the_hud(void) {
     CHECK(overBars);  // the bug-finder's case is real
     int kept = 0;
     // every screen that shows lanterns, at every resolution: no lantern touches the HUD
-    int screens[] = { gamingMenu, multiplayerMenu, charMenu, mainMenu, soloMenu };
+    // (W-148 adds the online and lobby screens to that set)
+    int screens[] = { gamingMenu, multiplayerMenu, charMenu, mainMenu, soloMenu, onlineMenu, lobbyMenu };
     for (int r = 0; r < RESOLUTION_COUNT; r++) {
         s->ScreenWidth = RESOLUTIONS[r][0];
         s->ScreenHeight = RESOLUTIONS[r][1];
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < 7; k++) {
             m->whichMenu = screens[k];
             int hits = lanternHudHits(gs, RESOLUTIONS[r][0], RESOLUTIONS[r][1], &kept);
             if (hits) printf("[lantern hud] %dx%d screen %d: %d hits\n", RESOLUTIONS[r][0], RESOLUTIONS[r][1], screens[k], hits);
@@ -914,14 +953,13 @@ void test_join_and_host_prompts_are_modal_for_clicks(void) {
     GameState *gs = createGameState();
     MenuState *m = gs->menuState;
     m->whichMenu = onlineMenu;
-    Rectangle host = m->onlineMenu->host->button->rect;
-    // the Host button lies partly under the Join panel: that click used to enter the lobby
-    CHECK(CheckCollisionRecs(host, PROMPT_PANEL_RECT));
+    // the leaderboard panel lies partly under the Join prompt: that click must not scroll it
+    CHECK(CheckCollisionRecs(onlineLeaderboardRect(), PROMPT_PANEL_RECT));
     m->promptJoin = true;
-    scenarioLines(gs, "0 click 800 400\n");      // inside the panel, over Host
+    scenarioLines(gs, "0 click 800 400\n");      // inside the panel
     CHECK(promptOwnsClicks(m, &m->promptJoin));  // the prompt takes it...
-    CHECK(m->promptJoin && m->whichMenu == onlineMenu);  // ...and stays open; Host is not hit
-    scenarioLines(gs, "0 click 1400 420\n");     // outside the panel, still over Host
+    CHECK(m->promptJoin && m->whichMenu == onlineMenu);  // ...and stays open; nothing under it is hit
+    scenarioLines(gs, "0 click 1400 420\n");     // outside the panel, over the leaderboard
     CHECK(promptOwnsClicks(m, &m->promptJoin));
     CHECK(!m->promptJoin && m->whichMenu == onlineMenu);  // closes the prompt, nothing else
     scenarioLines(gs, "0 click 1400 420\n");
@@ -1034,10 +1072,64 @@ void test_lobby_start_needs_a_peer(void) {
     m->isHosting = false;       // a joining client never has Start
     CHECK(!lobbyCanStart(m));
     net->peerConnected = false;
+    // W-153: the Start button's disabled flag follows lobbyCanStart (draw is a headless no-op)
+    m->isHosting = true;
+    net->peerConnected = false;
+    handleLobbyMenu(m);
+    CHECK(m->lobbyMenu->start->disabled);
+    net->peerConnected = true;
+    handleLobbyMenu(m);
+    CHECK(!m->lobbyMenu->start->disabled);
+    net->peerConnected = false;
+    // the profile Save button is disabled while the username is not 3-16 chars
+    ProfileMenu *pm = m->profileMenu;
+    pm->usernameLen = 2;
+    CHECK(!profileSaveEnabled(pm));
+    pm->usernameLen = 5;
+    CHECK(profileSaveEnabled(pm));
+    pm->usernameLen = PROFILE_USERNAME_MAX + 1;
+    CHECK(!profileSaveEnabled(pm));
     freeGameState(gs);
 }
 static bool rectInside(Rectangle in, Rectangle out) {
     return in.x >= out.x && in.y >= out.y && in.x + in.width <= out.x + out.width && in.y + in.height <= out.y + out.height;
+}
+// W-146: lanterns are lit, not unlit grey — cream paper bodies (vermilion
+// keeps red), a gold additive glow, and a slow +-3 degree pendulum sway.
+void test_lanterns_are_lit(void) {
+    CHECK(festivalLanternBody(0).r == THEME_VERMILION.r && festivalLanternBody(0).g == THEME_VERMILION.g);
+    CHECK(festivalLanternBody(1).r == THEME_GOLD.r && festivalLanternBody(1).b == THEME_GOLD.b);
+    CHECK(festivalLanternBody(2).r == THEME_CREAM.r && festivalLanternBody(2).g == THEME_CREAM.g &&
+          festivalLanternBody(2).b == THEME_CREAM.b);  // cream paper core, full alpha
+    CHECK(festivalLanternBody(2).a == 255);
+    CHECK(festivalLanternGlow(0).r == THEME_VERMILION.r);          // red lanterns keep vermilion glow
+    CHECK(festivalLanternGlow(1).r == THEME_GOLD.r && festivalLanternGlow(1).b == THEME_GOLD.b);
+    CHECK(festivalLanternGlow(2).r == THEME_GOLD.r && festivalLanternGlow(2).b == THEME_GOLD.b);
+    // the sway is a slow pendulum of about +-3 degrees: over a full period the
+    // body swings only a couple of px sideways
+    FestivalLantern a[FESTIVAL_MAX_LANTERNS], b[FESTIVAL_MAX_LANTERNS];
+    int n = festivalLanterns(1600, 900, 0.0f, NULL, 0, a, FESTIVAL_MAX_LANTERNS);
+    CHECK(n == 14);
+    bool moved = false;
+    for (float t = 0.0f; t < 8.0f; t += 0.1f) {
+        int m = festivalLanterns(1600, 900, t, NULL, 0, b, FESTIVAL_MAX_LANTERNS);
+        CHECK(m == n);
+        for (int i = 0; i < n; i++) {
+            float dx = b[i].center.x - a[i].center.x;
+            if (fabsf(dx) > 0.5f) moved = true;
+            float cord = b[i].center.y - b[i].hang.y;
+            CHECK(fabsf(dx) <= 0.11f * cord + 0.5f);  // +-3 degrees each way vs the t=0 pose
+        }
+    }
+    CHECK(moved);
+}
+// W-147: the sky gradient tops out at the spec #0E1430 and a plum-indigo glow
+// (#2A1E3F) sits just above the rooftops.
+void test_sky_palette_matches_visual_direction(void) {
+    CHECK(THEME_SKY.r == 0x0E && THEME_SKY.g == 0x14 && THEME_SKY.b == 0x30);
+    CHECK(THEME_PLUM_GLOW.r == 0x2A && THEME_PLUM_GLOW.g == 0x1E && THEME_PLUM_GLOW.b == 0x3F);
+    CHECK(THEME_SKY_LOW.r < THEME_SKY.r);  // the gradient darkens toward the horizon
+    drawFestivalSky(1600, 900);            // headless: safe no-op
 }
 void test_restyled_screens_fit_and_ghost_reads(void) {
     GameState *gs = createGameState();
@@ -1080,4 +1172,164 @@ void test_restyled_screens_fit_and_ghost_reads(void) {
         lastA = ghostOutlineColor(a).a;
     }
     freeGameState(gs);
+}
+// W-148: the online menu uses the same left column as the other menus; the
+// account strip and the leaderboard are panels on the right, clear of it.
+void test_online_menu_uses_left_column(void) {
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    OnlineMenu *om = m->onlineMenu;
+    CHECK(om->focus == -1);
+    MenuButtonExtend *items[3] = { om->host, om->join, om->profile };
+    const char *names[3] = { "Host", "Join", "Profile" };
+    for (int i = 0; i < 3; i++) {
+        Rectangle r = items[i]->button->rect;
+        CHECK(r.x == MENU_COL_X && r.width == MENU_BTN_W && r.height == MENU_BTN_H);
+        if (i > 0) CHECK(r.y - items[i - 1]->button->rect.y == MENU_BTN_H + MENU_BTN_GAP);
+        CHECK(strcmp(items[i]->button->text, names[i]) == 0);
+    }
+    Rectangle acc = onlineAccountRect(), board = onlineLeaderboardRect();
+    for (int i = 0; i < 3; i++)
+        CHECK(!CheckCollisionRecs(items[i]->button->rect, acc) &&
+              !CheckCollisionRecs(items[i]->button->rect, board));
+    CHECK(!CheckCollisionRecs(acc, board));
+    CHECK(acc.x + acc.width <= 1600 && board.x + board.width <= 1600 &&
+          board.y + board.height <= 900);
+    // keyboard: Down moves the column focus, Enter on Join opens the prompt
+    m->whichMenu = onlineMenu;
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &om->focus) == -1 && om->focus == 0);
+    scenarioKey(gs, "DOWN");
+    CHECK(menuColumnInput(items, 3, &om->focus) == -1 && om->focus == 1);
+    scenarioKey(gs, "ENTER");
+    CHECK(menuColumnInput(items, 3, &om->focus) == 1);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
+}
+// W-149: the match stats panel is trimmed to PPS, SENT, COMBO, placed 16-24 px
+// from the board; the removed stats (TIME/PIECES/LINES/FINESSE/CHARGE) live on
+// in the F3 debug overlay in main.c.
+void test_stats_panel_trimmed_to_pps_sent_combo(void) {
+    GameState *gs = createGameState();
+    Settings *s = gs->settings;
+    setDefaultSettings(s);
+    CHECK(statsPanelFieldCount() == 3);
+    CHECK(strcmp(statsPanelFieldLabel(0), "PPS") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(1), "SENT") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(2), "COMBO") == 0);
+    CHECK(strcmp(statsPanelFieldLabel(3), "") == 0);
+    for (int i = 0; i < statsPanelFieldCount(); i++) {
+        const char *l = statsPanelFieldLabel(i);
+        CHECK(strcmp(l, "TIME") != 0 && strcmp(l, "PIECES") != 0 && strcmp(l, "LINES") != 0 &&
+              strcmp(l, "FINESSE") != 0 && strcmp(l, "CHARGE") != 0);
+    }
+    Rectangle r = statsPanelRect(s->StartX, s);
+    float boardW = s->GridWidth * s->BlockSize;
+    Rectangle board = { (float)s->StartX, (float)s->StartY, boardW, s->GridHeight * s->BlockSize };
+    float gap = s->StartX - (r.x + r.width);
+    CHECK(gap >= 16.0f && gap <= 24.0f);          // 16-24 px from the board
+    CHECK(!CheckCollisionRecs(r, board));
+    CHECK(r.x >= 0 && r.y >= 0 && r.x + r.width <= s->ScreenWidth && r.y + r.height <= s->ScreenHeight);
+    layoutHold(gs->hold, s);
+    layoutPreviewCol(gs->previewCol, s);
+    CHECK(!CheckCollisionRecs(r, holdPanelRect(gs->hold->rect)));
+    CHECK(!CheckCollisionRecs(r, previewPanelRect(gs->previewCol)));
+    // the layout checker uses the same rect for all three panels
+    gs->menuState->whichMenu = gamingMenu;
+    LayoutElement els[160];
+    int n = collectLayoutElements(gs, els, 160);
+    int found = 0;
+    for (int i = 0; i < n; i++)
+        if (strcmp(els[i].name, "player stats") == 0) {
+            found++;
+            CHECK(CheckCollisionRecs(els[i].rect, r) ||
+                  (els[i].rect.x == r.x && els[i].rect.y == r.y &&
+                   els[i].rect.width == r.width && els[i].rect.height == r.height));
+        }
+    CHECK(found == 1);
+    freeGameState(gs);
+}
+// W-152: the match timer's digits sit in fixed-width (tabular) cells, so the
+// MM:SS readout never jitters as the seconds tick over.
+void test_timer_digits_are_tabular(void) {
+    CHECK(fontsLoadMetrics());
+    const char *vals[] = { "00:00", "00:01", "09:59", "10:00", "59:59" };
+    float w0 = uiTabularWidth(FACE_DISPLAY, vals[0], TYPE_HEADING);
+    CHECK(w0 > 0.0f);
+    for (int i = 1; i < 5; i++)
+        CHECK(uiTabularWidth(FACE_DISPLAY, vals[i], TYPE_HEADING) == w0);
+    float cell = uiTabularWidth(FACE_DISPLAY, "0", TYPE_HEADING);
+    CHECK(cell > 0.0f);
+    CHECK(fabsf(uiTabularWidth(FACE_DISPLAY, "00:00", TYPE_HEADING) -
+                (4.0f * cell + uiTabularWidth(FACE_DISPLAY, ":", TYPE_HEADING))) < 0.01f);
+    // the timer itself draws through the tabular path (safe headless)
+    GameState *gs = createGameState();
+    resetGame(gs);
+    gs->elapsedTime = 61.0f;
+    drawGameTimer(gs);
+    freeGameState(gs);
+}
+// W-153: a disabled button is a desaturated slate with muted cream text, not a
+// muddy gold; drawing it headless is a no-op.
+void test_disabled_button_look(void) {
+    Color fill, line, text;
+    uiDisabledButtonColors(&fill, &line, &text);
+    int hi = fill.r > fill.g ? (fill.r > fill.b ? fill.r : fill.b) : (fill.g > fill.b ? fill.g : fill.b);
+    int lo = fill.r < fill.g ? (fill.r < fill.b ? fill.r : fill.b) : (fill.g < fill.b ? fill.g : fill.b);
+    CHECK(hi - lo <= 60);                                   // slate, not saturated gold/brown
+    CHECK(!(fill.r > 200 && fill.g > 140 && fill.b < 130)); // not gold
+    CHECK(text.r == THEME_CREAM.r && text.g == THEME_CREAM.g && text.b == THEME_CREAM.b);
+    CHECK(text.a == (unsigned char)(255 * 0.40f));          // cream at 40%
+    CHECK(line.r == THEME_PANEL_LINE.r && line.b == THEME_PANEL_LINE.b);
+    GameState *gs = createGameState();
+    MenuButton *b = gs->menuState->mainMenu->exit;
+    b->disabled = true;
+    drawButton(b);  // headless: no draw calls
+    CHECK(b->disabled);
+    b->disabled = false;
+    drawButton(b);
+    freeGameState(gs);
+}
+// W-154: settings key labels and key names are words, not camelCase.
+void test_control_labels_are_words(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    bool sawKey = false;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        SettingField *f = &menu->fields[i];
+        if (f->type != SETTING_KEY) continue;
+        sawKey = true;
+        for (const char *p = f->label + 1; *p; p++)
+            CHECK(!(*p >= 'A' && *p <= 'Z'));  // no camelCase humps after the first letter
+    }
+    CHECK(sawKey);
+    // the Controls rows read as words
+    struct { void *target; const char *want; } keys[] = {
+        { &s->HardDrop, "Hard drop" }, { &s->SoftDrop, "Soft drop" },
+        { &s->MoveLeft, "Move left" }, { &s->MoveRight, "Move right" },
+        { &s->RotateLeft, "Rotate left" }, { &s->RotateRight, "Rotate right" },
+        { &s->Rotate180, "Rotate 180\u00B0" }, { &s->Hold, "Hold" }, { &s->Parry, "Parry" },
+    };
+    for (int k = 0; k < 9; k++) {
+        bool found = false;
+        for (int i = 0; i < menu->fieldCount; i++)
+            if (menu->fields[i].type == SETTING_KEY && menu->fields[i].target == keys[k].target) {
+                found = true;
+                CHECK(strcmp(menu->fields[i].label, keys[k].want) == 0);
+            }
+        CHECK(found);
+    }
+    // the bound keys themselves show as words ("Left", not "ArrowLeft")
+    CHECK(strcmp(keyDisplayName(s->MoveLeft), "Left") == 0);
+    CHECK(strcmp(keyDisplayName(s->MoveRight), "Right") == 0);
+    freeSettingsMenu(menu);
+    freeSettings(s);
+}
+// W-156: the red wash over the lower board rows signalled the garbage landing
+// zone (danger), so it is kept but subtle — never a strong tint behind the cells.
+void test_garbage_wash_is_subtle(void) {
+    CHECK(GARBAGE_WASH_ALPHA <= 12);   // subtle danger wash, not a red wash
+    CHECK(GARBAGE_WASH_ALPHA > 0);      // still visible as a hint
 }

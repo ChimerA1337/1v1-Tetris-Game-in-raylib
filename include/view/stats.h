@@ -4,6 +4,12 @@
 #include "raylib.h"
 #include <stdbool.h>
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues);
+// W-149: the in-match panel shows only PPS, SENT and COMBO, 20 px from the board.
+#define STATS_PANEL_GAP 20.0f
+#define STATS_PANEL_W 180.0f
+int statsPanelFieldCount(void);
+const char *statsPanelFieldLabel(int i);
+Rectangle statsPanelRect(float boardStartX, const Settings *s);
 void drawAbilityBar(GameState *gameState);
 void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad);
 void drawUndoFx(GameState *gameState);
@@ -20,6 +26,9 @@ Rectangle duelRecordRect(void);
 void drawStaminaBar(GameState *gameState);
 void drawGarbageTimerBar(GameState *gameState);
 void drawGarbageWarning(GameState *gameState);
+// W-156: the wash over the rows where incoming garbage will land is a danger
+// signal, so it stays but subtle (was alpha 26, read as #241321 behind the cells).
+#define GARBAGE_WASH_ALPHA 10
 // HUD rects on the current screen that the festival lanterns must not touch.
 int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 // Stamina fill: a lifted frame blue (not a piece or identity colour).

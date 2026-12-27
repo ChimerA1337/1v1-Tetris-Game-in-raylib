@@ -49,6 +49,7 @@ typedef struct MenuButton {
     UiButtonStyle style;
     bool focused;   // keyboard focus (column menus); drawn like hover
     bool selected;  // the chosen option in a group (preset, character, format)
+    bool disabled;  // W-153: drawn desaturated with muted text, ignores hover/press
     bool (*isMouseOnTop) (struct MenuButton *self);
     void (*draw) (struct MenuButton *self);
     void (*highlight) (struct MenuButton *self);
@@ -121,6 +122,7 @@ typedef struct OnlineMenu {
     MenuButtonExtend *host;
     MenuButtonExtend *join;
     MenuButtonExtend *profile;
+    int focus;  // column-menu keyboard focus (W-148)
     void (*handle) (struct OnlineMenu *self);
 } OnlineMenu;
 #define LOGIN_EMAIL_MAX 96
@@ -264,6 +266,8 @@ MenuState *createMenuState(GameState *gameState);
 CharMenu *createCharMenu();
 // Username field on the profile screen: Enter keeps the edit, Esc restores it.
 void profileBeginEdit(ProfileMenu *menu);
+// W-153: Save is enabled only while the username is 3-16 chars.
+bool profileSaveEnabled(const ProfileMenu *menu);
 // Closes the prompts and fields owned by screen `left` (run when whichMenu changes).
 void menuLeaveScreen(MenuState *m, WhichMenu left);
 // Called first in handleMenus: runs menuLeaveScreen when whichMenu changed.
@@ -290,9 +294,6 @@ void handleCharMenuInput(MenuState *menuState);
     float layoutFields(SettingsMenu *menu);
     int settingsPreviewX(const Settings *s);
     OnlineMenu *createOnlineMenu();
-        MenuButtonExtend *createHostButton();
-        MenuButtonExtend *createJoinButton();
-        MenuButtonExtend *createProfileButton();
     LoginMenu *createLoginMenu();
     void freeLoginMenu(LoginMenu *menu);
     void handleLoginMenu(MenuState *menuState);
@@ -364,14 +365,19 @@ Rectangle joinCodeSlotRect(int i);
 bool promptOwnsClicks(MenuState *menuState, bool *open);
 bool lobbyCanStart(MenuState *menu);
 void drawDeathPopup(GameState *gameState);
+// W-151: game over stamps a KO seal (vermilion) on the loser's board and a WIN
+// seal (gold) on the winner's side, instead of a modal box over the stack.
+void drawWinPopup(GameState *player, GameState *bot);
+Rectangle endSealRectAt(float boardX, float boardY, const Settings *s);
+Color endSealColor(bool loser);
+void drawEndSeal(GameState *gs, bool loser);
+void drawRightEndSeal(GameState *gs, bool loser);
 // Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
 // game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.
 bool gamingMenuInput(MenuState *menuState, bool escBack);
 void drawPauseOverlay(MenuState *menuState);
-void drawWinPopup(GameState *gameState);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);
-Rectangle endPopupPanel(Settings *s, const char *title, const char *sub);
 void drawActionText(GameState *gameState);
 void promptHost(MenuState *menuState);
 void promptJoin(MenuState *menuState);

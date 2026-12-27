@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "rlgl.h"
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/theme.h"
@@ -24,6 +25,7 @@ static bool backspaceHit(float *timer);
 #include "view/preview.h"
 #include "view/hold.h"
 static MenuButton *createCharButton(const char *text, float x, float y, float w, float h);
+static MenuButtonExtend *createColumnButton(const char *text, int slot);
 // Esc acts as the "<- Back . Esc" button, unless a text field, prompt, key bind
 // is open (those use Esc to cancel themselves).
 static bool g_escBack = false;
@@ -95,12 +97,15 @@ SoloMenu *createSoloMenu() {
     menu->handle = handleSoloMenu;
     return menu;
 }
+// W-148: the online menu is a left column like the other menus (was wide
+// right-aligned 980 px buttons); the account strip and leaderboard stay on the right.
 OnlineMenu *createOnlineMenu() {
     OnlineMenu *menu = malloc(sizeof(OnlineMenu));
     menu->exit = createExitButton();
-    menu->host = createHostButton();
-    menu->join = createJoinButton();
-    menu->profile = createProfileButton();
+    menu->host = createColumnButton("Host", 0);
+    menu->join = createColumnButton("Join", 1);
+    menu->profile = createColumnButton("Profile", 2);
+    menu->focus = -1;
     menu->handle = handleOnlineMenu;
     return menu;
 }
@@ -185,7 +190,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->scroll = 0;
     int i = 0;
     addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
-    addField(menu, i++, "Display", "FrameRate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Display", "Frame rate", SETTING_INT, &settings->FrameRate, 10, 240);
     addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
@@ -195,13 +200,13 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2);
     addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
-    addField(menu, i++, "Board", "StartX", SETTING_INT, &settings->StartX, 0, 2000);
-    addField(menu, i++, "Board", "StartY", SETTING_INT, &settings->StartY, 0, 2000);
-    addField(menu, i++, "Board", "OpponentStartX", SETTING_INT, &settings->OpponentStartX, 0, 2000);
-    addField(menu, i++, "Board", "GridWidth", SETTING_INT, &settings->GridWidth, 4, 40);
-    addField(menu, i++, "Board", "GridHeight", SETTING_INT, &settings->GridHeight, 4, 40);
-    addField(menu, i++, "Board", "BlockSize", SETTING_INT, &settings->BlockSize, 5, 100);
-    addField(menu, i++, "Gameplay", "GhostMinoAlpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Board", "Start X", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "Board", "Start Y", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "Board", "Opponent X", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "Board", "Grid width", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "Board", "Grid height", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "Board", "Block size", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "Gameplay", "Ghost alpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
     addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
     addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
     addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1);
@@ -209,13 +214,13 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Gameplay", "Piece symbols", SETTING_BOOL, &settings->PieceSymbols, 0, 1);
     addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
     addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
-    addField(menu, i++, "Controls", "HardDrop", SETTING_KEY, &settings->HardDrop, 0, 0);
-    addField(menu, i++, "Controls", "SoftDrop", SETTING_KEY, &settings->SoftDrop, 0, 0);
-    addField(menu, i++, "Controls", "MoveLeft", SETTING_KEY, &settings->MoveLeft, 0, 0);
-    addField(menu, i++, "Controls", "MoveRight", SETTING_KEY, &settings->MoveRight, 0, 0);
-    addField(menu, i++, "Controls", "RotateLeft", SETTING_KEY, &settings->RotateLeft, 0, 0);
-    addField(menu, i++, "Controls", "RotateRight", SETTING_KEY, &settings->RotateRight, 0, 0);
-    addField(menu, i++, "Controls", "Rotate180", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Controls", "Hard drop", SETTING_KEY, &settings->HardDrop, 0, 0);
+    addField(menu, i++, "Controls", "Soft drop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "Controls", "Move left", SETTING_KEY, &settings->MoveLeft, 0, 0);
+    addField(menu, i++, "Controls", "Move right", SETTING_KEY, &settings->MoveRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate left", SETTING_KEY, &settings->RotateLeft, 0, 0);
+    addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
+    addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
     addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0);
     menu->handle = handleSettingsMenu;
@@ -694,8 +699,10 @@ void handleMenus(MenuState *menuState) {
                 menuState->whichMenu = mainMenu;
                 break;
             }
-            if(uiMousePressed()) {
-                if(oMenu->host->button->isMouseOnTop(oMenu->host->button)) {
+            {
+                MenuButtonExtend *items[3] = { oMenu->host, oMenu->join, oMenu->profile };
+                int hit = menuColumnInput(items, 3, &oMenu->focus);
+                if (hit == 0) {
                     if (createHost(menuState->gameState->networkState)) {
                         menuState->promptHost = true;
                         menuState->isHosting = true;
@@ -703,12 +710,10 @@ void handleMenus(MenuState *menuState) {
                     } else {
                         dbgLog("host failed: port bind");
                     }
-                }
-                if(oMenu->join->button->isMouseOnTop(oMenu->join->button)) {
+                } else if (hit == 1) {
                     menuState->promptJoin = true;
                     menuState->isHosting = false;
-                }
-                if(oMenu->profile->button->isMouseOnTop(oMenu->profile->button)) {
+                } else if (hit == 2) {
                     AccountState *account = menuState->gameState->account;
                     ProfileMenu *pm = menuState->profileMenu;
                     snprintf(pm->username, sizeof(pm->username), "%s", account->profile.username);
@@ -884,23 +889,18 @@ void handleSoloMenu(SoloMenu *menu) {
     drawColumn(items, 2);
 }
 void handleOnlineMenu(OnlineMenu *menu) {
+    drawMenuLogo("ONLINE");
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
-    menu->host->button->draw(menu->host->button);
-    menu->host->button->highlight(menu->host->button);
-    menu->host->extend(menu->host);
-    menu->join->button->draw(menu->join->button);
-    menu->join->button->highlight(menu->join->button);
-    menu->join->extend(menu->join);
-    menu->profile->button->draw(menu->profile->button);
-    menu->profile->button->highlight(menu->profile->button);
-    menu->profile->extend(menu->profile);
+    MenuButtonExtend *items[3] = { menu->host, menu->join, menu->profile };
+    drawColumn(items, 3);
 }
 Rectangle onlineAccountRect(void) {
     return (Rectangle){ 600, 140, 980, 50 };
 }
+// W-148: the leaderboard is a panel on the right, clear of the left button column.
 Rectangle onlineLeaderboardRect(void) {
-    return (Rectangle){ 40, 150, 350, 700 };
+    return (Rectangle){ 600, 220, 980, 670 };
 }
 void drawOnlineExtras(MenuState *menuState) {
     AccountState *account = menuState->gameState->account;
@@ -1111,11 +1111,16 @@ void handleLoginMenu(MenuState *menuState) {
         account->statusMsg[0] = '\0';
     }
 }
+// W-153: Save is only enabled while the username is 3-16 chars.
+bool profileSaveEnabled(const ProfileMenu *menu) {
+    return menu->usernameLen >= 3 && menu->usernameLen <= PROFILE_USERNAME_MAX;
+}
 void handleProfileMenu(MenuState *menuState) {
     ProfileMenu *menu = menuState->profileMenu;
     AccountState *account = menuState->gameState->account;
     Rectangle panel = { 460, 110, 680, 560 };
     uiPanel(panel, 14.0f, ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
+    menu->save->disabled = !profileSaveEnabled(menu);
     menu->exit->draw(menu->exit);
     menu->exit->highlight(menu->exit);
     menu->save->draw(menu->save);
@@ -1142,7 +1147,7 @@ void handleProfileMenu(MenuState *menuState) {
         Vector2 mouse = GetMousePosition();
         if (CheckCollisionPointRec(mouse, menu->usernameRect)) {
             profileBeginEdit(menu);
-        } else if (menu->save->isMouseOnTop(menu->save)) {
+        } else if (!menu->save->disabled && menu->save->isMouseOnTop(menu->save)) {
             if (accountUpdateUsername(account, menu->username) == 0)
                 menuState->leaderboardStale = true;
         } else if (menu->logout->isMouseOnTop(menu->logout)) {
@@ -1188,17 +1193,13 @@ void handleLobbyMenu(MenuState *menu) {
     menu->lobbyMenu->exit->highlight(menu->lobbyMenu->exit);
     if(menu->isHosting) {
         MenuButton *start = menu->lobbyMenu->start;
-        if (lobbyCanStart(menu)) {
-            start->draw(start);
-            start->highlight(start);
-        } else {
-            // no one has joined yet: Start is shown but dimmed and does nothing
-            start->hoverAnim = 0.0f;
-            start->draw(start);
-            DrawRectangleRounded(start->rect, uiRoundness(start->rect, 12.0f), 8, ColorAlpha(THEME_SKY_LOW, 0.62f));
+        // W-153: no peer yet -> Start is drawn disabled (slate, muted text) and does nothing
+        start->disabled = !lobbyCanStart(menu);
+        if (start->disabled)
             uiDrawText(FACE_UI, "waiting for a player to join\u2026",
                        (Vector2){ start->rect.x, start->rect.y - 24 }, TYPE_CAPTION, THEME_MUTED);
-        }
+        start->draw(start);
+        start->highlight(start);
     }
     (void)network;
 }
@@ -1222,10 +1223,11 @@ static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080",
 
 const char *keyDisplayName(int key) {
     switch (key) {
-        case KEY_UP: return "ArrowUp";
-        case KEY_DOWN: return "ArrowDown";
-        case KEY_LEFT: return "ArrowLeft";
-        case KEY_RIGHT: return "ArrowRight";
+        // W-154: key labels are words, not camelCase ("ArrowLeft" -> "Left")
+        case KEY_UP: return "Up";
+        case KEY_DOWN: return "Down";
+        case KEY_LEFT: return "Left";
+        case KEY_RIGHT: return "Right";
         case KEY_SPACE: return "Space";
         case KEY_ENTER: return "Enter";
         case KEY_ESCAPE: return "Esc";
@@ -1973,57 +1975,6 @@ MenuButtonExtend *createSaveButton() {
     menuButtonExtend->extend = extendButton;
     return menuButtonExtend;
 }
-MenuButtonExtend *createHostButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 350;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 350 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Host";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
-MenuButtonExtend *createJoinButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 500;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 500 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Join";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
-MenuButtonExtend *createProfileButton() {
-    MenuButtonExtend *menuButtonExtend = malloc(sizeof(MenuButtonExtend));
-    MenuButton *button = calloc(1, sizeof(MenuButton));
-    button->rect.x = 600;
-    button->rect.y = 650;
-    button->rect.width = 980;
-    button->rect.height = 100;
-    button->textPos = (Vector2) {600 + 20, 650 + 20};
-    button->fontSize = TYPE_HEADING;
-    button->text = "Profile";
-    button->draw = drawButton;
-    button->isMouseOnTop = isMouseOnTop;
-    button->highlight = highlightButton;
-    menuButtonExtend->button = button;
-    menuButtonExtend->extend = extendButton;
-    return menuButtonExtend;
-}
 MenuButton *createMpCharButton(const char *text, float x, float y) {
     MenuButton *button = calloc(1, sizeof(MenuButton));
     button->rect.x = x;
@@ -2070,14 +2021,19 @@ static bool pointInButton(const MenuButton *b) {
            uiMouseY() > b->rect.y && uiMouseY() < b->rect.y + b->rect.height;
 }
 void drawButton(MenuButton *button) {
-    float hot = button->focused ? 1.0f : button->hoverAnim;
-    bool pressed = pointInButton(button) && uiMouseDown();
+    float hot = button->disabled ? 0.0f : (button->focused ? 1.0f : button->hoverAnim);
+    bool pressed = !button->disabled && pointInButton(button) && uiMouseDown();
     uiButton(button->rect, button->text, button->fontSize, button->textPos.x - button->rect.x,
-             button->style, hot, pressed, button->selected);
+             button->style, hot, pressed, button->selected, !button->disabled);
 }
 #define HOVER_FADE_TIME 0.15f
 bool isMouseOnTop(MenuButton *button) {
     bool hovered = pointInButton(button);
+    if (button->disabled) {  // W-153: no hover ease or sounds on a disabled button
+        button->wasHovered = hovered;
+        button->hoverAnim = 0.0f;
+        return hovered;
+    }
     double now = GetTime();
     if (now - button->hoverClock >= GetFrameTime()) {
         button->hoverClock = now;
@@ -2119,28 +2075,78 @@ void drawActionText(GameState *gameState) {
         (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
         TYPE_HEADING * scale, color);
 }
-Rectangle endPopupPanel(Settings *s, const char *title, const char *sub) {
-    float w = fmaxf(uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING), uiTextWidth(FACE_UI, sub, TYPE_BODY)) + 90.0f;
-    if (w < 380.0f) w = 380.0f;
-    float x = s->StartX - 40;
-    if (x + w > s->ScreenWidth) x = s->ScreenWidth - w;
+// W-151: game over is a seal stamped over the board, not a modal box. The
+// loser's board is desaturated/dimmed to ~40% and gets a vermilion KO ring in
+// Dela Gothic One rotated -8 deg; the winner's side gets a gold WIN ring.
+Rectangle endSealRectAt(float boardX, float boardY, const Settings *s) {
+    float bw = s->GridWidth * s->BlockSize, bh = s->GridHeight * s->BlockSize;
+    float side = (bw < bh ? bw : bh) * 0.46f;
+    float x = boardX + (bw - side) / 2.0f, y = boardY + (bh - side) / 2.0f;
+    if (x + side > s->ScreenWidth) x = s->ScreenWidth - side;
     if (x < 0) x = 0;
-    return (Rectangle){ x, s->StartY + 200, w, 150 };
+    if (y + side > s->ScreenHeight) y = s->ScreenHeight - side;
+    if (y < 0) y = 0;
+    return (Rectangle){ x, y, side, side };
 }
-static void drawEndPopup(GameState *gameState, const char *title, Color titleColor) {
-    Settings *settings = gameState->settings;
-    const char *sub = "click anywhere or press Enter to restart";
-    Rectangle panel = endPopupPanel(settings, title, sub);
-    uiPanel(panel, 16.0f, ColorAlpha(THEME_PANEL, 0.96f), titleColor, 2.0f);
-    // a short accent rule under the title, in the same colour
-    float ruleW = 56.0f;
-    DrawRectangleRounded((Rectangle){ panel.x + (panel.width - ruleW) / 2, panel.y + 70, ruleW, 3 }, 1.0f, 4, titleColor);
-    uiDrawTextCentered(FACE_DISPLAY, title, (Rectangle){ panel.x, panel.y + 26, panel.width, 30 }, TYPE_HEADING, titleColor);
-    uiDrawTextCentered(FACE_UI, sub, (Rectangle){ panel.x, panel.y + 94, panel.width, 20 }, TYPE_BODY, THEME_CREAM_DIM);
+Color endSealColor(bool loser) { return loser ? THEME_VERMILION : THEME_GOLD; }
+static void drawSealOnBoard(Rectangle board, const Settings *s, bool loser) {
+    if (!IsWindowReady()) return;
+    if (loser)
+        DrawRectangleRec(board, ColorAlpha((Color){ 0x8E, 0x8E, 0x9C, 0xFF }, 0.60f));
+    Color col = endSealColor(loser);
+    const char *txt = loser ? "KO" : "WIN";
+    Rectangle sr = endSealRectAt(board.x, board.y, s);
+    Vector2 c = { sr.x + sr.width / 2.0f, sr.y + sr.height / 2.0f };
+    float fontSize = uiFitSize(FACE_DISPLAY, txt, sr.width * 0.72f, sr.height * 0.40f, 10.0f);
+    float tw = uiTextWidth(FACE_DISPLAY, txt, fontSize);
+    float cap = uiCapHeight(FACE_DISPLAY, fontSize);
+    rlPushMatrix();
+    rlTranslatef(c.x, c.y, 0.0f);
+    rlRotatef(-8.0f, 0.0f, 0.0f, 1.0f);
+    DrawRing((Vector2){ 0, 0 }, sr.width * 0.34f, sr.width * 0.44f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.92f));
+    DrawRing((Vector2){ 0, 0 }, sr.width * 0.27f, sr.width * 0.30f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.55f));
+    uiDrawText(FACE_DISPLAY, txt, (Vector2){ -tw / 2.0f, -cap / 2.0f }, fontSize, ColorAlpha(col, 0.97f));
+    rlPopMatrix();
 }
-// Losing is the one red (danger) popup; a win is gold.
-void drawDeathPopup(GameState *gameState) { drawEndPopup(gameState, "GAME OVER", THEME_VERMILION); }
-void drawWinPopup(GameState *gameState)   { drawEndPopup(gameState, "YOU WIN!", THEME_GOLD); }
+static Rectangle leftBoardRect(GameState *gs) {
+    Board *b = gs->boards->leftBoard;
+    return (Rectangle){ (float)b->startX, (float)b->startY,
+                       b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize };
+}
+void drawEndSeal(GameState *gs, bool loser) {
+    if (gs == NULL || gs->boards == NULL) return;
+    drawSealOnBoard(leftBoardRect(gs), gs->settings, loser);
+}
+void drawRightEndSeal(GameState *gs, bool loser) {
+    if (gs == NULL || gs->boards == NULL || gs->boards->rightBoard == NULL) return;
+    Board *b = gs->boards->rightBoard;
+    drawSealOnBoard((Rectangle){ (float)b->startX, (float)b->startY,
+                                 b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize },
+                    gs->settings, loser);
+}
+// "Enter: rematch - Esc: menu" under the timer (the ability bar sits below the
+// board, so the hint goes top-centre, in the lantern-free gap); online matches
+// keep their Rematch / Good duel buttons instead.
+static void drawEndHint(GameState *gs) {
+    if (!IsWindowReady()) return;
+    if (gs->menuState->whichMenu != gamingMenu) return;
+    uiDrawTextCentered(FACE_UI, "Enter: rematch  \u00B7  Esc: menu",
+                       (Rectangle){ 0, 56, (float)gs->settings->ScreenWidth, 18 },
+                       TYPE_CAPTION, THEME_CREAM_DIM);
+}
+void drawDeathPopup(GameState *gameState) {
+    drawEndSeal(gameState, true);
+    if (gameState->menuState->whichMenu == multiplayerMenu) drawRightEndSeal(gameState, false);
+    else if (gameState->botState != NULL) drawEndSeal(gameState->botState, false);
+    drawEndHint(gameState);
+}
+void drawWinPopup(GameState *player, GameState *bot) {
+    if (bot != NULL) drawEndSeal(bot, true);
+    if (player != NULL) {
+        drawEndSeal(player, false);
+        drawEndHint(player);
+    }
+}
 // Dims everything under a modal panel (pause, prompts, key binding).
 void uiModalBackdrop(void) {
     DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), ColorAlpha(THEME_SKY_LOW, 0.72f));

@@ -22,37 +22,36 @@ static void formatTime(float seconds, char *out, size_t outSize) {
     if (total < 0) total = 0;
     snprintf(out, outSize, "%02d:%02d", total / 60, total % 60);
 }
+// W-149: only PPS, SENT and COMBO stay in the match HUD, big (Zen Maru Bold 28)
+// and 16-24 px from the board. TIME (top centre), PIECES, LINES, FINESSE and
+// CHARGE moved to the F3 debug overlay (main.c), which shows them live.
+static const char *const STATS_LABELS[3] = { "PPS", "SENT", "COMBO" };
+int statsPanelFieldCount(void) { return 3; }
+const char *statsPanelFieldLabel(int i) {
+    return i >= 0 && i < 3 ? STATS_LABELS[i] : "";
+}
+Rectangle statsPanelRect(float boardStartX, const Settings *s) {
+    float h = 30.0f + 3 * 40.0f;
+    return (Rectangle){ boardStartX - STATS_PANEL_GAP - STATS_PANEL_W, s->StartY + 200.0f, STATS_PANEL_W, h };
+}
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues) {
     Settings *settings = gameState->settings;
-    float x = boardStartX - 260;
-    float y = settings->StartY + 230;
-    const float rowH = 30;
-    uiDrawText(FACE_DISPLAY, header, (Vector2){ x, y }, TYPE_BODY, THEME_CREAM);
-    DrawRectangle((int)x, (int)(y + 24), 190, 1, THEME_PANEL_LINE);
-    y += rowH;
-    char timeText[16];
+    Rectangle r = statsPanelRect(boardStartX, settings);
     char ppsText[16];
-    char piecesText[16];
-    char linesText[16];
     char sentText[16];
     char comboText[16];
-    char finesseText[16];
-    char chargeText[16];
-    formatTime(gameState->elapsedTime, timeText, sizeof(timeText));
     snprintf(ppsText, sizeof(ppsText), "%.2f",
         gameState->elapsedTime > 0 ? gameState->piecesPlaced / gameState->elapsedTime : 0.0f);
-    snprintf(piecesText, sizeof(piecesText), "%d", gameState->piecesPlaced);
-    snprintf(linesText, sizeof(linesText), "%d", gameState->linesCleared);
     snprintf(sentText, sizeof(sentText), "%d", gameState->linesSent);
     snprintf(comboText, sizeof(comboText), "%d", gameState->combo);
-    snprintf(finesseText, sizeof(finesseText), "%d", gameState->finesseErrors);
-    snprintf(chargeText, sizeof(chargeText), "%.0f", gameState->abilityCharge);
-    const char *labels[8] = { "TIME", "PPS", "PIECES", "LINES", "SENT", "COMBO", "FINESSE", "CHARGE" };
-    const char *values[8] = { timeText, ppsText, piecesText, linesText, sentText, comboText, finesseText, chargeText };
-    for (int i = 0; i < 8; i++) {
-        uiDrawText(FACE_UI, labels[i], (Vector2){ x, y + 3 }, TYPE_CAPTION, THEME_MUTED);
-        uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", x + 190, y, TYPE_BODY, THEME_CREAM);
-        y += rowH;
+    const char *values[3] = { ppsText, sentText, comboText };
+    uiDrawText(FACE_UI_BOLD, header, (Vector2){ r.x, r.y }, TYPE_CAPTION, THEME_CREAM);
+    DrawRectangle((int)r.x, (int)(r.y + 20), 60, 1, THEME_PANEL_LINE);
+    float y = r.y + 30.0f;
+    for (int i = 0; i < 3; i++) {
+        uiDrawText(FACE_UI, STATS_LABELS[i], (Vector2){ r.x, y + 10 }, TYPE_CAPTION, ColorAlpha(THEME_CREAM, 0.6f));
+        uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", r.x + r.width, y, TYPE_HEADING, THEME_CREAM);
+        y += 40.0f;
     }
 }
 // The A/S/D icon for one ability, centred on c. rad = 15.6 is the size the match
@@ -325,7 +324,7 @@ void drawGarbageWarning(GameState *gameState) {
             if (bottom >= 0) {
                 int row = bottom - gameState->linesToRecieve;
                 if (row < 0) row = 0;
-                if (y > row) DrawRectangleRec(b->rect, (Color){ 255, 60, 60, 26 });
+                if (y > row) DrawRectangleRec(b->rect, (Color){ 255, 60, 60, GARBAGE_WASH_ALPHA });
             }
         }
     if (!settings->GarbageWarning) return;
@@ -429,6 +428,14 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
         }
     } else if (w == charMenu) {
         if (n < max) out[n++] = (Rectangle){ 600, CHAR_TITLE_Y, 400, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) };
+    } else if (w == onlineMenu) {  // W-148: account strip + leaderboard panel
+        if (n < max) out[n++] = onlineAccountRect();
+        if (n < max) out[n++] = onlineLeaderboardRect();
+    } else if (w == lobbyMenu) {  // W-148: title, seat cards, Start
+        if (n < max) out[n++] = (Rectangle){ 100, 82, 120, 30 };
+        if (n < max) out[n++] = lobbyCardRect(0);
+        if (n < max) out[n++] = lobbyCardRect(1);
+        if (m->isHosting && n < max) out[n++] = m->lobbyMenu->start->rect;
     }
     return n;
 }

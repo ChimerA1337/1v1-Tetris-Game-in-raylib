@@ -22,6 +22,9 @@ int backgroundDetail(const Settings *settings);
 // titles) are left out; the rest keep their place on the string.
 int festivalLanterns(int w, int h, float t, const Rectangle *avoid, int nAvoid, FestivalLantern *out, int max);
 Rectangle festivalLanternReach(const FestivalLantern *rest);
+// W-146: lit-lantern colours (pure, testable without a window).
+Color festivalLanternBody(int tone);  // cream paper; vermilion keeps its red
+Color festivalLanternGlow(int tone);  // gold glow; vermilion for red lanterns
 #define FESTIVAL_MAX_AVOID 16
 void festivalAvoidReset(void);
 void festivalAvoid(Rectangle r);
