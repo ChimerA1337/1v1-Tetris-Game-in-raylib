@@ -1010,8 +1010,24 @@ void test_lisa_clean_stacking_passive_and_ultimate(void) {
     CHECK(countOccupied(board) == 0);
     CHECK(gs->abilityCharge == 0.0f && gs->cooldownD == CLEANSTACK_COOLDOWN);
     CHECK(gs->bags->size == BAG_SIZE);
-    CHECK(gs->mino != NULL && gs->mino->minoType == MinoI);
+    CHECK(gs->mino != NULL);
     CHECK(!tryAbility(gs, 2));
+    freeGame(gs);
+}
+void test_lisa_clean_stacking_keeps_queue(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_LISA;
+    gs->mino = spawnT(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+    gs->abilityCharge = 50.0f;
+    int before[16];
+    for (int i = 0; i < 16; i++) before[i] = peekBag(gs->bags, i);
+    Bags *bagsBefore = gs->bags;
+    CHECK(tryAbility(gs, 2));
+    CHECK(gs->bags == bagsBefore);
+    CHECK(gs->bags->size == BAG_SIZE && gs->bags->bagsUsed == 0 && !gs->bags->lisaBag);
+    CHECK(gs->mino != NULL && gs->mino->minoType == (MinoType)before[0]);
+    for (int i = 0; i < 15; i++) CHECK(peekBag(gs->bags, i) == before[i + 1]);
     freeGame(gs);
 }
 void test_autolose_when_garbage_reaches_top_buffer_rows(void) {
