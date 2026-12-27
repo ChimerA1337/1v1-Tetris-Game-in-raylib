@@ -1,0 +1,25 @@
+#ifndef CHAR_SELECT_H
+#define CHAR_SELECT_H
+#include "raylib.h"
+#include "shared/characters.h"
+#include <stdbool.h>
+// Character select duel cards: one large card per character, side by side.
+#define CHAR_CARD_W 560.0f
+#define CHAR_CARD_H 570.0f
+#define CHAR_CARD_GAP 64.0f
+#define CHAR_CARD_Y 132.0f
+#define CHAR_CARD_LIFT 10.0f
+#define CHAR_CARD_PAD 28.0f
+#define CHAR_TITLE_Y 86.0f
+#define CHAR_HINT_Y 836.0f
+// Resting rect of card `index` of `count` (the selected card is drawn lifted).
+Rectangle charCardRect(int index, int count);
+// Crest glyph: 静 for Jiawei, 兆 for Lisa, otherwise the name's first letter.
+const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize);
+// Draws one card. lift is 0..1 (eased), hovered adds a soft outline.
+void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool selected, bool hovered,
+                  Texture2D portrait);
+// Lays the card out without drawing and returns how many text pieces overflow
+// their slot (too wide or too many lines). Same code path as drawCharCard.
+int charCardOverflow(const CharacterDef *c, Rectangle rest);
+#endif

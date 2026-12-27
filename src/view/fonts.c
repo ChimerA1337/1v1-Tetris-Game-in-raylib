@@ -166,6 +166,33 @@ float uiTextWidth(FontFace face, const char *text, float size) {
     }
     return line > widest ? line : widest;
 }
+int uiWrapText(FontFace face, const char *text, float size, float maxWidth, UiLine *out, int max) {
+    if (text == NULL) return 0;
+    int count = 0, n = (int)strlen(text), i = 0;
+    char buf[256];
+    while (i < n) {
+        int start = i, end = i, best = -1;
+        while (end <= n) {
+            bool stop = end == n || text[end] == ' ' || text[end] == '\n';
+            if (stop) {
+                int len = end - start;
+                if (len > (int)sizeof(buf) - 1) len = (int)sizeof(buf) - 1;
+                memcpy(buf, text + start, len);
+                buf[len] = '\0';
+                if (best >= 0 && uiTextWidth(face, buf, size) > maxWidth) break;
+                best = end;
+                if (end == n || text[end] == '\n') break;
+            }
+            end++;
+        }
+        if (count < max) { out[count].start = start; out[count].len = best - start; }
+        count++;
+        i = best;
+        if (i < n && (text[i] == ' ' || text[i] == '\n')) i++;
+        while (i < n && text[i] == ' ') i++;
+    }
+    return count;
+}
 void uiDrawText(FontFace face, const char *text, Vector2 pos, float size, Color color) {
     if (text == NULL || text[0] == '\0') return;
     if (!faceDrawable(face)) {

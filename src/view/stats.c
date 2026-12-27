@@ -50,6 +50,45 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
         y += rowH;
     }
 }
+// The A/S/D icon for one ability, centred on c. rad = 15.6 is the size the match
+// HUD uses (a 52 px box); everything scales from it.
+void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad) {
+    float k = rad / 15.6f;
+    if (characterId == CHARACTER_JIAWEI) {
+        if (slot == 0) {
+            DrawRing(c, rad - 3 * k, rad, 40, 300, 24, (Color){ 150, 220, 255, 255 });
+            DrawTriangle((Vector2){ c.x + rad * 0.87f, c.y - rad * 0.5f },
+                         (Vector2){ c.x + rad * 0.45f, c.y - rad * 0.95f },
+                         (Vector2){ c.x + rad * 1.05f, c.y - rad * 0.95f },
+                         (Color){ 150, 220, 255, 255 });
+        } else if (slot == 1) {
+            uiDrawTextCentered(FACE_DISPLAY, "?", (Rectangle){ c.x - rad, c.y - rad, 2 * rad, 2 * rad },
+                               TYPE_HEADING * k, (Color){ 255, 220, 120, 255 });
+        } else {
+            DrawCircleV(c, 4 * k, (Color){ 200, 160, 255, 255 });
+            for (int p = 0; p < 6; p++) {
+                float a = p * 60.0f * DEG2RAD;
+                DrawCircleV((Vector2){ c.x + cosf(a) * rad * 0.8f, c.y + sinf(a) * rad * 0.8f },
+                            5 * k, (Color){ 200, 160, 255, 200 });
+            }
+        }
+    } else if (characterId == CHARACTER_LISA) {
+        float mini = 9 * k;
+        if (slot == 0) {
+            Color col = (Color){ 200, 130, 255, 255 };
+            int ox[4] = { -1, 0, 1, 0 }, oy[4] = { 0, 0, 0, 1 };
+            for (int q = 0; q < 4; q++)
+                DrawRectangleRec((Rectangle){ c.x + ox[q] * mini - mini / 2, c.y + oy[q] * mini - mini / 2, mini, mini }, col);
+        } else if (slot == 1) {
+            DrawTriangle((Vector2){ c.x, c.y - rad }, (Vector2){ c.x - rad, c.y + rad * 0.7f },
+                         (Vector2){ c.x + rad, c.y + rad * 0.7f }, (Color){ 255, 120, 90, 255 });
+        } else {
+            for (int q = 0; q < 3; q++)
+                DrawRectangleRec((Rectangle){ c.x - rad, c.y - rad * 0.6f + q * 9 * k, rad * 2, 6 * k },
+                                 (Color){ 140, 230, 160, 255 });
+        }
+    }
+}
 void drawAbilityBar(GameState *gameState) {
     if (gameState->characterId == 0) return;
     Settings *settings = gameState->settings;
@@ -87,43 +126,7 @@ void drawAbilityBar(GameState *gameState) {
             EndBlendMode();
         }
         uiDrawText(FACE_UI_BOLD, keys[i], (Vector2){ r.x + 5, r.y + 2 }, TYPE_CAPTION, LIGHTGRAY);
-        Vector2 c = { r.x + box / 2, r.y + box / 2 + 4 };
-        float rad = box * 0.30f;
-        if (gameState->characterId == CHARACTER_JIAWEI) {
-            if (i == 0) {
-                DrawRing(c, rad - 3, rad, 40, 300, 24, (Color){ 150, 220, 255, 255 });
-                DrawTriangle((Vector2){ c.x + rad * 0.87f, c.y - rad * 0.5f },
-                             (Vector2){ c.x + rad * 0.45f, c.y - rad * 0.95f },
-                             (Vector2){ c.x + rad * 1.05f, c.y - rad * 0.95f },
-                             (Color){ 150, 220, 255, 255 });
-            } else if (i == 1) {
-                const char *q = "?";
-                uiDrawTextCentered(FACE_DISPLAY, q, (Rectangle){ c.x - rad, c.y - rad, 2 * rad, 2 * rad },
-                                   TYPE_HEADING, (Color){ 255, 220, 120, 255 });
-            } else {
-                DrawCircleV(c, 4, (Color){ 200, 160, 255, 255 });
-                for (int p = 0; p < 6; p++) {
-                    float a = p * 60.0f * DEG2RAD;
-                    DrawCircleV((Vector2){ c.x + cosf(a) * rad * 0.8f, c.y + sinf(a) * rad * 0.8f },
-                                5, (Color){ 200, 160, 255, 200 });
-                }
-            }
-        } else if (gameState->characterId == CHARACTER_LISA) {
-            int mini = 9;
-            if (i == 0) {
-                Color col = (Color){ 200, 130, 255, 255 };
-                int ox[4] = { -1, 0, 1, 0 }, oy[4] = { 0, 0, 0, 1 };
-                for (int k = 0; k < 4; k++)
-                    DrawRectangleRec((Rectangle){ c.x + ox[k] * mini - mini / 2, c.y + oy[k] * mini - mini / 2, mini, mini }, col);
-            } else if (i == 1) {
-                DrawTriangle((Vector2){ c.x, c.y - rad }, (Vector2){ c.x - rad, c.y + rad * 0.7f },
-                             (Vector2){ c.x + rad, c.y + rad * 0.7f }, (Color){ 255, 120, 90, 255 });
-            } else {
-                for (int k = 0; k < 3; k++)
-                    DrawRectangleRec((Rectangle){ c.x - rad, c.y - rad * 0.6f + k * 9, rad * 2, 6 },
-                                     (Color){ 140, 230, 160, 255 });
-            }
-        }
+        drawAbilityIcon(gameState->characterId, i, (Vector2){ r.x + box / 2, r.y + box / 2 + 4 }, box * 0.30f);
         if (fracs[i] > 0.0f)
             DrawRectangleRec((Rectangle){ r.x, r.y, box, box * fracs[i] },
                              (Color){ 60, 60, 70, 200 });

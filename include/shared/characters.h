@@ -45,4 +45,7 @@ const char *characterLore(int characterId);
 const char *characterAbilityDesc(int characterId, int slot);
 void getAbilityPolicy(int characterId, AbilityPolicy *out);
 int abilityBaseCost(int characterId, int slot);
+bool abilityDescParts(const char *desc, char *name, int nameSize, char *meta, int metaSize,
+                      const char **effect);
+bool characterPassiveLine(int characterId, int index, char *out, int outSize);
 #endif

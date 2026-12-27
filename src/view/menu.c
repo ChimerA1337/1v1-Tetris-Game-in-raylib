@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/menu.h"
+#include "view/charSelect.h"
 #include "view/theme.h"
 static bool backspaceHit(float *timer);
 #include "controller/autopilot.h"
@@ -25,7 +26,7 @@ static bool backspaceHit(float *timer);
 #include "view/hold.h"
 static MenuButton *createCharButton(const char *text, float x, float y, float w, float h);
 // Esc acts as the "<- Back . Esc" button, unless a text field, prompt, key bind
-// or colour picker is open (those use Esc to cancel themselves).
+// is open (those use Esc to cancel themselves).
 static bool g_escBack = false;
 static bool menuModalOpen(MenuState *m) {
     return m->promptHost || m->promptJoin || m->listeningForBind ||
@@ -439,10 +440,9 @@ static MenuButton *createCharButton(const char *text, float x, float y, float w,
 CharMenu *createCharMenu() {
     CharMenu *menu = calloc(1, sizeof(CharMenu));
     menu->exit = createExitButton();
-    menu->play = createCharButton("Play", 60, 660, 140, 50);
+    menu->play = createCharButton("Play", 650, CHAR_CARD_Y + CHAR_CARD_H + 36, 300, 64);
     menu->play->style = UI_BTN_PRIMARY;
-    for (int i = 0; i < MAX_CHARACTERS; i++)
-        menu->charButton[i] = createCharButton("", 60, 150.0f + i * 56, 320, 48);
+    menu->play->fontSize = TYPE_HEADING;
     menu->charCount = loadCharacters(menu->chars, MAX_CHARACTERS);
     for (int i = 0; i < menu->charCount; i++) {
         char path[64];
@@ -455,156 +455,89 @@ CharMenu *createCharMenu() {
         if (IsWindowReady() && FileExists(full))
             menu->charTex[i] = LoadTexture(full);
     }
-    menu->selected = -1;
-    menu->selectedAbility = -1;
-    for (int i = 0; i < 4; i++)
-        menu->abilityBox[i] = (Rectangle){ 420.0f + i * 180.0f, 200, 160, 120 };
+    menu->selected = menu->charCount > 0 ? 0 : -1;
     menu->returnMenu = mainMenu;
     return menu;
 }
 void freeCharMenu(CharMenu *menu) {
     free(menu->exit);
     free(menu->play);
-    for (int i = 0; i < MAX_CHARACTERS; i++) {
-        free(menu->charButton[i]);
+    for (int i = 0; i < MAX_CHARACTERS; i++)
         if (menu->charTex[i].id != 0) UnloadTexture(menu->charTex[i]);
-    }
     free(menu);
 }
+// Character select: one duel card per character. Left/Right or A/D switch,
+// Enter/Space plays, a click picks a card, the Play button still works.
 void handleCharMenu(MenuState *menuState) {
     CharMenu *cm = menuState->charMenu;
-    DrawRectangleRec((Rectangle){ 40, 100, 1520, 720 }, (Color){ 24, 24, 34, 255 });
-    DrawRectangleLinesEx((Rectangle){ 40, 100, 1520, 720 }, 2, SKYBLUE);
-    uiDrawText(FACE_DISPLAY, "Characters", (Vector2){ 60, 110 }, TYPE_HEADING, SKYBLUE);
+    const char *title = menuState->pendingAction != 0 ? "Choose your duelist" : "Characters";
+    uiDrawTextCentered(FACE_DISPLAY, title, (Rectangle){ 0, CHAR_TITLE_Y, 1600, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) },
+                       TYPE_HEADING, THEME_CREAM);
     cm->exit->draw(cm->exit);
     cm->exit->highlight(cm->exit);
+    float dt = GetFrameTime();
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
     for (int i = 0; i < cm->charCount; i++) {
-        cm->charButton[i]->text = cm->chars[i].name;
-        cm->charButton[i]->selected = i == cm->selected;
-        cm->charButton[i]->draw(cm->charButton[i]);
-        cm->charButton[i]->highlight(cm->charButton[i]);
+        float target = i == cm->selected ? 1.0f : 0.0f;
+        float step = dt / 0.16f;
+        if (cm->lift[i] < target) cm->lift[i] = cm->lift[i] + step > target ? target : cm->lift[i] + step;
+        else if (cm->lift[i] > target) cm->lift[i] = cm->lift[i] - step < target ? target : cm->lift[i] - step;
+        float e = cm->lift[i] * cm->lift[i] * (3.0f - 2.0f * cm->lift[i]);
+        Rectangle rest = charCardRect(i, cm->charCount);
+        drawCharCard(&cm->chars[i], rest, e, i == cm->selected, CheckCollisionPointRec(mouse, rest), cm->charTex[i]);
     }
     if (menuState->pendingAction != 0) {
+        Rectangle pr = cm->play->rect;
+        cm->play->textPos.x = pr.x + (pr.width - uiTextWidth(FACE_UI_BOLD, cm->play->text, cm->play->fontSize)) / 2.0f;
         cm->play->draw(cm->play);
         cm->play->highlight(cm->play);
     }
-    if (cm->selected >= 0 && cm->selected < cm->charCount) {
-        CharacterDef *c = &cm->chars[cm->selected];
-        if (cm->charTex[cm->selected].id != 0) {
-            Texture2D tex = cm->charTex[cm->selected];
-            Rectangle box = { 1100, 160, 420, 420 };
-            float scale = box.width / tex.width;
-            if (box.height / tex.height < scale) scale = box.height / tex.height;
-            Rectangle dest = { box.x + (box.width - tex.width * scale) / 2.0f,
-                               box.y + (box.height - tex.height * scale) / 2.0f,
-                               tex.width * scale, tex.height * scale };
-            DrawTexturePro(tex, (Rectangle){ 0, 0, (float)tex.width, (float)tex.height },
-                           dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
-        }
-        static const char *abilityLetters[4] = { "A", "S", "D", "Passive" };
-        for (int i = 0; i < 4; i++) {
-            Rectangle r = cm->abilityBox[i];
-            bool sel = (i == cm->selectedAbility);
-            DrawRectangleRec(r, sel ? BLUE_TRANSPARENT : DARKGRAY_TRANSPARENT);
-            DrawRectangleLinesEx(r, sel ? 3 : 1.5, sel ? YELLOW : GRAY);
-            uiDrawText(FACE_UI, abilityLetters[i], (Vector2){ r.x + 10, r.y + 8 }, TYPE_BODY, sel ? YELLOW : LIGHTGRAY);
-            float cx = r.x + r.width / 2.0f, cy = r.y + 68.0f;
-            if (i == 0) {
-                DrawLineEx((Vector2){ cx, cy - 24 }, (Vector2){ cx - 22, cy + 18 }, 3, SKYBLUE);
-                DrawLineEx((Vector2){ cx, cy - 24 }, (Vector2){ cx + 22, cy + 18 }, 3, SKYBLUE);
-                DrawLineEx((Vector2){ cx - 14, cy + 4 }, (Vector2){ cx + 14, cy + 4 }, 3, SKYBLUE);
-                DrawCircleLines((int)cx, (int)(cy - 6), 5, SKYBLUE);
-            } else if (i == 1) {
-                DrawLineEx((Vector2){ cx - 20, cy - 20 }, (Vector2){ cx + 12, cy - 8 }, 3, GREEN);
-                DrawLineEx((Vector2){ cx + 12, cy - 8 }, (Vector2){ cx - 16, cy + 6 }, 3, GREEN);
-                DrawLineEx((Vector2){ cx - 16, cy + 6 }, (Vector2){ cx + 20, cy + 20 }, 3, GREEN);
-            } else if (i == 2) {
-                DrawLineEx((Vector2){ cx, cy - 24 }, (Vector2){ cx + 22, cy }, 3, ORANGE);
-                DrawLineEx((Vector2){ cx + 22, cy }, (Vector2){ cx, cy + 24 }, 3, ORANGE);
-                DrawLineEx((Vector2){ cx, cy + 24 }, (Vector2){ cx - 22, cy }, 3, ORANGE);
-                DrawLineEx((Vector2){ cx - 22, cy }, (Vector2){ cx, cy - 24 }, 3, ORANGE);
-            } else {
-                for (int k = 0; k < 6; k++) {
-                    float x1 = cx - 24 + (float)(k * 9 % 48);
-                    float y1 = cy - 22 + (float)((k * 13) % 44);
-                    float x2 = cx - 24 + (float)((k * 17 + 23) % 48);
-                    float y2 = cy - 22 + (float)((k * 7 + 11) % 44);
-                    DrawLineEx((Vector2){ x1, y1 }, (Vector2){ x2, y2 }, 2, PURPLE);
-                }
-                DrawLineEx((Vector2){ r.x + 20, r.y }, (Vector2){ r.x + 34, r.y - 14 }, 3, PURPLE);
-                DrawLineEx((Vector2){ r.x + 34, r.y - 14 }, (Vector2){ r.x + 48, r.y }, 3, PURPLE);
-                DrawLineEx((Vector2){ r.x + r.width - 48, r.y }, (Vector2){ r.x + r.width - 34, r.y - 14 }, 3, PURPLE);
-                DrawLineEx((Vector2){ r.x + r.width - 34, r.y - 14 }, (Vector2){ r.x + r.width - 20, r.y }, 3, PURPLE);
-                DrawCircle((int)(r.x + r.width / 2 - 12), (int)(r.y + 30), 3, PURPLE);
-                DrawCircle((int)(r.x + r.width / 2 + 12), (int)(r.y + 30), 3, PURPLE);
-            }
-        }
-        const char *text = cm->selectedAbility >= 0
-            ? characterAbilityDesc(c->characterId, cm->selectedAbility)
-            : characterLore(c->characterId);
-        if (text != NULL) {
-            float dy = 350;
-            const char *p = text;
-            while (*p) {
-                const char *nl = strchr(p, '\n');
-                int len = nl ? (int)(nl - p) : (int)strlen(p);
-                char line[256];
-                if (len > 255) len = 255;
-                memcpy(line, p, len); line[len] = '\0';
-                const char *wp = line;
-                while (uiTextWidth(FACE_UI, wp, TYPE_BODY) > 640.0f && dy <= 790.0f) {
-                    int cut = (int)strlen(wp);
-                    while (cut > 0 && wp[cut] != ' ') cut--;
-                    if (cut == 0) cut = (int)strlen(wp);
-                    char part[256];
-                    memcpy(part, wp, cut); part[cut] = '\0';
-                    uiDrawText(FACE_UI, part, (Vector2){ 420, dy }, TYPE_BODY, LIGHTGRAY);
-                    dy += 24;
-                    wp += cut;
-                    while (*wp == ' ') wp++;
-                }
-                if (dy <= 790.0f)
-                    uiDrawText(FACE_UI, wp, (Vector2){ 420, dy }, TYPE_BODY, LIGHTGRAY);
-                dy += 24;
-                p = nl ? nl + 1 : p + len;
-            }
-        }
-    }
+    const char *hint = menuState->pendingAction != 0
+        ? "\u2190 \u2192  or  A / D  switch   \u00B7   Enter  play   \u00B7   Esc  back"
+        : "\u2190 \u2192  or  A / D  switch   \u00B7   Esc  back";
+    uiDrawTextCentered(FACE_UI, hint, (Rectangle){ 0, CHAR_HINT_Y, 1600, uiCapHeight(FACE_UI, TYPE_CAPTION) },
+                       TYPE_CAPTION, THEME_MUTED);
+}
+static void charMenuPlay(MenuState *menuState) {
+    CharMenu *cm = menuState->charMenu;
+    if (cm->selected < 0 && cm->charCount > 0) cm->selected = 0;
+    if (cm->selected < 0 || cm->selected >= cm->charCount) return;
+    applyCharacter(menuState->gameState, &cm->chars[cm->selected]);
+    int action = menuState->pendingAction;
+    menuState->pendingAction = 0;
+    if (action == 1) startSoloGame(menuState, 0);
+    else if (action == 2) startSoloGame(menuState, 2);
+    else menuState->whichMenu = cm->returnMenu;
 }
 void handleCharMenuInput(MenuState *menuState) {
     CharMenu *cm = menuState->charMenu;
+    if (cm->charCount > 0) {
+        if (cm->selected < 0 || cm->selected >= cm->charCount) cm->selected = 0;
+        if (uiKeyPressed(KEY_LEFT) || uiKeyPressed(KEY_A))
+            cm->selected = (cm->selected + cm->charCount - 1) % cm->charCount;
+        if (uiKeyPressed(KEY_RIGHT) || uiKeyPressed(KEY_D))
+            cm->selected = (cm->selected + 1) % cm->charCount;
+    }
+    if (menuState->pendingAction != 0 &&
+        (uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_KP_ENTER) || uiKeyPressed(KEY_SPACE))) {
+        charMenuPlay(menuState);
+        return;
+    }
     if (uiMousePressed()) {
         Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
         if (cm->exit->isMouseOnTop(cm->exit)) return;
         if (menuState->pendingAction != 0 && cm->play->isMouseOnTop(cm->play)) {
-            if (cm->selected < 0 && cm->charCount > 0) cm->selected = 0;
-            if (cm->selected >= 0 && cm->selected < cm->charCount) {
-                GameState *gs = menuState->gameState;
-                applyCharacter(gs, &cm->chars[cm->selected]);
-                int action = menuState->pendingAction;
-                menuState->pendingAction = 0;
-                if (action == 1) startSoloGame(menuState, 0);
-                else if (action == 2) startSoloGame(menuState, 2);
-                else menuState->whichMenu = cm->returnMenu;
-            }
+            charMenuPlay(menuState);
             return;
         }
         for (int i = 0; i < cm->charCount; i++) {
-            if (cm->charButton[i]->isMouseOnTop(cm->charButton[i])) {
+            Rectangle r = charCardRect(i, cm->charCount);
+            r.y -= CHAR_CARD_LIFT;
+            r.height += CHAR_CARD_LIFT;
+            if (CheckCollisionPointRec(mouse, r)) {
                 cm->selected = i;
-                cm->selectedAbility = -1;
                 return;
             }
-        }
-        if (cm->selected >= 0) {
-            for (int i = 0; i < 4; i++) {
-                if (CheckCollisionPointRec(mouse, cm->abilityBox[i])) {
-                    cm->selectedAbility = (cm->selectedAbility == i) ? -1 : i;
-                    return;
-                }
-            }
-            Rectangle panel = { 40, 100, 1520, 720 };
-            if (CheckCollisionPointRec(mouse, panel)) cm->selectedAbility = -1;
         }
     }
 }

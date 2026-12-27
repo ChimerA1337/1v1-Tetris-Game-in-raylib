@@ -253,3 +253,35 @@ const char *characterAbilityDesc(int characterId, int slot) {
         default: return NULL;
     }
 }
+// "A - Undo (free, 10s cooldown): rewinds ..." -> name "Undo", meta "free, 10s
+// cooldown", effect "rewinds ...". The character select cards read these, so the
+// description strings above stay the one place an ability is written down.
+bool abilityDescParts(const char *desc, char *name, int nameSize, char *meta, int metaSize,
+                      const char **effect) {
+    if (desc == NULL) return false;
+    const char *dash = strstr(desc, " - ");
+    const char *open = dash ? strstr(dash, " (") : NULL;
+    const char *close = open ? strstr(open, "): ") : NULL;
+    if (dash == NULL || open == NULL || close == NULL) return false;
+    const char *n0 = dash + 3;
+    snprintf(name, (size_t)nameSize, "%.*s", (int)(open - n0), n0);
+    snprintf(meta, (size_t)metaSize, "%.*s", (int)(close - (open + 2)), open + 2);
+    *effect = close + 3;
+    return true;
+}
+// Line `index` of a character's passive text without its "Passive: " prefix.
+bool characterPassiveLine(int characterId, int index, char *out, int outSize) {
+    const char *p = characterAbilityDesc(characterId, 3);
+    if (p == NULL || index < 0) return false;
+    for (int i = 0; i < index; i++) {
+        p = strchr(p, '\n');
+        if (p == NULL) return false;
+        p++;
+    }
+    if (*p == '\0') return false;
+    if (strncmp(p, "Passive: ", 9) == 0) p += 9;
+    const char *nl = strchr(p, '\n');
+    int len = nl ? (int)(nl - p) : (int)strlen(p);
+    snprintf(out, (size_t)outSize, "%.*s", len, p);
+    return true;
+}

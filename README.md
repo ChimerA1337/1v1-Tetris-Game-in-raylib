@@ -61,7 +61,7 @@ repo root.
 | Abilities (characters) | A / S / D |
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
-**Characters** (predefined roster), **Bot** (personality screen — see below),
+**Characters** (predefined roster, picked from two duel cards with ← → or A / D and Enter), **Bot** (personality screen — see below),
 **Settings** (display, graphics, board size and position, gameplay including
 DAS/ARR, controls — all on one scrolling list, with a live playable preview
 board). Colours and board styling come from the Festival Night theme

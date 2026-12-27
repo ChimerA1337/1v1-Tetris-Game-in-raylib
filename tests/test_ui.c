@@ -1,5 +1,7 @@
 #include "test.h"
 #include "view/menu.h"
+#include "view/charSelect.h"
+#include "view/fonts.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include "model/gameState.h"
@@ -174,16 +176,15 @@ void test_char_menu_has_no_editor_elements(void) {
         CHECK(strcmp(els[i].name, "char: save") != 0);
         CHECK(strcmp(els[i].name, "char: new") != 0);
     }
-    bool hasEntry = false, hasText = false;
-    int boxes = 0;
+    int cards = 0;
+    bool hasTitle = false;
     for (int i = 0; i < n; i++) {
-        if (strcmp(els[i].name, "char: entry") == 0) hasEntry = true;
-        if (strcmp(els[i].name, "char: ability box") == 0) boxes++;
-        if (strcmp(els[i].name, "char: ability text") == 0) hasText = true;
+        if (strcmp(els[i].name, "char: card") == 0) cards++;
+        if (strcmp(els[i].name, "char: title") == 0) hasTitle = true;
+        CHECK(strcmp(els[i].name, "char: entry") != 0);  // the old list is gone
     }
-    CHECK(hasEntry);
-    CHECK(boxes == 4);
-    CHECK(hasText);
+    CHECK(cards == gs->menuState->charMenu->charCount);
+    CHECK(hasTitle);
     freeGameState(gs);
 }
 void test_backgrounds_module_and_toggle_round_trip(void) {
@@ -575,4 +576,91 @@ void test_piece_symbols_toggle(void) {
     freeSettingsMenu(menu);
     freeSettings(s);
     freeSettings(s2);
+}
+void test_char_cards_fit_and_keyboard(void) {
+    CHECK(fontsLoadMetrics());
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    CharMenu *cm = m->charMenu;
+    CHECK(cm->charCount == 2);
+    CHECK(cm->selected == 0);  // a card is always picked
+    // two cards, side by side, centred, inside the screen and above Play
+    Rectangle a = charCardRect(0, 2), b = charCardRect(1, 2);
+    CHECK(a.width == CHAR_CARD_W && b.x - (a.x + a.width) == CHAR_CARD_GAP);
+    CHECK(fabsf((a.x + b.x + b.width) / 2.0f - 800.0f) < 0.5f);
+    CHECK(a.y - CHAR_CARD_LIFT > CHAR_TITLE_Y + uiCapHeight(FACE_DISPLAY, TYPE_HEADING));
+    CHECK(a.y + a.height < cm->play->rect.y && cm->play->rect.y + cm->play->rect.height < CHAR_HINT_Y);
+    // every text piece on every card fits its slot, with the real font metrics
+    char buf[8];
+    for (int i = 0; i < cm->charCount; i++) {
+        CharacterDef *c = &cm->chars[i];
+        CHECK(charCardOverflow(c, charCardRect(i, cm->charCount)) == 0);
+        const char *crest = charCardCrest(c, buf, sizeof(buf));
+        int bytes = 0;
+        int cp = GetCodepointNext(crest, &bytes);
+        CHECK(cp == (c->characterId == CHARACTER_JIAWEI ? 0x9759 : 0x5146));
+        CHECK(uiHasGlyph(FACE_DISPLAY, cp));
+        for (int slot = 0; slot < 3; slot++) {
+            char name[64], meta[64];
+            const char *effect = NULL;
+            CHECK(abilityDescParts(characterAbilityDesc(c->characterId, slot), name, sizeof(name), meta, sizeof(meta), &effect));
+            CHECK(name[0] != '\0' && effect != NULL && effect[0] != '\0');
+            int cost = abilityBaseCost(c->characterId, slot);
+            char want[16];
+            snprintf(want, sizeof(want), "%d charge", cost);
+            if (cost > 0) CHECK(strstr(meta, want) != NULL);  // the card shows the real cost
+            else CHECK(strstr(meta, "free") != NULL || strcmp(meta, "passive") == 0);
+        }
+        char line[256];
+        CHECK(characterPassiveLine(c->characterId, 0, line, sizeof(line)));
+        CHECK(strncmp(line, "Passive", 7) != 0);
+    }
+    // a narrow card does overflow, so the check is real
+    Rectangle narrow = charCardRect(0, 2);
+    narrow.width = 300;
+    CHECK(charCardOverflow(&cm->chars[1], narrow) > 0);
+    // wrap helper: lines never exceed the width unless one word is wider
+    UiLine lines[8];
+    const char *txt = "one two three four five six seven eight nine ten";
+    int nl = uiWrapText(FACE_UI, txt, TYPE_BODY, 120, lines, 8);
+    CHECK(nl > 1 && nl <= 8);
+    for (int i = 0; i < nl; i++) {
+        char part[64];
+        snprintf(part, sizeof(part), "%.*s", lines[i].len, txt + lines[i].start);
+        CHECK(uiTextWidth(FACE_UI, part, TYPE_BODY) <= 120.5f);
+    }
+    CHECK(uiWrapText(FACE_UI, "a\nb", TYPE_BODY, 500, lines, 8) == 2);
+    // keyboard: Right/D and Left/A switch (wrapping), Enter plays the selected card
+    m->whichMenu = charMenu;
+    m->pendingAction = 1;
+    scenarioKey(gs, "RIGHT");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 1);
+    scenarioKey(gs, "D");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 0);
+    scenarioKey(gs, "A");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 1);
+    scenarioKey(gs, "LEFT");
+    handleCharMenuInput(m);
+    CHECK(cm->selected == 0);
+    scenarioKey(gs, "RIGHT");
+    handleCharMenuInput(m);
+    int lisa = cm->chars[cm->selected].characterId;
+    scenarioKey(gs, "ENTER");
+    handleCharMenuInput(m);
+    CHECK(m->whichMenu == gamingMenu);
+    CHECK(m->pendingAction == 0);
+    CHECK(gs->characterId == lisa && lisa == CHARACTER_LISA);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    // browsing (no pending match): Enter does not start anything
+    m->whichMenu = charMenu;
+    scenarioKey(gs, "ENTER");
+    handleCharMenuInput(m);
+    CHECK(m->whichMenu == charMenu);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    freeGameState(gs);
 }

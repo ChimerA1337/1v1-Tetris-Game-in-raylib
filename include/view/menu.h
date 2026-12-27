@@ -212,12 +212,10 @@ struct MultiplayerMenu {
 typedef struct CharMenu {
     MenuButton *exit;
     MenuButton *play;
-    MenuButton *charButton[MAX_CHARACTERS];
     Texture2D charTex[MAX_CHARACTERS];
+    float lift[MAX_CHARACTERS];  // 0..1 eased: the selected duel card rises
     int charCount;
     int selected;
-    int selectedAbility;
-    Rectangle abilityBox[4];
     CharacterDef chars[MAX_CHARACTERS];
     WhichMenu returnMenu;
     void (*handle) (struct MenuState *self);

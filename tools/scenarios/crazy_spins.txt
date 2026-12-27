@@ -2,7 +2,7 @@
 # Z = rotate left, X = rotate right, V = rotate 180, SPACE = hard drop, C = hold
 1.0 click 300 362
 2.0 click 300 362
-2.5 click 130 685
+2.5 click 800 770
 3.0 key SPACE
 3.2 key LEFT
 3.4 key X

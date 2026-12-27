@@ -5,6 +5,7 @@
 #include <stdbool.h>
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues);
 void drawAbilityBar(GameState *gameState);
+void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad);
 void drawUndoFx(GameState *gameState);
 void drawClearFx(GameState *gameState);
 void drawLockFx(GameState *gameState);

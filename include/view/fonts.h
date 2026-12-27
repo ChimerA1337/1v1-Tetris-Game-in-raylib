@@ -30,6 +30,10 @@ float uiCapHeight(FontFace face, float size);
 float uiCenteredY(FontFace face, Rectangle box, float size);
 Font uiFont(FontFace face, float size);
 float uiTextWidth(FontFace face, const char *text, float size);
+// Greedy word wrap at spaces and newlines. Fills up to `max` lines and returns how
+// many lines the text needs; a single word wider than maxWidth gets a line of its own.
+typedef struct UiLine { int start; int len; } UiLine;
+int uiWrapText(FontFace face, const char *text, float size, float maxWidth, UiLine *out, int max);
 void uiDrawText(FontFace face, const char *text, Vector2 pos, float size, Color color);
 void uiDrawTextCentered(FontFace face, const char *text, Rectangle box, float size, Color color);
 float uiFitSize(FontFace face, const char *text, float maxWidth, float size, float minSize);

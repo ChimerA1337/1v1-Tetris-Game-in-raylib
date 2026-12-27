@@ -2,6 +2,7 @@
 #include "shared/definitions.h"
 #include "view/layout.h"
 #include "view/menu.h"
+#include "view/charSelect.h"
 #include "view/preview.h"
 #include "view/hold.h"
 #include "shared/settings.h"
@@ -181,15 +182,17 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case charMenu: {
             CharMenu *cm = menu->charMenu;
             count = addButton(out, count, maxElements, cm->exit, "char: back");
-            count = addButton(out, count, maxElements, cm->play, "char: play");
-            for (int i = 0; i < cm->charCount; i++)
-                count = addButton(out, count, maxElements, cm->charButton[i], "char: entry");
-            if (cm->selected >= 0 && cm->selected < cm->charCount) {
-                for (int i = 0; i < 4; i++)
-                    count = addElement(out, count, maxElements, cm->abilityBox[i], "char: ability box");
-                count = addElement(out, count, maxElements, (Rectangle){ 420, 340, 640, 460 }, "char: ability text");
-                if (cm->charTex[cm->selected].id != 0)
-                    count = addElement(out, count, maxElements, (Rectangle){ 1100, 160, 420, 420 }, "char: sprite");
+            if (menu->pendingAction != 0)
+                count = addButton(out, count, maxElements, cm->play, "char: play");
+            const char *title = menu->pendingAction != 0 ? "Choose your duelist" : "Characters";
+            float tw = uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING);
+            count = addElement(out, count, maxElements,
+                (Rectangle){ 800 - tw / 2, CHAR_TITLE_Y, tw, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) }, "char: title");
+            for (int i = 0; i < cm->charCount; i++) {
+                Rectangle r = charCardRect(i, cm->charCount);
+                r.y -= CHAR_CARD_LIFT;
+                r.height += CHAR_CARD_LIFT;
+                count = addElement(out, count, maxElements, r, "char: card");
             }
             return count;
         }
