@@ -163,6 +163,7 @@ void test_combo_multiplier_scales_lines_sent(void);
 void test_tetrio_combo_table_pinned(void);
 void test_tetrio_base_table_pinned(void);
 void test_perfect_clear_flat_then_blowup(void);
+void test_non_t_spins_count_as_minis(void);
 void test_damage_multiplier_scales_tetorisu(void);
 void test_defence_multiplier_divides_incoming_garbage(void);
 void test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled(void);
@@ -415,6 +416,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_tetrio_combo_table_pinned);
     RUN_TEST(test_tetrio_base_table_pinned);
     RUN_TEST(test_perfect_clear_flat_then_blowup);
+    RUN_TEST(test_non_t_spins_count_as_minis);
     RUN_TEST(test_damage_multiplier_scales_tetorisu);
     RUN_TEST(test_defence_multiplier_divides_incoming_garbage);
     RUN_TEST(test_garbage_timer_counts_down_when_pending_and_recovers_when_canceled);

@@ -1364,6 +1364,43 @@ void test_tetrio_base_table_pinned(void) {
     CHECK(attackLines(3, SPIN_FULL, false, 1, 1.0) == 6);
     CHECK(attackLines(4, SPIN_NONE, true, 1, 1.0) == 8);
 }
+void test_non_t_spins_count_as_minis(void) {
+    const int types[5] = { MinoS, MinoZ, MinoL, MinoJ, MinoI };
+    for (int i = 0; i < 5; i++) {
+        GameState *gs = makeGame();
+        resetGame(gs);
+        Board *board = gs->boards->leftBoard;
+        int width = gs->settings->GridWidth;
+        getBlock(board, 0, 10)->occupied = true;
+        for (int y = 22; y < 24; y++)
+            for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+        gs->pendingSpinType = types[i];
+        gs->spinTier = 2;
+        clearLines(gs);
+        CHECK(gs->linesSent == 1);
+        CHECK(strstr(gs->actionText, "-spin double") != NULL);
+        freeGame(gs);
+    }
+    GameState *gs = makeGame();
+    resetGame(gs);
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    getBlock(board, 0, 10)->occupied = true;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+    gs->pendingSpinType = MinoT;
+    gs->spinTier = 2;
+    clearLines(gs);
+    CHECK(gs->linesSent == 4);
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+    gs->pendingSpinType = MinoT;
+    gs->spinTier = 1;
+    gs->combo = 0;
+    clearLines(gs);
+    CHECK(gs->linesSent == 4 + 1);
+    freeGame(gs);
+}
 void test_perfect_clear_flat_then_blowup(void) {
     CHECK(attackLines(1, SPIN_NONE, true, 1, 1.0) == 8);
     CHECK(attackLines(4, SPIN_NONE, true, 3, 1.0) == 8);

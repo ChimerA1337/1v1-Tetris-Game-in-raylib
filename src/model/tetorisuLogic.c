@@ -579,8 +579,11 @@ int clearLines(GameState *gameState) {
             double dmgMult = gameState->damageMultiplier;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
                 dmgMult *= SPIKE_MULT;
+            // All-mini: only a full T-spin is a spin for damage; S/Z/L/J/I spins
+            // (and T minis) send what the plain clear sends.
             int spinKind = gameState->pendingSpinType < 0 ? SPIN_NONE
-                         : gameState->spinTier == 1 ? SPIN_MINI : SPIN_FULL;
+                         : gameState->pendingSpinType == MinoT && gameState->spinTier != 1 ? SPIN_FULL
+                         : SPIN_MINI;
             int sent = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
             gameState->linesSent += sent;
             gameState->comboSent += sent;
