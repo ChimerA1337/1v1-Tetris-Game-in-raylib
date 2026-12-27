@@ -30,6 +30,7 @@ void dropMinoGhost(GameState *gameState);
 void commitMinoToBoard(GameState *gameState);
 int clearLines(GameState *gameState);
 void resetGame(GameState *gameState);
+bool matchLive(const GameState *gameState);
 void tickGarbageTimer(GameState *gameState, float dt);
 float garbageBarFraction(GameState *gameState);
 void setActionText(GameState *gameState, const char *text);

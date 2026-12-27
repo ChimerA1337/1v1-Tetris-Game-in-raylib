@@ -1003,3 +1003,20 @@ void test_login_fields_scroll_and_password_dots_fit(void) {
     CHECK(secretDotsX(pr, LOGIN_PASSWORD_MAX - 1) <= pr.x + pr.width - 12);
     freeGameState(gs);
 }
+void test_match_stops_when_either_side_is_out(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    CHECK(matchLive(gs));                 // solo, alive
+    gs->dead = true;
+    CHECK(!matchLive(gs));
+    startVsAiGame(gs);                    // resets both sides
+    CHECK(matchLive(gs));
+    gs->dead = true;                      // the player tops out: the bot's clock must stop too
+    CHECK(!matchLive(gs));
+    gs->dead = false;
+    gs->botState->dead = true;            // the bot tops out: the player's clock stops
+    CHECK(!matchLive(gs));
+    stopVsAiGame(gs);
+    CHECK(gs->botState == NULL && matchLive(gs));
+    freeGameState(gs);
+}

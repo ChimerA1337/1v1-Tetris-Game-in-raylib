@@ -258,6 +258,11 @@ float garbageBarFraction(GameState *gameState) {
     if (frac > 1) frac = 1;
     return frac;
 }
+// A match runs while nobody is out: once the player or the bot dies, both
+// clocks, stamina, garbage timers and abilities stop.
+bool matchLive(const GameState *gameState) {
+    return !gameState->dead && (gameState->botState == NULL || !gameState->botState->dead);
+}
 void resetGame(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;

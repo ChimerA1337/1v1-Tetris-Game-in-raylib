@@ -133,7 +133,7 @@ static void frameBody(void) {
         updateLaststandYell(gameState);
         gameState->actionTextAge += GetFrameTime();
         if ((gameState->menuState->whichMenu == gamingMenu ||
-             gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
+             gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
             && gameState->countdown <= 0) {
             gameState->elapsedTime += dt;
         }
@@ -150,7 +150,7 @@ static void frameBody(void) {
             }
         }
         if ((gameState->menuState->whichMenu == gamingMenu ||
-             gameState->menuState->whichMenu == multiplayerMenu) && !gameState->dead
+             gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
             && gameState->countdown <= 0) {
             gameState->stamina += gameState->staminaRegen * lastStandRegenMult(gameState) * dt;
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
@@ -240,7 +240,7 @@ static void frameBody(void) {
                         if (!frozen) stepPlayerInputs(gameState, dt);
                     }
                     if(bot != NULL) {
-                        if (!bot->dead && bot->countdown <= 0) {
+                        if (matchLive(gameState) && bot->countdown <= 0) {  // the match is over once either side is out
                             bot->stamina += bot->staminaRegen * lastStandRegenMult(bot) * botDt;
                             if (bot->stamina > bot->staminaMax) bot->stamina = bot->staminaMax;
                             bool botGarbagePending = bot->linesToRecieve > 0;
@@ -256,7 +256,7 @@ static void frameBody(void) {
                         lastBotSent = bot->linesSent;
                         if(dPlayer > 0) bot->linesToRecieve += dPlayer;
                         if(dBot > 0) gameState->linesToRecieve += dBot;
-                        if(!bot->dead && gameState->countdown <= 0) bot->elapsedTime += botDt;
+                        if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
