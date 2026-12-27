@@ -111,11 +111,14 @@ void festivalAvoidReset(void) { g_avoidCount = 0; }
 void festivalAvoid(Rectangle r) {
     if (g_avoidCount < FESTIVAL_MAX_AVOID && r.width > 0 && r.height > 0) g_avoid[g_avoidCount++] = r;
 }
-// Everything a lantern can cover while it swings (string sway is vertical,
-// at most 5.4 px; the pendulum moves the body about 3 px sideways).
+// Everything a lantern can cover while it swings. The pendulum moves the body
+// ~1.3 px sideways (inside the 4 px pad); the string itself sways vertically by
+// up to 5.4 px, so the reach grows by that margin on both ends (W-150: a
+// lantern is shown fully or not at all, never half-covered by the HUD).
+#define LANTERN_SWING_PX 5.4f
 Rectangle festivalLanternReach(const FestivalLantern *rest) {
-    float top = rest->hang.y - 6.0f;
-    float bottom = rest->center.y + rest->ry + 6.0f;
+    float top = rest->hang.y - 6.0f - LANTERN_SWING_PX;
+    float bottom = rest->center.y + rest->ry + 6.0f + LANTERN_SWING_PX;
     return (Rectangle){ rest->center.x - rest->rx - 4.0f, top, 2.0f * rest->rx + 8.0f, bottom - top };
 }
 static bool overlapsAny(Rectangle r, const Rectangle *avoid, int nAvoid, float pad) {

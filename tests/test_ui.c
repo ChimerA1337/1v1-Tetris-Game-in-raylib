@@ -866,6 +866,12 @@ static int lanternHudHits(GameState *gs, int w, int h, int *kept) {
                 if (CheckCollisionRecs(body, keep[k])) hits++;
         }
     }
+    // W-150: the keep-out decision uses the full swept reach (rest pose + sway
+    // margin), so even the swing envelope of a kept lantern clears the HUD
+    int n0 = festivalLanterns(w, h, 0.0f, keep, nk, ls, FESTIVAL_MAX_LANTERNS);
+    for (int i = 0; i < n0; i++)
+        for (int k = 0; k < nk; k++)
+            if (CheckCollisionRecs(festivalLanternReach(&ls[i]), keep[k])) hits++;
     return hits;
 }
 void test_lanterns_avoid_the_hud(void) {
