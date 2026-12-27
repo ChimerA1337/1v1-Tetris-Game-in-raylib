@@ -1095,7 +1095,7 @@ void handleLobbyMenu(MenuState *menu) {
         menu->lobbyMenu->start->highlight(menu->lobbyMenu->start);
     }
 }
-static const int RESOLUTIONS[4][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
+const int RESOLUTIONS[RESOLUTION_COUNT][2] = { {1080, 720}, {1600, 900}, {1920, 1080}, {2560, 1440} };
 static Rectangle resolutionButton(Rectangle row, int k) {
     return (Rectangle){ row.x + 430 + k * 107, row.y, 102, row.height };
 }

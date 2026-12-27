@@ -8,7 +8,7 @@ void backgroundsLoad(void);
 void backgroundsFree(void);
 int backgroundsCount(void);
 void backgroundsAdvance(void);
-#define FESTIVAL_STRINGS 2
+#define FESTIVAL_MAX_STRINGS 3
 #define FESTIVAL_MAX_LANTERNS 24
 typedef struct FestivalLantern {
     Vector2 hang;

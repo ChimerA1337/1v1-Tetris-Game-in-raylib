@@ -437,23 +437,36 @@ void test_festival_background_stays_above_the_boards(void) {
     CHECK(backgroundDetail(NULL) == 0);
     FestivalLantern a[FESTIVAL_MAX_LANTERNS], b[FESTIVAL_MAX_LANTERNS];
     int n = festivalLanterns(1600, 900, 0.0f, a, FESTIVAL_MAX_LANTERNS);
-    CHECK(n >= 12 && n <= FESTIVAL_MAX_LANTERNS);
+    CHECK(n == 14);  // 1600x900: 6 + 8, as designed
     CHECK(festivalLanterns(1600, 900, 1.0f, b, FESTIVAL_MAX_LANTERNS) == n);
+    // The UI is fixed-pixel from the top-left at every resolution, the timer is
+    // centred on the screen and menu titles on x = 800. Sweep every resolution
+    // Settings offers.
     float boardTop = (float)s->StartY;
-    bool moved = false, allAbove = true, bounded = true;
-    for (float t = 0.0f; t < 8.0f; t += 0.25f) {
-        festivalLanterns(1600, 900, t, b, FESTIVAL_MAX_LANTERNS);
-        for (int i = 0; i < n; i++) {
-            if (b[i].center.y + b[i].ry + 8.0f > boardTop) allAbove = false;
-            if (b[i].center.x > 0.42f * 1600 && b[i].center.x < 0.58f * 1600) allAbove = false;
-            if (b[i].center.x - b[i].rx < 190.0f) allAbove = false;  // Back button (top-left) stays clear
-            if (fabsf(b[i].center.x - a[i].center.x) > 12.0f) bounded = false;
-            if (fabsf(b[i].center.x - a[i].center.x) > 0.5f) moved = true;
+    Rectangle back = { 20, 18, 168, 40 };
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        int w = RESOLUTIONS[r][0], h = RESOLUTIONS[r][1];
+        int nr = festivalLanterns(w, h, 0.0f, a, FESTIVAL_MAX_LANTERNS);
+        CHECK(nr >= 4 && nr <= FESTIVAL_MAX_LANTERNS);
+        bool moved = false, above = true, clearCentre = true, clearBack = true, bounded = true;
+        for (float t = 0.0f; t < 8.0f; t += 0.25f) {
+            CHECK(festivalLanterns(w, h, t, b, FESTIVAL_MAX_LANTERNS) == nr);
+            for (int i = 0; i < nr; i++) {
+                if (b[i].center.y + b[i].ry + 8.0f > boardTop) above = false;
+                if (fabsf(b[i].center.x - w / 2.0f) < 128.0f || fabsf(b[i].center.x - 800.0f) < 128.0f)
+                    clearCentre = false;
+                if (b[i].center.x - b[i].rx < back.x + back.width + 2.0f) clearBack = false;
+                if (fabsf(b[i].center.x - a[i].center.x) > 12.0f) bounded = false;
+                if (fabsf(b[i].center.x - a[i].center.x) > 0.5f) moved = true;
+            }
         }
+        if (!above || !clearCentre || !clearBack) printf("[lanterns %dx%d] above=%d centre=%d back=%d\n", w, h, above, clearCentre, clearBack);
+        CHECK(above);        // above the boards (buffer rows included)
+        CHECK(clearCentre);  // clear of the timer (w/2) and the menu titles (x 800)
+        CHECK(clearBack);    // clear of the top-left Back button
+        CHECK(bounded);      // slow, small sway
+        CHECK(moved);
     }
-    CHECK(allAbove);  // lanterns hang above the boards (buffer rows included), clear of the timer and Back
-    CHECK(bounded);   // slow, small sway
-    CHECK(moved);
     drawBackgroundIfEnabled(s, 1600, 900, true);  // headless: no window, must be a safe no-op
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
     CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);

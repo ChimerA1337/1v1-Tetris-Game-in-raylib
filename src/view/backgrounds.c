@@ -65,28 +65,55 @@ static float hash01(unsigned i) {
     i ^= i >> 13;
     return (float)(i & 0xFFFFFFu) / 16777216.0f;
 }
-// Two strings of paper lanterns across the top band of the screen. Positions
-// are pure functions of (screen, time) so tests can check where they go.
+// Strings of paper lanterns across the top band of the screen. Positions are
+// pure functions of (screen, time) so tests can check where they go.
 typedef struct LanternString { float x0, y0, x1, y1, sag; int count; } LanternString;
-// Strings hang in the top strip above the boards and leave the centre (timer)
-// and the top-left Back button clear.
-static LanternString lanternString(int i, int w, int h) {
-    if (i == 0) return (LanternString){ 0.13f * w, 0.020f * h, 0.40f * w, 0.010f * h, 0.026f * h, 6 };
-    return (LanternString){ 0.60f * w, 0.010f * h, 1.02f * w, 0.026f * h, 0.030f * h, 8 };
+// The UI is laid out in fixed pixels from the top-left at every resolution
+// (Back at x 20..188, boards from StartY 100, menu titles centred on x 800),
+// while the match timer is centred on the screen. So the strings use fixed
+// pixel sizes too: they start right of Back, leave a gap round x = w/2 and
+// x = 800, and hang in the top ~90 px. At 1600x900 this is two strings,
+// 208..640 (6 lanterns) and 960..1632 (8).
+#define LANTERN_LEFT_X 208.0f
+#define LANTERN_GAP_HALF 160.0f
+#define LANTERN_MIN_STRING 140.0f
+static int lanternStrings(int w, LanternString *out, int max) {
+    float c1 = w / 2.0f < 800.0f ? w / 2.0f : 800.0f, c2 = w / 2.0f < 800.0f ? 800.0f : w / 2.0f;
+    float gaps[2][2] = { { c1 - LANTERN_GAP_HALF, c1 + LANTERN_GAP_HALF }, { c2 - LANTERN_GAP_HALF, c2 + LANTERN_GAP_HALF } };
+    int gapCount = 2;
+    if (gaps[1][0] <= gaps[0][1]) { gaps[0][1] = gaps[1][1]; gapCount = 1; }
+    float x = LANTERN_LEFT_X, right = w + 32.0f;
+    int n = 0;
+    for (int g = 0; g <= gapCount && n < max; g++) {
+        float end = g < gapCount ? gaps[g][0] : right;
+        if (end - x >= LANTERN_MIN_STRING) {
+            float spacing = n == 0 ? 72.0f : 84.0f;
+            int count = (int)((end - x) / spacing + 0.5f);
+            if (count < 2) count = 2;
+            out[n] = n % 2 == 0 ? (LanternString){ x, 18.0f, end, 9.0f, 23.4f, count }
+                                : (LanternString){ x, 9.0f, end, 23.4f, 27.0f, count };
+            n++;
+        }
+        if (g < gapCount && gaps[g][1] > x) x = gaps[g][1];
+    }
+    return n;
 }
 static Vector2 stringPoint(LanternString L, float u, float sway) {
     return (Vector2){ L.x0 + (L.x1 - L.x0) * u,
                       L.y0 + (L.y1 - L.y0) * u + (L.sag + sway) * 4.0f * u * (1.0f - u) };
 }
-static float stringSway(int i, float t) { return 0.006f * sinf(t * 2.0f * PI / 4.0f + i * 1.3f); }
+static float stringSway(int i, float t) { return 5.4f * sinf(t * 2.0f * PI / 4.0f + i * 1.3f); }
 int festivalLanterns(int w, int h, float t, FestivalLantern *out, int max) {
+    (void)h;
     int n = 0;
-    float scale = h / 900.0f;
-    for (int si = 0; si < FESTIVAL_STRINGS; si++) {
-        LanternString L = lanternString(si, w, h);
+    float scale = 1.0f;
+    LanternString strings[FESTIVAL_MAX_STRINGS];
+    int ns = lanternStrings(w, strings, FESTIVAL_MAX_STRINGS);
+    for (int si = 0; si < ns; si++) {
+        LanternString L = strings[si];
         for (int k = 0; k < L.count && n < max; k++) {
             float u = (k + 0.5f) / L.count;
-            Vector2 hang = stringPoint(L, u, stringSway(si, t) * h);
+            Vector2 hang = stringPoint(L, u, stringSway(si, t));
             // pendulum sway, period ~4 s, a little phase shift per lantern
             float a = 0.12f * sinf(t * 2.0f * PI / 4.0f + si * 1.3f + k * 0.55f);
             float rx = (10.0f + 3.0f * hash01(si * 31u + k)) * scale;
@@ -175,9 +202,11 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
     }
     if (!lanterns) return;
     // lantern strings
-    for (int si = 0; si < FESTIVAL_STRINGS; si++) {
-        LanternString L = lanternString(si, w, h);
-        float sway = stringSway(si, t) * h;
+    LanternString strings[FESTIVAL_MAX_STRINGS];
+    int ns = lanternStrings(w, strings, FESTIVAL_MAX_STRINGS);
+    for (int si = 0; si < ns; si++) {
+        LanternString L = strings[si];
+        float sway = stringSway(si, t);
         Vector2 prev = stringPoint(L, 0.0f, sway);
         for (int k = 1; k <= 24; k++) {
             Vector2 p = stringPoint(L, k / 24.0f, sway);
