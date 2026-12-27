@@ -158,8 +158,10 @@ static HttpTransportFn g_transport = NULL;
 void profileSetTransport(HttpTransportFn fn) { g_transport = fn; }
 static int defaultTransport(const HttpRequest *req, char *respBody, size_t respSize, long *statusOut) {
 #ifdef WEB_BUILD
-    return webHttp(req->method, req->url, req->headers ? req->headers : "",
-                   req->body ? req->body : "", respBody, (int)respSize);
+    int code = webHttp(req->method, req->url, req->headers ? req->headers : "",
+                       req->body ? req->body : "", respBody, (int)respSize);
+    *statusOut = code;
+    return code == 0 ? -1 : 0;  // 0 = the request never completed
 #else
     return curlTransport(req, respBody, respSize, statusOut);
 #endif
