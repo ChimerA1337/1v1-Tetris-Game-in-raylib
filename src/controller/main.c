@@ -34,7 +34,7 @@
 #include "shared/spells.h"
 #include "view/particles.h"
 #include "shared/definitions.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include <math.h>
 #ifndef WEB_BUILD
 #include <signal.h>
@@ -99,10 +99,6 @@ static void updateLaststandYell(GameState *gameState) {
 }
 
 static void drawCombatFx(GameState *gameState, Settings *settings) {
-    if (gameState->parryFlashTimer > 0) {
-        float a = gameState->parryFlashTimer / PARRY_FLASH_DURATION;
-        DrawRectangle(0, 0, settings->ScreenWidth, settings->ScreenHeight, ColorAlpha(WHITE, a * 0.55f));
-    }
     if (gameState->lastStandActive) {
         float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
         Color red = ColorAlpha(THEME_VERMILION, 0.10f + 0.25f * pulse);
@@ -374,9 +370,6 @@ static void frameBody(void) {
                         float rightX = gameState->boards->rightBoard->startX;
                         float bw = settings->GridWidth * settings->BlockSize;
                         float bh = settings->GridHeight * settings->BlockSize;
-                        if (gameState->remoteParryFlash > 0)
-                            DrawRectangleRec((Rectangle){ rightX, settings->StartY, bw, bh },
-                                             ColorAlpha(WHITE, gameState->remoteParryFlash / 0.6f * 0.5f));
                         if (gameState->remoteLastStandFx > 0) {
                             float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
                             DrawRectangleLinesEx((Rectangle){ rightX - 4, settings->StartY - 4, bw + 8, bh + 8 },

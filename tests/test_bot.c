@@ -42,7 +42,6 @@ void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
         gs->botWeights.pps = 1.23f;
         gs->botWeights.lookahead = 3;
         gs->botWeights.mistakeRate = 0.07;
-        gs->botWeights.parry = 0.4;
         gs->botWeights.staminaMax = 123.0;
         applyBotPreset(gs, p);
         CHECK(gs->botWeights.damageMultiplier == 1.0);
@@ -50,7 +49,6 @@ void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
         CHECK(gs->botWeights.pps == 1.23f);
         CHECK(gs->botWeights.lookahead == 3);
         CHECK(gs->botWeights.mistakeRate == 0.07);
-        CHECK(gs->botWeights.parry == 0.4);
         CHECK(gs->botWeights.staminaMax == 123.0);
         CHECK(gs->botWeights.holes < 0);
     }
@@ -76,7 +74,6 @@ void test_bot_difficulty_ladder_is_monotonic_and_stamina_bound(void) {
         CHECK(hi->lookahead >= lo->lookahead);
         CHECK(hi->mistakeRate <= lo->mistakeRate);
         CHECK(hi->garbageReaction >= lo->garbageReaction);
-        CHECK(hi->parry >= lo->parry);
     }
     int top = BOT_DIFFICULTY_COUNT - 1;
     // Every step but the top one obeys stamina, steps 1-6 sit below every
@@ -107,7 +104,6 @@ void test_bot_difficulty_sets_skill_not_weights(void) {
         CHECK(gs->botWeights.lookahead == d->lookahead);
         CHECK(gs->botWeights.allowHold == d->allowHold);
         CHECK(gs->botWeights.mistakeRate == d->mistakeRate);
-        CHECK(gs->botWeights.parry == d->parry);
         CHECK(gs->botWeights.ignoreStamina == d->ignoreStamina);
         CHECK(gs->botWeights.tSpin == tSpin);
         CHECK(gs->botWeights.holes == holes);

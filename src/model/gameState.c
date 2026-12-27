@@ -37,7 +37,6 @@ GameState *createGameState() {
     gameState->botWeights.garbageDrainInterval = GARBAGE_DRAIN_INTERVAL;
     gameState->botWeights.damageMultiplier = 1.0;
     gameState->botWeights.defenceMultiplier = 1.0;
-    gameState->botWeights.parry = 0;
     gameState->botWeights.mistakeRate = 0;
     gameState->botWeights.garbageReaction = 0;
     gameState->botWeights.ignoreStamina = 0;
@@ -67,12 +66,8 @@ GameState *createGameState() {
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;
     gameState->foresightLines = 0;
-    gameState->parryCooldown = 0;
     gameState->garbageEdgeGlow = false;
     gameState->garbageSiren = false;
-    gameState->parryWindow = 1.0f;
-    gameState->parryCounter = 2;
-    gameState->parryFlashTimer = 0;
     gameState->lastStandUsed = false;
     gameState->lastStandActive = false;
     gameState->lastStandTimer = 0;
@@ -80,7 +75,6 @@ GameState *createGameState() {
     gameState->timeScale = 1.0f;
     gameState->frameIndex = 0;
     replayReset(gameState, 0);
-    gameState->remoteParryFlash = 0;
     gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
     gameState->account = createAccountState();

@@ -701,10 +701,8 @@ void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
     memcpy(name, b->name, 25);
     name[24] = '\0';
     char text[72];
-    if (b->event == BCAST_PARRY) {
-        snprintf(text, sizeof(text), "%s parried %d lines!", name, (int)b->lines);
-        gameState->remoteParryFlash = 0.6f;
-        tickerPush(gameState, BCAST_PARRY, text);
+    if (b->event == 1) {
+        // W-180: event 1 was the parry broadcast in old builds; ignored now
     } else if (b->event == BCAST_LASTSTAND) {
         snprintf(text, sizeof(text), "%s - LAST STAND", name);
         gameState->remoteLastStandFx = LASTSTAND_DURATION;

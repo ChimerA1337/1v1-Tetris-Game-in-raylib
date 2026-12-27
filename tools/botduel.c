@@ -16,7 +16,7 @@
 #include "model/bot.h"
 #include "model/tetorisuLogic.h"
 #include "model/lineSends.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include "model/abilities.h"
 #include "model/replay.h"
 #include "model/minos.h"
@@ -51,9 +51,9 @@ typedef struct {
 static FILE *g_out;
 
 // Tuning aid: BOTDUEL_W<preset>="attack=3,holes=-9" overrides that preset's
-// weights for this run, and BOTDUEL_ALL="parry=0" overrides every bot (the
-// shipped presets live in src/model/bot.c). Skill fields: parry,
-// garbageReaction, mistakeRate.
+// weights for this run, and BOTDUEL_ALL="mistakeRate=0" overrides every bot (the
+// shipped presets live in src/model/bot.c). Skill fields: garbageReaction,
+// mistakeRate.
 static void applyOverrideString(BotWeights *w, const char *env);
 static void applyOverrides(BotWeights *w, int preset) {
     char key[32];
@@ -81,7 +81,6 @@ static void applyOverrideString(BotWeights *w, const char *env) {
         for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
             if (strcmp(tok, map[i].name) == 0) { *map[i].field = v; found = true; }
         if (strcmp(tok, "strategy") == 0) { w->strategy = (int)v; found = true; }
-        if (strcmp(tok, "parry") == 0) { w->parry = v; found = true; }
         if (strcmp(tok, "garbageReaction") == 0) { w->garbageReaction = v; found = true; }
         if (strcmp(tok, "mistakeRate") == 0) { w->mistakeRate = v; found = true; }
         if (!found) fprintf(stderr, "unknown weight %s\n", tok);

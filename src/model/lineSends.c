@@ -1,7 +1,7 @@
 #include "raylib.h"
 #include "view/theme.h"
 #include "model/lineSends.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include "view/particles.h"
 #include "shared/definitions.h"
 #include "model/gameState.h"

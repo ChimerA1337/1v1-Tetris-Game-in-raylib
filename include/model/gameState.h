@@ -33,7 +33,6 @@ typedef struct BotWeights {
     double garbageDrainInterval;
     double damageMultiplier;
     double defenceMultiplier;
-    double parry;
     double mistakeRate;
     double garbageReaction;
     int ignoreStamina;
@@ -155,16 +154,11 @@ typedef struct GameState {
     int remoteMinoCells[4][2];
     int remoteGhostCells[4][2];
     int botCharacterId;
-    float parryCooldown;
-    float parryWindow;
-    int parryCounter;
-    float parryFlashTimer;
     bool lastStandUsed;
     bool lastStandActive;
     float lastStandTimer;
     int lastStandHeartbeatStage;
     float timeScale;
-    float remoteParryFlash;
     float remoteLastStandFx;
     bool garbageEdgeGlow;
     bool garbageSiren;

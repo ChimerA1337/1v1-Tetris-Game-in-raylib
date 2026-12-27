@@ -25,7 +25,6 @@ typedef enum MessageType {
     MSG_REMATCH,
     MSG_SERIES
 } MessageType;
-#define BCAST_PARRY 1
 #define BCAST_LASTSTAND 2
 #define BCAST_EMOTE 3
 typedef struct BroadcastPayload {
@@ -52,8 +51,7 @@ typedef enum InputAction {
     INPUT_HOLD,
     INPUT_ABILITY_A,
     INPUT_ABILITY_S,
-    INPUT_ABILITY_D,
-    INPUT_PARRY
+    INPUT_ABILITY_D
 } InputAction;
 typedef struct NetMessage {
     uint8_t type;

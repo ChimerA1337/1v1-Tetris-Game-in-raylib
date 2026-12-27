@@ -39,7 +39,6 @@ typedef struct Settings {
     int RotateRight;
     int Rotate180;
     int Hold;
-    int Parry;
     int BotDifficulty;
     int BotPreset;
 }Settings;

@@ -25,8 +25,6 @@ typedef struct CharacterDef {
     int allowHold;
     float damageMultiplier;
     float defenceMultiplier;
-    float parryWindow;
-    int parryCounter;
     int characterId;
     AbilityPolicy policy;
 } CharacterDef;

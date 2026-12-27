@@ -12,7 +12,7 @@
 #include "shared/definitions.h"
 #include "model/lineSends.h"
 #include "model/abilities.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include "model/replay.h"
 #include "net/network.h"
 #include "shared/characters.h"
@@ -301,8 +301,6 @@ void resetGame(GameState *gameState) {
     gameState->spawnRotation = 0;
     gameState->dasFired = false;
     gameState->slowDropTimer = 0;
-    gameState->parryCooldown = 0;
-    gameState->parryFlashTimer = 0;
     gameState->garbageEdgeGlow = false;
     gameState->garbageSiren = false;
     gameState->boards->leftBoard->pushAnim = 0;
@@ -311,7 +309,6 @@ void resetGame(GameState *gameState) {
     gameState->lastStandTimer = 0;
     gameState->lastStandHeartbeatStage = 0;
     gameState->timeScale = 1.0f;
-    gameState->remoteParryFlash = 0;
     gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
     if (gameState->networkState != NULL && gameState->networkState->inSeries) {
@@ -597,8 +594,8 @@ int clearLines(GameState *gameState) {
             gameState->comboSent += attack;
             gameState->abilityCharge += attack;
         }
-        bool parried = cancel > 0 && cancel == gameState->linesToRecieve;
-        if (parried) playSfx(SFX_CANCEL);
+        bool fullCancel = cancel > 0 && cancel == gameState->linesToRecieve;
+        if (fullCancel) playSfx(SFX_CANCEL);
         gameState->linesToRecieve -= cancel;
         applyBufferTint(board, gameState->settings);
         const char *clearName = lineCount == 1 ? "single" : lineCount == 2 ? "double" :
@@ -634,7 +631,7 @@ int clearLines(GameState *gameState) {
         if (gameState->characterId > 0) {
             bool tspin = gameState->pendingSpinType >= 0;
             spellYell(gameState, spellEventForClear(lineCount, tspin, gameState->spinTier == 1, perfectClear));
-            if (parried) spellYell(gameState, "parry");
+            if (fullCancel) spellYell(gameState, "full_cancel");
         }
         spawnClearBurst(gameState, lineCount, perfectClear);
         gameState->pendingSpinType = -1;

@@ -11,14 +11,14 @@
 #include "shared/definitions.h"
 #include "shared/characters.h"
 #include "model/abilities.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 // Presets are playstyles: they set only the evaluation weights and the strategy.
-// Speed, search depth, mistakes, garbage reaction and parry come from the
-// difficulty step (DIFFICULTIES below), and the multipliers stay at 1.0.
+// Speed, search depth, mistakes and garbage reaction come from the difficulty
+// step (DIFFICULTIES below), and the multipliers stay at 1.0.
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
     "All-rounder", "LST Spinner", "Combo Rusher", "Cheese Tank", "Perfectionist", "4-Wide"
 };
@@ -58,18 +58,18 @@ static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
 // Godmode obeys the bot's stamina. Steps 1-6 sit below every character's cap;
 // LST Master plays at the cap itself (regen / STAMINA_COST: 2.0 PPS for the
 // default and Lisa, 3.0 for Jiawei) by banking stamina and bursting; Godmode
-// cheats (no stamina, the whole queue the bags hold, always parries).
+// cheats (no stamina, the whole queue the bags hold).
 // The PPS of the pace steps is the burst rate, twice the cap.
 static const BotDifficulty DIFFICULTIES[BOT_DIFFICULTY_COUNT] = {
-    //  name          PPS    look hold misdrop garbage parry  noSta pace jitter
-    { "Apprentice", 0.40f, 1, 0, 0.12,  0.0,  0.0,  0, 0, 0.2 },
-    { "Student",    0.70f, 2, 1, 0.07,  0.25, 0.1,  0, 0, 0.2 },
-    { "Duelist",    1.00f, 3, 1, 0.04,  0.5,  0.3,  0, 0, 0.2 },
-    { "Adept",      1.30f, 4, 1, 0.025, 0.7,  0.5,  0, 0, 0.0 },
-    { "Mage",       1.60f, 5, 1, 0.015, 0.85, 0.7,  0, 0, 0.0 },
-    { "Archmage",   1.85f, 6, 1, 0.007, 1.0,  0.85, 0, 0, 0.0 },
-    { "LST Master", 0.0f,  6, 1, 0.002, 1.0,  0.95, 0, 1, 0.0 },
-    { "Godmode",    4.00f, 7, 1, 0.0,   1.0,  1.0,  1, 0, 0.0 },
+    //  name          PPS    look hold misdrop garbage noSta pace jitter
+    { "Apprentice", 0.40f, 1, 0, 0.12,  0.0,  0, 0, 0.2 },
+    { "Student",    0.70f, 2, 1, 0.07,  0.25, 0, 0, 0.2 },
+    { "Duelist",    1.00f, 3, 1, 0.04,  0.5,  0, 0, 0.2 },
+    { "Adept",      1.30f, 4, 1, 0.025, 0.7,  0, 0, 0.0 },
+    { "Mage",       1.60f, 5, 1, 0.015, 0.85, 0, 0, 0.0 },
+    { "Archmage",   1.85f, 6, 1, 0.007, 1.0,  0, 0, 0.0 },
+    { "LST Master", 0.0f,  6, 1, 0.002, 1.0, 0, 1, 0.0 },
+    { "Godmode",    4.00f, 7, 1, 0.0,   1.0, 1, 0, 0.0 },
 };
 int botPresetCount(void) { return BOT_PRESET_COUNT; }
 const char *botPresetName(int preset) {
@@ -116,7 +116,6 @@ void applyBotDifficulty(GameState *gameState, int level) {
     w->allowHold = d->allowHold;
     w->mistakeRate = d->mistakeRate;
     w->garbageReaction = d->garbageReaction;
-    w->parry = d->parry;
     w->ignoreStamina = d->ignoreStamina;
     w->staminaPace = d->staminaPace;
     w->thinkJitter = d->thinkJitter;
@@ -809,21 +808,7 @@ void heuristicBotTick(GameState *gameState) {
     applyMove(gameState, pick.move);
     botUseAbilities(gameState);
 }
-// The parry chance is per garbage batch; the bot only looks once per tick, so
-// spread it over the ticks that fit in the parry window.
-static bool botWantsParry(GameState *gameState) {
-    double p = gameState->botWeights.parry;
-    if (p <= 0) return false;
-    if (p >= 1) return true;
-    double ticks = gameState->parryWindow * gameState->botWeights.pps;
-    if (ticks < 1) ticks = 1;
-    return botRandom() < 1.0 - pow(1.0 - p, 1.0 / ticks);
-}
 void botTickAuto(GameState *gameState) {
-    if (!gameState->dead && gameState->countdown <= 0 && gameState->parryCooldown <= 0 &&
-        gameState->linesToRecieve > 0 && gameState->garbageTimer <= gameState->parryWindow &&
-        botWantsParry(gameState))
-        tryParry(gameState);
     if (gameState->botMode == 2) heuristicBotTick(gameState);
     else botTick(gameState);
     botNextInterval(gameState);

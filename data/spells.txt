@@ -36,10 +36,10 @@ rarity=legendary
 sfx=spell_c1_perfect_clear.wav
 [spell]
 characterId=1
-event=parry
-spellName=Parry
+event=full_cancel
+spellName=Full Cancel
 rarity=rare
-sfx=spell_c1_parry.wav
+sfx=spell_c1_full_cancel.wav
 [spell]
 characterId=1
 event=ult
@@ -84,10 +84,10 @@ rarity=legendary
 sfx=spell_c2_perfect_clear.wav
 [spell]
 characterId=2
-event=parry
-spellName=Parry
+event=full_cancel
+spellName=Full Cancel
 rarity=rare
-sfx=spell_c2_parry.wav
+sfx=spell_c2_full_cancel.wav
 [spell]
 characterId=2
 event=ability

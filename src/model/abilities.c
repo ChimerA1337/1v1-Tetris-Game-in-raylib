@@ -290,7 +290,7 @@ static bool tryForesight(GameState *gameState) {
     ForesightSolution sol;
     if (!foresightSearch(gameState, &sol)) {
         setActionText(gameState, "no t-spin in sight");
-        playSfx(SFX_PARRY_WHIFF);
+        playSfx(SFX_WHIFF);
         return false;
     }
     gameState->abilityCharge -= FORESIGHT_COST;

@@ -382,7 +382,7 @@ void drawCombatTicker(GameState *gameState) {
         float alpha = age < 0.2f ? age / 0.2f : (age > 3.4f ? (4.0f - age) / 0.6f : 1.0f);
         if (alpha <= 0) continue;
         uint8_t ev = gameState->combatTickerEvent[i];
-        Color c = ev == BCAST_PARRY ? THEME_GOLD : ev == BCAST_LASTSTAND ? THEME_VERMILION : THEME_CREAM;
+        Color c = ev == BCAST_LASTSTAND ? THEME_VERMILION : THEME_CREAM;
         float y = r.y + 4 + i * 23;
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(THEME_INK, alpha * 0.7f));
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));

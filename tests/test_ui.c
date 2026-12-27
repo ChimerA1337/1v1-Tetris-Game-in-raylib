@@ -28,7 +28,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 34);
+    CHECK(menu->fieldCount == 33);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -311,7 +311,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 34);
+    CHECK(menu->fieldCount == 33);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     layoutFields(menu);
     int visible = 0;
@@ -322,7 +322,7 @@ void test_settings_menu_shows_every_field(void) {
         if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
         if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
     }
-    CHECK(visible == 34);
+    CHECK(visible == 33);
     CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);
@@ -365,13 +365,13 @@ void test_key_repeat_tick(void) {
 void test_bot_menu_always_shows_all_weights(void) {
     GameState *gs = createGameState();
     BotMenu *menu = gs->menuState->botMenu;
-    CHECK(menu->fieldCount == 22);
+    CHECK(menu->fieldCount == 21);
     CHECK(menu->charButtonCount >= 3);
     layoutBotFields(menu);
     int visible = 0;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->fields[i].rect.height > 0) visible++;
-    CHECK(visible == 22);
+    CHECK(visible == 21);
     freeGameState(gs);
 }
 
@@ -1310,9 +1310,9 @@ void test_control_labels_are_words(void) {
         { &s->HardDrop, "Hard drop" }, { &s->SoftDrop, "Soft drop" },
         { &s->MoveLeft, "Move left" }, { &s->MoveRight, "Move right" },
         { &s->RotateLeft, "Rotate left" }, { &s->RotateRight, "Rotate right" },
-        { &s->Rotate180, "Rotate 180\u00B0" }, { &s->Hold, "Hold" }, { &s->Parry, "Parry" },
+        { &s->Rotate180, "Rotate 180\u00B0" }, { &s->Hold, "Hold" },
     };
-    for (int k = 0; k < 9; k++) {
+    for (int k = 0; k < 8; k++) {
         bool found = false;
         for (int i = 0; i < menu->fieldCount; i++)
             if (menu->fields[i].type == SETTING_KEY && menu->fields[i].target == keys[k].target) {

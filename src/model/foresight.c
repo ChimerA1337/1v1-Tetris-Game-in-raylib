@@ -39,8 +39,7 @@ static const BotWeights FORESIGHT_WEIGHTS = {
     .bumpiness = -1.0, .tSpin = 10.0, .tetorisu = 4.0, .perfectClear = 6.0,
     .combo = 0.0, .lookahead = 1, .pps = 0.0f, .allowHold = 0,
     .staminaMax = 0.0, .staminaRegen = 0.0, .garbageInterval = 0.0,
-    .garbageDrainInterval = 0.0, .damageMultiplier = 1.0, .defenceMultiplier = 1.0,
-    .parry = 0.0
+    .garbageDrainInterval = 0.0, .damageMultiplier = 1.0, .defenceMultiplier = 1.0
 };
 static void foresightExpand(FCtx *ctx, const FNode *node, int depth, FNode *children, int *n) {
     int type = ctx->pieces[depth];

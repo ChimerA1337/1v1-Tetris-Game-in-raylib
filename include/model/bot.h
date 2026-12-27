@@ -19,7 +19,6 @@ typedef struct BotDifficulty {
     int allowHold;
     double mistakeRate;
     double garbageReaction;
-    double parry;
     int ignoreStamina;
     int staminaPace;     // 1: bank stamina and burst; sustained pace = the stamina cap
     double thinkJitter;  // seconds: each piece's gap varies by up to +-this, same mean

@@ -130,7 +130,6 @@ static GameState *makeGame(void) {
     gs->menuState = NULL;
     gs->account = NULL;
     gs->botCharacterId = 0;
-    gs->botWeights.parry = 0;
     gs->botWeights.mistakeRate = 0;
     gs->botWeights.garbageReaction = 0;
     gs->botWeights.ignoreStamina = 0;
@@ -140,10 +139,6 @@ static GameState *makeGame(void) {
     gs->botWeights.thinkJitter = 0;
     gs->botWeights.tSlot = 0;
     gs->botInterval = 0;
-    gs->parryCooldown = 0;
-    gs->parryWindow = 1.0f;
-    gs->parryCounter = 2;
-    gs->parryFlashTimer = 0;
     gs->lastStandUsed = false;
     gs->lastStandActive = false;
     gs->lastStandTimer = 0;

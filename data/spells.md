@@ -21,10 +21,10 @@ Three parts, all wired through one data file:
 |---|---|
 | `data/spells.txt` | Spell table, one `[spell]` block per line |
 | `data/spells.md` | This doc: schema, mapping, audit |
-| `tools/gen_sounds.py` | `gen_spells()` reads `data/spells.txt` and writes the wavs; `gen_feature_gaps()` adds parry/laststand/emote |
+| `tools/gen_sounds.py` | `gen_spells()` reads `data/spells.txt` and writes the wavs; `gen_feature_gaps()` adds strike/laststand/emote |
 | `tools/audio/gen_yells.py` | Spell-only regeneration wrapper around `gen_spells()` (pure SFX, no voice) |
 | `data/sounds/spell_c<id>_<event>.wav` | 16 generated spell SFX wavs |
-| `data/sounds/parry.wav`, `laststand.wav`, `emote.wav` | Generic gap wavs for the new features |
+| `data/sounds/strike.wav`, `laststand.wav`, `emote.wav` | Generic gap wavs for the new features (`strike.wav` is the Last Stand hit) |
 
 Regenerate everything with `python3 tools/gen_sounds.py` from the repo root, or
 just the spell wavs with `python3 tools/audio/gen_yells.py`.
@@ -54,7 +54,7 @@ Event vocabulary (the `event=` values shipped as defaults):
 | `tetorisu` | 4-line clear ("tetorisu"), no spin |
 | `tspin` | any t-spin clear (`<c>-spin [mini] <single..tetorisu/perfect clear>`); `tspin_mini` falls back to `tspin` unless overridden |
 | `perfect_clear` | board fully empty after a clear (`perfect clear` / `*-spin [mini] perfect clear`) |
-| `parry` | canceling ALL pending garbage (the `SFX_CANCEL` moment in `clearLines`) |
+| `full_cancel` | canceling ALL pending garbage (the `SFX_CANCEL` moment in `clearLines`) |
 | `ult` | ultimate fires: Jiawei Zen detonation (`zen ...` text), Lisa Clean Stacking |
 
 Runtime contract for the game-code side (parse exactly like
@@ -76,7 +76,7 @@ Action texts are produced in `clearLines` (`src/model/tetorisuLogic.c:492`).
 | `tetorisu` | `tetorisu` | Skyfall Mantra / epic / `spell_c1_tetorisu.wav` | Meteor Barrage / epic / `spell_c2_tetorisu.wav` |
 | `t-spin [mini] …` | `tspin` | Cyclone Palm / rare / `spell_c1_tspin.wav` | Vortex Needle / rare / `spell_c2_tspin.wav` |
 | `perfect clear` / `t-spin … perfect clear` | `perfect_clear` | Samsara Purge / legendary / `spell_c1_perfect_clear.wav` | Starfall Cascade / legendary / `spell_c2_perfect_clear.wav` |
-| (cancel-all garbage, `SFX_CANCEL`) | `parry` | Iron Will Ward / rare / `spell_c1_parry.wav` | Mirror Shield / rare / `spell_c2_parry.wav` |
+| (cancel-all garbage, `SFX_CANCEL`) | `full_cancel` | Iron Will Ward / rare / `spell_c1_full_cancel.wav` | Mirror Shield / rare / `spell_c2_full_cancel.wav` |
 | Zen detonation / Clean Stacking | `ult` | Zenith Nova / legendary / `spell_c1_ult.wav` | Arcane Reset / legendary / `spell_c2_ult.wav` |
 
 Per-clear-type base sfx (`line/tetorisu/tspin/perfectclear/comboN`) still play as
@@ -112,7 +112,7 @@ Per-event recipe (all frequencies scaled by the character):
 | `tetorisu` | big down-sweep + metallic hit, layers mixed |
 | `tspin` / `tspin_mini` | swirl up-down sweep + high blip |
 | `perfect_clear` | glass shatter mixed under a two-step rising arpeggio |
-| `parry` | short sharp inharmonic metal ping |
+| `full_cancel` | short sharp inharmonic metal ping |
 | `ult` | rumble + wide up-sweep + shatter, all mixed (0.9 s) |
 | other (`ability`, …) | blip + small sweep |
 
@@ -133,7 +133,7 @@ All 35 pre-existing wavs are wired and regenerate byte-identical:
 | line / tetorisu / tspin / perfectclear | clear sfx layers | ok |
 | combo0–15 | combo x2..x17 scale | ok |
 | place / spin / hold | lock / rotation-kick / hold | ok |
-| garbage / alarm / cancel | garbage land / warning / cancel-all | ok (cancel doubles as parry base) |
+| garbage / alarm / cancel | garbage land / warning / cancel-all | ok (cancel doubles as full-cancel base) |
 | count / go | countdown | ok |
 | finesse | finesse error whistle | ok |
 | zenstart / zenshatter / undo | Jiawei D / detonation / A | ok |
@@ -143,7 +143,7 @@ Gaps found and filled in this pass (54 wavs total now):
 
 | gap | resolution |
 |---|---|
-| `parry` feature had no dedicated deflect sfx | `parry.wav` (inharmonic metallic ping, 0.22 s) |
+| hit cue had no dedicated sfx | `strike.wav` (inharmonic metallic ping, 0.22 s) |
 | `last stand` feature had no cue | `laststand.wav` (rising minor motif, 0.66 s) |
 | `emote` feature had no chirp | `emote.wav` (two ascending chirps, 0.19 s) |
 | no per-character spell sounds | 16 × `spell_c<id>_<event>.wav` (0.12–0.90 s) |

@@ -183,7 +183,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 34;
+    menu->fieldCount = 33;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -222,7 +222,6 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
     addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
-    addField(menu, i++, "Controls", "Parry", SETTING_KEY, &settings->Parry, 0, 0);
     menu->handle = handleSettingsMenu;
     return menu;
 }
@@ -1655,7 +1654,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     menu->start->fontSize = TYPE_BODY;
     menu->settings = gameState->settings;
     menu->gameState = gameState;
-    menu->fieldCount = 22;
+    menu->fieldCount = 21;
     menu->fields = malloc(sizeof(BotField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -1688,7 +1687,6 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Garbage drain (s)", &w->garbageDrainInterval, BOTFIELD_DOUBLE, 1, 30, true);
     addBotField(menu, i++, "Damage mult", &w->damageMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
     addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
-    addBotField(menu, i++, "Parry", &w->parry, BOTFIELD_DOUBLE, 0, 1, true);
     for (int p = 0; p < BOT_PRESET_COUNT; p++)
         menu->presetButtons[p] = createCharButton(botPresetName(p), BOTMENU_LEFT + p * 192.0f, 168.0f, 176.0f, 40.0f);
     CharacterDef loaded[MAX_CHARACTERS];

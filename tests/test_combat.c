@@ -5,7 +5,7 @@
 #include "model/randomizer.h"
 #include "model/board.h"
 #include "model/lineSends.h"
-#include "model/parry.h"
+#include "model/combat.h"
 #include "model/abilities.h"
 #include "model/bot.h"
 #include "view/block.h"
@@ -29,7 +29,6 @@ static GameState *makeGame(void) {
     gs->botMode = 0;
     gs->botWeights.pps = 1.0f;
     gs->botWeights.allowHold = 1;
-    gs->botWeights.parry = 0;
     gs->settings = createSettingsStruct();
     setDefaultSettings(gs->settings);
     gs->baseStartX = gs->settings->StartX;
@@ -49,8 +48,6 @@ static GameState *makeGame(void) {
     gs->allowHold = 1;
     gs->damageMultiplier = 1.0f;
     gs->defenceMultiplier = 1.0f;
-    gs->parryWindow = 1.0f;
-    gs->parryCounter = 2;
     gs->timeScale = 1.0f;
     gs->pendingSpinType = -1;
     gs->lastKickTest = -1;
@@ -78,87 +75,6 @@ static void setStackTop(GameState *gs, int row) {
     Board *b = gs->boards->leftBoard;
     getBlock(b, 4, row)->occupied = true;
     getBlock(b, 4, row)->color = RED;
-}
-void test_parry_in_window_cancels_garbage_and_sends_counter(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->linesToRecieve = 4;
-    gs->garbageTimer = 0.5f;
-    gs->damageMultiplier = 1.0f;
-    gs->parryCounter = 2;
-    CHECK(tryParry(gs));
-    CHECK(gs->linesToRecieve == 0);
-    CHECK(gs->linesSent == 2);
-    CHECK(gs->garbageTimer == gs->garbageInterval);
-    CHECK(strcmp(gs->actionText, "PARRY!") == 0);
-    CHECK(gs->parryFlashTimer > 0);
-    freeGame(gs);
-}
-void test_parry_counter_scales_with_damage_multiplier(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->linesToRecieve = 4;
-    gs->garbageTimer = 0.5f;
-    gs->parryCounter = 2;
-    gs->damageMultiplier = 1.5f;
-    CHECK(tryParry(gs));
-    CHECK(gs->linesSent == 3);
-    gs->linesToRecieve = 4;
-    gs->garbageTimer = 0.5f;
-    gs->damageMultiplier = 0.8f;
-    CHECK(tryParry(gs));
-    CHECK(gs->linesSent == 3 + 2);
-    freeGame(gs);
-}
-void test_parry_whiff_outside_window_sets_cooldown(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->linesToRecieve = 4;
-    gs->garbageTimer = 3.0f;
-    CHECK(!tryParry(gs));
-    CHECK(gs->parryCooldown > 0.49f && gs->parryCooldown <= 0.5f);
-    CHECK(gs->linesToRecieve == 4);
-    CHECK(gs->linesSent == 0);
-    CHECK(!tryParry(gs));
-    CHECK(gs->linesSent == 0);
-    freeGame(gs);
-}
-void test_parry_without_pending_garbage_does_nothing(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->linesToRecieve = 0;
-    gs->garbageTimer = 0.2f;
-    CHECK(!tryParry(gs));
-    CHECK(gs->parryCooldown == 0);
-    CHECK(gs->linesSent == 0);
-    freeGame(gs);
-}
-void test_parry_via_input_event_queue(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->linesToRecieve = 4;
-    gs->garbageTimer = 0.4f;
-    queuePress(gs, INPUT_PARRY);
-    processInputsFixed(gs, FIXED_DT);
-    CHECK(gs->linesToRecieve == 0);
-    CHECK(gs->linesSent == 2);
-    CHECK(gs->inputQueueLen == 0);
-    freeGame(gs);
-}
-void test_character_parry_lean_applied(void) {
-    CharacterDef cd;
-    getPredefinedCharacter(CHARACTER_LISA, &cd);
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    applyCharacter(gs, &cd);
-    CHECK(gs->parryWindow == 1.25f);
-    CHECK(gs->parryCounter == 3);
-    gs->linesToRecieve = 2;
-    gs->garbageTimer = 1.2f;
-    gs->damageMultiplier = 1.0f;
-    CHECK(tryParry(gs));
-    CHECK(gs->linesSent == 3);
-    freeGame(gs);
 }
 void test_last_stand_triggers_once_and_scales_time(void) {
     GameState *gs = makeGame();
@@ -228,7 +144,6 @@ void test_last_stand_reset_on_rematch(void) {
     CHECK(!gs->lastStandUsed);
     CHECK(!gs->lastStandActive);
     CHECK(gs->timeScale == 1.0f);
-    CHECK(gs->parryCooldown == 0);
     freeGame(gs);
 }
 void test_last_stand_regen_mult(void) {
@@ -238,50 +153,31 @@ void test_last_stand_regen_mult(void) {
     CHECK(lastStandRegenMult(gs) == LASTSTAND_REGEN_MULT);
     freeGame(gs);
 }
-void test_bot_parry_weight_gated(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    gs->botMode = 2;
-    gs->linesToRecieve = 3;
-    gs->garbageTimer = 0.3f;
-    gs->botWeights.parry = 0;
-    botTickAuto(gs);
-    CHECK(gs->linesToRecieve == 3);
-    CHECK(gs->linesSent == 0);
-    gs->garbageTimer = 0.3f;
-    gs->botWeights.parry = 1;
-    botTickAuto(gs);
-    CHECK(gs->linesToRecieve == 0);
-    CHECK(gs->linesSent == 2);
-    freeGame(gs);
-}
 void test_broadcast_fires_once_per_transition(void) {
     GameState *gs = makeGame();
     BroadcastPayload b;
     memset(&b, 0, sizeof(b));
     b.seq = 1;
-    b.event = BCAST_PARRY;
+    b.event = 1; /* W-180: legacy parry broadcast id from old builds, ignored */
     b.lines = 4;
     snprintf(b.name, sizeof(b.name), "Jiawei");
     NetMessage msg = { MSG_BROADCAST, sizeof(BroadcastPayload) };
     handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
-    CHECK(gs->combatTickerCount == 1);
-    CHECK(gs->remoteParryFlash > 0);
-    CHECK(strstr(gs->combatTicker[0], "parried 4 lines") != NULL);
+    CHECK(gs->combatTickerCount == 0);
     handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
-    CHECK(gs->combatTickerCount == 1);
+    CHECK(gs->combatTickerCount == 0);
     b.seq = 2;
     b.event = BCAST_LASTSTAND;
     handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
-    CHECK(gs->combatTickerCount == 2);
+    CHECK(gs->combatTickerCount == 1);
     CHECK(gs->remoteLastStandFx > 0);
-    CHECK(strstr(gs->combatTicker[1], "LAST STAND") != NULL);
+    CHECK(strstr(gs->combatTicker[0], "LAST STAND") != NULL);
     NetMessage bad = { MSG_BROADCAST, 3 };
     handleNetMessage(gs, &bad, (char *)&b, 3);
-    CHECK(gs->combatTickerCount == 2);
+    CHECK(gs->combatTickerCount == 1);
     sendBroadcast(gs, BCAST_EMOTE, 0);
-    CHECK(gs->combatTickerCount == 3);
-    CHECK(strstr(gs->combatTicker[2], "good duel") != NULL);
+    CHECK(gs->combatTickerCount == 2);
+    CHECK(strstr(gs->combatTicker[1], "good duel") != NULL);
     freeGame(gs);
 }
 void test_rematch_latch_no_double_start(void) {
@@ -353,7 +249,7 @@ void test_ticker_text_clipped_to_rect(void) {
     char longText[80];
     memset(longText, 'W', 70);
     longText[70] = '\0';
-    tickerPush(gs, BCAST_PARRY, longText);
+    tickerPush(gs, BCAST_EMOTE, longText);
     CHECK(strlen(gs->combatTicker[0]) == 24);
     freeGame(gs);
 }
@@ -496,14 +392,13 @@ void test_garbage_push_anim_set_on_receive(void) {
 void test_combat_ticker_initialized_and_hostile_broadcast_safe(void) {
     GameState *gs = createGameState();
     CHECK(gs->combatTickerCount == 0);
-    CHECK(gs->remoteParryFlash == 0);
     CHECK(gs->remoteLastStandFx == 0);
     BroadcastPayload b;
     memset(&b, 0xFF, sizeof(b));
     NetMessage msg = { MSG_BROADCAST, (uint16_t)sizeof(BroadcastPayload) };
     handleNetMessage(gs, &msg, (char *)&b, sizeof(b));
     CHECK(gs->combatTickerCount >= 0 && gs->combatTickerCount <= 4);
-    for (int i = 0; i < 10; i++) tickerPush(gs, BCAST_PARRY, "hostile peer parried 9 lines!");
+    for (int i = 0; i < 10; i++) tickerPush(gs, BCAST_EMOTE, "hostile peer says hello!");
     CHECK(gs->combatTickerCount == 4);
     resetGame(gs);
     CHECK(gs->combatTickerCount == 0);
@@ -521,4 +416,90 @@ void test_recieve_lines_zero_defence_no_trap(void) {
     recieveLines(gs);
     CHECK(gs->linesToRecieve == 0);
     freeGame(gs);
+}
+// W-180: parry is gone. Old settings/characters files with parry keys still load
+// (those keys are ignored), and no source or data line mentions parry except the
+// W-180 compatibility markers.
+#include <dirent.h>
+#include <ctype.h>
+static int countParryLines(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (f == NULL) return 0;
+    char line[1024];
+    int hits = 0;
+    while (fgets(line, sizeof(line), f)) {
+        char low[1024];
+        size_t i = 0;
+        for (; line[i] && i < sizeof(low) - 1; i++) low[i] = (char)tolower((unsigned char)line[i]);
+        low[i] = '\0';
+        if (strstr(low, "parry") && !strstr(line, "W-180")) {
+            printf("parry left in %s: %s", path, line);
+            hits++;
+        }
+    }
+    fclose(f);
+    return hits;
+}
+static int scanDirForParry(const char *dir) {
+    DIR *d = opendir(dir);
+    if (d == NULL) return 0;
+    int hits = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        const char *n = e->d_name;
+        size_t len = strlen(n);
+        if (len < 3) continue;
+        if (strcmp(n + len - 2, ".c") != 0 && strcmp(n + len - 2, ".h") != 0) continue;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s", dir, n);
+        hits += countParryLines(path);
+    }
+    closedir(d);
+    return hits;
+}
+void test_no_parry_remains(void) {
+    const char *dirs[] = { "src/model", "src/view", "src/controller", "src/net", "src/shared",
+                           "include/model", "include/view", "include/controller", "include/net",
+                           "include/shared", "tools" };
+    int hits = 0;
+    for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) hits += scanDirForParry(dirs[i]);
+    hits += countParryLines("data/spells.txt");
+    hits += countParryLines("data/characters.txt");
+    CHECK(hits == 0);
+    FILE *f = fopen("data/sounds/parry.wav", "rb");
+    CHECK(f == NULL);
+    if (f) fclose(f);
+    // an old settings file with a Parry key still loads; its neighbours keep their values
+    const char *sp = "/tmp/tetorisu_test_legacy_settings.txt";
+    f = fopen(sp, "w");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    fprintf(f, "Hold=67\nParry=66\nBotDifficulty=3\nBotPreset=1\n");
+    fclose(f);
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    loadSettings(s, sp);
+    CHECK(s->Hold == 67);
+    CHECK(s->BotDifficulty == 3);
+    CHECK(s->BotPreset == 1);
+    remove(sp);
+    freeSettings(s);
+    // an old characters file with parryWindow/parryCounter still loads
+    const char *cp = "/tmp/tetorisu_test_legacy_chars.txt";
+    f = fopen(cp, "w");
+    CHECK(f != NULL);
+    if (f == NULL) return;
+    fprintf(f, "[character]\nname=Old\nparryWindow=1.25\nparryCounter=3\ncharacterId=2\nstaminaMax=77\n");
+    fclose(f);
+    setCharactersFile(cp);
+    CharacterDef defs[4];
+    int n = loadCharacters(defs, 4);
+    setCharactersFile(NULL);
+    remove(cp);
+    CHECK(n >= 1);
+    if (n >= 1) {
+        CHECK(strcmp(defs[0].name, "Old") == 0);
+        CHECK(defs[0].characterId == 2);
+        CHECK(defs[0].staminaMax == 77.0f);
+    }
 }

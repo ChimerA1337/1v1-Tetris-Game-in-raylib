@@ -1,4 +1,5 @@
-#include "model/parry.h"
+// Combat helpers (W-180): stack height, Last Stand and the per-frame combat timers.
+#include "model/combat.h"
 #include "model/board.h"
 #include "view/block.h"
 #include "model/tetorisuLogic.h"
@@ -9,29 +10,6 @@
 #include "shared/definitions.h"
 #include "net/network.h"
 #include <math.h>
-bool tryParry(GameState *gameState) {
-    if (gameState->dead || gameState->countdown > 0) return false;
-    if (gameState->parryCooldown > 0) return false;
-    if (gameState->linesToRecieve <= 0) return false;
-    if (gameState->garbageTimer > gameState->parryWindow) {
-        gameState->parryCooldown = PARRY_WHIFF_COOLDOWN;
-        playSfx(SFX_PARRY_WHIFF);
-        return false;
-    }
-    int counter = (int)lround(gameState->parryCounter * gameState->damageMultiplier);
-    if (counter < 1) counter = 1;
-    gameState->linesSent += counter;
-    gameState->linesToRecieve = 0;
-    gameState->garbageTimer = gameState->garbageInterval;
-    gameState->parryFlashTimer = PARRY_FLASH_DURATION;
-    shakeScreen(8.0f);
-    setActionText(gameState, "PARRY!");
-    playSfx(SFX_PARRY);
-    sendBroadcast(gameState, BCAST_PARRY, (uint8_t)counter);
-    if (gameState->characterId > 0) spellYell(gameState, "parry");
-    spawnClearBurst(gameState, 2, false);
-    return true;
-}
 int stackTopRow(GameState *gameState) {
     Board *board = gameState->boards->leftBoard;
     for (int y = 0; y < board->yBlocks; y++)
@@ -57,16 +35,10 @@ void lastStandEnd(GameState *gameState) {
     gameState->abilityCharge += LASTSTAND_CHARGE;
     setActionText(gameState, "LAST STAND");
     shakeScreen(6.0f);
-    playSfx(SFX_PARRY);
+    playSfx(SFX_STRIKE);
     if (gameState->characterId > 0) spellYell(gameState, "laststand");
 }
 void tickCombat(GameState *gameState, float dt) {
-    if (gameState->parryCooldown > 0) {
-        gameState->parryCooldown -= dt;
-        if (gameState->parryCooldown < 0) gameState->parryCooldown = 0;
-    }
-    if (gameState->parryFlashTimer > 0) gameState->parryFlashTimer -= dt;
-    if (gameState->remoteParryFlash > 0) gameState->remoteParryFlash -= dt;
     if (gameState->remoteLastStandFx > 0) gameState->remoteLastStandFx -= dt;
     for (int i = 0; i < gameState->combatTickerCount; i++) gameState->combatTickerAge[i] += dt;
     if (gameState->lastStandActive) {
