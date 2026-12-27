@@ -301,14 +301,23 @@ void botPieceCells(GameState *gameState, MinoType type, int rotation, int cells[
     }
     memcpy(cells, g_pieceCells[t][rotation & 3], sizeof(g_pieceCells[t][0]));
 }
-// Strategy hook for 4-wide: a phase-aware shape term the plain weights cannot
-// express. Build phase: raise the non-well columns evenly, keep at most 3 cells
-// (the combo residue) in the 4-column well, and do not clear (a clear there
-// wastes the build). Combo phase (stack at least FW_START tall, or a run that
-// started there and is still FW_END tall): keep the residue at 3, never overfill
-// the well, and keep the combo alive.
-#define FW_START 8
-#define FW_END 2
+// Per-tick strategy context (W-183..W-185), set by heuristicBotTick before
+// the search and read by the playstyle terms. One search runs at a time.
+static struct {
+    int fwCombo;          // 4-wide: 1 = downstack (combo) phase, 0 = upstack
+    bool calm;            // stack below the danger line: playstyle rules are strict
+    bool lstForced;       // LST: the current L/S has a left-side spot, so no hold
+    signed char types[10][24]; // piece type of each cell on the live board, -1 none
+} g_ctx = { 0, true, false, {{0}} };
+// The cells of the last simulated placement, before any line clear.
+static int g_placed[4][2];
+// Strategy hook for 4-wide (W-185): upstack with the 4-column well open until
+// the tower plus the pending garbage reaches FW_DANGER rows, then downstack
+// for the longest combo (comboSearch below) until the run breaks.
+// Upstack: raise the non-well columns evenly, keep at most 3 cells (the combo
+// residue) in the well, and never clear. Combo: keep the residue at 3 and
+// never overfill the well.
+#define FW_DANGER 14
 static double fourWideTerm(bool occ[10][24], int width, int height, const int heights[10],
                            int combo, int strategy) {
     if (strategy != BOT_STRATEGY_4WIDE_SIDE && strategy != BOT_STRATEGY_4WIDE_CENTER) return 0.0;
@@ -325,18 +334,42 @@ static double fourWideTerm(bool occ[10][24], int width, int height, const int he
     for (int x = wellLeft; x < wellLeft + 4; x++)
         for (int y = 0; y < height; y++)
             if (occ[x][y]) { if (y >= stackTop) residue++; else overflow++; }
-    // The first clear of a run drops the stack one row below FW_START; from the
-    // second clear on the run may continue down to FW_END.
-    bool comboPhase = minStack >= FW_START || (combo == 1 && minStack >= FW_START - 1) ||
-                      (combo >= 2 && minStack >= FW_END);
-    if (comboPhase) {
+    if (g_ctx.fwCombo) {
         int off = residue - 3;
         if (off < 0) off = -off;
         return -4.0 * off - 8.0 * overflow - 0.5 * stackBump + (combo > 0 ? 6.0 : -10.0);
     }
     int extra = residue + overflow - 3;
     if (extra < 0) extra = 0;
-    return 2.0 * minStack - 6.0 * extra - 1.0 * stackBump - (combo > 0 ? 10.0 : 0.0);
+    int missing = 3 - residue < 0 ? 0 : 3 - residue;   // the 3 residuals the first combo piece needs
+    return 2.0 * minStack - 6.0 * extra - 2.0 * missing - 1.0 * stackBump - (combo > 0 ? 200.0 : 0.0);
+}
+static int iabs(int v) { return v < 0 ? -v : v; }
+// 6-3 (W-184, STACKING_RULES.md 2): the well is column 6, kept open and up to
+// 4 deep; the 3-wide right block stays flat (3x4 boxes); the left block keeps
+// within 2 rows of column 5.
+static double sixThreeTerm(int width, const int heights[10], int strategy) {
+    if (strategy != BOT_STRATEGY_SIX_THREE || width != 10) return 0.0;
+    int side = heights[5] < heights[7] ? heights[5] : heights[7];
+    int depth = side - heights[6];
+    double s = depth >= 0 ? 1.5 * (depth > 4 ? 4 : depth) : 5.0 * depth;
+    s -= 1.0 * (iabs(heights[7] - heights[8]) + iabs(heights[8] - heights[9]));
+    for (int x = 0; x < 5; x++) {
+        int e = iabs(heights[x] - heights[5]) - 2;
+        if (e > 0) s -= 1.5 * e;
+    }
+    return s;
+}
+// LST (W-183, STACKING_RULES.md 1.2.7): the right side (J/Z) stays flat; a
+// step of 3 or more there is the run-killer the guide warns about.
+static double lstGridTerm(int width, const int heights[10], int strategy) {
+    if (strategy != BOT_STRATEGY_LST || width != 10) return 0.0;
+    double s = 0.0;
+    for (int x = 5; x < 9; x++) {
+        int d = iabs(heights[x + 1] - heights[x]);
+        s -= 0.5 * d + (d >= 3 ? 4.0 : 0.0);
+    }
+    return s;
 }
 // T-slot setups (FOUR_LOL_GUIDE.md B, "LST Spinner"): a T-down cavity with its
 // wings supported, one overhang, the centre column open above and the other
@@ -397,6 +430,7 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
     // sums skip it, and its depth up to 4 counts as Tetris readiness instead.
     int wellCol = 0;
     for (int x = 1; x < width; x++) if (heights[x] <= heights[wellCol]) wellCol = x;
+    if (wt->strategy == BOT_STRATEGY_SIX_THREE && width == 10) wellCol = 6;   // W-184
     int wellDepth = 0;
     {
         int l = wellCol > 0 ? heights[wellCol - 1] : height;
@@ -433,8 +467,11 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
     bool perfectClear = linesCleared > 0 && maxHeight == 0;
     // Survival, the same for every playstyle: past half the visible field the
     // stack height costs quadratically, so waiting on an I or a T never tops out.
+    // The 4-wide upstack is the exception: it builds to FW_DANGER on purpose.
     int over = maxHeight - (height - BUFFER_ROWS) / 2;
-    double danger = over > 0 ? -1.5 * over * over : 0.0;
+    bool upstack = (wt->strategy == BOT_STRATEGY_4WIDE_SIDE || wt->strategy == BOT_STRATEGY_4WIDE_CENTER)
+                   && !g_ctx.fwCombo && maxHeight < FW_DANGER;
+    double danger = over > 0 && !upstack ? -1.5 * over * over : 0.0;
     return danger + wt->landingHeight * landingHeight
            + wt->linesCleared * linesCleared
            + wt->rowTransitions * rowTransitions
@@ -449,6 +486,8 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
            + wt->combo * combo
            + wt->attack * attackLines(linesCleared, tSpin ? SPIN_FULL : SPIN_NONE, perfectClear, combo, 1.0)
            + fourWideTerm(occ, width, height, heights, combo, wt->strategy)
+           + sixThreeTerm(width, heights, wt->strategy)
+           + lstGridTerm(width, heights, wt->strategy)
            + tSlotTerm(occ, width, height, heights, wt);
 }
 bool botSimulatePlacement(bool occ[10][24], int width, int height,
@@ -594,6 +633,8 @@ static bool simulateTuck(bool occ[10][24], const int tops[10], int width, int he
     int maxY = 0;
     for (int i = 0; i < 4; i++) {
         occ[ax + to[i][0]][ay + to[i][1]] = true;
+        g_placed[i][0] = ax + to[i][0];
+        g_placed[i][1] = ay + to[i][1];
         if (to[i][1] > maxY) maxY = to[i][1];
     }
     *landing = height - (ay + maxY);
@@ -610,11 +651,51 @@ static bool simulateMove(bool occ[10][24], const int tops[10], int width, int he
     int maxY = 0;
     for (int i = 0; i < 4; i++) {
         occ[m.col + cells[i][0]][y + cells[i][1]] = true;
+        g_placed[i][0] = m.col + cells[i][0];
+        g_placed[i][1] = y + cells[i][1];
         if (cells[i][1] > maxY) maxY = cells[i][1];
     }
     *landing = height - (y + maxY);
     *lines = clearFullRows(occ, width, height);
     return true;
+}
+// Playstyle rules that depend on which piece went where (g_placed). LST
+// (W-183): L and S belong on the left (columns 0-4), J and Z on the right, and
+// at the root an S or Z resting on one of its own kind (doubling up) is
+// welcome. 6-3 (W-184): T and I never go into the 3-wide right block.
+static double placementTerm(int strategy, int type, bool root) {
+    int minX = 9, maxX = 0;
+    for (int i = 0; i < 4; i++) {
+        if (g_placed[i][0] < minX) minX = g_placed[i][0];
+        if (g_placed[i][0] > maxX) maxX = g_placed[i][0];
+    }
+    if (strategy == BOT_STRATEGY_LST) {
+        bool left = maxX <= 4, right = minX >= 5;
+        double s = 0.0;
+        if (type == MinoL || type == MinoS) s += left ? 6.0 : right ? -6.0 : -3.0;
+        else if (type == MinoJ || type == MinoZ) s += right ? 3.0 : left ? -3.0 : -1.0;
+        if (root && (type == MinoS || type == MinoZ)) {
+            for (int i = 0; i < 4; i++) {
+                int x = g_placed[i][0], y = g_placed[i][1] + 1;
+                bool own = false;
+                for (int j = 0; j < 4; j++) own |= g_placed[j][0] == x && g_placed[j][1] == y;
+                if (!own && y < 24 && g_ctx.types[x][y] == type) { s += 3.0; break; }
+            }
+        }
+        return s;
+    }
+    if (strategy == BOT_STRATEGY_SIX_THREE && (type == MinoT || type == MinoI) && maxX >= 7) return -60.0;
+    return 0.0;
+}
+static int countHoles(bool occ[10][24], int width, int height, int heights[10]) {
+    int holes = 0;
+    for (int x = 0; x < width; x++) {
+        int top = 0;
+        while (top < height && !occ[x][top]) top++;
+        heights[x] = height - top;
+        for (int y = top; y < height; y++) holes += !occ[x][y];
+    }
+    return holes;
 }
 static int generateMoves(int type, int width, BotMove *out) {
     int n = 0;
@@ -653,7 +734,8 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
         if (!simulateMove(sim, tops, s->width, s->height, type, moves[i], &lines, &landing, &spin)) continue;
         int comboAfter = lines > 0 ? combo + 1 : 0;
         double score = botEvaluateGrid(sim, s->width, s->height, lines, landing, spin == SPIN_FULL,
-                                       comboAfter, s->wt);
+                                       comboAfter, s->wt)
+                     + placementTerm(s->wt->strategy, type, false);
         int slot;
         if (kept < BEAM_WIDTH) slot = kept++;
         else if (score > keptScore[BEAM_WIDTH - 1]) slot = BEAM_WIDTH - 1;
@@ -732,6 +814,13 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
     int n = generateMoves(s.queue[0], width, moves), count = 0;
     int tops[10];
     columnTops(occ, width, height, tops);
+    // LST (W-183): an L or S with a left-side spot that keeps the shape (no new
+    // hole, or the hole is a T-slot under its overhang) must take one of those.
+    bool lstRule = wt->strategy == BOT_STRATEGY_LST && g_ctx.calm && width == 10 &&
+                   (s.queue[0] == MinoL || s.queue[0] == MinoS);
+    int heights[10], holesBefore = lstRule ? countHoles(occ, width, height, heights) : 0;
+    bool lstOk[BOT_MAX_MOVES];
+    int nOk = 0;
     for (int i = 0; i < n; i++) {
         bool sim[10][24];
         memcpy(sim, occ, sizeof(sim));
@@ -740,8 +829,23 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
         if (!simulateMove(sim, tops, width, height, s.queue[0], moves[i], &lines, &landing, &spin)) continue;
         int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
         double score = botEvaluateGrid(sim, width, height, lines, landing, spin == SPIN_FULL, comboAfter, wt)
-                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter);
+                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter)
+                     + placementTerm(wt->strategy, s.queue[0], true);
+        lstOk[count] = false;
+        if (lstRule) {
+            bool left = true;
+            for (int c = 0; c < 4; c++) left &= g_placed[c][0] <= 4;
+            if (left) {
+                int holesAfter = countHoles(sim, width, height, heights);
+                lstOk[count] = holesAfter <= holesBefore || tSlotLines(sim, width, height, heights) >= 0;
+            }
+            nOk += lstOk[count];
+        }
         out[count++] = (BotCandidate){ moves[i], holdMode, score };
+    }
+    if (nOk > 0) {
+        for (int i = 0; i < count; i++) if (!lstOk[i]) out[i].score -= 1e5;
+        if (holdMode == 0) g_ctx.lstForced = true;
     }
     // Only the best ROOT_BEAM placements get the (expensive) lookahead.
     qsort(out, count, sizeof(BotCandidate), compareCandidates);
@@ -783,6 +887,121 @@ static void applyMove(GameState *gameState, BotMove m) {
     }
     spawnMino(gameState);
 }
+// 4-wide combo phase (W-185, STACKING_RULES.md 3.4): a depth-first search
+// over the visible queue and hold for the longest run of consecutive clears,
+// branching on the COMBO_BRANCH best clearing placements at each piece. Ties
+// go to the better board at the end of the run. Returns the run length and
+// the first move (with its hold mode); 0 when no placement clears.
+#define COMBO_BRANCH 3
+#define COMBO_MAX_QUEUE 7
+typedef struct { int type, nqi, nhold, mode; } ComboOpt;
+typedef struct { BotMove move; int opt; double score; } ComboPick;
+typedef struct {
+    int queue[COMBO_MAX_QUEUE];
+    int qlen;
+    bool canHold;
+    int width, height;
+    const BotWeights *wt;
+    long nodes;
+} ComboSearch;
+static int comboDfs(ComboSearch *cs, bool occ[10][24], int qi, int holdT, int combo,
+                    double *leafScore, BotCandidate *first) {
+    *leafScore = 0.0;
+    if (qi >= cs->qlen || cs->nodes > 200000) return 0;
+    ComboOpt opt[2];
+    int no = 0;
+    opt[no++] = (ComboOpt){ cs->queue[qi], qi + 1, holdT, 0 };
+    if (cs->canHold) {
+        if (holdT >= 0 && holdT != cs->queue[qi]) opt[no++] = (ComboOpt){ holdT, qi + 1, cs->queue[qi], 1 };
+        else if (holdT < 0 && qi + 1 < cs->qlen && cs->queue[qi + 1] != cs->queue[qi])
+            opt[no++] = (ComboOpt){ cs->queue[qi + 1], qi + 2, cs->queue[qi], 2 };
+    }
+    ComboPick top[COMBO_BRANCH];
+    int kept = 0;
+    for (int o = 0; o < no; o++) {
+        BotMove moves[BOT_MAX_MOVES];
+        int n = generateMoves(opt[o].type, cs->width, moves);
+        int tops[10];
+        columnTops(occ, cs->width, cs->height, tops);
+        for (int i = 0; i < n; i++) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            int lines = 0, landing = 0, spin = SPIN_NONE;
+            cs->nodes++;
+            if (!simulateMove(sim, tops, cs->width, cs->height, opt[o].type, moves[i], &lines, &landing, &spin)) continue;
+            if (lines == 0) continue;
+            double sc = botEvaluateGrid(sim, cs->width, cs->height, lines, landing, spin == SPIN_FULL,
+                                        combo + 1, cs->wt);
+            int slot;
+            if (kept < COMBO_BRANCH) slot = kept++;
+            else if (sc > top[COMBO_BRANCH - 1].score) slot = COMBO_BRANCH - 1;
+            else continue;
+            top[slot].move = moves[i]; top[slot].opt = o; top[slot].score = sc;
+            for (int k = slot; k > 0 && top[k].score > top[k - 1].score; k--) {
+                ComboPick t = top[k]; top[k] = top[k - 1]; top[k - 1] = t;
+            }
+        }
+    }
+    int best = 0;
+    double bestLeaf = -1e18;
+    for (int k = 0; k < kept; k++) {
+        bool sim[10][24];
+        memcpy(sim, occ, sizeof(sim));
+        int tops[10], lines = 0, landing = 0, spin = SPIN_NONE;
+        columnTops(sim, cs->width, cs->height, tops);
+        const ComboOpt *op = &opt[top[k].opt];
+        simulateMove(sim, tops, cs->width, cs->height, op->type, top[k].move, &lines, &landing, &spin);
+        double leaf;
+        int len = 1 + comboDfs(cs, sim, op->nqi, op->nhold, combo + 1, &leaf, NULL);
+        if (len == 1) leaf = top[k].score;
+        if (len > best || (len == best && leaf > bestLeaf)) {
+            best = len;
+            bestLeaf = leaf;
+            if (first != NULL) *first = (BotCandidate){ top[k].move, op->mode, leaf };
+        }
+    }
+    *leafScore = bestLeaf;
+    return best;
+}
+static int comboSearch(GameState *gameState, bool occ[10][24], int width, int height, BotCandidate *first) {
+    ComboSearch cs = { .width = width, .height = height, .wt = &gameState->botWeights, .nodes = 0 };
+    cs.queue[0] = (int)gameState->mino->minoType;
+    cs.qlen = 1 + botPlanVisibleQueue(gameState, cs.queue + 1, COMBO_MAX_QUEUE - 1);
+    cs.canHold = gameState->botWeights.allowHold && gameState->allowHold;
+    int holdT = gameState->hold->hasMino ? (int)gameState->hold->minoType : -1;
+    double leaf;
+    return comboDfs(&cs, occ, 0, holdT, gameState->combo, &leaf, first);
+}
+// Fills g_ctx for this tick: the 4-wide phase, the danger line and the piece
+// type of every cell (from the block colours; garbage and unknown are -1).
+static void setStrategyContext(GameState *gameState, bool occ[10][24], int width, int height) {
+    const BotWeights *wt = &gameState->botWeights;
+    int maxH = 0, towerH = 0;
+    bool fw = wt->strategy == BOT_STRATEGY_4WIDE_SIDE || wt->strategy == BOT_STRATEGY_4WIDE_CENTER;
+    int wellLeft = wt->strategy == BOT_STRATEGY_4WIDE_CENTER ? (width - 4) / 2 : width - 4;
+    for (int x = 0; x < width; x++) {
+        int top = 0;
+        while (top < height && !occ[x][top]) top++;
+        int h = height - top;
+        if (h > maxH) maxH = h;
+        if (!(x >= wellLeft && x < wellLeft + 4) && h > towerH) towerH = h;
+    }
+    int pending = gameState->linesToRecieve > 0 ? gameState->linesToRecieve : 0;
+    g_ctx.fwCombo = fw && (gameState->combo > 0 || towerH + pending >= FW_DANGER);
+    g_ctx.calm = maxH + pending < (height - BUFFER_ROWS) - 6;
+    g_ctx.lstForced = false;
+    Color colors[7];
+    for (int t = 0; t < 7; t++) colors[t] = getMinoColor((MinoType)t);
+    Board *board = gameState->boards->leftBoard;
+    for (int x = 0; x < width; x++)
+        for (int y = 0; y < height; y++) {
+            g_ctx.types[x][y] = -1;
+            if (!occ[x][y]) continue;
+            Color c = getBlock(board, x, y)->color;
+            for (int t = 0; t < 7; t++)
+                if (c.r == colors[t].r && c.g == colors[t].g && c.b == colors[t].b) { g_ctx.types[x][y] = (signed char)t; break; }
+        }
+}
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
     if (botPlanTick(gameState)) {
@@ -803,16 +1022,26 @@ void heuristicBotTick(GameState *gameState) {
         for (int y = 0; y < height; y++)
             occ[x][y] = getBlock(board, x, y)->occupied;
     const BotWeights *wt = &gameState->botWeights;
+    setStrategyContext(gameState, occ, width, height);
     static BotCandidate cands[2 * BOT_MAX_MOVES];
-    int n = rootCandidates(gameState, occ, width, height, 0, cands);
-    if (wt->allowHold && gameState->allowHold)
-        n += rootCandidates(gameState, occ, width, height, gameState->hold->hasMino ? 1 : 2, cands + n);
-    if (n == 0) {
-        spawnMino(gameState);
-        botUseAbilities(gameState);
-        return;
+    BotCandidate pick;
+    int n = 0;
+    if (g_ctx.fwCombo && comboSearch(gameState, occ, width, height, &pick) > 0) {
+        n = 1;
+    } else {
+        n = rootCandidates(gameState, occ, width, height, 0, cands);
+        int n0 = n;
+        if (wt->allowHold && gameState->allowHold)
+            n += rootCandidates(gameState, occ, width, height, gameState->hold->hasMino ? 1 : 2, cands + n);
+        if (g_ctx.lstForced)
+            for (int i = n0; i < n; i++) cands[i].score -= 1e5;
+        if (n == 0) {
+            spawnMino(gameState);
+            botUseAbilities(gameState);
+            return;
+        }
+        pick = cands[pickCandidate(cands, n, wt->mistakeRate)];
     }
-    BotCandidate pick = cands[pickCandidate(cands, n, wt->mistakeRate)];
     if (pick.holdMode != 0) {
         int expected = pick.holdMode == 1 ? (int)gameState->hold->minoType : peekType(gameState, 0);
         hold(gameState);

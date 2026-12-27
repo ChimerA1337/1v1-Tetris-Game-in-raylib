@@ -1048,11 +1048,10 @@ bool botPlanTick(GameState *gs) {
         else if (p->mode == PLAN_PC) r = playPc(gs, p);
         else break;
         if (r == 1) break;
-        bool wasPc = p->mode == PLAN_PC;
         p->mode = PLAN_IDLE;
         if (r == 0) {
             readBoard(gs, occ);
-            if (wasPc && boardIsEmpty(occ)) p->stats.pcSolved++;
+            if (boardIsEmpty(occ)) p->stats.pcSolved++;   // a book step or a solver PC
             if (p->program != PROG_NONE) {
                 p->stage++;
                 if (p->stage >= programStages(p->program)) {
