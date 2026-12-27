@@ -573,8 +573,15 @@ int clearLines(GameState *gameState) {
         gameState->combo++;
         if (gameState->combo >= 2) playComboSfx(gameState->combo);
         gameState->linesCleared += lineCount;
+        // 1:1 cancel: the attack first offsets pending garbage, only the rest is
+        // sent. In a Zen zone the stored raw lines do the cancelling instead
+        // (and leave the store), since the zone sends them later.
+        int cancel;
         if (gameState->zoneActive) {
             if (gameState->zoneLines > ZONE_MAX_LINES) gameState->zoneLines = ZONE_MAX_LINES;
+            cancel = lineCount < gameState->linesToRecieve ? lineCount : gameState->linesToRecieve;
+            gameState->zoneLines -= cancel;
+            if (gameState->zoneLines < 0) gameState->zoneLines = 0;
         } else {
             double dmgMult = gameState->damageMultiplier;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
@@ -584,27 +591,15 @@ int clearLines(GameState *gameState) {
             int spinKind = gameState->pendingSpinType < 0 ? SPIN_NONE
                          : gameState->pendingSpinType == MinoT && gameState->spinTier != 1 ? SPIN_FULL
                          : SPIN_MINI;
-            int sent = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
-            gameState->linesSent += sent;
-            gameState->comboSent += sent;
-            gameState->abilityCharge += sent;
+            int attack = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
+            cancel = attack < gameState->linesToRecieve ? attack : gameState->linesToRecieve;
+            gameState->linesSent += attack - cancel;
+            gameState->comboSent += attack;
+            gameState->abilityCharge += attack;
         }
-        bool parried = false;
-        {
-            int cancel;
-            if (gameState->pendingSpinType >= 0)
-                cancel = lineCount >= 2 ? gameState->linesToRecieve : 2;
-            else if (lineCount == 4)
-                cancel = gameState->linesToRecieve;
-            else
-                cancel = lineCount;
-            if (cancel > gameState->linesToRecieve) cancel = gameState->linesToRecieve;
-            if (cancel == gameState->linesToRecieve && cancel > 0) {
-                playSfx(SFX_CANCEL);
-                parried = true;
-            }
-            gameState->linesToRecieve -= cancel;
-        }
+        bool parried = cancel > 0 && cancel == gameState->linesToRecieve;
+        if (parried) playSfx(SFX_CANCEL);
+        gameState->linesToRecieve -= cancel;
         applyBufferTint(board, gameState->settings);
         const char *clearName = lineCount == 1 ? "single" : lineCount == 2 ? "double" :
                                 lineCount == 3 ? "triple" : "tetorisu";

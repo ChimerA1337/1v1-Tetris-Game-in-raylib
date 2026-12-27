@@ -823,6 +823,21 @@ void test_zen_zone_stores_then_detonates(void) {
     CHECK(strcmp(gs->actionText, ult.spellName) == 0);
     freeGame(gs);
 }
+void test_zen_zone_lines_cancel_then_leave_the_store(void) {
+    GameState *gs = makeGame();
+    resetGame(gs);
+    gs->zoneActive = true;
+    gs->zoneLines = 0;
+    gs->linesToRecieve = 1;
+    Board *board = gs->boards->leftBoard;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < gs->settings->GridWidth; x++) getBlock(board, x, y)->occupied = true;
+    clearLines(gs);
+    CHECK(gs->linesToRecieve == 0);
+    CHECK(gs->zoneLines == 1);
+    CHECK(gs->linesSent == 0);
+    freeGame(gs);
+}
 void test_zen_flash_expires(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
@@ -1226,18 +1241,24 @@ void test_stamina_drains_on_placement_and_resets(void) {
     CHECK(gs->garbageTimer == GARBAGE_INTERVAL);
     freeGame(gs);
 }
-void test_tetorisu_cancels_all_pending_garbage(void) {
-    GameState *gs = makeGame();
-    resetGame(gs);
-    Board *board = gs->boards->leftBoard;
-    gs->linesToRecieve = 4;
-    for (int r = 20; r < 24; r++)
-        for (int x = 0; x < gs->settings->GridWidth; x++)
-            getBlock(board, x, r)->occupied = true;
-    clearLines(gs);
-    CHECK(gs->linesCleared == 4);
-    CHECK(gs->linesToRecieve == 0);
-    freeGame(gs);
+void test_tetorisu_cancels_one_to_one(void) {
+    const int pending[3] = { 6, 4, 3 }, left[3] = { 2, 0, 0 }, sent[3] = { 0, 0, 1 };
+    for (int i = 0; i < 3; i++) {
+        GameState *gs = makeGame();
+        resetGame(gs);
+        Board *board = gs->boards->leftBoard;
+        getBlock(board, 0, 10)->occupied = true;
+        gs->linesToRecieve = pending[i];
+        for (int r = 20; r < 24; r++)
+            for (int x = 0; x < gs->settings->GridWidth; x++)
+                getBlock(board, x, r)->occupied = true;
+        clearLines(gs);
+        CHECK(gs->linesCleared == 4);
+        CHECK(gs->linesToRecieve == left[i]);
+        CHECK(gs->linesSent == sent[i]);
+        CHECK(gs->comboSent == 4);
+        freeGame(gs);
+    }
 }
 void test_tspin_single_cancels_two_garbage_lines(void) {
     GameState *gs = makeGame();
@@ -1250,6 +1271,7 @@ void test_tspin_single_cancels_two_garbage_lines(void) {
     clearLines(gs);
     CHECK(gs->linesCleared == 1);
     CHECK(gs->linesToRecieve == 2);
+    CHECK(gs->linesSent == 0);
     freeGame(gs);
 }
 void test_normal_clear_cancels_partial_garbage(void) {
@@ -1257,10 +1279,17 @@ void test_normal_clear_cancels_partial_garbage(void) {
     resetGame(gs);
     Board *board = gs->boards->leftBoard;
     gs->linesToRecieve = 3;
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < gs->settings->GridWidth; x++)
+            getBlock(board, x, y)->occupied = true;
+    clearLines(gs);
+    CHECK(gs->linesCleared == 2);
+    CHECK(gs->linesToRecieve == 2);
+    CHECK(gs->linesSent == 0);
     for (int x = 0; x < gs->settings->GridWidth; x++)
         getBlock(board, x, 23)->occupied = true;
+    gs->combo = 0;
     clearLines(gs);
-    CHECK(gs->linesCleared == 1);
     CHECK(gs->linesToRecieve == 2);
     freeGame(gs);
 }
