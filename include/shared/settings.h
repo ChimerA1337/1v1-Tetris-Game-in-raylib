@@ -12,15 +12,7 @@ typedef struct Settings {
     int GridWidth;
     int GridHeight;
     int PreviewMinoCount;
-    float OutlineThickness;
-    float BoardlineThickness;
     int BlockSize;
-    Color BoardColor;
-    Color TopRowsColor;
-    Color OutlineColor;
-    Color BoardEdgeColor;
-    Color GarbageColor;
-    Color MinoColors[7];
     float GhostMinoAlpha;
     float Das;
     float Arr;

@@ -12,6 +12,8 @@
 #include "controller/autopilot.h"
 #include <stdlib.h>
 #include "view/ui.h"
+#include "view/theme.h"
+#include "shared/definitions.h"
 #include "model/board.h"
 #include <math.h>
 #include "model/bot.h"
@@ -22,17 +24,22 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 47);
+    CHECK(menu->fieldCount == 33);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
-    bool hasColor = false, hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
+    bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
-        if (menu->fields[i].type == SETTING_COLOR) hasColor = true;
         if (menu->fields[i].type == SETTING_KEY) hasKey = true;
         if (menu->fields[i].type == SETTING_SLIDER) hasSlider = true;
         if (menu->fields[i].type == SETTING_INT) hasInt = true;
         if (menu->fields[i].type == SETTING_BOOL) hasBool = true;
     }
-    CHECK(hasColor && hasKey && hasSlider && hasInt && hasBool);
+    CHECK(hasKey && hasSlider && hasInt && hasBool);
+    // W-119: colours and outline thickness belong to the theme, not the menu
+    for (int i = 0; i < menu->fieldCount; i++) {
+        CHECK(strcmp(menu->fields[i].section, "Colors") != 0);
+        CHECK(strcmp(menu->fields[i].section, "Mino colors") != 0);
+        CHECK(strstr(menu->fields[i].label, "Thickness") == NULL);
+    }
     freeSettingsMenu(menu);
     freeSettings(s);
 }
@@ -240,10 +247,6 @@ void test_layout_no_overlaps_any_menu(void) {
     gs->menuState->isHosting = false;
     gs->menuState->promptHost = false;
     resetGame(gs);
-    gs->menuState->settingsMenu->colorPickerOpen = true;
-    gs->menuState->settingsMenu->colorField = 19;
-    totalBad += sweepMenu(gs, settingsMenu, true);
-    gs->menuState->settingsMenu->colorPickerOpen = false;
     gs->menuState->listeningForBind = true;
     totalBad += sweepMenu(gs, settingsMenu, false);
     gs->menuState->listeningForBind = false;
@@ -274,9 +277,8 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 47);
+    CHECK(menu->fieldCount == 33);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
-    CHECK(menu->fields[19].type == SETTING_COLOR);
     layoutFields(menu);
     int visible = 0;
     bool das = false, arr = false;
@@ -286,7 +288,7 @@ void test_settings_menu_shows_every_field(void) {
         if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
         if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
     }
-    CHECK(visible == 47);
+    CHECK(visible == 33);
     CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);
@@ -297,7 +299,7 @@ void test_settings_preview_never_overlaps_list(void) {
     CHECK(settingsPreviewX(s) == 1050);
     for (int bs = 5; bs <= 100; bs += 5) {
         s->BlockSize = bs;
-        CHECK(settingsPreviewX(s) - 3 * bs - (int)(2 * s->OutlineThickness) >= 920);
+        CHECK(settingsPreviewX(s) - 3 * bs - (int)(2 * OUTLINE_THICKNESS) >= 920);
     }
     freeSettings(s);
 }
@@ -409,21 +411,18 @@ void test_garbage_cells_and_side_panels(void) {
     GameState *gs = createGameState();
     Settings *s = gs->settings;
     setDefaultSettings(s);
-    CHECK(isGarbageColor(s->GarbageColor, s));
-    CHECK(isGarbageColor((Color){ 220, 220, 220, 255 }, s));
-    CHECK(isGarbageColor((Color){ 120, 120, 130, 255 }, s));
-    for (int t = MinoI; t <= MinoZ; t++) CHECK(!isGarbageColor(getMinoColor(s, (MinoType)t), s));
-    s->GarbageColor = (Color){ 200, 40, 40, 255 };
-    CHECK(isGarbageColor((Color){ 200, 40, 40, 255 }, s));
-    setDefaultSettings(s);
+    CHECK(isGarbageColor(THEME_GARBAGE));
+    CHECK(isGarbageColor((Color){ 220, 220, 220, 255 }));
+    CHECK(isGarbageColor((Color){ 120, 120, 130, 255 }));
+    for (int t = MinoI; t <= MinoZ; t++) CHECK(!isGarbageColor(getMinoColor((MinoType)t)));
     layoutPreviewCol(gs->previewCol, s);
     layoutHold(gs->hold, s);
     float boardW = s->GridWidth * s->BlockSize;
     Rectangle next = previewPanelRect(gs->previewCol);
-    CHECK(next.x >= s->StartX + boardW + s->BoardlineThickness);
+    CHECK(next.x >= s->StartX + boardW + BOARD_OUTLINE_THICKNESS);
     CHECK(next.height >= gs->previewCol->size * 3 * s->BlockSize);
     Rectangle held = holdPanelRect(gs->hold->rect);
-    CHECK(held.x + held.width <= s->StartX - s->BoardlineThickness);
+    CHECK(held.x + held.width <= s->StartX - BOARD_OUTLINE_THICKNESS);
     CHECK(held.width >= 4 * s->BlockSize * 0.62f);
     freeGameState(gs);
 }
@@ -457,7 +456,7 @@ void test_festival_background_stays_above_the_boards(void) {
     drawBackgroundIfEnabled(s, 1600, 900, true);  // headless: no window, must be a safe no-op
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
     CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
-    CHECK(uiCharacterColor(0, s->BoardEdgeColor).b == s->BoardEdgeColor.b);
+    CHECK(uiCharacterColor(0, THEME_FRAME).b == THEME_FRAME.b);
     freeSettings(s);
 }
 static void scenarioKey(GameState *gs, const char *key) {
@@ -526,9 +525,6 @@ void test_column_menus_component_keyboard_and_esc(void) {
     m->settingsMenu->editingField = 3;
     CHECK(!menuEscBack(m, true));
     m->settingsMenu->editingField = -1;
-    m->settingsMenu->colorPickerOpen = true;
-    CHECK(!menuEscBack(m, true));
-    m->settingsMenu->colorPickerOpen = false;
     m->whichMenu = onlineMenu;
     m->promptJoin = true;
     CHECK(!menuEscBack(m, true));

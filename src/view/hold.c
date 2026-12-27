@@ -1,4 +1,5 @@
 #include "model/gameState.h"
+#include "shared/definitions.h"
 #include "view/hold.h"
 #include "view/block.h"
 #include "model/minos.h"
@@ -14,7 +15,7 @@
 Hold *createHold(Settings *settings) {
     Hold *hold = malloc(sizeof(Hold));
     int blockSize = settings->BlockSize;
-    float outline = settings->OutlineThickness;
+    float outline = OUTLINE_THICKNESS;
     hold->rect.x = settings->StartX - 3*blockSize - 2*outline;
     hold->rect.y = settings->StartY - 2*outline;
     hold->rect.width = 3*blockSize;
@@ -25,7 +26,7 @@ Hold *createHold(Settings *settings) {
 }
 void layoutHold(Hold *hold, Settings *settings) {
     int blockSize = settings->BlockSize;
-    float outline = settings->OutlineThickness;
+    float outline = OUTLINE_THICKNESS;
     hold->rect.x = settings->StartX - 3*blockSize - 2*outline;
     hold->rect.y = settings->StartY - 2*outline;
     hold->rect.width = 3*blockSize;
@@ -97,7 +98,7 @@ void hold(GameState *gameState) {
             gameState->mino = spawnT(gameState->boards->leftBoard);
     }
     if (gameState->mino != NULL)
-        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
+        gameState->mino->color = getMinoColor(gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
     beginMinoTracking(gameState);
@@ -141,7 +142,7 @@ void holdNoMino(GameState *gameState) {
             gameState->mino = spawnT(gameState->boards->leftBoard);
     }
     if (gameState->mino != NULL)
-        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
+        gameState->mino->color = getMinoColor(gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
     beginMinoTracking(gameState);

@@ -62,9 +62,10 @@ repo root.
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
 **Characters** (predefined roster), **Bot** (personality screen — see below),
-**Settings** (display, graphics, board layout and colors, mino colors, gameplay
-including DAS/ARR, controls — all on one scrolling list, with a live playable
-preview board).
+**Settings** (display, graphics, board size and position, gameplay including
+DAS/ARR, controls — all on one scrolling list, with a live playable preview
+board). Colours and board styling come from the Festival Night theme
+(`include/view/theme.h`) and are not settings.
 
 ### Graphics presets
 Settings → Graphics → **Preset**: Minimal / Low / Medium / High / Custom. Presets

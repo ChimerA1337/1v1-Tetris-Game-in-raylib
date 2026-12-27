@@ -1,4 +1,5 @@
 #include "test.h"
+#include <math.h>
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include <stdio.h>
@@ -16,13 +17,12 @@ void test_settings_round_trip(void) {
     CHECK(s->GridHeight == 24);
     CHECK(s->Hold == 67);
     s->BlockSize = 42;
-    s->TopRowsColor.g = 99;
+    s->GhostMinoAlpha = 0.37f;
     saveSettings(s, "/tmp/test_settings_out.txt");
     Settings *s2 = createSettingsStruct();
     loadSettings(s2, "/tmp/test_settings_out.txt");
     CHECK(s2->BlockSize == 42);
-    CHECK(s2->TopRowsColor.g == 99);
-    CHECK(s2->TopRowsColor.r == s->TopRowsColor.r);
+    CHECK(fabsf(s2->GhostMinoAlpha - 0.37f) < 0.001f);
     freeSettings(s);
     freeSettings(s2);
 }

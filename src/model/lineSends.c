@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "view/theme.h"
 #include "model/lineSends.h"
 #include "model/parry.h"
 #include "view/particles.h"
@@ -41,11 +42,11 @@ void recieveLine(GameState *gameState, int ignoredColumn) {
             replaceBlockUp(board, j, i);
         }
         if(j == ignoredColumn) {
-            getBlock(board, j, h-1)->color = settings->BoardColor;
+            getBlock(board, j, h-1)->color = THEME_WELL;
             getBlock(board, j, h-1)->occupied = false;
         }
         else {
-            getBlock(board, j, h-1)->color = settings->GarbageColor;
+            getBlock(board, j, h-1)->color = THEME_GARBAGE;
             getBlock(board, j, h-1)->occupied = true;
         }
     }

@@ -1,4 +1,5 @@
 #include "test.h"
+#include "view/theme.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
@@ -168,8 +169,8 @@ void test_board_has_buffer_rows(void) {
     GameState *gs = makeGame();
     CHECK(gs->settings->GridHeight == 24);
     CHECK(gs->boards->leftBoard->yBlocks == 24);
-    CHECK(getBlock(gs->boards->leftBoard, 0, 0)->color.r == gs->settings->TopRowsColor.r);
-    CHECK(getBlock(gs->boards->leftBoard, 0, BUFFER_ROWS)->color.r == gs->settings->BoardColor.r);
+    CHECK(getBlock(gs->boards->leftBoard, 0, 0)->color.r == THEME_WELL_FADE.r);
+    CHECK(getBlock(gs->boards->leftBoard, 0, BUFFER_ROWS)->color.r == THEME_WELL.r);
     freeGame(gs);
 }
 void test_clear_lines_only_below_buffer(void) {
@@ -241,15 +242,15 @@ void test_buffer_tint_not_duplicated_after_clear(void) {
         getBlock(board, x, 10)->color = (Color){200, 50, 50, 255};
     }
     for (int x = 0; x < width; x++) {
-        getBlock(board, x, 5)->color = settings->TopRowsColor;
+        getBlock(board, x, 5)->color = THEME_WELL_FADE;
     }
     clearLines(gs);
     for (int x = 0; x < width; x++) {
         for (int y = 0; y < board->yBlocks; y += (y < BUFFER_ROWS ? 1 : board->yBlocks)) {
             Block *b = getBlock(board, x, y);
             if (b->occupied) continue;
-            if (y < BUFFER_ROWS) CHECK(b->color.r == settings->TopRowsColor.r);
-            else CHECK(b->color.r == settings->BoardColor.r);
+            if (y < BUFFER_ROWS) CHECK(b->color.r == THEME_WELL_FADE.r);
+            else CHECK(b->color.r == THEME_WELL.r);
         }
     }
     freeGame(gs);
@@ -642,28 +643,38 @@ void test_finesse_whistle_setting_off_by_default(void) {
     CHECK(gs->finesseErrors == 1);
     freeGame(gs);
 }
-void test_mino_colors_default_and_round_trip(void) {
+void test_theme_colors_and_removed_color_keys(void) {
+    // W-116 piece hues come from the theme (W-119: not a setting any more)
+    CHECK(getMinoColor(MinoI).r == 0x4F && getMinoColor(MinoI).g == 0xD8 && getMinoColor(MinoI).b == 0xF0);
+    CHECK(getMinoColor(MinoO).r == 0xF7 && getMinoColor(MinoO).g == 0xD0);
+    CHECK(getMinoColor(MinoT).r == 0xB3 && getMinoColor(MinoT).b == 0xE6);
+    CHECK(getMinoColor(MinoL).r == 0xF5 && getMinoColor(MinoL).g == 0x9A);
+    CHECK(getMinoColor(MinoJ).r == 0x4C && getMinoColor(MinoJ).b == 0xF0);
+    CHECK(getMinoColor(MinoS).r == 0x5E && getMinoColor(MinoS).g == 0xD1);
+    CHECK(getMinoColor(MinoZ).r == 0xF0 && getMinoColor(MinoZ).g == 0x52);
+    CHECK(THEME_GARBAGE.r == 0x4A && THEME_GARBAGE.g == 0x4F && THEME_GARBAGE.b == 0x68);
+    // an old settings file with the removed keys still loads; the keys are ignored
+    FILE *f = fopen("/tmp/test_old_color_settings.txt", "w");
+    fprintf(f, "BlockSize=33\nBoardOutlineThickness=4.00\nBoardlineThickness=7.00\n"
+               "BoardColorR=9\nTopRowsColorG=9\nOutlineColorB=9\nBoardEdgeColorA=9\nGarbageColorR=255\n"
+               "MinoColorIR=12\nMinoColorZB=34\nAdvanced=1\nDas=0.25\n");
+    fclose(f);
     Settings *s = createSettingsStruct();
-    setDefaultSettings(s);
-    // W-116: Festival Night piece hues (I #4FD8F0 ... Z #F0525A) are the defaults
-    CHECK(s->MinoColors[MinoI].r == 0x4F && s->MinoColors[MinoI].g == 0xD8 && s->MinoColors[MinoI].b == 0xF0);
-    CHECK(s->MinoColors[MinoO].r == 0xF7 && s->MinoColors[MinoO].g == 0xD0);
-    CHECK(s->MinoColors[MinoT].r == 0xB3 && s->MinoColors[MinoT].b == 0xE6);
-    CHECK(s->MinoColors[MinoL].r == 0xF5 && s->MinoColors[MinoL].g == 0x9A);
-    CHECK(s->MinoColors[MinoJ].r == 0x4C && s->MinoColors[MinoJ].b == 0xF0);
-    CHECK(s->MinoColors[MinoS].r == 0x5E && s->MinoColors[MinoS].g == 0xD1);
-    CHECK(s->MinoColors[MinoZ].r == 0xF0 && s->MinoColors[MinoZ].g == 0x52);
-    CHECK(getMinoColor(s, MinoI).b == 0xF0);
-    CHECK(getMinoColor(NULL, MinoZ).r == 0xF0);
-    CHECK(s->GarbageColor.r == 0x4A && s->GarbageColor.g == 0x4F && s->GarbageColor.b == 0x68);
-    s->MinoColors[MinoI] = (Color){ 12, 34, 56, 255 };
-    saveSettings(s, "/tmp/test_minocolor_settings.txt");
-    Settings *s2 = createSettingsStruct();
-    loadSettings(s2, "/tmp/test_minocolor_settings.txt");
-    CHECK(s2->MinoColors[MinoI].r == 12 && s2->MinoColors[MinoI].g == 34 && s2->MinoColors[MinoI].b == 56);
-    CHECK(getMinoColor(s2, MinoI).r == 12);
+    loadSettings(s, "/tmp/test_old_color_settings.txt");
+    CHECK(s->BlockSize == 33);
+    CHECK(fabsf(s->Das - 0.25f) < 0.001f);
+    saveSettings(s, "/tmp/test_old_color_settings_out.txt");
+    f = fopen("/tmp/test_old_color_settings_out.txt", "r");
+    char line[128];
+    bool stale = false, hasBlock = false;
+    while (f != NULL && fgets(line, sizeof(line), f)) {
+        if (strstr(line, "Color") || strstr(line, "Thickness")) stale = true;
+        if (strncmp(line, "BlockSize=33", 12) == 0) hasBlock = true;
+    }
+    if (f != NULL) fclose(f);
+    CHECK(!stale);  // removed keys are never written again
+    CHECK(hasBlock);
     freeSettings(s);
-    freeSettings(s2);
 }
 static int countOccupied(Board *board) {
     int n = 0;
@@ -1823,8 +1834,8 @@ void test_msg_start_mid_match_frees_mino_and_clears_board(void) {
     CHECK(gs->mino != NULL);
     CHECK(gs->ghostMino != NULL);
     CHECK(countOccupied(board) == 0);
-    CHECK(getBlock(board, 0, 0)->color.r == gs->settings->TopRowsColor.r);
-    CHECK(getBlock(board, 0, BUFFER_ROWS)->color.r == gs->settings->BoardColor.r);
+    CHECK(getBlock(board, 0, 0)->color.r == THEME_WELL_FADE.r);
+    CHECK(getBlock(board, 0, BUFFER_ROWS)->color.r == THEME_WELL.r);
     freeMenuState(gs->menuState);
     freeGame(gs);
 }

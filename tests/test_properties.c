@@ -1,4 +1,5 @@
 #include "test.h"
+#include "view/theme.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
@@ -208,7 +209,7 @@ void test_prop_settings_round_trip_random(void) {
         s->GlowEnabled = rngRange(0, 1);
         s->GraphicsPreset = rngRange(0, 4);
         s->BloomScale = rngRange(0, 200) / 100.0f;
-        s->BoardColor = (Color){ (unsigned char)rngRange(0,255), (unsigned char)rngRange(0,255), (unsigned char)rngRange(0,255), 255 };
+        s->GhostMinoAlpha = rngRange(0, 100) / 100.0f;
         saveSettings(s, "/tmp/prop_settings.txt");
         Settings *s2 = createSettingsStruct();
         loadSettings(s2, "/tmp/prop_settings.txt");
@@ -218,7 +219,7 @@ void test_prop_settings_round_trip_random(void) {
         CHECK(s2->GlowEnabled == s->GlowEnabled);
         CHECK(s2->GraphicsPreset == s->GraphicsPreset);
         CHECK(fabsf(s2->BloomScale - s->BloomScale) < 0.001f);
-        CHECK(s2->BoardColor.r == s->BoardColor.r && s2->BoardColor.g == s->BoardColor.g && s2->BoardColor.b == s->BoardColor.b);
+        CHECK(fabsf(s2->GhostMinoAlpha - s->GhostMinoAlpha) < 0.001f);
         freeSettings(s);
         freeSettings(s2);
     }
@@ -388,7 +389,7 @@ void test_foresight_deterministic_same_state(void) {
                 if (rngNext() % 3 == 0) {
                     Block *bl = getBlock(b, x, y);
                     bl->occupied = true;
-                    bl->color = gs->settings->GarbageColor;
+                    bl->color = THEME_GARBAGE;
                 }
         int types[5];
         for (int i = 0; i < 5; i++) types[i] = rngRange(0, 6);

@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "view/theme.h"
 #include "view/block.h"
 #include "model/board.h"
 #include <stdlib.h>
@@ -62,7 +63,7 @@ void applyBufferTint(Board *board, Settings *settings) {
         for (int y = 0; y < board->yBlocks; y++) {
             Block *block = getBlock(board, x, y);
             if (block->occupied) continue;
-            block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+            block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
         }
     }
 }
@@ -86,9 +87,9 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
     Rectangle well = { x, top + bufH, w, bs * board->yBlocks - bufH };
     if (bufH > 0)
         DrawRectangleGradientV((int)x, (int)top, (int)w, (int)bufH,
-                               ColorAlpha(settings->TopRowsColor, 0.0f), settings->TopRowsColor);
-    DrawRectangleRec(well, settings->BoardColor);
-    Color grid = settings->OutlineColor;
+                               ColorAlpha(THEME_WELL_FADE, 0.0f), THEME_WELL_FADE);
+    DrawRectangleRec(well, THEME_WELL);
+    Color grid = THEME_GRID;
     for (int i = 1; i < board->xBlocks; i++)
         DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);
     for (int j = bufferRows + 1; j < board->yBlocks; j++)
@@ -102,7 +103,7 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
             drawBlock(b, settings);
             b->rect.y = oldY;
         }
-    float t = settings->BoardlineThickness;
+    float t = BOARD_OUTLINE_THICKNESS;
     if (t <= 0.0f) return;
     Rectangle edge = { well.x - t, well.y - t, well.width + 2 * t, well.height + 2 * t };
     Rectangle halo = uiInset(edge, -2.0f, -2.0f);
@@ -115,7 +116,7 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
     }
 }
 void drawBoard(Board *board, Settings *settings) {
-    drawBoardFramed(board, settings, settings->BoardEdgeColor);
+    drawBoardFramed(board, settings, THEME_FRAME);
 }
 void drawBoards(Boards *boards, Settings *settings) {
     drawBoard(boards->leftBoard, settings);

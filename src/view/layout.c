@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "shared/definitions.h"
 #include "view/layout.h"
 #include "view/menu.h"
 #include "view/preview.h"
@@ -148,35 +149,30 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case settingsMenu: {
             count = addButton(out, count, maxElements, menu->settingsMenu->exit, "settings: back");
             count = addExtendButton(out, count, maxElements, menu->settingsMenu->save, "settings: save");
-            if (menu->settingsMenu->colorPickerOpen) {
-                count = addElement(out, count, maxElements, menu->settingsMenu->panelRect, "settings: color picker");
-            } else {
-                layoutFields(menu->settingsMenu);
-                Rectangle visible = { 40, 170, 880, 510 };
-                for (int i = 0; i < menu->settingsMenu->fieldCount; i++) {
-                    Rectangle r = menu->settingsMenu->fields[i].rect;
-                    float x2 = r.x + r.width < visible.x + visible.width ? r.x + r.width : visible.x + visible.width;
-                    float y2 = r.y + r.height < visible.y + visible.height ? r.y + r.height : visible.y + visible.height;
-                    r.width = x2 - r.x;
-                    r.height = y2 - r.y;
-                    if (r.width > 0 && r.height > 0)
-                        count = addTextElement(out, count, maxElements, r, menu->settingsMenu->fields[i].label,
-                                               menu->settingsMenu->fields[i].label, 18.0f);
-
-                }
-                int px = settingsPreviewX(settings);
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ px, settings->StartY, boardW, boardH }, "settings: preview board");
-                int outline = (int)(2 * settings->OutlineThickness);
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ px - 3 * settings->BlockSize - outline, settings->StartY - outline,
-                                  3 * settings->BlockSize, 3 * settings->BlockSize }, "settings: preview hold");
-                count = addElement(out, count, maxElements,
-                    (Rectangle){ px + boardW + outline, settings->StartY,
-                                  3 * settings->BlockSize,
-                                  menu->gameState->previewCol->size * (3 * settings->BlockSize + outline) },
-                    "settings: preview col");
+            layoutFields(menu->settingsMenu);
+            Rectangle visible = { 40, 170, 880, 510 };
+            for (int i = 0; i < menu->settingsMenu->fieldCount; i++) {
+                Rectangle r = menu->settingsMenu->fields[i].rect;
+                float x2 = r.x + r.width < visible.x + visible.width ? r.x + r.width : visible.x + visible.width;
+                float y2 = r.y + r.height < visible.y + visible.height ? r.y + r.height : visible.y + visible.height;
+                r.width = x2 - r.x;
+                r.height = y2 - r.y;
+                if (r.width > 0 && r.height > 0)
+                    count = addTextElement(out, count, maxElements, r, menu->settingsMenu->fields[i].label,
+                                           menu->settingsMenu->fields[i].label, 18.0f);
             }
+            int px = settingsPreviewX(settings);
+            count = addElement(out, count, maxElements,
+                (Rectangle){ px, settings->StartY, boardW, boardH }, "settings: preview board");
+            int outline = (int)(2 * OUTLINE_THICKNESS);
+            count = addElement(out, count, maxElements,
+                (Rectangle){ px - 3 * settings->BlockSize - outline, settings->StartY - outline,
+                              3 * settings->BlockSize, 3 * settings->BlockSize }, "settings: preview hold");
+            count = addElement(out, count, maxElements,
+                (Rectangle){ px + boardW + outline, settings->StartY,
+                              3 * settings->BlockSize,
+                              menu->gameState->previewCol->size * (3 * settings->BlockSize + outline) },
+                "settings: preview col");
             if (menu->listeningForBind)
                 count = addElement(out, count, maxElements,
                     (Rectangle){ 1600/2.0f - 150, 900/2.0f - 150, 300, 200 }, "settings: bind prompt");

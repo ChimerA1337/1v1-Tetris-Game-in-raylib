@@ -1,5 +1,6 @@
 #ifndef WEB_BUILD
 #include <enet/enet.h>
+#include "view/theme.h"
 #endif
 #include <stdio.h>
 #ifdef WEB_BUILD
@@ -308,7 +309,7 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
                     for (int y = 0; y < board->yBlocks; y++) {
                         Block *block = getBlock(board, x, y);
                         block->occupied = false;
-                        block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+                        block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
                     }
             }
             if (gameState->bags != NULL) {

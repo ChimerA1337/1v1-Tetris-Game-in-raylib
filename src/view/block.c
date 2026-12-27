@@ -17,7 +17,7 @@ Block createBlock(Settings *settings, int i, int j) {
     block.rect.y = settings->BlockSize * block.y + settings->StartY;
     block.rect.width = settings->BlockSize;
     block.rect.height = settings->BlockSize;
-    block.color = (j < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+    block.color = (j < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
     block.occupied = false;
     return block;
 }
@@ -29,7 +29,7 @@ Block createBlockRight(Settings *settings, int i, int j) {
     block.rect.y = settings->BlockSize * block.y + settings->StartY;
     block.rect.width = settings->BlockSize;
     block.rect.height = settings->BlockSize;
-    block.color = (j < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+    block.color = (j < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
     block.occupied = false;
     return block;
 }
@@ -72,11 +72,10 @@ void drawZoneOverlay(Board *board, Settings *settings) {
         }
     (void)settings;
 }
-// Garbage is any cell in the configured garbage colour, or a colourless one
-// (an opponent on another garbage colour, or the old white default).
-bool isGarbageColor(Color c, const Settings *settings) {
-    if (settings != NULL && c.r == settings->GarbageColor.r && c.g == settings->GarbageColor.g &&
-        c.b == settings->GarbageColor.b) return true;
+// Garbage is any cell in the theme's garbage slate, or a colourless one
+// (the old white default, e.g. from an older opponent build).
+bool isGarbageColor(Color c) {
+    if (c.r == THEME_GARBAGE.r && c.g == THEME_GARBAGE.g && c.b == THEME_GARBAGE.b) return true;
     int hi = c.r > c.g ? (c.r > c.b ? c.r : c.b) : (c.g > c.b ? c.g : c.b);
     int lo = c.r < c.g ? (c.r < c.b ? c.r : c.b) : (c.g < c.b ? c.g : c.b);
     return hi - lo < 14;
@@ -94,7 +93,7 @@ void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
         DrawRectangleRoundedLinesEx(g, uiRoundness(g, radius), 6, 1.5f, color);
         return;
     }
-    float rimT = settings != NULL && settings->OutlineThickness > 1.0f ? settings->OutlineThickness : 1.0f;
+    float rimT = OUTLINE_THICKNESS;
     if (rimT > c.width / 4.0f) rimT = c.width / 4.0f;
     DrawRectangleRounded(c, uiRoundness(c, radius), 6, themeScale(color, 0.62f));
     Rectangle in = uiInset(c, rimT, rimT);
@@ -116,7 +115,7 @@ void drawCellFx(Rectangle r, Color color, Settings *settings) {
     drawMinoCell(r, color, settings, false);
 }
 void drawBlock(Block *block, Settings *settings) {
-    drawMinoCell(block->rect, block->color, settings, block->occupied && isGarbageColor(block->color, settings));
+    drawMinoCell(block->rect, block->color, settings, block->occupied && isGarbageColor(block->color));
 }
 void drawForesightOutline(GameState *gameState) {
     if (!gameState->foresightActive || gameState->foresightCellCount <= 0) return;
@@ -130,7 +129,7 @@ void drawForesightOutline(GameState *gameState) {
         int type = gameState->foresightCells[i][2];
         if (x < 0 || x >= board->xBlocks || y < 0 || y >= board->yBlocks) continue;
         if (type < MinoI || type > MinoZ) type = MinoT;
-        Color base = getMinoColor(settings, (MinoType)type);
+        Color base = getMinoColor((MinoType)type);
         Color fill = { base.r, base.g, base.b, (unsigned char)(110 * pulse + 60) };
         Rectangle r = getBlock(board, x, y)->rect;
         float inset = 2.0f + 1.5f * pulse;

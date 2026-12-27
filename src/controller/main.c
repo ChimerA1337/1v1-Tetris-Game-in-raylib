@@ -1,4 +1,5 @@
 #include "raylib.h"
+#include "view/theme.h"
 #ifdef WEB_BUILD
 #include <emscripten.h>
 #endif
@@ -246,7 +247,7 @@ static void frameBody(void) {
                         if(dPlayer > 0) bot->linesToRecieve += dPlayer;
                         if(dBot > 0) gameState->linesToRecieve += dBot;
                         if(!bot->dead && gameState->countdown <= 0) bot->elapsedTime += botDt;
-                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor));
+                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
                         drawStaminaBar(gameState);
@@ -258,14 +259,14 @@ static void frameBody(void) {
                         drawClearFx(gameState);
                         drawLockFx(gameState);
                         if (bot != NULL) drawTheoryFx(bot);
-                        drawBoardFramed(bot->boards->leftBoard, bot->settings, uiCharacterColor(bot->characterId, bot->settings->BoardEdgeColor));
+                        drawBoardFramed(bot->boards->leftBoard, bot->settings, uiCharacterColor(bot->characterId, THEME_FRAME));
                         drawClearFx(bot);
                         drawLockFx(bot);
                         drawGarbageWarning(bot);
                         drawStaminaBar(bot);
                         drawGarbageTimerBar(bot);
                     } else {
-                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor));
+                        drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
                         drawStaminaBar(gameState);
                         drawGarbageTimerBar(gameState);
@@ -332,7 +333,7 @@ static void frameBody(void) {
                     } else {
                         stepPlayerInputs(gameState, dt);
                     }
-                    drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, settings->BoardEdgeColor), settings->BoardEdgeColor);
+                    drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, THEME_FRAME), THEME_FRAME);
                     drawGarbageWarning(gameState);
                     drawStaminaBar(gameState);
                     drawGarbageTimerBar(gameState);

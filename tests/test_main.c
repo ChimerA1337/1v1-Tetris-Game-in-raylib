@@ -63,7 +63,7 @@ void test_das_arr_positive_steps_one_cell_per_arr(void);
 void test_das_to_edge_moves_piece_all_the_way(void);
 void test_soft_drop_one_moves_a_single_cell(void);
 void test_finesse_whistle_setting_off_by_default(void);
-void test_mino_colors_default_and_round_trip(void);
+void test_theme_colors_and_removed_color_keys(void);
 void test_predefined_jiawei_roster(void);
 void test_forget_the_theory_places_three_pieces_on_own_board_only(void);
 void test_undo_ability_reverts_last_piece(void);
@@ -295,7 +295,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_das_to_edge_moves_piece_all_the_way);
     RUN_TEST(test_soft_drop_one_moves_a_single_cell);
     RUN_TEST(test_finesse_whistle_setting_off_by_default);
-    RUN_TEST(test_mino_colors_default_and_round_trip);
+    RUN_TEST(test_theme_colors_and_removed_color_keys);
     RUN_TEST(test_predefined_jiawei_roster);
     RUN_TEST(test_forget_the_theory_places_three_pieces_on_own_board_only);
     RUN_TEST(test_undo_ability_reverts_last_piece);

@@ -1,4 +1,5 @@
 #include "view/preview.h"
+#include "shared/definitions.h"
 #include <stdlib.h>
 #include "shared/settings.h"
 #include "view/block.h"
@@ -19,7 +20,7 @@ PreviewCol *createPreviewCol(Settings *settings) {
     Preview *previews = malloc(sizeof(Preview) * settings->PreviewMinoCount);
     PreviewCol *previewCol = malloc(sizeof(PreviewCol));
     previewCol->size = settings->PreviewMinoCount;
-    previewCol->startX = settings->GridWidth * settings->BlockSize + 2 * settings->OutlineThickness;
+    previewCol->startX = settings->GridWidth * settings->BlockSize + 2 * OUTLINE_THICKNESS;
     previewCol->startY = settings->StartY;
     previewCol->previews = previews;
     Preview *preview;
@@ -33,7 +34,7 @@ PreviewCol *createRightPreviewCol(Settings *settings) {
     Preview *previews = malloc(sizeof(Preview) * settings->PreviewMinoCount);
     PreviewCol *previewCol = malloc(sizeof(PreviewCol));
     previewCol->size = settings->PreviewMinoCount;
-    previewCol->startX = settings->GridWidth * settings->BlockSize + 2 * settings->OutlineThickness + 800;
+    previewCol->startX = settings->GridWidth * settings->BlockSize + 2 * OUTLINE_THICKNESS + 800;
     previewCol->startY = settings->StartY;
     previewCol->previews = previews;
     Preview *preview;
@@ -46,7 +47,7 @@ PreviewCol *createRightPreviewCol(Settings *settings) {
 Preview createPreview(Settings *settings, int i) {
     Preview preview;
     int blockSize = settings->BlockSize;
-    float outline = settings->OutlineThickness;
+    float outline = OUTLINE_THICKNESS;
     preview.rect.x = settings->StartX + settings->GridWidth * blockSize + outline;
     preview.rect.y = settings->StartY - 2*outline + (3*blockSize + outline) * i;
     preview.rect.width = 3*blockSize;
@@ -57,7 +58,7 @@ Preview createPreview(Settings *settings, int i) {
 Preview createRightPreview(Settings *settings, int i) {
     Preview preview;
     int blockSize = settings->BlockSize;
-    float outline = settings->OutlineThickness;
+    float outline = OUTLINE_THICKNESS;
     preview.rect.x = settings->StartX + settings->GridWidth * blockSize + outline + 800;
     preview.rect.y = settings->StartY - 2*outline + (3*blockSize + outline) * i;
     preview.rect.width = 3*blockSize;
@@ -98,7 +99,7 @@ void drawPieceInBox(Rectangle box, MinoType type, float cell, Settings *settings
     cell = floorf(cell);
     float w = (maxX - minX + 1) * cell, h = (maxY - minY + 1) * cell;
     float x0 = floorf(box.x + (box.width - w) / 2.0f), y0 = floorf(box.y + (box.height - h) / 2.0f);
-    Color color = getMinoColor(settings, type);
+    Color color = getMinoColor(type);
     for (int i = 0; i < 4; i++) {
         Rectangle r = { x0 + (MINO_SHAPES[type][i][0] - minX) * cell,
                         y0 + (MINO_SHAPES[type][i][1] - minY) * cell, cell, cell };
@@ -142,7 +143,7 @@ void layoutPreviewColAt(PreviewCol *previewCol, Settings *settings, float x, flo
     for (int i = 0; i < previewCol->size; i++) {
         Preview *p = getPreview(previewCol, i);
         p->rect.x = x;
-        p->rect.y = topY + (3 * settings->BlockSize + settings->OutlineThickness) * i;
+        p->rect.y = topY + (3 * settings->BlockSize + OUTLINE_THICKNESS) * i;
         p->rect.width = 3 * settings->BlockSize;
         p->rect.height = 3 * settings->BlockSize;
     }

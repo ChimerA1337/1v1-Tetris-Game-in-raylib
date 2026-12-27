@@ -13,7 +13,7 @@ Mino *spawnI(Board *board) {
     mino->block3 = copyBlock(board, 6, 1);
     mino->minoType = MinoI;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoI);
+    mino->color = getMinoColor(MinoI);
     return mino;
 }
 Mino *spawnO(Board *board) {
@@ -24,7 +24,7 @@ Mino *spawnO(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoO;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoO);
+    mino->color = getMinoColor(MinoO);
     return mino;
 }
 Mino *spawnT(Board *board) {
@@ -35,7 +35,7 @@ Mino *spawnT(Board *board) {
     mino->block3 = copyBlock(board, 4, 1);
     mino->minoType = MinoT;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoT);
+    mino->color = getMinoColor(MinoT);
     return mino;
 }
 Mino *spawnL(Board *board) {
@@ -46,7 +46,7 @@ Mino *spawnL(Board *board) {
     mino->block3 = copyBlock(board, 5, 1);
     mino->minoType = MinoL;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoL);
+    mino->color = getMinoColor(MinoL);
     return mino;
 }
 Mino *spawnJ(Board *board) {
@@ -57,7 +57,7 @@ Mino *spawnJ(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoJ;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoJ);
+    mino->color = getMinoColor(MinoJ);
     return mino;
 }
 Mino *spawnS(Board *board) {
@@ -68,7 +68,7 @@ Mino *spawnS(Board *board) {
     mino->block3 = copyBlock(board, 5, 1);
     mino->minoType = MinoS;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoS);
+    mino->color = getMinoColor(MinoS);
     return mino;
 }
 Mino *spawnZ(Board *board) {
@@ -79,7 +79,7 @@ Mino *spawnZ(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoZ;
     mino->rotation = ROT_0;
-    mino->color = getMinoColor(NULL, MinoZ);
+    mino->color = getMinoColor(MinoZ);
     return mino;
 }
 Mino *copyMino(Mino *mino) {
@@ -145,7 +145,7 @@ void drawMino(Mino *mino, Settings *settings) {
 void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
     if (!gameState->hasRemoteMino) return;
     int blockSize = gameStateSettings->BlockSize;
-    Color color = getMinoColor(gameState->settings, (MinoType)gameState->remoteMinoType);
+    Color color = getMinoColor((MinoType)gameState->remoteMinoType);
     for (int i = 0; i < 4; i++) {
         int x = gameState->remoteMinoCells[i][0];
         int y = gameState->remoteMinoCells[i][1];
@@ -193,8 +193,7 @@ void correctMinoPosGhost(GameState *gameState) {
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->block2, blockSize);
     correctBlockPos(gameState->boards->leftBoard, gameState->ghostMino->block3, blockSize);
 }
-Color getMinoColor(Settings *settings, MinoType type) {
-    if (settings != NULL && type >= 0 && type < 7) return settings->MinoColors[type];
+Color getMinoColor(MinoType type) {
     switch (type) {
         case MinoI: return THEME_PIECE_I;
         case MinoO: return THEME_PIECE_O;

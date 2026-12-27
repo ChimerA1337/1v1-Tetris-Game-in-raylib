@@ -1,4 +1,5 @@
 #include "model/abilities.h"
+#include "view/theme.h"
 #include "model/foresight.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
@@ -30,7 +31,7 @@ static void commitTheoryFx(GameState *gameState) {
     for (int i = 0; i < gameState->theoryFxCount; i++) {
         Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
                                                          : gameState->boards->rightBoard;
-        Color color = getMinoColor(gameState->settings, gameState->theoryFxType[i]);
+        Color color = getMinoColor(gameState->theoryFxType[i]);
         int cells[4][2];
         for (int c = 0; c < 4; c++) {
             cells[c][0] = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
@@ -117,8 +118,8 @@ bool tryUndo(GameState *gameState) {
         if (x >= 0 && x < board->xBlocks && y >= 0 && y < board->yBlocks) {
             Block *b = getBlock(board, x, y);
             b->occupied = false;
-            b->color = (y < BUFFER_ROWS) ? gameState->settings->TopRowsColor
-                                         : gameState->settings->BoardColor;
+            b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE
+                                         : THEME_WELL;
         }
     }
     gameState->undoFxActive = true;
@@ -129,7 +130,7 @@ bool tryUndo(GameState *gameState) {
     }
     if (gameState->mino != NULL) freeMino(gameState->mino);
     gameState->mino = spawnMinoOfType(board, gameState->lastPlacedType);
-    gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
+    gameState->mino->color = getMinoColor(gameState->mino->minoType);
     if (gameState->ghostMino != NULL) {
         copyMinoPosition(gameState->mino, gameState->ghostMino);
         softDropGhost(gameState);
@@ -149,7 +150,7 @@ void detonateZone(GameState *gameState) {
     gameState->zoneTimer = 0;
     Board *board = gameState->boards->leftBoard;
     int width = board->xBlocks;
-    Color boardColor = gameState->settings->BoardColor;
+    Color boardColor = THEME_WELL;
     for (int r = 0; r < gameState->zoneRestRowCount; r++)
         clearLine(board, width, gameState->zoneRestRows[r], boardColor);
     gameState->zoneRestRowCount = 0;
@@ -314,8 +315,8 @@ static bool tryCleanStack(GameState *gameState) {
         for (int y = 0; y < board->yBlocks; y++) {
             Block *b = getBlock(board, x, y);
             b->occupied = false;
-            b->color = (y < BUFFER_ROWS) ? gameState->settings->TopRowsColor
-                                         : gameState->settings->BoardColor;
+            b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE
+                                         : THEME_WELL;
         }
     freeBags(gameState->bags);
     gameState->bags = createBagsDoubleT(gameState->doubleTBag);

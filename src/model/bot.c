@@ -481,7 +481,7 @@ void startVsAiGame(GameState *gameState) {
     Settings *settings = gameState->settings;
     int boardW = settings->GridWidth * settings->BlockSize;
     int statsW = 260;
-    int previewW = 3 * settings->BlockSize + (int)(2 * settings->OutlineThickness);
+    int previewW = 3 * settings->BlockSize + (int)(2 * OUTLINE_THICKNESS);
     int gap = 140;
     int playerX = (settings->ScreenWidth - (2 * boardW + 2 * statsW + previewW + gap)) / 2 + statsW;
     if (playerX < statsW + 10) playerX = statsW + 10;
@@ -522,7 +522,7 @@ void startVsAiGame(GameState *gameState) {
     gameState->botState->boards = createBoards(botSettings);
     layoutHold(gameState->botState->hold, botSettings);
     layoutPreviewColAt(gameState->botState->previewCol, botSettings,
-                       botX + boardW + (int)(2 * settings->OutlineThickness), settings->StartY);
+                       botX + boardW + (int)(2 * OUTLINE_THICKNESS), settings->StartY);
     resetGame(gameState->botState);
     gameState->countdown = 3.0f;
     gameState->countdownStage = 0;

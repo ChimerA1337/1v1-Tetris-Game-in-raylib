@@ -173,7 +173,6 @@ typedef enum SettingType {
     SETTING_FLOAT,
     SETTING_SLIDER,
     SETTING_KEY,
-    SETTING_COLOR,
     SETTING_RESOLUTION,
     SETTING_BOOL,
     SETTING_PRESET
@@ -198,11 +197,6 @@ typedef struct SettingsMenu {
     char editBuffer[32];
     float repeatTimer;
     float scroll;
-    bool colorPickerOpen;
-    int colorField;
-    Rectangle panelRect;
-    Rectangle planeRect;
-    Rectangle sliderRect;
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
 typedef struct GamingMenu {

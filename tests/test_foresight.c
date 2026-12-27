@@ -1,4 +1,5 @@
 #include "test.h"
+#include "view/theme.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "model/abilities.h"
@@ -49,7 +50,7 @@ static void setMino(GameState *gs, int type) {
 static void occupy(GameState *gs, int x, int y) {
     Block *b = getBlock(gs->boards->leftBoard, x, y);
     b->occupied = true;
-    b->color = gs->settings->GarbageColor;
+    b->color = THEME_GARBAGE;
 }
 static void buildTsdBoard(GameState *gs) {
     for (int x = 0; x < 10; x++) {

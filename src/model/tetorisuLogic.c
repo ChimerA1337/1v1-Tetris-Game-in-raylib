@@ -1,4 +1,5 @@
 #include "model/gameState.h"
+#include "view/theme.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -46,7 +47,7 @@ void spawnMinoNoDelete(GameState *gameState) {
             printf("\nbag gave a mino out of scope. ");
     }
     if (gameState->mino != NULL)
-        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
+        gameState->mino->color = getMinoColor(gameState->mino->minoType);
     beginMinoTracking(gameState);
 }
 void setActionText(GameState *gameState, const char *text) {
@@ -88,7 +89,7 @@ void spawnMino(GameState *gameState) {
             printf("\nbag gave a mino out of scope. ");
     }
     if (gameState->mino != NULL)
-        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
+        gameState->mino->color = getMinoColor(gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
 }
@@ -105,7 +106,7 @@ void spawnGhostMino(GameState *gameState) {
         return;
     }
     Mino *ghostMino = copyMino(gameState->mino);
-    clearMino(gameState->ghostMino, gameState->settings->BoardColor);
+    clearMino(gameState->ghostMino, THEME_WELL);
     freeMino(gameState->ghostMino);
     ghostMino->color = ColorAlpha(ghostMino->color,gameState->settings->GhostMinoAlpha);
     gameState->ghostMino = ghostMino;
@@ -264,7 +265,7 @@ void resetGame(GameState *gameState) {
         for (int y = 0; y < board->yBlocks; y++) {
             Block *block = getBlock(board, x, y);
             block->occupied = false;
-            block->color = (y < BUFFER_ROWS) ? settings->TopRowsColor : settings->BoardColor;
+            block->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
         }
     }
     unsigned seed = (unsigned int)time(NULL);
@@ -508,7 +509,7 @@ int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
     int width = board->xBlocks;
-    Color boardColor = gameState->settings->BoardColor;
+    Color boardColor = THEME_WELL;
     for(int i = BUFFER_ROWS; i < board->yBlocks; i++) {
         if(!isLineFull(board, width, i)) continue;
         if (gameState->zoneActive) {

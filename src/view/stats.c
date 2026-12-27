@@ -172,7 +172,7 @@ void drawTheoryFx(GameState *gameState) {
         Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
                                                          : gameState->boards->rightBoard;
         float anchorY = -2.0f + (gameState->theoryFxRestY[i] + 2.0f) * progress;
-        Color color = getMinoColor(settings, gameState->theoryFxType[i]);
+        Color color = getMinoColor(gameState->theoryFxType[i]);
         int bs = settings->BlockSize;
         for (int c = 0; c < 4; c++) {
             int bx = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
@@ -284,7 +284,7 @@ void drawGarbageWarning(GameState *gameState) {
         // danger pulses the well's frame in vermilion (never tints the cells)
         float bs = (float)settings->BlockSize;
         int buf = board->yBlocks > BUFFER_ROWS ? BUFFER_ROWS : 0;
-        float pad = settings->BoardlineThickness + 3.0f;
+        float pad = BOARD_OUTLINE_THICKNESS + 3.0f;
         Rectangle edge = { board->startX - pad, board->startY + buf * bs - pad,
                            board->xBlocks * bs + 2 * pad, (board->yBlocks - buf) * bs + 2 * pad };
         DrawRectangleRoundedLinesEx(edge, uiRoundness(edge, 9.0f), 6, 2.0f + 2.0f * pulse,
