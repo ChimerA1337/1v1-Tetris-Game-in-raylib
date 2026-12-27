@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include "shared/settings.h"
 #include "shared/definitions.h"
+#include "view/ui.h"
+#include <math.h>
 Board *createBoard(Settings *settings) {
     Block *blocks = malloc(sizeof(Block) * settings->GridWidth * settings->GridHeight);
     Board *board = malloc(sizeof(Board));
@@ -64,7 +66,9 @@ void applyBufferTint(Board *board, Settings *settings) {
         }
     }
 }
-void drawBoard(Board *board, Settings *settings) {
+// Quiet well: one fill, a faint grid, buffer rows faded in from the background
+// and no per-cell outlines, so the pieces are the loudest thing on the board.
+void drawBoardFramed(Board *board, Settings *settings, Color frame) {
     float push = 0.0f;
     if (board->pushAnim > 0) {
         float t = board->pushAnim / GARBAGE_PUSH_DURATION;
@@ -73,27 +77,43 @@ void drawBoard(Board *board, Settings *settings) {
         board->pushAnim -= GetFrameTime();
         if (board->pushAnim < 0) board->pushAnim = 0;
     }
-    for(int i = 0; i < board->xBlocks; i++)
+    float bs = (float)settings->BlockSize;
+    float x = (float)board->startX;
+    float top = board->startY + push;
+    float w = bs * board->xBlocks;
+    int bufferRows = board->yBlocks > BUFFER_ROWS ? BUFFER_ROWS : 0;
+    float bufH = bs * bufferRows;
+    Rectangle well = { x, top + bufH, w, bs * board->yBlocks - bufH };
+    if (bufH > 0)
+        DrawRectangleGradientV((int)x, (int)top, (int)w, (int)bufH,
+                               ColorAlpha(settings->TopRowsColor, 0.0f), settings->TopRowsColor);
+    DrawRectangleRec(well, settings->BoardColor);
+    Color grid = settings->OutlineColor;
+    for (int i = 1; i < board->xBlocks; i++)
+        DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);
+    for (int j = bufferRows + 1; j < board->yBlocks; j++)
+        DrawRectangleRec((Rectangle){ x, top + j * bs, w, 1 }, grid);
+    for (int i = 0; i < board->xBlocks; i++)
         for (int j = 0; j < board->yBlocks; j++) {
             Block *b = getBlock(board, i, j);
+            if (!b->occupied) continue;
             float oldY = b->rect.y;
             b->rect.y += push;
             drawBlock(b, settings);
             b->rect.y = oldY;
         }
-    Rectangle boardOutline = {
-        board->startX - settings->BoardlineThickness,
-        board->startY - settings->BoardlineThickness + push,
-        settings->BlockSize * board->xBlocks + 2*settings->BoardlineThickness,
-        settings->BlockSize * board->yBlocks + 2*settings->BoardlineThickness
-    };
-    DrawRectangleLinesEx(boardOutline, settings->BoardlineThickness, settings->BoardEdgeColor);
-    float barY = board->startY + BUFFER_ROWS * settings->BlockSize + push;
-    DrawLineEx(
-        (Vector2){ board->startX, barY },
-        (Vector2){ board->startX + settings->BlockSize * board->xBlocks, barY },
-        settings->BoardlineThickness, settings->BoardEdgeColor
-    );
+    float t = settings->BoardlineThickness;
+    if (t <= 0.0f) return;
+    Rectangle edge = { well.x - t, well.y - t, well.width + 2 * t, well.height + 2 * t };
+    DrawRectangleRoundedLinesEx(edge, uiRoundness(edge, 6.0f), 6, t, frame);
+    if (bufH > 0) {
+        Color clear = ColorAlpha(frame, 0.0f);
+        DrawRectangleGradientV((int)(well.x - 2 * t), (int)top, (int)ceilf(t), (int)bufH, clear, frame);
+        DrawRectangleGradientV((int)(well.x + well.width + t), (int)top, (int)ceilf(t), (int)bufH, clear, frame);
+    }
+}
+void drawBoard(Board *board, Settings *settings) {
+    drawBoardFramed(board, settings, settings->BoardEdgeColor);
 }
 void drawBoards(Boards *boards, Settings *settings) {
     drawBoard(boards->leftBoard, settings);

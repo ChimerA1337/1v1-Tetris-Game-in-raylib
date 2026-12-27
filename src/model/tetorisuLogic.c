@@ -87,6 +87,8 @@ void spawnMino(GameState *gameState) {
         default:
             printf("\nbag gave a mino out of scope. ");
     }
+    if (gameState->mino != NULL)
+        gameState->mino->color = getMinoColor(gameState->settings, gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
 }

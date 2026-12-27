@@ -1,6 +1,7 @@
 #include "raylib.h"
 #include "view/block.h"
 #include "model/minos.h"
+#include "view/theme.h"
 #include <stdlib.h>
 #include <math.h>
 #include "model/gameState.h"
@@ -12,7 +13,7 @@ Mino *spawnI(Board *board) {
     mino->block3 = copyBlock(board, 6, 1);
     mino->minoType = MinoI;
     mino->rotation = ROT_0;
-    mino->color = SKYBLUE;
+    mino->color = getMinoColor(NULL, MinoI);
     return mino;
 }
 Mino *spawnO(Board *board) {
@@ -23,7 +24,7 @@ Mino *spawnO(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoO;
     mino->rotation = ROT_0;
-    mino->color = YELLOW;
+    mino->color = getMinoColor(NULL, MinoO);
     return mino;
 }
 Mino *spawnT(Board *board) {
@@ -34,7 +35,7 @@ Mino *spawnT(Board *board) {
     mino->block3 = copyBlock(board, 4, 1);
     mino->minoType = MinoT;
     mino->rotation = ROT_0;
-    mino->color = PURPLE;
+    mino->color = getMinoColor(NULL, MinoT);
     return mino;
 }
 Mino *spawnL(Board *board) {
@@ -45,7 +46,7 @@ Mino *spawnL(Board *board) {
     mino->block3 = copyBlock(board, 5, 1);
     mino->minoType = MinoL;
     mino->rotation = ROT_0;
-    mino->color = ORANGE;
+    mino->color = getMinoColor(NULL, MinoL);
     return mino;
 }
 Mino *spawnJ(Board *board) {
@@ -56,7 +57,7 @@ Mino *spawnJ(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoJ;
     mino->rotation = ROT_0;
-    mino->color = DARKBLUE;
+    mino->color = getMinoColor(NULL, MinoJ);
     return mino;
 }
 Mino *spawnS(Board *board) {
@@ -67,7 +68,7 @@ Mino *spawnS(Board *board) {
     mino->block3 = copyBlock(board, 5, 1);
     mino->minoType = MinoS;
     mino->rotation = ROT_0;
-    mino->color = GREEN;
+    mino->color = getMinoColor(NULL, MinoS);
     return mino;
 }
 Mino *spawnZ(Board *board) {
@@ -78,7 +79,7 @@ Mino *spawnZ(Board *board) {
     mino->block3 = copyBlock(board, 5, 2);
     mino->minoType = MinoZ;
     mino->rotation = ROT_0;
-    mino->color = RED;
+    mino->color = getMinoColor(NULL, MinoZ);
     return mino;
 }
 Mino *copyMino(Mino *mino) {
@@ -155,8 +156,7 @@ void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
             blockSize,
             blockSize
         };
-        DrawRectangleRec(cell, color);
-        DrawRectangleLinesEx(cell, gameStateSettings->OutlineThickness, gameStateSettings->BoardEdgeColor);
+        drawCellFx(cell, color, gameStateSettings);
     }
     Color ghostColor = ColorAlpha(color, 0.35f);
     for (int i = 0; i < 4; i++) {
@@ -169,8 +169,7 @@ void drawRemoteMino(GameState *gameState, Settings *gameStateSettings) {
             blockSize,
             blockSize
         };
-        DrawRectangleRec(cell, ghostColor);
-        DrawRectangleLinesEx(cell, gameStateSettings->OutlineThickness, gameStateSettings->BoardEdgeColor);
+        drawCellFx(cell, ghostColor, gameStateSettings);
     }
 }
 void clearMino(Mino *mino, Color boardColor) {
@@ -197,13 +196,13 @@ void correctMinoPosGhost(GameState *gameState) {
 Color getMinoColor(Settings *settings, MinoType type) {
     if (settings != NULL && type >= 0 && type < 7) return settings->MinoColors[type];
     switch (type) {
-        case MinoI: return SKYBLUE;
-        case MinoO: return YELLOW;
-        case MinoT: return PURPLE;
-        case MinoL: return ORANGE;
-        case MinoJ: return DARKBLUE;
-        case MinoS: return GREEN;
-        case MinoZ: return RED;
+        case MinoI: return THEME_PIECE_I;
+        case MinoO: return THEME_PIECE_O;
+        case MinoT: return THEME_PIECE_T;
+        case MinoL: return THEME_PIECE_L;
+        case MinoJ: return THEME_PIECE_J;
+        case MinoS: return THEME_PIECE_S;
+        case MinoZ: return THEME_PIECE_Z;
         default:    return BLACK;
     }
 }

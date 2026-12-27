@@ -9,15 +9,8 @@
 #include "shared/audio.h"
 #include "view/preview.h"
 #include <stdio.h>
-static int MINO_SHAPES[7][4][2] = {
-    [MinoI] = {{-1,0},{0,0},{1,0},{2,0}},
-    [MinoO] = {{0,0},{1,0},{0,1},{1,1}},
-    [MinoT] = {{-1,0},{0,0},{1,0},{0,-1}},
-    [MinoL] = {{-1,0},{0,0},{1,0},{1,-1}},
-    [MinoJ] = {{-1,-1},{-1,0},{0,0},{1,0}},
-    [MinoS] = {{-1,0},{0,0},{0,-1},{1,-1}},
-    [MinoZ] = {{-1,-1},{0,-1},{0,0},{1,0}}
-};
+#include "view/theme.h"
+#include "view/ui.h"
 Hold *createHold(Settings *settings) {
     Hold *hold = malloc(sizeof(Hold));
     int blockSize = settings->BlockSize;
@@ -38,60 +31,32 @@ void layoutHold(Hold *hold, Settings *settings) {
     hold->rect.width = 3*blockSize;
     hold->rect.height = 3*blockSize;
 }
+// One rounded "hold" panel; it pops briefly when a piece is swapped in.
+Rectangle holdPanelRect(Rectangle holdRect) {
+    return (Rectangle){ holdRect.x, holdRect.y, holdRect.width - PANEL_GAP, holdRect.height };
+}
+static void drawHoldPanel(Hold *hold, Rectangle rect, Settings *settings, float pop) {
+    Rectangle box = holdPanelRect(rect);
+    Vector2 c = { box.x + box.width / 2, box.y + box.height / 2 };
+    Rectangle pr = { c.x - box.width * pop / 2, c.y - box.height * pop / 2, box.width * pop, box.height * pop };
+    uiPanel(pr, 12.0f, ColorAlpha(THEME_PANEL, 0.85f), THEME_PANEL_LINE, 1.5f);
+    if (!hold->hasMino) return;
+    float cell = settings->BlockSize * 0.62f * pop;
+    if (cell * 4 > pr.width - 6) cell = (pr.width - 6) / 4.0f;
+    drawPieceInBox(pr, hold->minoType, cell, settings);
+}
 void drawHold(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    Hold *hold = gameState->hold;
     float pop = 1.0f;
     if (gameState->holdFxTimer > 0) {
         float p = gameState->holdFxTimer / 0.2f;
         pop = 1.0f + 0.15f * sinf(p * 3.14159f);
     }
-    Rectangle box = hold->rect;
-    Vector2 c = { box.x + box.width / 2, box.y + box.height / 2 };
-    Rectangle pr = { c.x - box.width * pop / 2, c.y - box.height * pop / 2,
-                     box.width * pop, box.height * pop };
-    DrawRectangleLinesEx(pr, settings->OutlineThickness, settings->BoardEdgeColor);
-    int holdBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(settings, hold->minoType);
-    int centerX = hold->rect.x + hold->rect.width / 2;
-    int centerY = hold->rect.y + hold->rect.height / 2;
-    if(hold->hasMino) {
-        for (int i = 0; i < 4; i++) {
-        int ox = MINO_SHAPES[hold->minoType][i][0];
-        int oy = MINO_SHAPES[hold->minoType][i][1];
-        Rectangle cell = {
-            centerX + ox * holdBlockSize - holdBlockSize / 2,
-            centerY + oy * holdBlockSize - holdBlockSize / 2,
-            holdBlockSize,
-            holdBlockSize
-        };
-        drawCellFx(cell, color, settings);
-        }
-    }
+    drawHoldPanel(gameState->hold, gameState->hold->rect, gameState->settings, pop);
 }
 void drawRightHold(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    Hold *hold = gameState->rightHold;
-    Rectangle rightHoldRect = hold->rect;
-    rightHoldRect.x += 800;
-    DrawRectangleLinesEx(rightHoldRect, settings->OutlineThickness, settings->BoardEdgeColor);
-    int holdBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(settings, hold->minoType);
-    int centerX = rightHoldRect.x + rightHoldRect.width / 2;
-    int centerY = rightHoldRect.y + rightHoldRect.height / 2;
-    if(hold->hasMino) {
-        for (int i = 0; i < 4; i++) {
-        int ox = MINO_SHAPES[hold->minoType][i][0];
-        int oy = MINO_SHAPES[hold->minoType][i][1];
-        Rectangle cell = {
-            centerX + ox * holdBlockSize - holdBlockSize / 2,
-            centerY + oy * holdBlockSize - holdBlockSize / 2,
-            holdBlockSize,
-            holdBlockSize
-        };
-        drawCellFx(cell, color, settings);
-        }
-    }
+    Rectangle r = gameState->rightHold->rect;
+    r.x += 800;
+    drawHoldPanel(gameState->rightHold, r, gameState->settings, 1.0f);
 }
 void hold(GameState *gameState) {
     gameState->lastActionWasRotation = false;

@@ -645,14 +645,17 @@ void test_finesse_whistle_setting_off_by_default(void) {
 void test_mino_colors_default_and_round_trip(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    CHECK(s->MinoColors[MinoI].r == SKYBLUE.r && s->MinoColors[MinoI].g == SKYBLUE.g);
-    CHECK(s->MinoColors[MinoO].r == YELLOW.r);
-    CHECK(s->MinoColors[MinoT].r == PURPLE.r);
-    CHECK(s->MinoColors[MinoL].r == ORANGE.r);
-    CHECK(s->MinoColors[MinoJ].r == DARKBLUE.r);
-    CHECK(s->MinoColors[MinoS].r == GREEN.r);
-    CHECK(s->MinoColors[MinoZ].r == RED.r);
-    CHECK(getMinoColor(s, MinoI).b == SKYBLUE.b);
+    // W-116: Festival Night piece hues (I #4FD8F0 ... Z #F0525A) are the defaults
+    CHECK(s->MinoColors[MinoI].r == 0x4F && s->MinoColors[MinoI].g == 0xD8 && s->MinoColors[MinoI].b == 0xF0);
+    CHECK(s->MinoColors[MinoO].r == 0xF7 && s->MinoColors[MinoO].g == 0xD0);
+    CHECK(s->MinoColors[MinoT].r == 0xB3 && s->MinoColors[MinoT].b == 0xE6);
+    CHECK(s->MinoColors[MinoL].r == 0xF5 && s->MinoColors[MinoL].g == 0x9A);
+    CHECK(s->MinoColors[MinoJ].r == 0x4C && s->MinoColors[MinoJ].b == 0xF0);
+    CHECK(s->MinoColors[MinoS].r == 0x5E && s->MinoColors[MinoS].g == 0xD1);
+    CHECK(s->MinoColors[MinoZ].r == 0xF0 && s->MinoColors[MinoZ].g == 0x52);
+    CHECK(getMinoColor(s, MinoI).b == 0xF0);
+    CHECK(getMinoColor(NULL, MinoZ).r == 0xF0);
+    CHECK(s->GarbageColor.r == 0x4A && s->GarbageColor.g == 0x4F && s->GarbageColor.b == 0x68);
     s->MinoColors[MinoI] = (Color){ 12, 34, 56, 255 };
     saveSettings(s, "/tmp/test_minocolor_settings.txt");
     Settings *s2 = createSettingsStruct();

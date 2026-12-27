@@ -4,6 +4,10 @@
 #include "shared/characters.h"
 #include "model/gameState.h"
 #include "view/layout.h"
+#include "view/block.h"
+#include "view/preview.h"
+#include "view/hold.h"
+#include "model/minos.h"
 #include "view/backgrounds.h"
 #include "model/bot.h"
 #include "model/tetorisuLogic.h"
@@ -392,4 +396,29 @@ void test_bundled_fonts_metrics_and_tabular_digits(void) {
     CHECK(uiTextWidth(FACE_UI, "2560x1440", uiFitSize(FACE_UI, "2560x1440", 94.0f, TYPE_BODY, 10.0f)) <= 94.0f);
     Font f = uiFont(FACE_DISPLAY, TYPE_LOGO);
     CHECK(f.texture.id == 0);
+}
+// W-116: garbage is recognised by colour (own slate, or any colourless cell from
+// an opponent / the old white default) and never by a piece hue; the hold and
+// next panels keep clear of the board frame.
+void test_garbage_cells_and_side_panels(void) {
+    GameState *gs = createGameState();
+    Settings *s = gs->settings;
+    setDefaultSettings(s);
+    CHECK(isGarbageColor(s->GarbageColor, s));
+    CHECK(isGarbageColor((Color){ 220, 220, 220, 255 }, s));
+    CHECK(isGarbageColor((Color){ 120, 120, 130, 255 }, s));
+    for (int t = MinoI; t <= MinoZ; t++) CHECK(!isGarbageColor(getMinoColor(s, (MinoType)t), s));
+    s->GarbageColor = (Color){ 200, 40, 40, 255 };
+    CHECK(isGarbageColor((Color){ 200, 40, 40, 255 }, s));
+    setDefaultSettings(s);
+    layoutPreviewCol(gs->previewCol, s);
+    layoutHold(gs->hold, s);
+    float boardW = s->GridWidth * s->BlockSize;
+    Rectangle next = previewPanelRect(gs->previewCol);
+    CHECK(next.x >= s->StartX + boardW + s->BoardlineThickness);
+    CHECK(next.height >= gs->previewCol->size * 3 * s->BlockSize);
+    Rectangle held = holdPanelRect(gs->hold->rect);
+    CHECK(held.x + held.width <= s->StartX - s->BoardlineThickness);
+    CHECK(held.width >= 4 * s->BlockSize * 0.62f);
+    freeGameState(gs);
 }

@@ -21,6 +21,8 @@ void freeBlock(Block *block);
 Block createBlock(Settings *settings, int i, int j);
 void drawBlock(Block *block, Settings *settings);
 void drawCellFx(Rectangle r, Color color, Settings *settings);
+void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage);
+bool isGarbageColor(Color c, const Settings *settings);
 void drawZoneOverlay(Board *board, Settings *settings);
 void drawForesightOutline(GameState *gameState);
 void correctBlockPos(Board *board, Block *block, int blockSize);

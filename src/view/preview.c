@@ -3,6 +3,9 @@
 #include "shared/settings.h"
 #include "view/block.h"
 #include "model/randomizer.h"
+#include "view/theme.h"
+#include "view/ui.h"
+#include <math.h>
 static int MINO_SHAPES[7][4][2] = {
     [MinoI] = {{-1,0},{0,0},{1,0},{2,0}},
     [MinoO] = {{0,0},{1,0},{0,1},{1,1}},
@@ -81,52 +84,53 @@ void setPreviewColSize(PreviewCol *col, int size) {
 Preview *getPreview(PreviewCol *previewCol, int i) {
     return &previewCol->previews[i];
 }
-void drawPreviewCol(PreviewCol *previewCol, Settings *settings) {
-    for(int i = 0; i < previewCol->size; i++) {
-        drawPreview(settings, getPreview(previewCol, i));
+// Piece cells centred on the piece's bounding box (not its rotation anchor).
+void drawPieceInBox(Rectangle box, MinoType type, float cell, Settings *settings) {
+    if (type < MinoI || type > MinoZ) return;
+    int minX = 9, maxX = -9, minY = 9, maxY = -9;
+    for (int i = 0; i < 4; i++) {
+        int ox = MINO_SHAPES[type][i][0], oy = MINO_SHAPES[type][i][1];
+        if (ox < minX) minX = ox;
+        if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy;
+        if (oy > maxY) maxY = oy;
+    }
+    cell = floorf(cell);
+    float w = (maxX - minX + 1) * cell, h = (maxY - minY + 1) * cell;
+    float x0 = floorf(box.x + (box.width - w) / 2.0f), y0 = floorf(box.y + (box.height - h) / 2.0f);
+    Color color = getMinoColor(settings, type);
+    for (int i = 0; i < 4; i++) {
+        Rectangle r = { x0 + (MINO_SHAPES[type][i][0] - minX) * cell,
+                        y0 + (MINO_SHAPES[type][i][1] - minY) * cell, cell, cell };
+        drawCellFx(r, color, settings);
     }
 }
-void drawPreview(Settings *settings, Preview *preview) {
-    DrawRectangleLinesEx(preview->rect, settings->OutlineThickness, settings->BoardEdgeColor);
-    int previewBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(settings, preview->minoType);
-    int centerX = preview->rect.x + preview->rect.width / 2;
-    int centerY = preview->rect.y + preview->rect.height / 2;
-    for (int i = 0; i < 4; i++) {
-        int ox = MINO_SHAPES[preview->minoType][i][0];
-        int oy = MINO_SHAPES[preview->minoType][i][1];
-        Rectangle cell = {
-            centerX + ox * previewBlockSize - previewBlockSize / 2,
-            centerY + oy * previewBlockSize - previewBlockSize / 2,
-            previewBlockSize,
-            previewBlockSize
-        };
-        drawCellFx(cell, color, settings);
+// One rounded "next" panel over the whole column; the first slot's piece is larger.
+Rectangle previewPanelRect(PreviewCol *previewCol) {
+    if (previewCol->size <= 0) return (Rectangle){ 0, 0, 0, 0 };
+    Rectangle first = previewCol->previews[0].rect;
+    Rectangle last = previewCol->previews[previewCol->size - 1].rect;
+    return (Rectangle){ first.x + PANEL_GAP, first.y, first.width - PANEL_GAP, last.y + last.height - first.y };
+}
+static void drawPreviewPanel(PreviewCol *previewCol, Settings *settings, float dx) {
+    if (previewCol->size <= 0) return;
+    Rectangle panel = previewPanelRect(previewCol);
+    panel.x += dx;
+    uiPanel(panel, 12.0f, ColorAlpha(THEME_PANEL, 0.85f), THEME_PANEL_LINE, 1.5f);
+    float bs = (float)settings->BlockSize;
+    for (int i = 0; i < previewCol->size; i++) {
+        Preview *p = getPreview(previewCol, i);
+        Rectangle slot = { panel.x, p->rect.y, panel.width, p->rect.height };
+        float cell = i == 0 ? bs * 0.70f : bs * 0.44f;
+        if (cell * 4 > slot.width - 6) cell = (slot.width - 6) / 4.0f;
+        drawPieceInBox(slot, p->minoType, cell, settings);
     }
+}
+void drawPreviewCol(PreviewCol *previewCol, Settings *settings) {
+    drawPreviewPanel(previewCol, settings, 0.0f);
 }
 void drawRightPreviewCol(PreviewCol *previewCol, Settings *settings) {
-    for(int i = 0; i < previewCol->size; i++) {
-        drawRightPreview(settings, getPreview(previewCol, i));
-    }
-}
-void drawRightPreview(Settings *settings, Preview *preview) {
-    Rectangle rect = preview->rect;
-    DrawRectangleLinesEx(rect, settings->OutlineThickness, settings->BoardEdgeColor);
-    int previewBlockSize = settings->BlockSize / 2;
-    Color color = getMinoColor(settings, preview->minoType);
-    int centerX = preview->rect.x + preview->rect.width / 2;
-    int centerY = preview->rect.y + preview->rect.height / 2;
-    for (int i = 0; i < 4; i++) {
-        int ox = MINO_SHAPES[preview->minoType][i][0];
-        int oy = MINO_SHAPES[preview->minoType][i][1];
-        Rectangle cell = {
-            centerX + ox * previewBlockSize - previewBlockSize / 2,
-            centerY + oy * previewBlockSize - previewBlockSize / 2,
-            previewBlockSize,
-            previewBlockSize
-        };
-        drawCellFx(cell, color, settings);
-    }
+    drawPreviewPanel(previewCol, settings, 0.0f);
 }
 void layoutPreviewCol(PreviewCol *previewCol, Settings *settings) {
     for (int i = 0; i < previewCol->size; i++) {

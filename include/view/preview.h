@@ -19,10 +19,12 @@ Preview createRightPreview(Settings *settings, int i);
 void freePreviewCol(PreviewCol *previewCol);
 void setPreviewColSize(PreviewCol *col, int size);
 Preview *getPreview(PreviewCol *previewCol, int i);
+// Gap between the board frame and the hold/next panels.
+#define PANEL_GAP 8.0f
 void drawPreviewCol(PreviewCol *previewCol, Settings *settings);
-void drawPreview(Settings *settings, Preview *preview);
 void drawRightPreviewCol(PreviewCol *previewCol, Settings *settings);
-void drawRightPreview(Settings *settings, Preview *preview);
+void drawPieceInBox(Rectangle box, MinoType type, float cell, Settings *settings);
+Rectangle previewPanelRect(PreviewCol *previewCol);
 void updatePreviewCol(PreviewCol *previewCol, Bags *bags);
 void layoutPreviewCol(PreviewCol *previewCol, Settings *settings);
 void layoutPreviewColAt(PreviewCol *previewCol, Settings *settings, float x, float topY);

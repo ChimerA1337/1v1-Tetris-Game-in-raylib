@@ -7,6 +7,8 @@
 #include <math.h>
 #include "shared/settings.h"
 #include "shared/definitions.h"
+#include "view/theme.h"
+#include "view/ui.h"
 Block createBlock(Settings *settings, int i, int j) {
     Block block;
     block.x = i;
@@ -70,20 +72,51 @@ void drawZoneOverlay(Board *board, Settings *settings) {
         }
     (void)settings;
 }
+// Garbage is any cell in the configured garbage colour, or a colourless one
+// (an opponent on another garbage colour, or the old white default).
+bool isGarbageColor(Color c, const Settings *settings) {
+    if (settings != NULL && c.r == settings->GarbageColor.r && c.g == settings->GarbageColor.g &&
+        c.b == settings->GarbageColor.b) return true;
+    int hi = c.r > c.g ? (c.r > c.b ? c.r : c.b) : (c.g > c.b ? c.g : c.b);
+    int lo = c.r < c.g ? (c.r < c.b ? c.r : c.b) : (c.g < c.b ? c.g : c.b);
+    return hi - lo < 14;
+}
+// Soft-bevel mino: darker rim, bottom-right shade, top-left highlight, flat face.
+// Translucent colours (the ghost) get an outline with a light fill instead.
+void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
+    float gap = r.width >= 12.0f ? 1.0f : 0.0f;
+    Rectangle c = uiInset(r, gap, gap);
+    if (c.width <= 0.0f || c.height <= 0.0f) return;
+    float radius = c.width * 0.18f;
+    if (color.a < 255) {
+        Rectangle g = uiInset(c, 1.0f, 1.0f);
+        DrawRectangleRounded(g, uiRoundness(g, radius), 6, ColorAlpha(color, color.a / 255.0f * 0.45f));
+        DrawRectangleRoundedLinesEx(g, uiRoundness(g, radius), 6, 1.5f, color);
+        return;
+    }
+    float rimT = settings != NULL && settings->OutlineThickness > 1.0f ? settings->OutlineThickness : 1.0f;
+    if (rimT > c.width / 4.0f) rimT = c.width / 4.0f;
+    DrawRectangleRounded(c, uiRoundness(c, radius), 6, themeScale(color, 0.62f));
+    Rectangle in = uiInset(c, rimT, rimT);
+    float inR = radius - rimT > 1.0f ? radius - rimT : 1.0f;
+    DrawRectangleRounded(in, uiRoundness(in, inR), 6, themeScale(color, 0.85f));
+    float bevel = c.width * 0.10f > 1.5f ? c.width * 0.10f : 1.5f;
+    Rectangle hi = { in.x, in.y, in.width - bevel, in.height - bevel };
+    DrawRectangleRounded(hi, uiRoundness(hi, inR), 6, themeLighten(color, 0.22f));
+    Rectangle face = { in.x + bevel * 0.6f, in.y + bevel * 0.6f, in.width - bevel * 1.6f, in.height - bevel * 1.6f };
+    DrawRectangleRounded(face, uiRoundness(face, inR), 6, color);
+    if (garbage) {
+        float t = c.width * 0.09f > 1.5f ? c.width * 0.09f : 1.5f;
+        DrawLineEx((Vector2){ face.x + face.width * 0.18f, face.y + face.height * 0.82f },
+                   (Vector2){ face.x + face.width * 0.82f, face.y + face.height * 0.18f },
+                   t, themeScale(color, 0.70f));
+    }
+}
 void drawCellFx(Rectangle r, Color color, Settings *settings) {
-    float t = settings->OutlineThickness;
-    DrawRectangleRounded(r, 0.15f, 4, color);
-    DrawRectangleRoundedLinesEx(r, 0.15f, 4, t, settings->OutlineColor);
-    Color hi = { 255, 255, 255, 45 };
-    Color lo = { 0, 0, 0, 70 };
-    float i = t + 1.0f;
-    DrawLineEx((Vector2){ r.x + i, r.y + i }, (Vector2){ r.x + r.width - i, r.y + i }, 1.5f, hi);
-    DrawLineEx((Vector2){ r.x + i, r.y + i }, (Vector2){ r.x + i, r.y + r.height - i }, 1.5f, hi);
-    DrawLineEx((Vector2){ r.x + i, r.y + r.height - i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
-    DrawLineEx((Vector2){ r.x + r.width - i, r.y + i }, (Vector2){ r.x + r.width - i, r.y + r.height - i }, 1.5f, lo);
+    drawMinoCell(r, color, settings, false);
 }
 void drawBlock(Block *block, Settings *settings) {
-    drawCellFx(block->rect, block->color, settings);
+    drawMinoCell(block->rect, block->color, settings, block->occupied && isGarbageColor(block->color, settings));
 }
 void drawForesightOutline(GameState *gameState) {
     if (!gameState->foresightActive || gameState->foresightCellCount <= 0) return;

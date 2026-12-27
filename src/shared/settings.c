@@ -19,6 +19,7 @@ EM_JS(void, webSaveFileStr, (const char *path, const char *data), {
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "model/minos.h"
+#include "view/theme.h"
 typedef struct Settings Settings;
 Settings *createSettingsStruct() {
     Settings *settings = malloc(sizeof(Settings));
@@ -274,18 +275,18 @@ void setDefaultSettings(Settings *settings) {
     settings->OutlineThickness = OUTLINE_THICKNESS;
     settings->BoardlineThickness = BOARD_OUTLINE_THICKNESS;
     settings->BlockSize = BLOCKSIZE;
-    settings->BoardColor = (Color){30, 34, 52, 255};
-    settings->TopRowsColor = (Color){48, 56, 88, 255};
-    settings->OutlineColor = (Color){90, 100, 140, 255};
-    settings->BoardEdgeColor = WHITE;
-    settings->GarbageColor = (Color) {220, 220, 220, 255};
-    settings->MinoColors[MinoI] = SKYBLUE;
-    settings->MinoColors[MinoO] = YELLOW;
-    settings->MinoColors[MinoT] = PURPLE;
-    settings->MinoColors[MinoL] = ORANGE;
-    settings->MinoColors[MinoJ] = DARKBLUE;
-    settings->MinoColors[MinoS] = GREEN;
-    settings->MinoColors[MinoZ] = RED;
+    settings->BoardColor = THEME_WELL;
+    settings->TopRowsColor = THEME_WELL_FADE;
+    settings->OutlineColor = THEME_GRID;
+    settings->BoardEdgeColor = THEME_FRAME;
+    settings->GarbageColor = THEME_GARBAGE;
+    settings->MinoColors[MinoI] = THEME_PIECE_I;
+    settings->MinoColors[MinoO] = THEME_PIECE_O;
+    settings->MinoColors[MinoT] = THEME_PIECE_T;
+    settings->MinoColors[MinoL] = THEME_PIECE_L;
+    settings->MinoColors[MinoJ] = THEME_PIECE_J;
+    settings->MinoColors[MinoS] = THEME_PIECE_S;
+    settings->MinoColors[MinoZ] = THEME_PIECE_Z;
     settings->GhostMinoAlpha = 0.5;
     settings->Das = 0.16;
     settings->Arr = 0.0;
