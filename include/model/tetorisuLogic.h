@@ -29,6 +29,7 @@ void softDropGhost(GameState *gameState);
 void dropMinoGhost(GameState *gameState);
 void commitMinoToBoard(GameState *gameState);
 int clearLines(GameState *gameState);
+int attackLines(int lineCount, bool spin, bool perfectClear, int combo, double dmgMult);
 void resetGame(GameState *gameState);
 bool matchLive(const GameState *gameState);
 void tickGarbageTimer(GameState *gameState, float dt);

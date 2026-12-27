@@ -1346,7 +1346,30 @@ void test_combo_multiplier_scales_lines_sent(void) {
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
     CHECK(gs->combo == 2);
-    CHECK(gs->linesSent == 1 + (int)lround(1 * 1.5));
+    CHECK(gs->linesSent == 1 + 1);
+    freeGame(gs);
+}
+void test_tetrio_combo_table_pinned(void) {
+    GameState *gs = makeGame();
+    resetGame(gs);
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    getBlock(board, 0, 10)->occupied = true;
+    const int singles[11] = { 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3 };
+    for (int x = 0; x <= 10; x++) {
+        for (int c = 0; c < width; c++) getBlock(board, c, 23)->occupied = true;
+        int before = gs->linesSent;
+        clearLines(gs);
+        CHECK(gs->combo == x + 1);
+        CHECK(gs->linesSent - before == singles[x]);
+    }
+    CHECK(attackLines(4, false, false, 5, 1.0) == 8);
+    CHECK(attackLines(4, false, false, 1, 1.0) == 4);
+    CHECK(attackLines(2, true, false, 1, 1.0) == 4);
+    CHECK(attackLines(2, true, false, 3, 1.0) == 6);
+    CHECK(attackLines(1, false, true, 1, 1.0) == 8);
+    CHECK(attackLines(1, false, false, 1, 0.8) == 0);
+    CHECK(attackLines(0, false, false, 7, 1.0) == 0);
     freeGame(gs);
 }
 void test_damage_multiplier_scales_tetorisu(void) {
@@ -1639,7 +1662,7 @@ void test_combo_sent_accumulates_and_resets_on_break(void) {
     CHECK(gs->comboSent == 1);
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);
-    CHECK(gs->comboSent == 3);
+    CHECK(gs->comboSent == 2);
     gs->mino = spawnO(gs->boards->leftBoard);
     gs->ghostMino = copyMino(gs->mino);
     hardDrop(gs);
@@ -1659,7 +1682,7 @@ void test_big_combo_sent_exceeds_thunder_threshold(void) {
         clearLines(gs);
     }
     CHECK(gs->combo == 3);
-    CHECK(gs->comboSent == 18);
+    CHECK(gs->comboSent == 4 + 5 + 6);
     CHECK(gs->comboSent > 10);
     freeGame(gs);
 }

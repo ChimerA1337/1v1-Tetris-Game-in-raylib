@@ -510,6 +510,17 @@ bool isRightLegal(GameState *gameState) {
     ) return false;
     return true;
 }
+// TETR.IO "multiplier" combo (tetrio.wiki.gg/wiki/Mechanics): x = combo count with
+// 0 on the first clear of a chain, attack = base * (1 + 0.25x), at least ln(1 + 1.25x)
+// from x = 2 up (only matters for a 0-base clear), rounded DOWN.
+int attackLines(int lineCount, bool spin, bool perfectClear, int combo, double dmgMult) {
+    if (lineCount <= 0) return 0;
+    int base = perfectClear ? 8 : spin ? 2 * lineCount : lineCount;
+    int x = combo > 0 ? combo - 1 : 0;
+    double attack = base * (1.0 + 0.25 * x);
+    if (x >= 2 && log1p(1.25 * x) > attack) attack = log1p(1.25 * x);
+    return (int)floor(attack * dmgMult + 1e-9);
+}
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
@@ -554,12 +565,11 @@ int clearLines(GameState *gameState) {
         if (gameState->zoneActive) {
             if (gameState->zoneLines > ZONE_MAX_LINES) gameState->zoneLines = ZONE_MAX_LINES;
         } else {
-            int base = perfectClear ? 8 : (gameState->pendingSpinType >= 0) ? 2 * lineCount : lineCount;
-            double comboMult = gameState->combo <= 1 ? 1.0 : 1.0 + 0.5 * (gameState->combo - 1);
             double dmgMult = gameState->damageMultiplier;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
                 dmgMult *= SPIKE_MULT;
-            int sent = (int)lround(base * comboMult * dmgMult);
+            int sent = attackLines(lineCount, gameState->pendingSpinType >= 0, perfectClear,
+                                   gameState->combo, dmgMult);
             gameState->linesSent += sent;
             gameState->comboSent += sent;
             gameState->abilityCharge += sent;
