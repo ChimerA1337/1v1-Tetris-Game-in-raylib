@@ -358,6 +358,7 @@ static int popcountBoard(const B24 *b) {
 static unsigned g_prune = PC_PRUNE_DEFAULT;
 static bool g_truncated;
 static long g_lastNodes;
+static long g_budget = PC_NODE_BUDGET;
 
 /* Closed-region rule: every piece fills 4 cells of one 4-connected area of
  * empty cells, so an area that is closed off from the open space above the
@@ -475,7 +476,7 @@ static bool columnParityOk(const Ctx *c, const B24 *b, int qi, int hold, int cur
 
 static bool dfs(Ctx *c, const B24 *b, int occ, int qi, int hold, bool canHold, int cur, int depth) {
     if (g_truncated) return false;
-    if (++c->nodes > PC_NODE_BUDGET) { g_truncated = true; return false; }
+    if (++c->nodes > g_budget) { g_truncated = true; return false; }
     int prem = c->k - depth; /* pieces still to place, this one included */
     if (1 + (c->qn - qi) + (hold >= 0 ? 1 : 0) < prem) return false;
     /* exactly prem pieces remain, so exactly (occ + 4 prem) / 10 more rows will be
@@ -551,6 +552,11 @@ static bool dfs(Ctx *c, const B24 *b, int occ, int qi, int hold, bool canHold, i
 unsigned pcSetPruning(unsigned mask) {
     unsigned old = g_prune;
     g_prune = mask;
+    return old;
+}
+long pcSetNodeBudget(long nodes) {
+    long old = g_budget;
+    g_budget = nodes > 0 ? nodes : PC_NODE_BUDGET;
     return old;
 }
 bool pcLastTruncated(void) { return g_truncated; }

@@ -459,6 +459,14 @@ void test_pcsolver_api_edge_cases(void) {
     CHECK(pcSolve(two, 2, MinoO, NULL, 0, -1, true, 1, &sol));
     CHECK(sol.count == 1 && sol.linesCleared == 2);
     CHECK(!pcSolve(two, 2, MinoT, NULL, 0, -1, true, 1, &sol));
+    /* the node budget is honoured and reported: a starved search says "truncated" */
+    int q9[9] = { MinoJ, MinoS, MinoO, MinoZ, MinoT, MinoL, MinoT, MinoO, MinoZ };
+    long oldBudget = pcSetNodeBudget(50);
+    CHECK(!pcSolve(rows, 4, MinoI, q9, 9, -1, true, 10, &sol));
+    CHECK(pcLastTruncated());
+    pcSetNodeBudget(oldBudget);
+    CHECK(pcSolve(rows, 4, MinoI, q9, 9, -1, true, 10, &sol));
+    CHECK(!pcLastTruncated());
     /* a full row in the input is treated as already gone */
     uint16_t withFull[3] = { 0x3FC, 0x3FF, 0x3FC };
     CHECK(pcSolve(withFull, 3, MinoO, NULL, 0, -1, true, 1, &sol));

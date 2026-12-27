@@ -76,6 +76,9 @@
  *   - closed empty regions whose size is not a multiple of 4 (the standard PC
  *     rule; a heuristic, see below)
  *
+ * Not thread-safe (static tables and caches, about 3 MB). The first call builds
+ * the shape tables from the game's own spawn/rotate functions (~1 ms).
+ *
  * Exactness: everything except the region rule is sound. The region rule can
  * discard a solution that first clears a row above a buried hole to open it
  * (measured: about 1 in 8 random 4-piece queues on the PCO board if it were
@@ -86,7 +89,7 @@
  */
 
 #ifndef PC_NODE_BUDGET
-#define PC_NODE_BUDGET 3000000L /* search nodes before giving up (see pcLastTruncated) */
+#define PC_NODE_BUDGET 1000000L /* default search nodes before giving up (~1 s worst case, see pcSetNodeBudget) */
 #endif
 
 typedef struct PcMove {
@@ -106,7 +109,8 @@ typedef struct PcSolution {
 /* Returns true and fills `out` (may be NULL) when a perfect clear exists. The
  * moves are in play order; a move with useHold = true is preceded by a hold
  * press. On false `out` is zeroed. Invalid arguments (bad piece ids, NULL
- * rows with height > 0, NULL queue with queueLen > 0) return false. */
+ * rows with height > 0, NULL queue with queueLen > 0) return false.
+ * current = -1 means "nothing in hand": true (count 0) only for an empty field. */
 bool pcSolve(const uint16_t *rows, int height, int current, const int *queue, int queueLen,
              int hold, bool canHold, int maxPieces, PcSolution *out);
 /* The same search, without building the move list. */
@@ -128,7 +132,10 @@ int pcPlacements(const uint16_t *rows, int height, int type, PcMove *out, int ma
 #define PC_PRUNE_DEFAULT (PC_PRUNE_EXACT | PC_PRUNE_REGIONS)
 /* Sets the pruning mask (0 = none, the exhaustive search); returns the old mask. */
 unsigned pcSetPruning(unsigned mask);
-/* After pcSolve: true when the search stopped on PC_NODE_BUDGET, so a false
+/* Caps the nodes one pcSolve may visit (a node is ~1 us at -O2); <= 0 restores
+ * PC_NODE_BUDGET. Returns the old cap. A bot that must not stall a frame sets it low. */
+long pcSetNodeBudget(long nodes);
+/* After pcSolve: true when the search stopped on the node budget, so a false
  * result only means "not found". */
 bool pcLastTruncated(void);
 /* Nodes visited by the last pcSolve (all piece counts). */
