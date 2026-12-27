@@ -278,6 +278,14 @@ void test_foresight_fits_small_stack(void);
 void test_foresight_outline_cell_types_match_solution(void);
 void test_clearlines_with_clear_resets_foresight(void);
 void test_clearlines_no_clear_keeps_foresight(void);
+void test_pcsolver_ten_piece_pc_from_empty(void);
+void test_pcsolver_impossible_cases(void);
+void test_pcsolver_matches_game_reachability(void);
+void test_pcsolver_default_pruning_agrees_with_exact(void);
+void test_pcsolver_pco_style_partial_board(void);
+void test_pcsolver_hold_required(void);
+void test_pcsolver_tspin_required_pc(void);
+void test_pcsolver_api_edge_cases(void);
 
 void test_lifecycle_create_free_no_leaks(void);
 void test_settings_save_load_cycle_no_leaks(void);
@@ -592,6 +600,14 @@ int main(int argc, char **argv) {
     RUN_TEST(test_foresight_outline_cell_types_match_solution);
     RUN_TEST(test_clearlines_with_clear_resets_foresight);
     RUN_TEST(test_clearlines_no_clear_keeps_foresight);
+    RUN_TEST(test_pcsolver_ten_piece_pc_from_empty);
+    RUN_TEST(test_pcsolver_impossible_cases);
+    RUN_TEST(test_pcsolver_pco_style_partial_board);
+    RUN_TEST(test_pcsolver_hold_required);
+    RUN_TEST(test_pcsolver_tspin_required_pc);
+    RUN_TEST(test_pcsolver_api_edge_cases);
+    RUN_TEST(test_pcsolver_matches_game_reachability);
+    RUN_TEST(test_pcsolver_default_pruning_agrees_with_exact);
 
     RUN_TEST(test_lifecycle_create_free_no_leaks);
     RUN_TEST(test_settings_save_load_cycle_no_leaks);

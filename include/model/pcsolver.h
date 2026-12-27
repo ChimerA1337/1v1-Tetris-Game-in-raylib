@@ -6,10 +6,10 @@
 /* Perfect-clear solver for the bots (W-170).
  *
  * Finds a sequence of piece placements, using the next pieces and the hold
- * slot, that leaves the field completely empty. It is exact: the pruning it
- * uses is sound (it never discards a solution), so "false" means no perfect
- * clear exists for the given pieces - unless pcLastTruncated() says the search
- * hit its node budget.
+ * slot, that leaves the field completely empty. "false" means no perfect clear
+ * was found: in the default mode that is almost always "none exists" (see the
+ * region-rule caveat under Exactness), and pcLastTruncated() reports a search
+ * that gave up on its node budget instead.
  *
  * ---- Coordinates (the same as the game and the opener data) ----
  *
@@ -67,16 +67,30 @@
  * clearLines() (rows above shift down), in the middle of the sequence too.
  * Soft-drop-only play (no gravity/lock-delay timing) is assumed.
  *
- * Search: DFS over placements and hold swaps, with a memo of failed states and
- * pruning on: piece count / cell parity (4k + cells must be 10 * rows), stack
- * height (the stack cannot be taller than the rows still to be cleared), hold
- * and queue availability in both hold directions (swap with held / stash into
- * empty hold), and sealed empty regions whose size is not a multiple of 4
- * (sound version: a region only counts as sealed if the line clears needed to
- * join it to another region cost more cells than the remaining pieces have).
+ * Search: DFS over placements and hold swaps (both hold directions: swap with
+ * the held piece, or stash into an empty hold and draw the next queue piece),
+ * with a memo of failed states, iterated over the exact piece count k. Pruning:
+ *   - cell parity / piece count: 4k + cells must be a multiple of 10 (sound)
+ *   - stack height vs the rows still to be cleared (sound)
+ *   - column-colour balance vs the pieces left (sound)
+ *   - closed empty regions whose size is not a multiple of 4 (the standard PC
+ *     rule; a heuristic, see below)
+ *
+ * Not thread-safe (static tables and caches, about 3 MB). The first call builds
+ * the shape tables from the game's own spawn/rotate functions (~1 ms).
+ *
+ * Exactness: everything except the region rule is sound. The region rule can
+ * discard a solution that first clears a row above a buried hole to open it
+ * (measured: about 1 in 8 random 4-piece queues on the PCO board if it were
+ * applied all the way down). So it is only applied while 5 or more pieces
+ * remain, which keeps every search of up to 4 pieces (the PCO bag-2 solve,
+ * pcPossible on short queues) exact, and it is what makes a 10-piece solve from
+ * an empty board fast (about 8x). pcSetPruning(PC_PRUNE_EXACT) turns it off.
  */
 
-#define PC_NODE_BUDGET 3000000L /* search nodes before giving up (see pcLastTruncated) */
+#ifndef PC_NODE_BUDGET
+#define PC_NODE_BUDGET 1000000L /* default search nodes before giving up (~1 s worst case, see pcSetNodeBudget) */
+#endif
 
 typedef struct PcMove {
     int type;     /* MinoType (MinoI..MinoZ) */
@@ -95,7 +109,8 @@ typedef struct PcSolution {
 /* Returns true and fills `out` (may be NULL) when a perfect clear exists. The
  * moves are in play order; a move with useHold = true is preceded by a hold
  * press. On false `out` is zeroed. Invalid arguments (bad piece ids, NULL
- * rows with height > 0, NULL queue with queueLen > 0) return false. */
+ * rows with height > 0, NULL queue with queueLen > 0) return false.
+ * current = -1 means "nothing in hand": true (count 0) only for an empty field. */
 bool pcSolve(const uint16_t *rows, int height, int current, const int *queue, int queueLen,
              int hold, bool canHold, int maxPieces, PcSolution *out);
 /* The same search, without building the move list. */
@@ -110,13 +125,17 @@ bool pcPossible(const uint16_t *rows, int height, int current, const int *queue,
 int pcPlacements(const uint16_t *rows, int height, int type, PcMove *out, int maxOut);
 
 /* Diagnostics and test hooks. */
-#define PC_PRUNE_HEIGHT 1u            /* stack height vs rows left to clear (sound) */
-#define PC_PRUNE_REGIONS 2u           /* sealed regions, budget-checked (sound) */
-#define PC_PRUNE_REGIONS_HEURISTIC 4u /* every closed region must be a multiple of 4: faster, NOT sound */
-#define PC_PRUNE_DEFAULT (PC_PRUNE_HEIGHT | PC_PRUNE_REGIONS)
+#define PC_PRUNE_HEIGHT 1u    /* stack height vs rows left to clear (sound) */
+#define PC_PRUNE_COLUMNS 2u   /* column-colour balance vs the remaining pieces (sound) */
+#define PC_PRUNE_REGIONS 4u   /* closed empty regions must be a multiple of 4, while >= 5 pieces remain (standard, heuristic) */
+#define PC_PRUNE_EXACT (PC_PRUNE_HEIGHT | PC_PRUNE_COLUMNS) /* all sound pruning only: exhaustive but slow */
+#define PC_PRUNE_DEFAULT (PC_PRUNE_EXACT | PC_PRUNE_REGIONS)
 /* Sets the pruning mask (0 = none, the exhaustive search); returns the old mask. */
 unsigned pcSetPruning(unsigned mask);
-/* After pcSolve: true when the search stopped on PC_NODE_BUDGET, so a false
+/* Caps the nodes one pcSolve may visit (a node is ~1 us at -O2); <= 0 restores
+ * PC_NODE_BUDGET. Returns the old cap. A bot that must not stall a frame sets it low. */
+long pcSetNodeBudget(long nodes);
+/* After pcSolve: true when the search stopped on the node budget, so a false
  * result only means "not found". */
 bool pcLastTruncated(void);
 /* Nodes visited by the last pcSolve (all piece counts). */
