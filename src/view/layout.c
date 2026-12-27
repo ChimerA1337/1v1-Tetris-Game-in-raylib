@@ -112,7 +112,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->loginMenu->signup, "login: sign up");
             count = addButton(out, count, maxElements, menu->loginMenu->guest, "login: guest");
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 126, 440, 40 }, "login: title", "tetorisu online", 36.0f);
-            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 172, 520, 22 }, "login: subtitle", "email + password - no code needed", 18.0f);
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 172, 520, 22 }, "login: subtitle", "sign up with email + password (6+ characters)", 18.0f);
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 200, 120, 20 }, "login: email label", "Email", 18.0f);
             count = addElement(out, count, maxElements, menu->loginMenu->emailRect, "login: email field");
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 282, 160, 20 }, "login: password label", "Password", 18.0f);

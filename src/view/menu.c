@@ -1071,7 +1071,7 @@ void handleLoginMenu(MenuState *menuState) {
     menu->guest->draw(menu->guest);
     menu->guest->highlight(menu->guest);
     uiDrawText(FACE_DISPLAY, "tetorisu online", (Vector2){ 540, 126 }, TYPE_HEADING, THEME_CREAM);
-    uiDrawText(FACE_UI, "email + password - no code needed", (Vector2){ 540, 172 }, TYPE_BODY, THEME_MUTED);
+    uiDrawText(FACE_UI, "sign up with email + password (6+ characters)", (Vector2){ 540, 172 }, TYPE_BODY, THEME_MUTED);
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
     if (account->statusMsg[0] != '\0')
