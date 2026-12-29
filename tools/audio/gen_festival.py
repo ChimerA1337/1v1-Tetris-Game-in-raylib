@@ -17,6 +17,7 @@ import numpy as np
 import soundfile as sf
 
 SR = 44100
+PEAK_CEILING = 0.72
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CACHE = os.path.join(ROOT, "tools", "audio", "vcsl_cache")
 OUT = os.path.join(ROOT, "data", "sounds")
@@ -124,6 +125,98 @@ def loudness(x, rate):
     return 10 * np.log10(power.max() + 1e-12)
 
 
+def biquad(x, b, a):
+    """Direct-form I biquad (a[0] == 1); a plain loop, the sounds are short."""
+    b0, b1, b2, a1, a2 = (float(v) for v in (b[0], b[1], b[2], a[1], a[2]))
+    y = []
+    x1 = x2 = y1 = y2 = 0.0
+    for v in x.tolist():
+        o = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        x2, x1, y2, y1 = x1, v, y1, o
+        y.append(o)
+    return np.array(y)
+
+
+def momentary(x, rate=SR):
+    """LUFS-like momentary loudness (BS.1770 K-weighting, loudest 400 ms
+    window, silence after a short sound), as tools/audio/loudness.py measures."""
+    x = np.concatenate([x, np.zeros(int(0.4 * rate))])
+    f0, g, q = 1681.974450955533, 3.999843853973347, 0.7071752369554196
+    k = np.tan(np.pi * f0 / rate)
+    vh = 10 ** (g / 20)
+    vb = vh ** 0.4996667741545416
+    a0 = 1 + k / q + k * k
+    x = biquad(x, [(vh + vb * k / q + k * k) / a0, 2 * (k * k - vh) / a0, (vh - vb * k / q + k * k) / a0],
+               [1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0])
+    f0, q = 38.13547087602444, 0.5003270373238773
+    k = np.tan(np.pi * f0 / rate)
+    a0 = 1 + k / q + k * k
+    x = biquad(x, [1, -2, 1], [1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0])
+    n = int(0.4 * rate)
+    c = np.concatenate([[0.0], np.cumsum(x ** 2)])
+    power = (c[n:] - c[:-n]) / n
+    return -0.691 + 10 * np.log10(power.max() + 1e-12)
+
+
+def sub_drop(start_hz, end_hz, length, gain):
+    """A sine falling from start_hz to end_hz, with a fast attack and an
+    exponential decay: the low "drop" under a big hit."""
+    n = int(length * SR)
+    t = np.arange(n) / SR
+    hz = end_hz + (start_hz - end_hz) * np.exp(-t / (length * 0.35))
+    phase = 2 * np.pi * np.cumsum(hz) / SR
+    env = (1 - np.exp(-t / 0.004)) * np.exp(-t / (length * 0.4))
+    return np.sin(phase) * env * gain
+
+
+def crushed(name, gain, cut, semi=0.0, bits=5, hold=4):
+    """A recording through a bit crusher (fewer levels, sample-and-hold): the
+    gritty "impact" transient on the T-spins."""
+    x = hit(name, 1.0, cut, semi)
+    x = np.repeat(x[::hold], hold)[:len(x)]
+    steps = 2 ** (bits - 1)
+    x = np.round(x * steps) / steps
+    return x / (np.abs(x).max() + 1e-12) * gain
+
+
+def saturate(x, drive=1.6):
+    """Gentle tanh saturation: more body at the same peak, same character."""
+    x = x / (np.abs(x).max() + 1e-12)
+    return np.tanh(drive * x) / np.tanh(drive)
+
+
+def whistle(f0, f1, length, gain):
+    """A firework whistle: a sine gliding up from f0 to f1 Hz, faded at both ends."""
+    n = int(length * SR)
+    t = np.arange(n) / SR
+    hz = f0 * (f1 / f0) ** (t / length)
+    env = np.minimum(1, t / 0.02) * np.minimum(1, (length - t) / 0.08)
+    return np.sin(2 * np.pi * np.cumsum(hz) / SR) * env * gain
+
+
+def crackle(count, span, semi_lo, semi_hi, gain, seed, spacing=None):
+    """`count` woodblock cracks spread over `span` seconds (or at random
+    `spacing` = (lo, hi) gaps), pitched up semi_lo..semi_hi, getting quieter."""
+    rng = np.random.default_rng(seed)
+    layers, t = [], 0.0
+    for i in range(count):
+        decay = 1 - 0.7 * i / max(count - 1, 1)
+        layers.append((t, hit("crack", gain * decay, 0.06, rng.uniform(semi_lo, semi_hi))))
+        t += rng.uniform(*spacing) if spacing else span / max(count - 1, 1)
+    return mix(*layers)
+
+
+def tspin_power(core, strength):
+    """W-331: a full T-spin's own sound (its claves, drum and rising bells,
+    unchanged but for a little saturation) over power layers that grow with
+    the lines: a taiko thump, a sub drop and a bit-crushed crack on the hit.
+    strength 1 = T-spin single, 2 = double, 3 = triple."""
+    thump = [None, hit("taiko", 0.45, 0.45, -3), hit("taiko_big", 0.6, 0.7, -3), hit("taiko_big", 0.75, 0.9, -5)][strength]
+    drop = sub_drop(95 + 10 * strength, 42, 0.22 + 0.1 * strength, [0, 0.30, 0.42, 0.52][strength])
+    crack = crushed("crack", [0, 0.22, 0.30, 0.38][strength], 0.05, -2 - strength)
+    return mix((0, saturate(core) * 0.62), (0, thump), (0, drop), (0, crack))
+
+
 def game_sounds():
     """name -> (loudness in dB relative to the hard drop, samples)"""
     s = {
@@ -132,27 +225,40 @@ def game_sounds():
         "hover": (-19, hit("tick", cut=0.05, semi=9)),
         "click": (-9, mix((0, hit("wood", cut=0.12)), (0, hit("claves", 0.4, 0.10)))),
         "hold": (-8, mix((0, hit("wood", 0.8, 0.12, 3)), (0.07, hit("wood", 0.8, 0.14, -2)))),
-        "line": (-3, mix((0, hit("clap", 0.35, 0.25)), (0.01, hit("gliss_up", 0.7, 0.5, 5)))),
+        # W-331: the clear ladder is levelled by momentary loudness (LUFS-like,
+        # "L" below), weakest attack quietest: single < double < triple < spin
+        # minis and the T-spin single < tetorisu = T-spin double < T-spin
+        # triple < perfect clear. tools/audio/loudness.py prints the table.
+        "line": ("L", -19.0, mix((0, hit("clap", 0.35, 0.25)), (0.01, hit("gliss_up", 0.7, 0.5, 5)))),
+        "line_double": ("L", -18.0, mix((0, hit("clap", 0.35, 0.25)), (0, hit("hand_drum_muted", 0.35, 0.2)),
+                                        (0.01, hit("gliss_up", 0.7, 0.5, 5)))),
+        "line_triple": ("L", -17.0, mix((0, hit("clap", 0.35, 0.25)), (0, hit("hand_drum", 0.4, 0.3)),
+                                        (0.01, hit("gliss_up", 0.7, 0.55, 5)), (0.06, hit("claves", 0.3, 0.1, 7)))),
         "spin": (-7, mix((0, hit("guiro", 0.5, 0.2)), (0.04, hit("claves", 0.5, 0.15, 4)))),
         # A spin clear that is not a full T-spin (T minis, S/Z/L/J/I spins):
         # the zither falls, one bell answers.
-        "tspin": (-1, mix((0, hit("clap", 0.4, 0.2)), (0, hit("gliss_down", 0.7, 0.45, 5)),
+        "tspin": ("L", -16.5, mix((0, hit("clap", 0.4, 0.2)), (0, hit("gliss_down", 0.7, 0.45, 5)),
                           (0.18, hit("bell", 0.5, 0.7, 5)))),
         # Full T-spins: a claves snap and hand-bell strikes, one bell per line,
         # each a fourth above the last; the drum under them grows with the clear.
-        "tspin_single": (-1, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("hand_drum", 0.6, 0.3)),
-                                 (0.05, hit("bell", 0.6, 0.8, 5)))),
-        "tspin_double": (1, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko", 0.7, 0.6)),
-                                (0.05, hit("bell", 0.55, 0.5, 5)), (0.15, hit("bell", 0.6, 0.9, 10)))),
-        "tspin_triple": (2.5, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko_big", 0.85, 1.1)),
-                                (0.02, hit("cymbal", 0.25, 1.0)), (0.05, hit("bell", 0.5, 0.4, 5)),
-                                (0.13, hit("bell", 0.55, 0.5, 10)), (0.21, hit("bell", 0.6, 1.1, 15)))),
-        # Tetorisu: the big drum and the gong, then four zither notes climbing,
-        # one per line.
-        "tetorisu": (2, mix((0, hit("taiko_big", 0.9, 1.1)), (0, hit("clap", 0.4, 0.3)),
-                            (0.02, hit("gong", 0.5, 1.6, 2)), (0.08, hit("gliss_up", 0.4, 0.6, 5)),
-                            *run([5, 7, 9, 10], 0.07, 0.55, 0.7, 0.10))),
-        "perfectclear": (2, mix((0, hit("chimes_up", 0.35, 1.8)), *run([5, 6, 7, 8, 9, 10], 0.08, 0.5, 0.9),
+        # (W-331: the same mixes as before, now over tspin_power's layers.)
+        "tspin_single": ("L", -15.5, tspin_power(mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("hand_drum", 0.6, 0.3)),
+                                                     (0.05, hit("bell", 0.6, 0.8, 5))), 1)),
+        "tspin_double": ("L", -14.0, tspin_power(mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko", 0.7, 0.6)),
+                                                     (0.05, hit("bell", 0.55, 0.5, 5)), (0.15, hit("bell", 0.6, 0.9, 10))), 2)),
+        "tspin_triple": ("L", -12.8, tspin_power(mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko_big", 0.85, 1.1)),
+                                                     (0.02, hit("cymbal", 0.25, 1.0)), (0.05, hit("bell", 0.5, 0.4, 5)),
+                                                     (0.13, hit("bell", 0.55, 0.5, 10)), (0.21, hit("bell", 0.6, 1.1, 15))), 3)),
+        # Tetorisu: the big drum, then four zither notes climbing, one per
+        # line. Its gong moved to "bigattack" (W-330), which plays on it.
+        "tetorisu": ("L", -14.5, mix((0, hit("taiko_big", 0.9, 1.1)), (0, hit("clap", 0.4, 0.3)),
+                                     (0.08, hit("gliss_up", 0.4, 0.6, 5)),
+                                     *run([5, 7, 9, 10], 0.07, 0.55, 0.7, 0.10))),
+        # W-330 "big attack": the gong (VCSL Gong 1, struck forte, up 2
+        # semitones: the one the tetorisu always had) over a woodblock crack,
+        # on top of any clear that sends 4+ lines before cancelling.
+        "bigattack": ("L", -19.5, mix((0, hit("crack", 0.25, 0.06, 3)), (0.06, hit("gong", 0.8, 1.6, 2)))),
+        "perfectclear": ("L", -12.4, mix((0, hit("chimes_up", 0.35, 1.8)), *run([5, 6, 7, 8, 9, 10], 0.08, 0.5, 0.9),
                                 (0.5, hit("bell_low", 0.5, 1.5)), (0.5, hit("taiko_big", 0.7, 1.1)))),
         "garbage": (0, mix((0, hit("log", 0.6, 0.3, -3)), (0.12, hit("log", 0.7, 0.3, -3)),
                            (0.24, hit("taiko", 0.8, 0.6)))),
@@ -180,6 +286,23 @@ def game_sounds():
         "holdtick3": (-14, hit("tick", cut=0.06, semi=5)),
         "holdconfirm": (-9, mix((0, hit("wood", 0.8, 0.12, 5)), (0.05, hit("claves", 0.6, 0.14, 7)))),
     }
+    # W-330 the B2B lantern (design-refs/SURGE_HUD.md section 7), levels
+    # relative to the hard drop (line.wav used to sit at -3).
+    s.update({
+        "surge_tier1": (-11, mix((0, hit("bell", 0.6, 0.5, 7)), (0.03, hit("chimes_up", 0.3, 0.6)))),
+        "surge_tier2": (-10, mix((0, hit("bell", 0.6, 0.4, 7)), (0.07, hit("bell", 0.6, 0.5, 14)),
+                                 (0.05, hit("chimes_up", 0.3, 0.6)))),
+        "surge_tier3": (-9, mix((0, hit("hand_drum", 0.5, 0.3)), (0, hit("bell", 0.55, 0.4, 7)),
+                                (0.07, hit("bell", 0.55, 0.4, 14)), (0.14, hit("bell", 0.6, 0.6, 19)))),
+        "surge_tier4": (-8, mix((0, hit("taiko_big", 0.8, 0.9)),
+                                (0.25, crackle(9, 0, 7, 12, 0.5, 4, spacing=(0.015, 0.04))))),
+        "surge_launch": (-9, mix((0, hit("taiko", 0.7, 0.25)), (0.01, whistle(900, 2400, 0.3, 0.09)))),
+        "surge_burst": (-13, crackle(5, 0.2, 9, 9, 0.55, 5)),
+        "surge_fizzle": (-19, hit("hand_drum_muted", 0.6, 0.12, -5)),
+    })
+    # the lantern's tick: a woodblock click a semitone up per B2B step
+    for i in range(13):
+        s[f"surge_tick{i}"] = (-17, hit("tick", 0.9, 0.08, i))
     # W-303: one zither note per banked zen line, 0-2-5-7-9 semitones up from
     # C#4 (C#, D#, F#, G#, A#: all in the zither's F# pentatonic) to F#5,
     # 17 semitones up. src/shared/audio.c (zenNoteSemitone) picks the step
@@ -217,14 +340,31 @@ def main():
     drop, rate = sf.read(os.path.join(OUT, "place.wav"))
     reference = loudness(drop, rate)
     sounds = {**game_sounds(), **spell_sounds()}
-    for name, (db, x) in sorted(sounds.items()):
-        gain = 10 ** ((reference + db - loudness(x, SR)) / 20)
-        x = x * min(gain, 0.95 / np.abs(x).max())
+    for name, spec in sorted(sounds.items()):
+        if spec[0] == "L":
+            # a momentary-loudness target in LUFS; the peak ceiling keeps
+            # headroom for the layers that play on top (the accent, the combo note)
+            _, db, x = spec
+            # too peaky to reach the target under the ceiling: glue it with a
+            # soft clip, gently first (it only rounds the loudest transients)
+            for drive in (1.0, 1.5, 2.0, 2.5, 3.0):
+                if drive > 1.0:
+                    x = saturate(spec[2], drive)
+                if 10 ** ((db - momentary(x)) / 20) * np.abs(x).max() <= PEAK_CEILING:
+                    break
+            x = x * min(10 ** ((db - momentary(x)) / 20), PEAK_CEILING / np.abs(x).max())
+            short = db - momentary(x)
+            unit = "LUFS"
+        else:
+            db, x = spec
+            gain = 10 ** ((reference + db - loudness(x, SR)) / 20)
+            x = x * min(gain, 0.95 / np.abs(x).max())
+            short = reference + db - loudness(x, SR)
+            unit = "dB"
         pcm = np.round(x * 32767).astype(np.int16)
         sf.write(os.path.join(OUT, name + ".wav"), pcm, SR, subtype="PCM_16")
-        short = reference + db - loudness(x, SR)
         if "-v" in sys.argv:
-            print(f"{name:26s} {len(x) / SR:5.2f}s peak {np.abs(x).max():.2f} target {db:+.1f} dB, short by {short:.1f}")
+            print(f"{name:26s} {len(x) / SR:5.2f}s peak {np.abs(x).max():.2f} target {db:+.1f} {unit}, short by {short:.1f}")
     print(f"wrote {len(sounds)} wavs to data/sounds/")
 
 

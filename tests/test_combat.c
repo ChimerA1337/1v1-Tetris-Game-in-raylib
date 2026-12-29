@@ -1,4 +1,5 @@
 #include "test.h"
+#include "model/surge.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
@@ -25,6 +26,7 @@
 static GameState *makeGame(void) {
     GameState *gs = malloc(sizeof(GameState));
     memset(gs, 0, sizeof(GameState));
+    surgeReset(gs);
     gs->botState = NULL;
     gs->botMode = 0;
     gs->botWeights.pps = 1.0f;

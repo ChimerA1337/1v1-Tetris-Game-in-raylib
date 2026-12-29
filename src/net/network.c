@@ -52,6 +52,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "view/hold.h"
 #include "model/minos.h"
 #include "model/lineSends.h"
+#include "model/surge.h"
 #include "view/stats.h"
 #include "net/series.h"
 #define NET_SNAPSHOT_INTERVAL 60
@@ -68,6 +69,7 @@ void initializeENet() {
 }
 NetworkState *createNetworkState() {
     NetworkState *networkState = calloc(1, sizeof(NetworkState));
+    networkState->lastRemoteSurgeSerial = -1;
     networkState->hostUsername = calloc(25, sizeof(char));
     networkState->clientUsername = calloc(25, sizeof(char));
     networkState->player = client;
@@ -200,6 +202,7 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     state->staminaQ = (uint8_t)lroundf(st * 255.0f);
     state->meterFlags = gameState->garbageEdgeGlow ? 1 : 0;
     netEncodeZen(gameState, state);
+    netEncodeSurge(gameState, state);
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -240,7 +243,8 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
         }
     }
 }
-void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
+static void applyRemoteLines(GameState *gameState, uint32_t remoteLinesSent, bool hasSurge,
+                             const StateUpdate *state) {
     NetworkState *network = gameState->networkState;
     if (remoteLinesSent < network->lastRemoteLinesSent) {
         network->lastRemoteLinesSent = remoteLinesSent;
@@ -248,8 +252,35 @@ void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
     }
     uint32_t delta = remoteLinesSent - network->lastRemoteLinesSent;
     if (delta > 4096) delta = 4096;
-    if (delta > 0) gameState->linesToRecieve += (int)delta;
     network->lastRemoteLinesSent = remoteLinesSent;
+    if (!hasSurge) {
+        garbageAdd(gameState, (int)delta);
+        return;
+    }
+    int seg[SURGE_SEGMENTS];
+    for (int i = 0; i < SURGE_SEGMENTS; i++) seg[i] = state->surgeSeg[i];
+    deliverRemoteAttack(gameState, (int)delta, state->surgeSerial, seg, &network->lastRemoteSurgeSerial);
+}
+void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
+    applyRemoteLines(gameState, remoteLinesSent, false, NULL);
+}
+void netEncodeSurge(const GameState *gameState, StateUpdate *state) {
+    int b = gameState->b2b + 1;
+    state->b2bQ = (uint8_t)(b < 0 ? 0 : (b > 255 ? 255 : b));
+    state->surgeSerial = (uint8_t)(gameState->surgeSerial & 0xff);
+    for (int i = 0; i < SURGE_SEGMENTS; i++) {
+        int v = gameState->surgeSentSeg[i];
+        state->surgeSeg[i] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+    }
+}
+void applyRemoteAttack(GameState *gameState, const StateUpdate *state, bool hasSurge) {
+    applyRemoteLines(gameState, state->linesSent, hasSurge, state);
+    gameState->remoteB2bKnown = hasSurge;
+    gameState->remoteB2b = hasSurge ? (int)state->b2bQ - 1 : B2B_NONE;
+    if (hasSurge && (int)state->surgeSerial != (gameState->remoteSurgeSerial & 0xff)) {
+        gameState->remoteSurgeSerial = state->surgeSerial;
+        for (int i = 0; i < SURGE_SEGMENTS; i++) gameState->remoteSurgeSeg[i] = state->surgeSeg[i];
+    }
 }
 void netEncodeZen(const GameState *gameState, StateUpdate *state) {
     state->zenFlags = (uint8_t)((gameState->zoneActive ? ZEN_FLAG_ACTIVE : 0) |
@@ -265,8 +296,9 @@ void netDecodeZen(GameState *gameState, const StateUpdate *state, bool hasZen) {
     gameState->remoteZenLines = active ? state->zenLines : 0;
     gameState->remoteZenFrac = active ? state->zenTimeQ / 255.0f : 0.0f;
 }
-static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters, bool hasZen) {
-    applyRemoteLinesSent(gameState, state->linesSent);
+static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters, bool hasZen,
+                             bool hasSurge) {
+    applyRemoteAttack(gameState, state, hasSurge);
     netDecodeZen(gameState, state, hasZen);
     gameState->remoteMeterKnown = hasMeters;
     if (hasMeters) {
@@ -403,6 +435,7 @@ void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t 
     }
     clearRightBoard(gameState);
     network->lastRemoteLinesSent = 0;
+    network->lastRemoteSurgeSerial = -1;
     network->roundSeed = seed;
     network->lastRemoteTick = 0;
     network->lastSnapshotSum = 0;
@@ -673,12 +706,13 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             memcpy(&state, payload, payloadLen < sizeof(state) ? payloadLen : sizeof(state));
             bool hasMeters = payloadLen >= STATE_UPDATE_METERS_END;
             bool hasZen = payloadLen >= STATE_UPDATE_ZEN_END;
+            bool hasSurge = payloadLen >= STATE_UPDATE_SURGE_END;
             if (inMatch && state.round != series->round) break;
             if (inMatch && payloadLen >= STATE_UPDATE_SEED_END && state.roundSeed != network->roundSeed) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
-            applyStateUpdate(gameState, &state, hasMeters, hasZen);
+            applyStateUpdate(gameState, &state, hasMeters, hasZen, hasSurge);
             break;
         }
         case MSG_SNAPSHOT: {

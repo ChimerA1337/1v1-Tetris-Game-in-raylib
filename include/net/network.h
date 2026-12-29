@@ -120,18 +120,33 @@ typedef struct StateUpdate {
     uint8_t zenFlags;      // ZEN_FLAG_*
     uint8_t zenLines;      // zen lines banked, clamped to 255
     uint8_t zenTimeQ;      // Zen time left, fraction x 255
+    // W-330: the sender's back-to-back streak and its last surge release.
+    // Trailing and optional like the Zen bytes: a shorter packet comes from an
+    // older build (streak unknown, its garbage lands as plain lines).
+    uint8_t b2bQ;          // displayed B2B count + 1 (0 = no streak), clamped to 255
+    uint8_t surgeSerial;   // the sender's surge release count, mod 256
+    uint8_t surgeSeg[3];   // that release's three segments after cancelling
 } StateUpdate;
 #define ZEN_FLAG_ACTIVE 1
 #define ZEN_FLAG_TIER 2    // 8+ zen lines: the effects' second tier
 #define STATE_UPDATE_METERS_END (offsetof(StateUpdate, meterFlags) + 1)
 #define STATE_UPDATE_SEED_END (offsetof(StateUpdate, roundSeed) + sizeof(uint32_t))
 #define STATE_UPDATE_ZEN_END (offsetof(StateUpdate, zenTimeQ) + 1)
+#define STATE_UPDATE_SURGE_END (offsetof(StateUpdate, surgeSeg) + 3)
+_Static_assert(offsetof(StateUpdate, b2bQ) == STATE_UPDATE_ZEN_END,
+               "StateUpdate wire layout: the W-330 surge bytes follow the Zen bytes");
 _Static_assert(offsetof(StateUpdate, zenFlags) == STATE_UPDATE_SEED_END,
                "StateUpdate wire layout: the W-300 Zen bytes follow the round seed");
 // W-300 wire helpers for the Zen bytes (tests use them directly).
 void netEncodeZen(const GameState *gameState, StateUpdate *state);
 // Applies a state packet's Zen bytes (or marks Zen unknown when hasZen is false).
 void netDecodeZen(GameState *gameState, const StateUpdate *state, bool hasZen);
+// W-330 wire helpers for the streak and surge bytes.
+void netEncodeSurge(const GameState *gameState, StateUpdate *state);
+// Applies a packet's lines sent: with hasSurge, the part from a new surge
+// release lands as its segment packets (model/surge.h); without, all of it
+// is plain garbage and the streak is unknown.
+void applyRemoteAttack(GameState *gameState, const StateUpdate *state, bool hasSurge);
 #define STATE_UPDATE_V1_SIZE 60
 #define STATE_UPDATE_V1_MIN offsetof(StateUpdate, incoming)
 _Static_assert(offsetof(StateUpdate, incoming) == 57 && sizeof(StateUpdate) > STATE_UPDATE_V1_SIZE,
@@ -164,6 +179,7 @@ struct NetworkState {
     Player player;
     uint32_t tick;
     uint32_t lastRemoteLinesSent;
+    int lastRemoteSurgeSerial;  // W-330: the peer's last surge release seen (-1 = none yet this round)
     uint32_t roundSeed;         // W-277: bag seed of the round being played
     uint32_t lastRemoteTick;
     double lastStateSend;

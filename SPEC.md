@@ -68,9 +68,9 @@ Bots obey the same stamina, except Godmode (`docs/BOTS.md`).
 ## 4. Clears and attack
 
 Attack follows the TETR.IO base table and multiplier combo, with two changes:
-spins are "all-mini" and there is no back-to-back. The research behind it is
-in `design-refs/DAMAGE_TABLES.md`. Code: `attackLines` in
-`src/model/tetorisuLogic.c`.
+spins are "all-mini", and back-to-back gives no flat bonus: it only charges
+Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
+`attackLines` in `src/model/tetorisuLogic.c`, Surge in `src/model/surge.c`.
 
 **Base attack**
 
@@ -94,8 +94,28 @@ in `design-refs/DAMAGE_TABLES.md`. Code: `attackLines` in
 - **Perfect clear:** 8 flat while the displayed combo is below 6. From combo 6
   on it blows up: `8 × (1 + 0.5 × (N − 1))`, so 28 at combo 6 and 36 at 8.
   A PC needs at least one piece placed, so the empty starting board never counts.
-- No back-to-back bonus.
-- Attack also charges abilities (§6), counted before cancelling.
+- No flat back-to-back bonus: a clear sends the same at B2B ×20 as at ×0.
+- Attack also charges abilities (§6), counted before cancelling (a surge
+  release included).
+
+**Back-to-back and Surge** (TETR.IO's B2B charging, without the Quick Play cap)
+
+- **Streak:** counts difficult clears in a row. A difficult clear is 4+ lines
+  or any spin clear: full T-spins, T-spin minis and the all-mini S/Z/L/J/I
+  spins. A plain single, double or triple breaks it. A placement that clears
+  nothing leaves it alone. A perfect clear adds 2, whatever the clear, and
+  never breaks it. The display is "B2B ×N" with N = difficult clears in a row
+  − 1, shown from ×1. Zen clears (they bank) leave it alone.
+- **Surge:** from ×4 the streak holds a surge of N lines (×4 holds 4, ×25
+  holds 25; no cap).
+- **Release:** when the streak breaks, the whole surge goes out with the
+  breaking clear, through the character's damage multiplier (floored), as
+  three segments: N / 3 each, the first and second taking the remainder
+  (8 → 3, 3, 2). The clear's own attack and the surge cancel pending garbage
+  1:1 like any attack: the clear's own lines first, then segments 1, 2, 3.
+  Whatever survives is sent at once.
+- A top-out or the end of a round loses an unreleased surge (`resetGame`
+  clears the streak).
 
 ## 5. Garbage
 
@@ -107,7 +127,10 @@ in `design-refs/DAMAGE_TABLES.md`. Code: `attackLines` in
   timer refills over the character's drain interval (2.5-5 s), so a quick
   second attack lands sooner.
 - Incoming lines are divided by the receiver's defence multiplier (rounded).
-- One batch has one hole column, chosen at random.
+- The queue is kept as packets, each with one hole column chosen at random
+  when it lands: plain attacks share one packet (so a batch of them has one
+  hole), each surge segment is a packet of its own. Cancelling takes the
+  oldest lines first. Packets land oldest first, so the newest ends lowest.
 - In the last second before garbage lands a siren plays and the garbage
   lantern pulses. The optional "Garbage blink" setting also blinks the cells
   above the landing zone.
@@ -232,6 +255,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     zen lines banked and time left. These bytes are optional: a packet from
     an older build that ends before them reads as "Zen unknown" (off). The
     zen lines themselves travel in the board snapshot like any other cells.
+  - After the Zen bytes come the sender's B2B count and its last surge
+    release (a serial and the three segments after cancelling). The lines
+    sent total already includes the surge: the receiver carves a new
+    release's segments out of the next increase and queues them as their
+    own packets. Also optional: an older packet reads as "streak unknown" and
+    its lines land as plain garbage.
 - **Series (host-authoritative):**
   - Bo1, Bo3 or Bo5, chosen by either player in character select. The last
     click wins, and the choice locks once a round starts.
@@ -328,9 +357,16 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   `src/model/tetorisuLogic.c`). A tetorisu (4+ lines, an I-spin quad
   included) has its own sound; a full T-spin single, double and triple each
   have their own, rising with the lines; T-spin minis and other pieces' spins
-  with lines keep the generic spin sound; everything else is the line clear.
-  A perfect clear adds its own sound on top. All follow SFX volume. In Zen a
-  clear plays the zen-line notes instead, and the release its own big sound.
+  with lines keep the generic spin sound; plain singles, doubles and triples
+  each have their own. A perfect clear adds its own sound on top. Loudness
+  rises with the attack: single < double < triple < spin minis and the
+  T-spin single < tetorisu ≈ T-spin double < T-spin triple < perfect clear
+  (`tools/audio/loudness.py`). All follow SFX volume. In Zen a clear plays
+  the zen-line notes instead, and the release its own big sound.
+- **Big-attack accent:** any clear worth 4+ lines before cancelling and
+  before the character's multiplier (a tetorisu, T-spin double and triple, a
+  perfect clear, a surge release, a long combo) also plays the gong
+  (`bigattack.wav`) over its own sound. Zen clears never do.
 - **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
   appears in a match only in its cut-in bands, and as a watermark in its well.
   The full body is on the char-select duel card and beside the results card.

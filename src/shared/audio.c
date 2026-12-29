@@ -48,10 +48,21 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/tspin_single.wav",
     "data/sounds/tspin_double.wav",
     "data/sounds/tspin_triple.wav",
+    "data/sounds/bigattack.wav",
+    "data/sounds/surge_tier1.wav",
+    "data/sounds/surge_tier2.wav",
+    "data/sounds/surge_tier3.wav",
+    "data/sounds/surge_tier4.wav",
+    "data/sounds/surge_launch.wav",
+    "data/sounds/surge_burst.wav",
+    "data/sounds/surge_fizzle.wav",
+    "data/sounds/line_double.wav",
+    "data/sounds/line_triple.wav",
 };
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).
 static Sound zenNotes[ZEN_NOTE_STEPS];
+static Sound surgeTicks[SURGE_TICK_STEPS];
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
@@ -65,6 +76,11 @@ void initAudio(void) {
         char path[64];
         snprintf(path, sizeof(path), "data/sounds/zenbank%d.wav", i);
         zenNotes[i] = LoadSound(path);
+    }
+    for (int i = 0; i < SURGE_TICK_STEPS; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/surge_tick%d.wav", i);
+        surgeTicks[i] = LoadSound(path);
     }
     audioReady = true;
 }
@@ -129,6 +145,8 @@ void freeAudio(void) {
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
     for (int i = 0; i < ZEN_NOTE_STEPS; i++)
         if (IsSoundValid(zenNotes[i])) UnloadSound(zenNotes[i]);
+    for (int i = 0; i < SURGE_TICK_STEPS; i++)
+        if (IsSoundValid(surgeTicks[i])) UnloadSound(surgeTicks[i]);
     CloseAudioDevice();
     audioReady = false;
 }
@@ -139,6 +157,7 @@ void playSfx(SfxId id) {
     if (!audioReady || id < 0 || id >= SFX_NUM) return;
     if (IsSoundValid(sounds[id])) {
         SetSoundVolume(sounds[id], sfxVolume);
+        SetSoundPitch(sounds[id], 1.0f);
         PlaySound(sounds[id]);
     }
 }
@@ -193,4 +212,26 @@ void playZenBankSfx(int before, int after) {
         SetSoundVolume(zenNotes[steps[i]], sfxVolume * zenNoteVolume(steps[i]) * under);
         PlaySound(zenNotes[steps[i]]);
     }
+}
+int surgeTickStep(int b2b) {
+    int i = b2b - 1;
+    if (i < 0) i = 0;
+    if (i > SURGE_TICK_STEPS - 1) i = SURGE_TICK_STEPS - 1;
+    return i;
+}
+static int surgeTickRequests = 0;
+int surgeTickRequestCount(void) { return surgeTickRequests; }
+void playSurgeTickSfx(int b2b) {
+    surgeTickRequests++;
+    int i = surgeTickStep(b2b);
+    if (!audioReady || !IsSoundValid(surgeTicks[i])) return;
+    SetSoundVolume(surgeTicks[i], sfxVolume);
+    PlaySound(surgeTicks[i]);
+}
+void playSfxAt(SfxId id, float gain, float pitch) {
+    if (id >= 0 && id < SFX_NUM) sfxRequests[id]++;
+    if (!audioReady || id < 0 || id >= SFX_NUM || !IsSoundValid(sounds[id])) return;
+    SetSoundVolume(sounds[id], sfxVolume * gain);
+    SetSoundPitch(sounds[id], pitch);
+    PlaySound(sounds[id]);
 }

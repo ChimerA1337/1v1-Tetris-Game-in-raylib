@@ -32,7 +32,7 @@ void commitMinoToBoard(GameState *gameState);
 int clearLines(GameState *gameState);
 // The SfxId a clear plays: tetorisu (any 4 lines), full T-spin
 // single/double/triple, another spin clear (T mini, S/Z/L/J/I spin) or a
-// plain line clear.
+// plain single / double / triple.
 int clearSfx(int lineCount, int spinType, int spinTier);
 #define CALLOUT_PLAIN 0
 #define CALLOUT_TSPIN 1

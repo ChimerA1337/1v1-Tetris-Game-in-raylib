@@ -18,6 +18,7 @@
 #include "model/tetorisuLogic.h"
 #include "model/lineSends.h"
 #include "model/combat.h"
+#include "model/surge.h"
 #include "model/abilities.h"
 #include "model/replay.h"
 #include "model/minos.h"
@@ -187,6 +188,7 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
     srand(seed * 2654435761u + 1);
     float timer[2] = { 0, 0 };
     int lastSent[2] = { 0, 0 };
+    int lastSurge[2] = { g[0]->surgeSerial, g[1]->surgeSerial };
     SideStats st[2];
     memset(st, 0, sizeof(st));
     float t = 0;
@@ -198,7 +200,7 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         for (int i = 0; i < 2; i++) {
             int d = g[i]->linesSent - lastSent[i];
             lastSent[i] = g[i]->linesSent;
-            if (d > 0) g[1 - i]->linesToRecieve += d;
+            deliverAttack(g[i], g[1 - i], d, &lastSurge[i]);
         }
         t += FRAME_DT;
     }

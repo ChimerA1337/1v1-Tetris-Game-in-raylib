@@ -1,5 +1,6 @@
 #include "model/botplan.h"
 #include "model/gameState.h"
+#include "model/surge.h"
 #include "model/randomizer.h"
 #include "model/replay.h"
 #include <string.h>
@@ -135,6 +136,12 @@ GameState *createGameState() {
     gameState->lastKickTest = -1;
     gameState->spinTier = 0;
     gameState->doubleTBag = false;
+    gameState->surgeSerial = 0;
+    gameState->remoteSurgeSerial = 0;
+    memset(gameState->surgeSentSeg, 0, sizeof(gameState->surgeSentSeg));
+    memset(gameState->surgeRawSeg, 0, sizeof(gameState->surgeRawSeg));
+    memset(gameState->remoteSurgeSeg, 0, sizeof(gameState->remoteSurgeSeg));
+    surgeReset(gameState);
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     gameState->spikeTimer = 0;
     gameState->lastTSpinAnchorX = -1;

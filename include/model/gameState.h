@@ -44,6 +44,7 @@ typedef struct BotWeights {
     double thinkJitter;
     double tSlot;
 } BotWeights;
+#define GARBAGE_PACKETS_MAX 8
 typedef struct GameState {
     struct GameState *botState;
     BotPlan *botPlan;       // scripted bot play (model/botplan.c), NULL until used
@@ -207,6 +208,26 @@ typedef struct GameState {
     bool remoteZenActive;
     int remoteZenLines;
     float remoteZenFrac;
+    // W-330 back-to-back and Surge (model/surge.h): b2b is the displayed
+    // "B2B xN" (-1 = no streak). surgeSerial counts releases (never reset);
+    // surgeSentSeg is the last release's three segments after cancelling,
+    // surgeRawSeg before it.
+    int b2b;
+    int surgeSerial;
+    int surgeSentSeg[3];
+    int surgeRawSeg[3];
+    int surgeClearSent;     // that clear's own attack left after cancelling (rides comet 1)
+    // The pending garbage as packets (each lands with its own hole column);
+    // they always add up to linesToRecieve after garbageSyncPackets.
+    int garbagePacket[GARBAGE_PACKETS_MAX];
+    bool garbagePacketSurge[GARBAGE_PACKETS_MAX];
+    int garbagePacketCount;
+    // W-330: the online opponent's streak and its last surge release, from
+    // its state packets (absent from older builds: remoteB2bKnown false)
+    bool remoteB2bKnown;
+    int remoteB2b;
+    int remoteSurgeSerial;
+    int remoteSurgeSeg[3];
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

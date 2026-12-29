@@ -13,6 +13,7 @@
 #include "model/lineSends.h"
 #include "model/abilities.h"
 #include "model/combat.h"
+#include "model/surge.h"
 #include "model/replay.h"
 #include "net/network.h"
 #include "shared/characters.h"
@@ -346,6 +347,7 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;
     gameState->spinTier = 0;
+    surgeReset(gameState);
     gameState->hold->hasMino = false;
     gameState->rightHold->hasMino = false;
     spawnMinoNoDelete(gameState);
@@ -641,9 +643,10 @@ static int zenBankFullRows(GameState *gs, int *cancelOut) {
     *cancelOut = cancel;
     return n;
 }
-// The one sound a clear plays (W-293): a tetorisu (an I-spin one too), full
+// The sound a clear plays (W-293): a tetorisu (an I-spin one too), full
 // T-spins by lines, any other spin clear (T minis, S/Z/L/J/I spins), or a
-// plain line clear.
+// plain single, double or triple (W-331). A clear worth 4+ lines also plays
+// the big-attack accent over it (bigAttackAccent).
 int clearSfx(int lineCount, int spinType, int spinTier) {
     if (lineCount >= 4) return SFX_TETORISU;
     if (spinType == MinoT && spinTier != 1) {
@@ -652,6 +655,8 @@ int clearSfx(int lineCount, int spinType, int spinTier) {
         if (lineCount == 1) return SFX_TSPIN_SINGLE;
     }
     if (spinType >= 0 && lineCount > 0) return SFX_TSPIN;
+    if (lineCount == 3) return SFX_LINE_TRIPLE;
+    if (lineCount == 2) return SFX_LINE_DOUBLE;
     return SFX_LINE;
 }
 int clearLines(GameState *gameState) {
@@ -685,6 +690,13 @@ int clearLines(GameState *gameState) {
         if (gameState->zoneActive) playZenBankSfx(zenBefore, gameState->zoneLines);   // W-300: the zen notes
         else playSfx((SfxId)clearSfx(lineCount, gameState->pendingSpinType, gameState->spinTier));
         if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
+        // W-330 back-to-back: Zen leaves the streak alone (its clears bank)
+        int b2bBefore = gameState->b2b;
+        bool b2bBroke = false;
+        if (!gameState->zoneActive)
+            gameState->b2b = b2bAfterClear(b2bBefore, lineCount, gameState->pendingSpinType >= 0,
+                                           perfectClear, &b2bBroke);
+        int surgeBase = b2bBroke ? surgePower(b2bBefore) : 0;
         gameState->combo++;
         if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
         if (gameState->combo >= 2 && !gameState->zoneActive) playComboSfx(gameState->combo);
@@ -707,17 +719,39 @@ int clearLines(GameState *gameState) {
                          : gameState->pendingSpinType == MinoT && gameState->spinTier != 1 ? SPIN_FULL
                          : SPIN_MINI;
             int attack = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
-            cancel = attack < gameState->linesToRecieve ? attack : gameState->linesToRecieve;
-            gameState->linesSent += attack - cancel;
-            gameState->comboSent += attack;
-            gameState->abilityCharge += attack;
-            gameState->attackTotal += attack;
-            clearAttack = attack;
-            if (attack > 0) {
-                gameState->attackSeq++;
-                gameState->lastAttackRaw = attack;
-                gameState->lastAttackSent = attack - cancel;
+            // W-330 Surge: a broken streak of 4+ sends its surge with this clear,
+            // in three segments, through the character's damage multiplier and
+            // the same 1:1 cancelling (the clear's own attack cancels first)
+            int surge = surgeBase > 0 ? (int)floor(surgeBase * gameState->damageMultiplier + 1e-9) : 0;
+            int seg[SURGE_SEGMENTS], segLeft[SURGE_SEGMENTS], attackLeft = 0;
+            surgeSplit(surge, seg);
+            cancel = surgeCancel(attack, seg, gameState->linesToRecieve, &attackLeft, segLeft);
+            int raw = attack + surge;
+            int sent = raw - cancel;
+            if (surgeBase > 0) {
+                for (int i = 0; i < SURGE_SEGMENTS; i++) {
+                    gameState->surgeRawSeg[i] = seg[i];
+                    gameState->surgeSentSeg[i] = segLeft[i];
+                }
+                gameState->surgeClearSent = attackLeft;
+                gameState->surgeSerial++;   // view/surgeFx.c launches the comets (and their sounds)
             }
+            gameState->linesSent += sent;
+            gameState->comboSent += raw;
+            gameState->abilityCharge += raw;
+            gameState->attackTotal += raw;
+            clearAttack = raw;
+            if (raw > 0) {
+                gameState->attackSeq++;
+                gameState->lastAttackRaw = raw;
+                gameState->lastAttackSent = sent;
+            }
+            // the "big attack" accent: 4+ lines before cancelling and before the
+            // character's multiplier, on top of the clear's own sound
+            int rawBase = attackLines(lineCount, spinKind, perfectClear, gameState->combo, 1.0) + surgeBase;
+            if (bigAttackAccent(rawBase, false)) playSfx(SFX_BIG_ATTACK);
+            if (b2bBroke && surgeBase == 0 && b2bBefore >= 1) playSfx(SFX_SURGE_FIZZLE);
+            else if (!b2bBroke) playSurgeChargeSfx(b2bBefore, gameState->b2b);
         }
         bool fullCancel = cancel > 0 && cancel == gameState->linesToRecieve;
         if (fullCancel) playSfx(SFX_CANCEL);
@@ -741,6 +775,10 @@ int clearLines(GameState *gameState) {
         if (gameState->combo >= 2) {
             int len = strlen(text);
             snprintf(text + len, sizeof(text) - len, " combo x%d", gameState->combo);
+        }
+        if (surgeBase > 0) {
+            int len = strlen(text);
+            snprintf(text + len, sizeof(text) - len, " surge %d", surgeBase);
         }
         if (gameState->characterId == CHARACTER_LISA) {
             if (gameState->pendingSpinType == MinoT && gameState->mino != NULL) {

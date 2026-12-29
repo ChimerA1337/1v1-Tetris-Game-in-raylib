@@ -36,6 +36,16 @@ typedef enum SfxId {
     SFX_TSPIN_SINGLE,   // full T-spin clears; SFX_TSPIN is any other spin clear
     SFX_TSPIN_DOUBLE,
     SFX_TSPIN_TRIPLE,
+    SFX_BIG_ATTACK,     // W-330: the accent on any clear worth 4+ lines (layers on the clear)
+    SFX_SURGE_TIER1,    // the B2B lantern reaches a tier (x4 / x8 / x12 / x24)
+    SFX_SURGE_TIER2,
+    SFX_SURGE_TIER3,
+    SFX_SURGE_TIER4,
+    SFX_SURGE_LAUNCH,   // one per surge comet as it leaves the lantern
+    SFX_SURGE_BURST,    // a surge comet reaches the opponent's lantern
+    SFX_SURGE_FIZZLE,   // a streak of x1-x3 breaks (no surge)
+    SFX_LINE_DOUBLE,    // W-331: plain doubles and triples (SFX_LINE is the single)
+    SFX_LINE_TRIPLE,
     SFX_NUM
 } SfxId;
 void initAudio(void);
@@ -60,5 +70,13 @@ float zenNoteVolume(int step);        // 1 for the first note, softer going up
 int zenBankChord(int before, int after, int steps[3]);
 void playZenBankSfx(int before, int after);
 int zenNoteRequestCount(void);        // notes played so far (tests)
+// W-330: the B2B lantern's tick, a woodblock one semitone up per step
+// (surge_tick0..12.wav: step = B2B count - 1, held at 12).
+#define SURGE_TICK_STEPS 13
+int surgeTickStep(int b2b);
+void playSurgeTickSfx(int b2b);
+int surgeTickRequestCount(void);
+// Plays a sound at a volume relative to the SFX volume (layered cues).
+void playSfxAt(SfxId id, float gain, float pitch);
 float getVoiceVolume(void);
 #endif

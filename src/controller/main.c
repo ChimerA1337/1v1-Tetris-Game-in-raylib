@@ -13,6 +13,7 @@
 #include "model/gameState.h"
 #include "model/minos.h"
 #include "model/lineSends.h"
+#include "model/surge.h"
 #include "shared/settings.h"
 #include "shared/debug.h"
 #include "controller/autopilot.h"
@@ -43,6 +44,7 @@
 #include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
+#include "model/surge.h"
 #include <math.h>
 #ifndef WEB_BUILD
 #include <signal.h>
@@ -322,6 +324,7 @@ static void frameBody(void) {
                     GameState *bot = gameState->botState;
                     static float botTimer = 0;
                     static int lastPlayerSent = 0, lastBotSent = 0;
+                    static int lastPlayerSurge = 0, lastBotSurge = 0;
                     botTimer += botDt;
                     float botInterval = bot != NULL ? botPaceInterval(bot) : 1.0f;
                     if (botTimer > botInterval) botTimer = botInterval;
@@ -367,15 +370,17 @@ static void frameBody(void) {
                         lastBotSent = bot->linesSent;
                         // the attack bands first: a hit may wait for their volley, which replaces the comet
                         int carried = duelFxPollAttacks(gameState);
+                        // W-330: a surge release arrives as its segment packets; its
+                        // firework rockets (surgeFx) stand in for the comet
+                        int surgePlayer = deliverAttack(gameState, bot, dPlayer, &lastPlayerSurge);
+                        int surgeBot = deliverAttack(bot, gameState, dBot, &lastBotSurge);
                         if(dPlayer > 0) {
-                            bot->linesToRecieve += dPlayer;
-                            duelFxSend(0, dPlayer, carried & 1, gameState->boards->leftBoard, bot->boards->leftBoard,
-                                       bot->linesToRecieve, gameState->characterId, settings);
+                            duelFxSend(0, dPlayer, (carried & 1) || surgePlayer > 0, gameState->boards->leftBoard,
+                                       bot->boards->leftBoard, bot->linesToRecieve, gameState->characterId, settings);
                         }
                         if(dBot > 0) {
-                            gameState->linesToRecieve += dBot;
-                            duelFxSend(1, dBot, carried & 2, bot->boards->leftBoard, gameState->boards->leftBoard,
-                                       gameState->linesToRecieve, bot->characterId, settings);
+                            duelFxSend(1, dBot, (carried & 2) || surgeBot > 0, bot->boards->leftBoard,
+                                       gameState->boards->leftBoard, gameState->linesToRecieve, bot->characterId, settings);
                         }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));

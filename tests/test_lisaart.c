@@ -385,8 +385,8 @@ void test_cutin_volley_replaces_comet(void) {
 }
 void test_clear_sfx_per_clear_type(void) {
     CHECK(clearSfx(1, -1, 0) == SFX_LINE);
-    CHECK(clearSfx(2, -1, 0) == SFX_LINE);
-    CHECK(clearSfx(3, -1, 0) == SFX_LINE);
+    CHECK(clearSfx(2, -1, 0) == SFX_LINE_DOUBLE);
+    CHECK(clearSfx(3, -1, 0) == SFX_LINE_TRIPLE);
     CHECK(clearSfx(4, -1, 0) == SFX_TETORISU);
     CHECK(clearSfx(1, MinoT, 0) == SFX_TSPIN_SINGLE);
     CHECK(clearSfx(2, MinoT, 0) == SFX_TSPIN_DOUBLE);
@@ -401,13 +401,16 @@ void test_clear_sfx_per_clear_type(void) {
         CHECK(clearSfx(2, others[i], 0) == SFX_TSPIN);
     }
     CHECK(clearSfx(4, MinoI, 0) == SFX_TETORISU);  // an I-spin quad is still a tetorisu
-    // six different sounds, six different files
-    int ids[] = { SFX_LINE, SFX_TETORISU, SFX_TSPIN, SFX_TSPIN_SINGLE, SFX_TSPIN_DOUBLE, SFX_TSPIN_TRIPLE };
-    for (int i = 0; i < 6; i++)
-        for (int j = i + 1; j < 6; j++) CHECK(ids[i] != ids[j]);
-    const char *files[] = { "line", "tetorisu", "tspin", "tspin_single", "tspin_double", "tspin_triple" };
-    long sizes[6];
-    for (int i = 0; i < 6; i++) {
+    // eight different sounds, eight different files (W-331: plain doubles
+    // and triples have their own), plus the 4+ accent that layers on top
+    int ids[] = { SFX_LINE, SFX_TETORISU, SFX_TSPIN, SFX_TSPIN_SINGLE, SFX_TSPIN_DOUBLE, SFX_TSPIN_TRIPLE,
+                  SFX_LINE_DOUBLE, SFX_LINE_TRIPLE, SFX_BIG_ATTACK };
+    for (int i = 0; i < 9; i++)
+        for (int j = i + 1; j < 9; j++) CHECK(ids[i] != ids[j]);
+    const char *files[] = { "line", "tetorisu", "tspin", "tspin_single", "tspin_double", "tspin_triple",
+                            "line_double", "line_triple", "bigattack" };
+    long sizes[9];
+    for (int i = 0; i < 9; i++) {
         char path[64];
         snprintf(path, sizeof(path), "data/sounds/%s.wav", files[i]);
         FILE *f = fopen(path, "rb");
@@ -420,8 +423,24 @@ void test_clear_sfx_per_clear_type(void) {
         }
         CHECK(sizes[i] > 1000);
     }
-    for (int i = 0; i < 6; i++)
-        for (int j = i + 1; j < 6; j++) CHECK(sizes[i] != sizes[j]);
+    // no two files the same (same length is fine: compare the bytes then)
+    for (int i = 0; i < 9; i++)
+        for (int j = i + 1; j < 9; j++) {
+            if (sizes[i] != sizes[j]) continue;
+            char pa[64], pb[64];
+            snprintf(pa, sizeof(pa), "data/sounds/%s.wav", files[i]);
+            snprintf(pb, sizeof(pb), "data/sounds/%s.wav", files[j]);
+            FILE *fa = fopen(pa, "rb"), *fb = fopen(pb, "rb");
+            bool same = fa != NULL && fb != NULL;
+            while (same) {
+                int ca = fgetc(fa), cb = fgetc(fb);
+                if (ca != cb) same = false;
+                if (ca == EOF || cb == EOF) break;
+            }
+            if (fa) fclose(fa);
+            if (fb) fclose(fb);
+            CHECK(!same);
+        }
 }
 static bool rectsOverlap(Rectangle a, Rectangle b) {
     return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

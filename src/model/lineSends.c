@@ -2,6 +2,7 @@
 #include "view/theme.h"
 #include "model/lineSends.h"
 #include "model/combat.h"
+#include "model/surge.h"
 #include "view/particles.h"
 #include "shared/definitions.h"
 #include "model/gameState.h"
@@ -15,14 +16,21 @@ void recieveLines(GameState *gameState) {
     if (gameState->linesToRecieve <= 0) return;
     float def = gameState->defenceMultiplier;
     if (def < 0.01f) def = 0.01f;
-    int count = (int)lround(gameState->linesToRecieve / def);
-    if (count < 0) count = 0;
-    if (count > 512) count = 512;
-    int ignoredColumn = rand() % gameState->boards->leftBoard->xBlocks;
-    for(int i = 0; i < count; i++) {
-        recieveLine(gameState, ignoredColumn);
+    // W-330: one hole column per packet, oldest first (normal attacks share
+    // a packet; each surge segment is its own)
+    garbageSyncPackets(gameState);
+    int total = 0;
+    for (int p = 0; p < gameState->garbagePacketCount; p++) {
+        int count = (int)lround(gameState->garbagePacket[p] / def);
+        if (count < 0) count = 0;
+        if (count > 512 - total) count = 512 - total;
+        int ignoredColumn = rand() % gameState->boards->leftBoard->xBlocks;
+        for(int i = 0; i < count; i++) {
+            recieveLine(gameState, ignoredColumn);
+        }
+        total += count;
     }
-    printf("The ignored col: %d\n", ignoredColumn);
+    gameState->garbagePacketCount = 0;
     playSfx(SFX_GARBAGE);
     spawnGarbagePuff(gameState);
     gameState->boards->leftBoard->pushAnim = GARBAGE_PUSH_DURATION;
