@@ -148,6 +148,13 @@ typedef struct GameState {
     int calloutKind;     // CALLOUT_PLAIN / _TSPIN / _TETORISU / _PC
     int calloutCombo;
     float calloutAge;
+    // W-273: the results card (best clear = the clear with the highest rank)
+    int maxCombo;
+    int attackTotal;
+    int bestClearRank;
+    char bestClearText[32];
+    int bestClearKind;
+    float resultsAge;    // seconds since the match ended (vs bot / solo)
     bool lockFxActive;
     float lockFxTimer;
     int lockFxCells[4][2];

@@ -7,6 +7,7 @@
 #include "view/block.h"
 #include "view/particles.h"
 #include "view/stats.h"
+#include "view/fonts.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include <string.h>
@@ -186,4 +187,130 @@ void test_comets_fly_and_land(void) {
     for (int i = 0; i < 40; i++) spawnComet((Vector2){ 0, 0 }, (Vector2){ 10, 10 }, 2, THEME_GOLD, false);
     CHECK(activeCometCount() == 12);   // bounded pool, oldest reused
     clearComets();
+}
+// ---- W-273: results card ----
+#include "view/results.h"
+#include "view/scoreCard.h"
+#include "controller/autopilot.h"
+#include <stdlib.h>
+static void fxScenarioKey(GameState *gs, const char *key) {
+    FILE *f = fopen("/tmp/tetorisu_test_fest_keys.txt", "w");
+    fprintf(f, "0 key %s\n", key);
+    fclose(f);
+    setenv("TETORISU_SCENARIO", "/tmp/tetorisu_test_fest_keys.txt", 1);
+    apInit();
+    apPoll(gs);
+}
+void test_results_stats_best_clear_and_max_combo(void) {
+    GameState *gs = makeTestGame();
+    Board *board = gs->boards->leftBoard;
+    int width = gs->settings->GridWidth;
+    gs->maxCombo = gs->attackTotal = gs->bestClearRank = 0;
+    gs->bestClearText[0] = '\0';
+    gs->piecesPlaced = 5;
+    gs->pendingSpinType = -1;
+    getBlock(board, 0, 10)->occupied = true;  // no perfect clears
+    for (int y = 20; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+    clearLines(gs);                          // tetorisu, combo 1
+    CHECK(strcmp(gs->bestClearText, "TETORISU") == 0);
+    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    clearLines(gs);                          // single, combo 2: not better
+    CHECK(strcmp(gs->bestClearText, "TETORISU") == 0);
+    CHECK(gs->maxCombo == 2);
+    for (int y = 22; y < 24; y++)
+        for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+    gs->pendingSpinType = MinoT;
+    gs->spinTier = 0;
+    clearLines(gs);                          // T-spin double with combo: sends more
+    CHECK(strcmp(gs->bestClearText, "T-SPIN DOUBLE") == 0);
+    CHECK(gs->bestClearKind == CALLOUT_TSPIN);
+    CHECK(gs->maxCombo == 3);
+    CHECK(gs->attackTotal > 0 && gs->attackTotal >= gs->linesSent);
+    gs->elapsedTime = 30.0f;
+    gs->piecesPlaced = 60;
+    ResultsStats st;
+    resultsStats(gs, &st);
+    CHECK(fabsf(st.pps - 2.0f) < 0.001f);
+    CHECK(fabsf(st.apm - gs->attackTotal * 2.0f) < 0.001f);
+    CHECK(st.maxCombo == 3 && st.sent == gs->linesSent);
+    char v[32];
+    resultsValue(&st, 0, v, sizeof(v));
+    CHECK(strcmp(v, "2.00") == 0);
+    resultsValue(&st, 4, v, sizeof(v));
+    CHECK(strcmp(v, "T-SPIN DOUBLE") == 0);
+    CHECK(strcmp(resultsLabel(3), "MAX COMBO") == 0);
+    // ranking: a perfect clear beats a T-spin triple beats a tetorisu beats a triple
+    ClearCallout pc = clearCallout(1, -1, 0, true), tst = clearCallout(3, MinoT, 0, false);
+    ClearCallout tet = clearCallout(4, -1, 0, false), tri = clearCallout(3, -1, 0, false);
+    CHECK(clearRank(pc, 1, 10) > clearRank(tst, 3, 6));
+    CHECK(clearRank(tst, 3, 6) > clearRank(tet, 4, 4));
+    CHECK(clearRank(tet, 4, 4) > clearRank(tri, 3, 2));
+    char name[32];
+    clearCalloutName(pc, name, sizeof(name));
+    CHECK(strcmp(name, "PERFECT CLEAR") == 0);
+    // nothing cleared yet: a dash
+    resetGame(gs);
+    resultsStats(gs, &st);
+    CHECK(strcmp(st.best, "-") == 0 && st.maxCombo == 0 && gs->resultsAge == 0);
+    freeTestGame(gs);
+}
+void test_results_card_layout_and_keyboard(void) {
+    CHECK(fontsLoadMetrics());
+    GameState *gs = createGameState();
+    MenuState *m = gs->menuState;
+    for (int k = 0; k < RESOLUTION_COUNT; k++) {
+        applyResolution(gs->settings, k);
+        rebuildBoardLayouts(gs);
+        Board *b = gs->boards->leftBoard;
+        Rectangle seal = endSealRectAt((float)b->startX, (float)b->startY, gs->settings);
+        Rectangle card = resultsCardRect(gs);
+        CHECK(card.y >= seal.y + seal.height - 1);  // under the seal
+        CHECK(card.x >= 0 && card.y >= 0 && card.x + card.width <= gs->settings->ScreenWidth &&
+              card.y + card.height <= gs->settings->ScreenHeight);
+        for (int i = 0; i < 2; i++) {
+            Rectangle btn = resultsButtonRect(gs, i);
+            CHECK(btn.x >= card.x && btn.x + btn.width <= card.x + card.width &&
+                  btn.y >= card.y + 150 && btn.y + btn.height <= card.y + card.height);
+            CHECK(btn.width >= 120 && btn.height >= 44);   // Fitts: big targets
+        }
+        CHECK(!CheckCollisionRecs(resultsButtonRect(gs, 0), resultsButtonRect(gs, 1)));
+        // the longest best clear fits its slot
+        CHECK(uiFitSize(FACE_DISPLAY, "T-SPIN MINI PERFECT", card.width - 36 - 96, TYPE_BODY, 11.0f) >= 11.0f);
+    }
+    // the online strip sits under the score card, inside the screen
+    Rectangle sc = scoreCardRect(), strip = resultsStripRect();
+    CHECK(strip.y >= sc.y + sc.height && strip.y + strip.height <= 900);
+    // visible only in a solo/bot match that is over, after the seal lands
+    m->whichMenu = gamingMenu;
+    gs->dead = false;
+    gs->resultsAge = 5.0f;
+    CHECK(!resultsCardVisible(gs));
+    gs->dead = true;
+    gs->resultsAge = 0.1f;
+    CHECK(!resultsCardVisible(gs));
+    CHECK(resultsCardInput(m) == 0);
+    gs->resultsAge = RESULTS_DELAY + 0.1f;
+    CHECK(resultsCardVisible(gs));
+    // keyboard: Enter on the default focus asks for a rematch
+    GamingMenu *gm = m->gamingMenu;
+    gm->resultsFocus = 0;
+    gm->rematchRequested = false;
+    fxScenarioKey(gs, "ENTER");
+    CHECK(resultsCardInput(m) == 1 && gm->rematchRequested);
+    gm->rematchRequested = false;
+    fxScenarioKey(gs, "RIGHT");
+    CHECK(resultsCardInput(m) == 0 && gm->resultsFocus == 1);
+    fxScenarioKey(gs, "LEFT");
+    CHECK(resultsCardInput(m) == 0 && gm->resultsFocus == 0);
+    fxScenarioKey(gs, "TAB");
+    resultsCardInput(m);
+    fxScenarioKey(gs, "ENTER");
+    CHECK(resultsCardInput(m) == 2);            // Menu
+    CHECK(m->whichMenu == mainMenu && !gm->rematchRequested && gm->resultsFocus == 0);
+    apShutdown();
+    unsetenv("TETORISU_SCENARIO");
+    m->whichMenu = multiplayerMenu;
+    CHECK(!resultsCardVisible(gs));            // online uses the strip instead
+    freeGameState(gs);
 }

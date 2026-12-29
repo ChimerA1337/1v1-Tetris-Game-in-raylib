@@ -2,6 +2,7 @@
 #define TETORISULOGIC_H
 #include "model/gameState.h"
 #include "raylib.h"
+#include <stddef.h>
 void spawnMinoNoDelete(GameState *gameState);
 void spawnMino(GameState *gameState);
 void spawnGhostMinoNoDelete(GameState *gameState);
@@ -40,6 +41,8 @@ typedef struct ClearCallout {
     int kind;
 } ClearCallout;
 ClearCallout clearCallout(int lineCount, int spinType, int spinTier, bool perfectClear);
+void clearCalloutName(ClearCallout c, char *out, size_t outSize);
+int clearRank(ClearCallout c, int lineCount, int attack);
 #define SPIN_NONE 0
 #define SPIN_MINI 1
 #define SPIN_FULL 2

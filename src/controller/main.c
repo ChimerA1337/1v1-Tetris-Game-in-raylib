@@ -37,6 +37,7 @@
 #include "shared/spells.h"
 #include "view/particles.h"
 #include "view/meters.h"
+#include "view/results.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
@@ -92,6 +93,9 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     // (4 lines); both go through the vs-bot sent-lines path, comet included.
     if (what == 4 && gs->botState != NULL) { gs->botState->linesSent += 5; return; }
     if (what == 14) { gs->linesSent += 4; return; }
+    // 5: the player tops out, 15: the bot does (the match ends either way)
+    if (what == 5) { gs->dead = true; return; }
+    if (what == 15 && gs->botState != NULL) { gs->botState->dead = true; return; }
     if (what >= 10) { if (gs->botState == NULL) return; gs = gs->botState; what -= 10; }
     Board *b = gs->boards->leftBoard;
     int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
@@ -155,6 +159,8 @@ static void frameBody(void) {
         if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
+        if (gameState->menuState->whichMenu == gamingMenu && !matchLive(gameState) && !gameState->paused)
+            gameState->resultsAge += GetFrameTime();
         if (!particlesFrozen()) {
             gameState->actionTextAge += GetFrameTime();
             gameState->calloutAge += GetFrameTime();
@@ -263,7 +269,11 @@ static void frameBody(void) {
                         botTickAuto(bot);
                     }
                     if(gameState->dead || (bot != NULL && bot->dead)) {
-                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
+                        // W-273: Rematch on the results card (Menu is handled by the menu layer)
+                        GamingMenu *gm = gameState->menuState->gamingMenu;
+                        if(gm->rematchRequested) {
+                            gm->rematchRequested = false;
+                            gm->resultsFocus = 0;
                             resetGame(gameState);
                             if(bot != NULL) resetGame(bot);
                             gameState->countdown = 3.0f;
@@ -353,6 +363,7 @@ static void frameBody(void) {
                     if(bot != NULL && bot->dead)
                         drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
+                    drawResultsCard(gameState, gameState->menuState->gamingMenu->resultsFocus);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
@@ -416,6 +427,7 @@ static void frameBody(void) {
                         drawEndSeal(gameState, !selfWon);
                         drawRightEndSeal(gameState, selfWon);
                         drawSeriesScoreCard(gameState);
+                        drawResultsStrip(gameState);
                     } else if (gameState->dead) {
                         drawEndSeal(gameState, true);
                     }

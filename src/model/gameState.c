@@ -117,6 +117,10 @@ GameState *createGameState() {
     gameState->calloutPrefix[0] = gameState->calloutMain[0] = '\0';
     gameState->calloutTier = gameState->calloutKind = gameState->calloutCombo = 0;
     gameState->calloutAge = 99.0f;
+    gameState->maxCombo = gameState->attackTotal = gameState->bestClearRank = 0;
+    gameState->bestClearText[0] = '\0';
+    gameState->bestClearKind = 0;
+    gameState->resultsAge = 0;
     gameState->pendingSpinType = -1;
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;

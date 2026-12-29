@@ -219,6 +219,8 @@ typedef struct GamingMenu {
     MenuButton *resume;    // pause overlay
     MenuButton *quit;
     int pauseFocus;        // 0 Resume, 1 Quit to menu
+    int resultsFocus;      // W-273: results card, 0 Rematch, 1 Menu
+    bool rematchRequested; // set by the results card, consumed by the match loop
     void (*handle) (struct GamingMenu *self);
 } GamingMenu;
 struct MultiplayerMenu {
@@ -389,6 +391,9 @@ void drawRightEndSeal(GameState *gs, bool loser);
 // Solo / vs-bot pause: Esc or Back during a live match opens it and freezes the
 // game; Esc/Enter resume, "Quit to menu" leaves. Returns true while paused.
 bool gamingMenuInput(MenuState *menuState, bool escBack);
+// W-273: keyboard/mouse on the results card. Returns 1 for Rematch (sets
+// gamingMenu->rematchRequested), 2 for Menu (already left), 0 otherwise.
+int resultsCardInput(MenuState *menuState);
 void drawPauseOverlay(MenuState *menuState);
 // display label for a key binding; explicit for letters/digits so wasm builds never show blanks
 const char *keyDisplayName(int key);

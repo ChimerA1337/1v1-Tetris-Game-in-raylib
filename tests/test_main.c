@@ -93,6 +93,8 @@ void test_das_runs_at_fixed_step_to_wall(void);
 void test_broadcast_fires_once_per_transition(void);
 void test_no_parry_remains(void);
 void test_clear_callout_tiers_and_text(void);
+void test_results_stats_best_clear_and_max_combo(void);
+void test_results_card_layout_and_keyboard(void);
 void test_lantern_meters_sit_between_stats_and_board(void);
 void test_lantern_colour_and_impact(void);
 void test_state_packet_carries_meters_and_reads_v1(void);
@@ -625,5 +627,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_lantern_colour_and_impact);
     RUN_TEST(test_state_packet_carries_meters_and_reads_v1);
     RUN_TEST(test_comets_fly_and_land);
+    RUN_TEST(test_results_stats_best_clear_and_max_combo);
+    RUN_TEST(test_results_card_layout_and_keyboard);
     TEST_SUMMARY();
 }

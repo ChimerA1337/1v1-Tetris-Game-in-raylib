@@ -1,6 +1,7 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "view/menu.h"
+#include "view/results.h"
 #include "view/charSelect.h"
 #include "view/theme.h"
 static bool backspaceHit(float *timer);
@@ -234,6 +235,8 @@ GamingMenu *createGamingMenu() {
     menu->resume->style = UI_BTN_PRIMARY;
     menu->quit = createCharButton("Quit to menu", 630, 466, 340, 56);
     menu->pauseFocus = 0;
+    menu->resultsFocus = 0;
+    menu->rematchRequested = false;
     menu->handle = handleGamingMenu;
     return menu;
 }
@@ -896,7 +899,8 @@ void handleMenus(MenuState *menuState) {
         }
         case gamingMenu:
             handleGamingMenu(gMenu);
-            gamingMenuInput(menuState, exitHit(gMenu->exit));
+            if (!gamingMenuInput(menuState, exitHit(gMenu->exit)) && menuState->whichMenu == gamingMenu)
+                resultsCardInput(menuState);
             break;
         case multiplayerMenu:
             handleMultiplayerMenu(muMenu);
@@ -1650,6 +1654,40 @@ static void gamingQuit(MenuState *menuState) {
     layoutPreviewCol(gs->previewCol, gs->settings);
     layoutHold(gs->hold, gs->settings);
 }
+static void gamingQuit(MenuState *menuState);
+int resultsCardInput(MenuState *menuState) {
+    GameState *gs = menuState->gameState;
+    GamingMenu *gm = menuState->gamingMenu;
+    if (gs->paused || !resultsCardVisible(gs)) return 0;
+    if (uiKeyPressed(KEY_LEFT) || uiKeyPressed(KEY_RIGHT) || uiKeyPressed(KEY_UP) ||
+        uiKeyPressed(KEY_DOWN) || uiKeyPressed(KEY_TAB)) {
+        gm->resultsFocus = 1 - gm->resultsFocus;
+        playSfx(SFX_HOVER);
+    }
+    int act = 0;
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    for (int i = 0; i < 2; i++) {
+        if (!CheckCollisionPointRec(mouse, resultsButtonRect(gs, i))) continue;
+        static Vector2 lastMouse = { -1, -1 };
+        bool moved = mouse.x != lastMouse.x || mouse.y != lastMouse.y;
+        lastMouse = mouse;
+        if (moved && gm->resultsFocus != i) {  // hover takes focus; a still mouse leaves the keys alone
+            gm->resultsFocus = i;
+            playSfx(SFX_HOVER);
+        }
+        if (uiMousePressed()) act = i + 1;
+    }
+    if (uiKeyPressed(KEY_ENTER) || uiKeyPressed(KEY_KP_ENTER)) act = gm->resultsFocus + 1;
+    if (act == 0) return 0;
+    playSfx(SFX_CLICK);
+    if (act == 2) {
+        gm->resultsFocus = 0;
+        gamingQuit(menuState);
+        return 2;
+    }
+    gm->rematchRequested = true;
+    return 1;
+}
 bool gamingMenuInput(MenuState *menuState, bool escBack) {
     GameState *gs = menuState->gameState;
     GamingMenu *gm = menuState->gamingMenu;
@@ -2231,27 +2269,15 @@ void drawRightEndSeal(GameState *gs, bool loser) {
                                  b->xBlocks * gs->settings->BlockSize, b->yBlocks * gs->settings->BlockSize },
                     gs->settings, loser);
 }
-// "Enter: rematch - Esc: menu" under the timer (the ability bar sits below the
-// board, so the hint goes top-centre, in the lantern-free gap); online matches
-// keep their Rematch / Good duel buttons instead.
-static void drawEndHint(GameState *gs) {
-    if (!IsWindowReady()) return;
-    if (gs->menuState->whichMenu != gamingMenu) return;
-    uiDrawTextCentered(FACE_UI, "Enter: rematch  \u00B7  Esc: menu",
-                       (Rectangle){ 0, 56, (float)gs->settings->ScreenWidth, 18 },
-                       TYPE_CAPTION, THEME_CREAM_DIM);
-}
 void drawDeathPopup(GameState *gameState) {
     drawEndSeal(gameState, true);
     if (gameState->menuState->whichMenu == multiplayerMenu) drawRightEndSeal(gameState, false);
     else if (gameState->botState != NULL) drawEndSeal(gameState->botState, false);
-    drawEndHint(gameState);
 }
 void drawWinPopup(GameState *player, GameState *bot) {
     if (bot != NULL) drawEndSeal(bot, true);
     if (player != NULL) {
         drawEndSeal(player, false);
-        drawEndHint(player);
     }
 }
 // Dims everything under a modal panel (pause, prompts, key binding).
