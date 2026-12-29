@@ -84,7 +84,15 @@ node tools/mp-selfplay.mjs --only accounts      # sign-up / login checks, one br
 - It logs every step and screenshot, and exits 0 only if every check passed.
 - Web test hooks (exported from the wasm): `tetorisuTestState`,
   `tetorisuTestTopOut`, `tetorisuTestFx`, `tetorisuTestFxFreeze`
-  (pose the clear effects for screenshots).
+  (pose the clear effects for screenshots). `tetorisuTestFx` codes are listed
+  above it in `src/controller/main.c`. For the character art: 14 / 4 send 4 /
+  5 lines player → bot / bot → player (attack and hurt cut-ins), 7 / 17 stack
+  a board into the danger rows, 5 / 15 top out the player / bot, and 20 / 21
+  hold the match still / release it. `tetorisuTestFxFreeze(ms)` advances the
+  cut-ins by `ms` and holds them, for frame-by-frame captures.
+  `tetorisuTestState` reports `duel` (characters, faces, bands, band times,
+  pieces in flight) and click targets for the solo, bot-preset and
+  character-select buttons.
 
 ## Bots
 
