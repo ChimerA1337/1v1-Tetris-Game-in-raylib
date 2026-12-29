@@ -163,12 +163,9 @@ def game_sounds():
         "go": (0, mix((0, hit("taiko", 0.8, 0.7)), (0, hit("clap", 0.4, 0.2)), (0.02, hit("bell", 0.5, 0.9)))),
         "finesse": (-10, mix((0, hit("log", 0.5, 0.12, 8)), (0.08, hit("log", 0.5, 0.14, 4)))),
         # W-303 Zen: a soft whoosh in (wind chimes falling over a low zither
-        # slide), and a big release (taiko, gong and cymbal under a run up).
+        # slide). The release is zen_release_sounds() below.
         "zenstart": (-8, mix((0, hit("chimes_down", 0.35, 1.4, -3)), (0, hit("gliss_down", 0.45, 0.7, -7)),
                              (0.18, hit("bell_low", 0.3, 1.4, -5)))),
-        "zenshatter": (2, mix((0, hit("taiko_big", 0.9, 1.2)), (0, hit("clap", 0.45, 0.3)),
-                              (0, hit("cymbal", 0.45, 1.3)), (0.03, hit("gong", 0.45, 1.8, 2)),
-                              (0.04, hit("chimes_up", 0.3, 1.2)), *run([5, 7, 9, 10, 12], 0.05, 0.45, 0.9, 0.06))),
         "undo": (-4, mix((0, hit("gliss_down", 0.7, 0.6, 3)), (0.02, hit("chimes_down", 0.25, 0.7)))),
         "thunder": (2, mix((0, hit("taiko_big", 1, 1.4, -4)), (0.14, hit("taiko", 0.6, 0.8, -2)),
                            (0.02, hit("gong", 0.4, 1.5, -5)))),
@@ -210,16 +207,134 @@ def spell_sounds():
     return {k[:-4]: v for k, v in s.items()}
 
 
+# ---------------------------------------------------------------------------
+# W-316 Zen release: glass shatter, firework boom, crackling sparkle tail.
+# Four sizes, zenrelease1..4.wav, picked in src/shared/audio.c
+# (zenReleaseSize) by the lines released: 1-4, 5-7, 8-15 and 16+. Plus
+# zenstamp.wav, the ink seal's dull thump, which src/view/zenFx.c plays when
+# each Ink seal lands. Times follow zenFx.c: the burst is at 0 and the end
+# seal lands at END_SEAL_AT + SEAL_SLAM = 0.27 s, where the firework booms.
+# ---------------------------------------------------------------------------
+ZEN_SEAL_HIT = 0.27
+# The release files peak at 0.8 at most (main), leaving 2 dB for the stamp
+# thump and anything else on top.
+PEAK_CAP = {f"zenrelease{i}": 0.8 for i in range(1, 5)}
+
+
+def _filt(x, lo=0.0, hi=0.0):
+    """Gentle zero-phase high-pass at `lo` Hz and low-pass at `hi` Hz."""
+    n = len(x)
+    f = np.fft.rfftfreq(2 * n, 1 / SR)
+    m = np.ones_like(f)
+    if lo:
+        m /= np.sqrt(1 + (lo / np.maximum(f, 1e-3)) ** 4)
+    if hi:
+        m /= np.sqrt(1 + (f / hi) ** 4)
+    return np.fft.irfft(np.fft.rfft(x, 2 * n) * m)[:n]
+
+
+def _decay(x, tau):
+    return x * np.exp(-np.arange(len(x)) / (tau * SR))
+
+
+def _shatter(rng, size):
+    """The glass: a cracked transient, then shards of hand bell pitched up
+    one to two and a half octaves (glass is out of tune, so they are too),
+    falling chimes and a bright cymbal hiss, all above 700 Hz."""
+    shards = (7, 11, 16, 24)[size]
+    crack = mix((0, hit("crack", 0.9, 0.05, 9)), (0, hit("clap", 0.7, 0.10, 7)),
+                (0.004, hit("claves", 0.5, 0.06, 14)))
+    layers = [(0, 0.45 * np.tanh(1.6 * crack)),   # driven a little, like a pane cracking
+              (0, _decay(hit("cymbal", 0.55 + 0.1 * size, 1.0, 12), 0.12 + 0.06 * size)),
+              (0.012, hit("chimes_down", 0.3 + 0.08 * size, 0.6 + 0.25 * size, 12))]
+    for _ in range(shards):
+        at = rng.exponential(0.018 + 0.008 * size)
+        name = "bell" if rng.random() < 0.7 else "bell_low"
+        layers.append((min(at, 0.12), hit(name, rng.uniform(0.2, 0.5), rng.uniform(0.12, 0.3 + 0.08 * size),
+                                          rng.uniform(12, 30))))
+    if size >= 2:   # a second crack a beat later, the pane giving way
+        layers += [(0.035, hit("crack", 0.6, 0.05, 5)), (0.04, hit("chimes_up", 0.3, 0.9, 7))]
+    return _filt(mix(*layers), lo=700)
+
+
+def _crackle(rng, length, count, gain):
+    """Firework crackle: tiny bits of woodblock, claves and bell, pitched up,
+    scattered over `length` seconds and dying away."""
+    layers = []
+    for _ in range(count):
+        u = rng.random() ** 1.6   # thicker at the start
+        name = rng.choice(["tick", "crack", "claves", "bell"])
+        cut = 0.05 if name == "bell" else rng.uniform(0.006, 0.02)
+        layers.append((u * length, hit(name, gain * rng.uniform(0.25, 1) * (1 - 0.8 * u), cut,
+                                     rng.uniform(10, 26))))
+    return _filt(mix(*layers), lo=1500)
+
+
+def _boom(size):
+    """The firework: a reversed cymbal rushing in, the big drum and the low
+    end of the gong at the seal's landing, and for the biggest a far echo."""
+    rush = _filt(hit("cymbal", 0.25 + 0.05 * size, ZEN_SEAL_HIT - 0.02, 3)[::-1], lo=1200)
+    gong = _decay(_filt(hit("gong", 0.8, 1.2 + 0.2 * size, -10), hi=320), 0.35 + 0.1 * size)
+    low = mix((0, hit("taiko_big", 1.0, 1.3, -4)), (0.005, gong), (0, hit("hand_drum", 0.35, 0.25, -5)))
+    layers = [(0.02, rush), (ZEN_SEAL_HIT, low * min(0.7 + 0.1 * size, 0.9))]
+    if size >= 3:
+        layers.append((ZEN_SEAL_HIT + 0.22, _filt(hit("taiko_big", 0.35, 1.0, -7), hi=500)))
+    return mix(*layers)
+
+
+def _limit(x, crest):
+    """Hold the peaks to `crest` dB over the loudest 50 ms (loudness()), so
+    the release reaches its level under PEAK_CAP: a look-ahead limiter with a
+    1.5 ms attack and a 40 ms release. A few passes, since each one lowers
+    the loudness a little; at most 3 dB of gain comes off per pass."""
+    a = int(0.0015 * SR)
+    rel = np.exp(-1 / (0.04 * SR))
+    win = np.lib.stride_tricks.sliding_window_view
+    for _ in range(3):
+        ceiling = 10 ** ((loudness(x, SR) + crest) / 20)
+        g = np.clip(ceiling / np.maximum(np.abs(x), 1e-9), 0.71, 1)
+        g = win(np.pad(g, a, constant_values=1), 2 * a + 1).min(axis=1)
+        g = win(np.pad(g, a // 2, constant_values=1), a + 1).mean(axis=1)
+        level = 1.0
+        for i, w in enumerate(g):
+            level = w if w < level else w + (level - w) * rel
+            g[i] = level
+        x = x * g
+    return x
+
+
+def zen_release_sounds(reference):
+    s = {}
+    for size in range(4):
+        rng = np.random.default_rng(316 + size)
+        tail = (0.3, 0.45, 0.65, 0.9)[size]
+        layers = [(0, _shatter(rng, size)),
+                  (0.008, hit("taiko_big" if size else "taiko", 0.55 + 0.1 * size, 0.7 + 0.15 * size)),
+                  (0.06, _crackle(rng, tail, (30, 50, 90, 150)[size], 0.22 + 0.04 * size))]
+        if size >= 1:
+            layers.append((0, _boom(size)))
+            layers.append((ZEN_SEAL_HIT + 0.04, _crackle(rng, tail, (20, 40, 80, 140)[size], 0.2 + 0.05 * size)))
+        db = (0.5, 1, 2, 2.5)[size]   # louder with the size
+        crest = 20 * np.log10(PEAK_CAP[f"zenrelease{size + 1}"]) - reference - db
+        s[f"zenrelease{size + 1}"] = (db, _limit(mix(*layers), crest))
+    # the seal's dull thump: a muted hand drum and the slit drum, kept between
+    # 90 and 900 Hz, under the glass and over the boom's lowest end
+    thump = mix((0, hit("hand_drum_muted", 0.9, 0.18, -4)), (0.003, hit("log", 0.4, 0.14, -7)),
+                (0, hit("tick", 0.12, 0.02, -8)))
+    s["zenstamp"] = (-5, _filt(thump, lo=90, hi=900))
+    return s
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(fetch, SAMPLES))
     drop, rate = sf.read(os.path.join(OUT, "place.wav"))
     reference = loudness(drop, rate)
-    sounds = {**game_sounds(), **spell_sounds()}
+    sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference)}
     for name, (db, x) in sorted(sounds.items()):
         gain = 10 ** ((reference + db - loudness(x, SR)) / 20)
-        x = x * min(gain, 0.95 / np.abs(x).max())
+        x = x * min(gain, PEAK_CAP.get(name, 0.95) / np.abs(x).max())
         pcm = np.round(x * 32767).astype(np.int16)
         sf.write(os.path.join(OUT, name + ".wav"), pcm, SR, subtype="PCM_16")
         short = reference + db - loudness(x, SR)

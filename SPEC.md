@@ -358,7 +358,11 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   have their own, rising with the lines; T-spin minis and other pieces' spins
   with lines keep the generic spin sound; everything else is the line clear.
   A perfect clear adds its own sound on top. All follow SFX volume. In Zen a
-  clear plays the zen-line notes instead, and the release its own big sound.
+  clear plays the zen-line notes instead, and the release its own big sound:
+  a glass shatter on the burst, a firework boom when the end seal lands and
+  a crackle after it, in four sizes by the lines released (1-4, 5-7, 8-15,
+  16+). It replaces the cancel chime. In Ink each 静 seal and the hanko land
+  with a dull stamp thump.
 - **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
   appears in a match only in its cut-in bands, and as a watermark in its well.
   The full body is on the char-select duel card and beside the results card.

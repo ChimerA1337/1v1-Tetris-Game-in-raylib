@@ -203,7 +203,8 @@ void detonateZone(GameState *gameState) {
     gameState->zenReleaseSerial++;
     if (lines > 0) {
         int cancel = sent < gameState->linesToRecieve ? sent : gameState->linesToRecieve;
-        if (cancel > 0 && cancel == gameState->linesToRecieve) playSfx(SFX_CANCEL);
+        // W-316: no cancel chime on a release: the release sound plays
+        // instead, and the two together would clip
         gameState->linesToRecieve -= cancel;
         gameState->linesSent += sent - cancel;
         gameState->abilityCharge += sent;
@@ -226,7 +227,7 @@ void detonateZone(GameState *gameState) {
             gameState->bestClearKind = c.kind;
             clearCalloutName(c, gameState->bestClearText, sizeof(gameState->bestClearText));
         }
-        playSfx(SFX_ZEN_SHATTER);
+        playZenReleaseSfx(lines);   // W-316: shatter, boom and crackle, sized by the bank
         shakeScreen(lines >= ZEN_TIER_LINES ? 14.0f : 9.0f);
         spellYell(gameState, "ult");
         // the attack event the cut-ins read: one attack of `sent` raw lines

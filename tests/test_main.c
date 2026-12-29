@@ -220,6 +220,7 @@ void test_zen_style_setting(void);
 void test_zenfx_splash_stays_in_its_side(void);
 void test_zen_ink_stamps_bake(void);
 void test_zen_ink_style_swaps(void);
+void test_zen_release_sound(void);
 void test_zen_timer_bar_sits_above_the_board(void);
 void test_zen_attack_events_for_cutins(void);
 void test_char_menu_has_no_editor_elements(void);
@@ -563,6 +564,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_zenfx_splash_stays_in_its_side);
     RUN_TEST(test_zen_ink_stamps_bake);
     RUN_TEST(test_zen_ink_style_swaps);
+    RUN_TEST(test_zen_release_sound);
     RUN_TEST(test_zen_timer_bar_sits_above_the_board);
     RUN_TEST(test_zen_attack_events_for_cutins);
     RUN_TEST(test_char_menu_has_no_editor_elements);
