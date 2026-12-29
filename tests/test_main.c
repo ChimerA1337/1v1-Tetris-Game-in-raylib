@@ -134,6 +134,7 @@ void test_hold_during_das_applies_within_two_ticks(void);
 void test_rotate_during_countdown_is_buffered_then_fires(void);
 void test_graphics_presets_apply_expected_values(void);
 void test_remote_lines_sent_delta(void);
+void test_stale_state_from_previous_series_is_ignored(void);
 void test_msg_start_twice_frees_bags_once(void);
 void test_msg_start_mid_match_frees_mino_and_clears_board(void);
 void test_msg_start_truncated_payload_ignored(void);
@@ -459,6 +460,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_recieve_lines_zero_defence_no_trap);
     RUN_TEST(test_graphics_presets_apply_expected_values);
     RUN_TEST(test_remote_lines_sent_delta);
+    RUN_TEST(test_stale_state_from_previous_series_is_ignored);
     RUN_TEST(test_msg_start_twice_frees_bags_once);
     RUN_TEST(test_msg_start_mid_match_frees_mino_and_clears_board);
     RUN_TEST(test_msg_start_truncated_payload_ignored);

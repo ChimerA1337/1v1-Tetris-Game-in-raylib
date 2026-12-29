@@ -109,7 +109,14 @@ typedef struct StateUpdate {
     uint8_t garbageQ;      // garbage timer fraction x 255 (0 just arrived, 255 lands)
     uint8_t staminaQ;      // stamina fraction x 255
     uint8_t meterFlags;    // bit 0: the garbage timer is in its final second
+    // W-277: the bag seed of the round this packet belongs to. A new series
+    // restarts at round 1, so the round number alone let a late packet from the
+    // previous series land as garbage; packets without it (older builds) skip
+    // the check.
+    uint32_t roundSeed;
 } StateUpdate;
+#define STATE_UPDATE_METERS_END (offsetof(StateUpdate, meterFlags) + 1)
+#define STATE_UPDATE_SEED_END (offsetof(StateUpdate, roundSeed) + sizeof(uint32_t))
 #define STATE_UPDATE_V1_SIZE 60
 #define STATE_UPDATE_V1_MIN offsetof(StateUpdate, incoming)
 _Static_assert(offsetof(StateUpdate, incoming) == 57 && sizeof(StateUpdate) > STATE_UPDATE_V1_SIZE,
@@ -142,6 +149,7 @@ struct NetworkState {
     Player player;
     uint32_t tick;
     uint32_t lastRemoteLinesSent;
+    uint32_t roundSeed;         // W-277: bag seed of the round being played
     uint32_t lastRemoteTick;
     double lastStateSend;
     uint32_t broadcastSeq;

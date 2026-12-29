@@ -320,6 +320,7 @@ void test_loopback_new_round_resets_boards_and_garbage(void) {
     handleNetMessage(j, &st, (char *)&stale, sizeof(stale));
     CHECK(j->linesToRecieve == 0);
     stale.round = 2;
+    stale.roundSeed = j->networkState->roundSeed;  // W-277: this round's packet
     handleNetMessage(j, &st, (char *)&stale, sizeof(stale));
     CHECK(j->linesToRecieve == 7);
     // a round-1 board snapshot is dropped too

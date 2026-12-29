@@ -1976,6 +1976,36 @@ void test_remote_lines_sent_delta(void) {
     CHECK(gs->networkState->lastRemoteTick == 6);
     freeGame(gs);
 }
+// W-277: a new series restarts at round 1, so a late state packet from the
+// previous series' round 1 must not land as garbage; the round seed tells them
+// apart. Packets from builds without the seed still apply.
+void test_stale_state_from_previous_series_is_ignored(void) {
+    GameState *gs = makeGame();
+    gs->menuState = createMenuState(gs);
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->linesToRecieve = 0;
+    gs->networkState->lastRemoteLinesSent = 0;
+    gs->networkState->lastRemoteTick = 0;
+    gs->networkState->series.phase = MATCH_PLAYING;
+    gs->networkState->roundSeed = 111;
+    StateUpdate su;
+    memset(&su, 0, sizeof(su));
+    NetMessage msg = { MSG_STATE, sizeof(StateUpdate) };
+    su.tick = 900; su.linesSent = 29; su.roundSeed = 222;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 0);
+    CHECK(gs->networkState->lastRemoteTick == 0);
+    su.tick = 2; su.linesSent = 1; su.roundSeed = 111;
+    handleNetMessage(gs, &msg, (char *)&su, sizeof(su));
+    CHECK(gs->linesToRecieve == 1);
+    su.tick = 3; su.linesSent = 3; su.roundSeed = 999;  // older build: no seed bytes
+    NetMessage oldMsg = { MSG_STATE, (uint32_t)STATE_UPDATE_METERS_END };
+    handleNetMessage(gs, &oldMsg, (char *)&su, STATE_UPDATE_METERS_END);
+    CHECK(gs->linesToRecieve == 3);
+    freeMenuState(gs->menuState);
+    gs->menuState = NULL;
+    freeGame(gs);
+}
 void test_msg_start_twice_frees_bags_once(void) {
     GameState *gs = makeGame();
     gs->menuState = createMenuState(gs);

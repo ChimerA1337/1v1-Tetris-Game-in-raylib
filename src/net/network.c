@@ -188,6 +188,7 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     memset(state, 0, sizeof(*state));
     state->tick = tick;
     state->round = gameState->networkState->series.round;
+    state->roundSeed = gameState->networkState->roundSeed;
     state->linesSent = (uint32_t)gameState->linesSent;
     int incoming = gameState->linesToRecieve;
     state->incoming = (uint8_t)(incoming < 0 ? 0 : (incoming > 255 ? 255 : incoming));
@@ -385,6 +386,7 @@ void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t 
     }
     clearRightBoard(gameState);
     network->lastRemoteLinesSent = 0;
+    network->roundSeed = seed;
     network->lastRemoteTick = 0;
     network->lastSnapshotSum = 0;
     network->deathHandled = false;
@@ -652,8 +654,9 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             StateUpdate state;
             memset(&state, 0, sizeof(state));
             memcpy(&state, payload, payloadLen < sizeof(state) ? payloadLen : sizeof(state));
-            bool hasMeters = payloadLen >= sizeof(StateUpdate);
+            bool hasMeters = payloadLen >= STATE_UPDATE_METERS_END;
             if (inMatch && state.round != series->round) break;
+            if (inMatch && payloadLen >= STATE_UPDATE_SEED_END && state.roundSeed != network->roundSeed) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
