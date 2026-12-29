@@ -268,35 +268,55 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings
   (`tools/audio/SFX_DESIGN.md`). There is no music. Combo steps climb a
   pentatonic zither scale.
-- **Portraits** (characters with art, `src/view/duelFx.c`):
-  - A bust sits in each side's HUD column, under the clear callout, left of
-    the meters. It never touches a board, the stats, the callout or the meters.
-  - Expressions: neutral; attack for 1.4 s when that side sends 4+ lines,
-    casts a spell or makes a perfect clear; hurt for 1.1 s when garbage is
-    queued against it; danger while a block is in the top 6 rows (buffer
-    included); KO / win once the match is decided. KO and win stick; attack
-    and hurt beat danger; a new event restarts the timer. Each swap plays a
-    4 px squash and bounce over 120 ms.
-  - Danger is visual only: no sound, no other effect.
-  - Online, the opponent's portrait shows their character, with its faces
-    inferred locally (lines sent and received, the round result). The
-    opponent's spells and perfect clears are not sent, so they show no face.
-  - Characters without art keep a crest seal in that spot.
+- **Clear sounds:** one sound per clear, by type (`clearSfx` in
+  `src/model/tetorisuLogic.c`). A tetorisu (4+ lines, an I-spin quad
+  included) has its own sound; a full T-spin single, double and triple each
+  have their own, rising with the lines; T-spin minis and other pieces' spins
+  with lines keep the generic spin sound; everything else is the line clear.
+  A perfect clear adds its own sound on top. All follow SFX volume.
+- **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
+  appears in a match only in its cut-in bands, and as a watermark in its well.
+  The full body is on the char-select duel card and beside the results card.
+  There is no danger state.
+- **Character in the well** (`drawWellCharacter`, `src/view/charArt.c`), vs
+  bot, online and solo (the player's character):
+  - A faint wash of the character's identity colour (7% alpha) over the well,
+    under the grid, the stack, the ghost and the active piece.
+  - Characters with art add a watermark: the neutral full-body pose, baked once
+    to a white mask, tinted toward the identity colour and drawn at ~9% alpha,
+    fitted to the well height and clipped at its sides.
+  - Jiawei has the tint only until `data/art/characters/jiawei/` exists; then
+    his watermark appears with no code change. Blank and "no character" draw
+    nothing, the same as before.
+  - Settings: Graphics → Character in board (on by default) turns both off.
 - **Cut-in bands** (spec: `design-refs/CUTIN_SPEC.md`), vs bot and online,
   for characters with cut-in art (both poses and a projectile):
-  - Attack (1.28 s): 4+ lines sent after cancelling, a perfect clear or a
-    spell. A slanted band wipes open over that side's portrait slot, the
-    attack pose slides in, and 5 T-pieces fly on a shallow arc to the other
-    band, 60 ms apart, 450 ms each. They go see-through over a live well.
-  - Hurt (1.08 s): 4+ lines received. It waits for the first piece of an
-    incoming volley, then flashes, knocks the pose back with impact stars.
-  - A band never covers either live well: it lives only in the portrait slot,
-    which is checked at every resolution and block size. A repeat trigger
-    restarts the hold without a new wipe. The portrait fades out under it.
+  - Attack (1.28 s, closes from 1.10 s, the spec's 1100 ms hold): a line clear
+    whose raw attack, before cancelling, is 4+ lines. A perfect clear counts by
+    its attack value. Spells do not trigger a band. A slanted band wipes open in
+    that side's slot (the HUD column under the clear callout), the attack pose
+    slides in, and 5 T-pieces leave the book 60 ms apart, from 350 ms.
+  - The volley never crosses a well. Each piece rises up the sender's outer
+    gutter, crosses the strip above both boards (under the timer, above the
+    holds and next queues), drops down the receiver's gutter and lands on the
+    receiver's garbage meter, at the top of its lit stack, with a sparkle.
+    Flights are 360 ms, so the last piece lands at 950 ms. The lantern bodies
+    hang down to ~y 83, so pieces shrink to 10 px while they cruise (thrown far
+    off) to pass under them. A piece shrinks again as it lands.
+  - Blocked: when cancelling ate the whole attack, the volley makes a short
+    hop onto the sender's own meter and sparkles there.
+  - Hurt (1.08 s): 4+ garbage lines land on that side (after cancelling). If
+    an attack volley is flying at it, the band waits for the first piece to
+    land, then flashes and knocks the pose back with impact stars.
+  - A band never covers either live well: it lives only in its slot, which is
+    checked at every resolution and block size; so is every volley path. A
+    repeat trigger restarts the hold without a new wipe.
+  - Online, the opponent's raw attack is not sent, so its attack band uses the
+    lines it sent after cancelling (no protocol change).
   - Purely visual: bands never block input or change timing. Solo has none.
-  - Settings: Graphics → Character cut-ins turns them off (faces stay).
-    Particles off (as in the Minimal preset) drops the speed lines and
-    trails; screen shake off drops the band shakes.
+  - Settings: Graphics → Character cut-ins turns them off. Particles off (as in
+    the Minimal preset) drops the speed lines and trails; screen shake off
+    drops the band shakes.
 
 ## 10. Settings and data files
 
@@ -305,7 +325,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 | Tab | Fields |
 |---|---|
 | Display | Resolution, frame rate · board start X/Y, opponent X, grid width/height, block size · voice volume, spell voices, sfx volume |
-| Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins |
+| Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins, character in board |
 | Handling | DAS, ARR, finesse sound |
 | Controls | every key binding, including Restart / forfeit |
 | Colours | ghost alpha, piece symbols, garbage blink |
@@ -326,7 +346,7 @@ window. The web canvas is fixed at 1600×900.
 | `data/sounds/*.wav` | Generated sound effects. |
 | `data/shaders/*.fs` | Bloom blur and grade passes (`*_es.fs` for the web). |
 | `data/fonts/` | Subset OFL fonts and their licences (`tools/subset_fonts.sh`). |
-| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the bust sheet (`bust`, `bust_frame`, `bust_cols`), the cut-in poses, launch and face points, band colours and the effect sprites. Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. |
+| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours and the effect sprites. Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. |
 | `data/config.json` | Supabase URL and publishable key. Gitignored, never committed. |
 | `data/session.txt` | The saved login session (native). Gitignored. |
 

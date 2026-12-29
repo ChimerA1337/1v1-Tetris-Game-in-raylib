@@ -85,13 +85,16 @@ node tools/mp-selfplay.mjs --only accounts      # sign-up / login checks, one br
 - Web test hooks (exported from the wasm): `tetorisuTestState`,
   `tetorisuTestTopOut`, `tetorisuTestFx`, `tetorisuTestFxFreeze`
   (pose the clear effects for screenshots). `tetorisuTestFx` codes are listed
-  above it in `src/controller/main.c`. For the character art: 14 / 4 send 4 /
-  5 lines player → bot / bot → player (attack and hurt cut-ins), 7 / 17 stack
-  a board into the danger rows, 5 / 15 top out the player / bot, and 20 / 21
+  above it in `src/controller/main.c`. For the character art: 14 / 4 make a
+  4-line player → bot / 5-line bot → player attack (attack and hurt cut-ins),
+  24 a 4-line player attack that cancelling ate whole (the blocked volley),
+  8 / 18 build a ragged mixed stack (the well watermark behind it), 7 / 17
+  stack a board to the top rows, 5 / 15 top out the player / bot, and 20 / 21
   hold the match still / release it. `tetorisuTestFxFreeze(ms)` advances the
-  cut-ins by `ms` and holds them, for frame-by-frame captures.
-  `tetorisuTestState` reports `duel` (characters, faces, bands, band times,
-  pieces in flight) and click targets for the solo, bot-preset and
+  effects by exactly `ms` (16 ms steps and the rest) and holds them, for
+  frame-by-frame captures. `tetorisuTestState` reports `duel` (characters,
+  results faces, bands, band times, pieces in flight, `impacts` showing and
+  each side's volley `target`) and click targets for the solo, bot-preset and
   character-select buttons.
 
 ## Bots
