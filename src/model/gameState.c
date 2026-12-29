@@ -17,8 +17,9 @@ GameState *createGameState() {
     gameState->botState = NULL;
     gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;
-    gameState->spellCasts = 0;
-    gameState->perfectClears = 0;
+    gameState->attackSeq = 0;
+    gameState->lastAttackRaw = 0;
+    gameState->lastAttackSent = 0;
     gameState->botMode = 0;
     gameState->botWeights.landingHeight = -4.500158825;
     gameState->botWeights.linesCleared = 3.418126810;

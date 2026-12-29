@@ -89,15 +89,24 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
 // High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
 // clearLines path on the local board; the bot's board with +10), 4 / 14
 // attacks (below), 7 a stack in the danger rows.
+static void fakeAttack(GameState *gs, int raw, int sent) {
+    gs->attackSeq++;
+    gs->lastAttackRaw = raw;
+    gs->lastAttackSent = sent;
+    gs->linesSent += sent;
+}
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     GameState *gs = g_gameState;
     if (what == 0) { applyGraphicsPreset(gs->settings, 3); return; }
     // 20 / 21: hold the match still (no clock, no bot moves) / let it run
     if (what == 20 || what == 21) { g_testHold = what == 20; return; }
     // 4: the bot attacks the player (5 lines), 14: the player attacks the bot
-    // (4 lines); both go through the vs-bot sent-lines path, comet included.
-    if (what == 4 && gs->botState != NULL) { gs->botState->linesSent += 5; return; }
-    if (what == 14) { gs->linesSent += 4; return; }
+    // (4 lines), as a clear would: the attack event, then the sent-lines path
+    // (comet and garbage included). 24: the player's 4-line attack is all
+    // cancelled (the blocked volley).
+    if (what == 4 && gs->botState != NULL) { fakeAttack(gs->botState, 5, 5); return; }
+    if (what == 14) { fakeAttack(gs, 4, 4); return; }
+    if (what == 24) { fakeAttack(gs, 4, 0); return; }
     // 5: the player tops out, 15: the bot does (the match ends either way)
     if (what == 5) { gs->dead = true; return; }
     if (what == 15 && gs->botState != NULL) { gs->botState->dead = true; return; }
@@ -124,6 +133,20 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
             }
         return;
     }
+    if (what == 8) {  // W-295: a ragged mid-height stack of mixed pieces (the well art behind it)
+        static const Color mix[] = { THEME_PIECE_T, THEME_PIECE_J, THEME_PIECE_T, THEME_PIECE_S, THEME_PIECE_Z,
+                                     THEME_PIECE_T, THEME_PIECE_L, THEME_PIECE_O, THEME_PIECE_I };
+        int w = b->xBlocks, h = b->yBlocks;
+        for (int x = 0; x < w; x++) {
+            int top = h - (5 + (x * 7) % 8);
+            for (int y = top; y < h; y++) {
+                if (x == 6 && y < h - 2) continue;  // a well for the I
+                getBlock(b, x, y)->occupied = true;
+                getBlock(b, x, y)->color = mix[(x + 2 * (y / 2)) % 9];
+            }
+        }
+        return;
+    }
     int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
     if (what == 3)
         for (int y = 0; y < b->yBlocks; y++)
@@ -148,7 +171,12 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
     GameState *gs = g_gameState;
     if (ms < 0) { particlesFreeze(false); return; }
     particlesFreeze(false);
-    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); duelFxAdvance(0.016f); }
+    for (int t = 0; t < ms; t += 16) {
+        float step = (ms - t < 16 ? ms - t : 16) / 1000.0f;  // exactly ms in all
+        updateParticles(step);
+        updateComets(step);
+        duelFxAdvance(step);
+    }
     particlesFreeze(true);
     float age = ms / 1000.0f;
     gs->calloutAge = gs->actionTextAge = age;
@@ -250,6 +278,12 @@ static void frameBody(void) {
         updateParticles(GetFrameTime());
         updateComets(GetFrameTime());
         duelFxFrame(gameState, GetFrameTime());
+        // each well knows whose it is: its tint and watermark (W-296)
+        gameState->boards->leftBoard->character = gameState->characterId;
+        if (gameState->botState != NULL)
+            gameState->botState->boards->leftBoard->character = gameState->botState->characterId;
+        if (gameState->boards->rightBoard != NULL && gameState->menuState->mpCharMenu != NULL)
+            gameState->boards->rightBoard->character = gameState->menuState->mpCharMenu->peerChar;
         if(gameState->menuState->running) {
             bool glow = settings->GlowEnabled != 0;
             if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
@@ -331,15 +365,14 @@ static void frameBody(void) {
                         int dBot = bot->linesSent - lastBotSent;
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
+                        duelFxPollAttacks(gameState);  // the attack bands first: a hit may wait for their volley
                         if(dPlayer > 0) {
-                            duelFxSent(0, dPlayer);
                             duelFxHit(1, dPlayer);
                             bot->linesToRecieve += dPlayer;
                             attackComet(gameState->boards->leftBoard, bot->boards->leftBoard, bot->linesToRecieve,
                                         dPlayer, gameState->characterId, settings);
                         }
                         if(dBot > 0) {
-                            duelFxSent(1, dBot);
                             duelFxHit(0, dBot);
                             gameState->linesToRecieve += dBot;
                             attackComet(bot->boards->leftBoard, gameState->boards->leftBoard, gameState->linesToRecieve,
@@ -363,10 +396,6 @@ static void frameBody(void) {
                         drawGarbageWarning(bot);
                         drawBoardMeters(bot);
                     } else {
-                        static int lastSoloSent = 0;
-                        int dSolo = gameState->linesSent - lastSoloSent;
-                        lastSoloSent = gameState->linesSent;
-                        if (dSolo > 0) duelFxSent(0, dSolo);
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
                         drawBoardMeters(gameState);
@@ -394,7 +423,7 @@ static void frameBody(void) {
                     drawActionText(gameState);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
-                    duelFxDrawPortraits(gameState);
+                    duelFxDrawResults(gameState);
                     drawClearCallout(gameState, settings->StartX);
                     if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
@@ -430,13 +459,13 @@ static void frameBody(void) {
                         int dl = gameState->linesSent - lastLocalSent;
                         uint32_t rs = network->lastRemoteLinesSent;
                         bool live = netRoundLive(network);
-                        if (dl > 0 && live) {
-                            duelFxSent(0, dl);
-                            duelFxHit(1, dl);
-                        }
+                        duelFxPollAttacks(gameState);
+                        if (dl > 0 && live) duelFxHit(1, dl);
                         if (rs > lastRemoteSeen && live) {
-                            duelFxSent(1, (int)(rs - lastRemoteSeen));
-                            duelFxHit(0, (int)(rs - lastRemoteSeen));
+                            // the peer sends only what got through its cancelling: that stands in for its raw attack
+                            int d = (int)(rs - lastRemoteSeen);
+                            duelFxAttack(1, d, d);
+                            duelFxHit(0, d);
                         }
                         if (dl > 0 && live)
                             attackComet(gameState->boards->leftBoard, gameState->boards->rightBoard,
@@ -468,7 +497,6 @@ static void frameBody(void) {
                     if (network->series.format > 1) drawSeriesRecord(gameState);
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
-                    duelFxDrawPortraits(gameState);
                     drawClearCallout(gameState, settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);

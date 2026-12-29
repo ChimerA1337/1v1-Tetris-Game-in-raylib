@@ -30,3 +30,9 @@ many "royalty-free" licences forbid redistributing the files.
   Settings → Display → Spell voices is on (off by default).
 - Filenames must match `soundFiles[]` in `src/shared/audio.c` and the `sfx=`
   rows in `data/spells.txt`. Lisa's `tspin` and `ability` share one file.
+- Clears play one sound each, picked by type (`clearSfx`): `tetorisu.wav` for
+  4+ lines (a rising zither run over the drums), `tspin_single.wav`,
+  `tspin_double.wav` and `tspin_triple.wav` for full T-spins (claves and drum
+  with 1, 2 and 3 rising bells; louder and bigger with the lines), `tspin.wav`
+  for minis and other pieces' spins, `line.wav` for the rest. They replace
+  the line clear rather than stacking on it.

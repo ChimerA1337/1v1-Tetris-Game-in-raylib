@@ -2,7 +2,9 @@
 // include/view/charArt.h).
 #include "view/charArt.h"
 #include "shared/characters.h"
+#include "view/ui.h"
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,9 +48,6 @@ bool charArtParse(const char *text, CharArtInfo *out) {
         else if (strcmp(key, "full_cols") == 0) out->full.cols = atoi(val);
         else if (strcmp(key, "full_top") == 0) out->full.top = atoi(val);
         else if (strcmp(key, "full_feet") == 0) out->full.feet = atoi(val);
-        else if (strcmp(key, "bust") == 0) copyField(out->bust.file, val);
-        else if (strcmp(key, "bust_frame") == 0) sscanf(val, "%d %d", &out->bust.frameW, &out->bust.frameH);
-        else if (strcmp(key, "bust_cols") == 0) out->bust.cols = atoi(val);
         else if (strcmp(key, "cutin_attack") == 0) copyField(out->cutinAttack, val);
         else if (strcmp(key, "cutin_hurt") == 0) copyField(out->cutinHurt, val);
         else if (strcmp(key, "cutin_launch") == 0) sscanf(val, "%f %f", &out->launch.x, &out->launch.y);
@@ -60,11 +59,8 @@ bool charArtParse(const char *text, CharArtInfo *out) {
         else if (strcmp(key, "band_top") == 0) out->hasBandColors = parseHex(val, &out->bandTop);
         else if (strcmp(key, "band_bottom") == 0) out->hasBandColors = out->hasBandColors && parseHex(val, &out->bandBottom);
     }
-    const CharArtSheet *sheets[2] = { &out->full, &out->bust };
-    for (int i = 0; i < 2; i++) {
-        const CharArtSheet *s = sheets[i];
-        if (s->file[0] == '\0' || s->frameW <= 0 || s->frameH <= 0 || s->cols <= 0) return false;
-    }
+    const CharArtSheet *s = &out->full;
+    if (s->file[0] == '\0' || s->frameW <= 0 || s->frameH <= 0 || s->cols <= 0) return false;
     if (out->full.feet <= out->full.top || out->full.feet > out->full.frameH) {
         out->full.top = 0;
         out->full.feet = out->full.frameH;
@@ -128,6 +124,35 @@ static Texture2D loadArt(const char *dir, const char *file) {
     SetTextureFilter(t, t.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
     return t;
 }
+// The well watermark, baked once when the art loads: the neutral frame from
+// hat to feet as a white silhouette whose alpha keeps the drawing's light
+// and dark (dark lines show as gaps), so a tint colours it in one draw.
+static Texture2D bakeWatermark(const CharArtInfo *a) {
+    char path[160];
+    snprintf(path, sizeof(path), "%s/%s", a->dir, a->full.file);
+    if (!FileExists(path)) return (Texture2D){ 0 };
+    Image img = LoadImage(path);
+    if (img.data == NULL) return (Texture2D){ 0 };
+    Rectangle fr = charArtFrameRect(&a->full, EXPR_NEUTRAL);
+    fr.y += a->full.top;
+    fr.height = (float)(a->full.feet - a->full.top);
+    ImageCrop(&img, fr);
+    ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    unsigned char *px = img.data;
+    for (int i = 0; i < img.width * img.height; i++) {
+        unsigned char *p = px + i * 4;
+        float l = (0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]) / 255.0f;
+        float al = p[3] / 255.0f * (0.35f + 0.65f * l);
+        p[0] = p[1] = p[2] = 255;
+        p[3] = (unsigned char)(al * 255.0f + 0.5f);
+    }
+    Texture2D t = LoadTextureFromImage(img);
+    UnloadImage(img);
+    if (t.id == 0) return t;
+    GenTextureMipmaps(&t);
+    SetTextureFilter(t, t.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
+    return t;
+}
 const CharArtTextures *charArtTextures(int characterId) {
     const CharArtInfo *a = charArtInfo(characterId);
     if (a == NULL || !IsWindowReady()) return NULL;
@@ -136,14 +161,14 @@ const CharArtTextures *charArtTextures(int characterId) {
         slot->texTried = true;
         CharArtTextures *t = &slot->tex;
         t->full = loadArt(a->dir, a->full.file);
-        t->bust = loadArt(a->dir, a->bust.file);
+        t->watermark = bakeWatermark(a);
         t->cutinAttack = loadArt(a->dir, a->cutinAttack);
         t->cutinHurt = loadArt(a->dir, a->cutinHurt);
         t->projectile = loadArt(a->dir, a->projectile);
         t->trail = loadArt(a->dir, a->trail);
         t->impact = loadArt(a->dir, a->impact);
         t->sparkle = loadArt(a->dir, a->sparkle);
-        slot->texLoaded = t->full.id != 0 && t->bust.id != 0;
+        slot->texLoaded = t->full.id != 0;
     }
     return slot->texLoaded ? &slot->tex : NULL;
 }
@@ -151,7 +176,7 @@ void charArtUnloadAll(void) {
     for (int i = 0; i < CHAR_ART_MAX_ID; i++) {
         ArtSlot *slot = &g_art[i];
         if (slot->texTried) {
-            Texture2D *all[8] = { &slot->tex.full, &slot->tex.bust, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
+            Texture2D *all[8] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
                                   &slot->tex.projectile, &slot->tex.trail, &slot->tex.impact, &slot->tex.sparkle };
             for (int k = 0; k < 8; k++)
                 if (all[k]->id != 0) UnloadTexture(*all[k]);
@@ -175,8 +200,35 @@ Rectangle charArtDrawFull(int characterId, int expr, Rectangle box, Color tint) 
     DrawTexturePro(t->full, charArtFrameRect(&charArtInfo(characterId)->full, expr), dest, (Vector2){ 0, 0 }, 0.0f, tint);
     return dest;
 }
-void charArtDrawBust(int characterId, int expr, Rectangle dest, Color tint) {
-    const CharArtTextures *t = charArtTextures(characterId);
-    if (t == NULL || dest.width <= 0 || dest.height <= 0) return;
-    DrawTexturePro(t->bust, charArtFrameRect(&charArtInfo(characterId)->bust, expr), dest, (Vector2){ 0, 0 }, 0.0f, tint);
+Color wellTint(const Settings *s, int characterId) {
+    if (s == NULL || !s->CharacterInBoard || characterId <= 0 || characterId == CHARACTER_BLANK) return BLANK;
+    Color c = uiCharacterColor(characterId, BLANK);
+    if (c.a == 0) return BLANK;
+    return ColorAlpha(c, WELL_TINT_ALPHA);
+}
+bool wellHasWatermark(const Settings *s, int characterId) {
+    return wellTint(s, characterId).a > 0 && charArtHasSprites(characterId);
+}
+void drawWellCharacter(Rectangle well, int characterId, const Settings *s) {
+    Color wash = wellTint(s, characterId);
+    if (wash.a == 0 || !IsWindowReady()) return;
+    DrawRectangleRec(well, wash);
+    if (!wellHasWatermark(s, characterId)) return;
+    const CharArtTextures *tex = charArtTextures(characterId);
+    if (tex == NULL || tex->watermark.id == 0) return;
+    Texture2D m = tex->watermark;
+    // most of the well's height, centred; the wide sleeves may run past its sides
+    float k = fminf(well.height * 0.92f / m.height, well.width * 1.30f / m.width);
+    float w = m.width * k, h = m.height * k;
+    Rectangle src = { 0, 0, (float)m.width, (float)m.height };
+    Rectangle dest = { well.x + (well.width - w) / 2, well.y + (well.height - h) / 2, w, h };
+    if (dest.x < well.x) {
+        float cut = (well.x - dest.x) / k;
+        src.x += cut;
+        src.width -= 2 * cut;
+        dest.x = well.x;
+        dest.width = well.width;
+    }
+    Color ink = ColorLerp(uiCharacterColor(characterId, WHITE), WHITE, 0.35f);
+    DrawTexturePro(m, src, dest, (Vector2){ 0, 0 }, 0.0f, ColorAlpha(ink, WELL_MARK_ALPHA));
 }

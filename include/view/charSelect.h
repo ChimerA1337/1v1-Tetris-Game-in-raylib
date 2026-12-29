@@ -21,9 +21,6 @@ const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize);
 // Draws one card. lift is 0..1 (eased), hovered adds a soft outline.
 void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool selected, bool hovered,
                   Texture2D portrait);
-// W-290: the crest seal (a circle in the character's colour with its glyph),
-// also the match portrait's placeholder for a character without art.
-void drawCharCrest(const CharacterDef *c, Vector2 center, float radius, bool selected);
 // A character with art shows its full body on a card this wide; the box the
 // figure stands in (feet on its bottom edge).
 bool charCardHasArt(const CharacterDef *c, Rectangle rest);

@@ -5,14 +5,15 @@
 
 <export-dir> is a design-refs export such as
 design-refs/sprites/lisa-export/ (sheets/ and cutin/ inside). Writes
-data/art/characters/<name>/: the two expression sheets and the cut-in poses
+data/art/characters/<name>/: the full-body expression sheet and the cut-in poses
 shrunk to a little above the largest size the game draws them at, the effect
 sprites as they are, and art.txt, the manifest the game reads
 (src/view/charArt.c). Nothing is drawn above 560 px, and the web build ships
 every byte of data/, so the @2x exports are never used.
 
-Frame order in both sheets: neutral attack hurt danger ko win, row-major,
-3 columns (the artist's lisa-sheets.json layout).
+Frame order in the sheet: neutral attack hurt danger ko win, row-major,
+3 columns (the artist's lisa-sheets.json layout). The bust sheet is not
+used: a match shows characters only in the cut-in bands.
 """
 import json
 import os
@@ -24,10 +25,8 @@ from PIL import Image
 ORDER = ["neutral", "attack", "hurt", "danger", "ko", "win"]
 COLS = 3
 # Largest draw: the duel card shows the full body about 420 px tall (a 474 px
-# frame), the match portrait at most 240, the cut-in pose about 1.46x a band
-# of at most 210.
+# frame), the cut-in pose about 1.4x a band of at most 210.
 FULL_FRAME = (384, 576)
-BUST_FRAME = (320, 320)
 CUTIN_SIZE = 512
 EFFECTS = {"projectile": "fx-tpiece.png", "trail": "fx-thread.png",
            "impact": "fx-impact.png", "sparkle": "fx-sparkle.png"}
@@ -61,8 +60,7 @@ def main():
     if meta.get("order") != ORDER:
         sys.exit(f"unexpected frame order {meta.get('order')}")
     full_meta = meta["sheets"][f"{name}-full-sheet@1x.png"]
-    bust_meta = meta["sheets"][f"{name}-bust-sheet@1x.png"]
-    for key, m in (("full", full_meta), ("bust", bust_meta)):
+    for key, m in (("full", full_meta),):
         fw, fh = m["frame_size"]
         for i, face in enumerate(ORDER):
             want = [(i % COLS) * fw, (i // COLS) * fh, fw, fh]
@@ -70,8 +68,6 @@ def main():
                 sys.exit(f"{key} frame {face}: {m['frames'][face]} is not the {COLS}-column grid {want}")
     resize_sheet(os.path.join(export, "sheets", f"{name}-full-sheet@1x.png"), tuple(full_meta["frame_size"]),
                  FULL_FRAME, os.path.join(out_dir, "full.png"))
-    resize_sheet(os.path.join(export, "sheets", f"{name}-bust-sheet@1x.png"), tuple(bust_meta["frame_size"]),
-                 BUST_FRAME, os.path.join(out_dir, "bust.png"))
     k = FULL_FRAME[1] / full_meta["frame_size"][1]
     lines = [
         f"# {name}: in-game art, built by tools/art/prep_character_art.py from",
@@ -83,9 +79,6 @@ def main():
         f"full_cols={COLS}",
         f"full_top={round(full_meta['top_y'] * k)}",
         f"full_feet={round(full_meta['feet_y'] * k)}",
-        "bust=bust.png",
-        f"bust_frame={BUST_FRAME[0]} {BUST_FRAME[1]}",
-        f"bust_cols={COLS}",
     ]
     cutin = os.path.join(export, "cutin")
     if os.path.isdir(cutin):

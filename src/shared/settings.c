@@ -81,6 +81,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "GraphicsPreset") == 0) settings->GraphicsPreset = (int)value;
         else if(strcmp(key, "BackgroundsEnabled") == 0) settings->BackgroundsEnabled = (int)value;
         else if(strcmp(key, "CutinsEnabled") == 0) settings->CutinsEnabled = (int)value != 0;
+        else if(strcmp(key, "CharacterInBoard") == 0) settings->CharacterInBoard = (int)value != 0;
         else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
         else if(strcmp(key, "SoftDrop") == 0) settings->SoftDrop = (int)value;
@@ -178,6 +179,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "GraphicsPreset=%d\n", settings->GraphicsPreset);
     fprintf(file, "BackgroundsEnabled=%d\n", settings->BackgroundsEnabled);
     fprintf(file, "CutinsEnabled=%d\n", settings->CutinsEnabled);
+    fprintf(file, "CharacterInBoard=%d\n", settings->CharacterInBoard);
     fprintf(file, "HardDrop=%d\n", settings->HardDrop);
     fprintf(file, "SoftDrop=%d\n", settings->SoftDrop);
     fprintf(file, "MoveLeft=%d\n", settings->MoveLeft);
@@ -226,6 +228,7 @@ void setDefaultSettings(Settings *settings) {
     settings->GraphicsPreset = 3;
     settings->BackgroundsEnabled = 1;
     settings->CutinsEnabled = 1;
+    settings->CharacterInBoard = 1;
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;

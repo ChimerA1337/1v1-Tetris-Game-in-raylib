@@ -6,6 +6,7 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "view/ui.h"
+#include "view/charArt.h"
 #include <math.h>
 Board *createBoard(Settings *settings) {
     Block *blocks = malloc(sizeof(Block) * settings->GridWidth * settings->GridHeight);
@@ -15,6 +16,7 @@ Board *createBoard(Settings *settings) {
     board->startX = settings->StartX;
     board->startY = settings->StartY;
     board->pushAnim = 0;
+    board->character = 0;
     board->blocks = blocks;
     Block *block;
     for(int i = 0; i < settings->GridWidth; i++) {
@@ -33,6 +35,7 @@ Board *createRightBoard(Settings *settings) {
     board->startX = settings->StartX+800;
     board->startY = settings->StartY;
     board->pushAnim = 0;
+    board->character = 0;
     board->blocks = blocks;
     Block *block;
     for(int i = 0; i < settings->GridWidth; i++) {
@@ -89,6 +92,7 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
         DrawRectangleGradientV((int)x, (int)top, (int)w, (int)bufH,
                                ColorAlpha(THEME_WELL_FADE, 0.0f), THEME_WELL_FADE);
     DrawRectangleRec(well, THEME_WELL);
+    drawWellCharacter(well, board->character, settings);  // under the grid and the pieces
     Color grid = THEME_GRID;
     for (int i = 1; i < board->xBlocks; i++)
         DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);

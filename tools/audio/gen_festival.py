@@ -132,10 +132,24 @@ def game_sounds():
         "hold": (-8, mix((0, hit("wood", 0.8, 0.12, 3)), (0.07, hit("wood", 0.8, 0.14, -2)))),
         "line": (-3, mix((0, hit("clap", 0.35, 0.25)), (0.01, hit("gliss_up", 0.7, 0.5, 5)))),
         "spin": (-7, mix((0, hit("guiro", 0.5, 0.2)), (0.04, hit("claves", 0.5, 0.15, 4)))),
+        # A spin clear that is not a full T-spin (T minis, S/Z/L/J/I spins):
+        # the zither falls, one bell answers.
         "tspin": (-1, mix((0, hit("clap", 0.4, 0.2)), (0, hit("gliss_down", 0.7, 0.45, 5)),
                           (0.18, hit("bell", 0.5, 0.7, 5)))),
+        # Full T-spins: a claves snap and hand-bell strikes, one bell per line,
+        # each a fourth above the last; the drum under them grows with the clear.
+        "tspin_single": (-1, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("hand_drum", 0.6, 0.3)),
+                                 (0.05, hit("bell", 0.6, 0.8, 5)))),
+        "tspin_double": (1, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko", 0.7, 0.6)),
+                                (0.05, hit("bell", 0.55, 0.5, 5)), (0.15, hit("bell", 0.6, 0.9, 10)))),
+        "tspin_triple": (2.5, mix((0, hit("claves", 0.6, 0.12, 5)), (0, hit("taiko_big", 0.85, 1.1)),
+                                (0.02, hit("cymbal", 0.25, 1.0)), (0.05, hit("bell", 0.5, 0.4, 5)),
+                                (0.13, hit("bell", 0.55, 0.5, 10)), (0.21, hit("bell", 0.6, 1.1, 15)))),
+        # Tetorisu: the big drum and the gong, then four zither notes climbing,
+        # one per line.
         "tetorisu": (2, mix((0, hit("taiko_big", 0.9, 1.1)), (0, hit("clap", 0.4, 0.3)),
-                            (0.02, hit("gong", 0.5, 1.6, 2)), (0.08, hit("gliss_up", 0.5, 0.9, 5)))),
+                            (0.02, hit("gong", 0.5, 1.6, 2)), (0.08, hit("gliss_up", 0.4, 0.6, 5)),
+                            *run([5, 7, 9, 10], 0.07, 0.55, 0.7, 0.10))),
         "perfectclear": (2, mix((0, hit("chimes_up", 0.35, 1.8)), *run([5, 6, 7, 8, 9, 10], 0.08, 0.5, 0.9),
                                 (0.5, hit("bell_low", 0.5, 1.5)), (0.5, hit("taiko_big", 0.7, 1.1)))),
         "garbage": (0, mix((0, hit("log", 0.6, 0.3, -3)), (0.12, hit("log", 0.7, 0.3, -3)),

@@ -33,6 +33,9 @@ typedef enum SfxId {
     SFX_HOLD_TICK2,
     SFX_HOLD_TICK3,
     SFX_HOLD_CONFIRM,   // ...and the clack when it fires at 2.0 s
+    SFX_TSPIN_SINGLE,   // full T-spin clears; SFX_TSPIN is any other spin clear
+    SFX_TSPIN_DOUBLE,
+    SFX_TSPIN_TRIPLE,
     SFX_NUM
 } SfxId;
 void initAudio(void);

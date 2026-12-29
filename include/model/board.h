@@ -11,6 +11,7 @@ typedef struct Board {
     int startX;
     int startY;
     float pushAnim;
+    int character;   // whose well this is: its tint and watermark (0: none)
     Block *blocks;
 } Board;
 typedef struct Boards {

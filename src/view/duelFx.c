@@ -1,91 +1,23 @@
-// Character portraits, expression swaps and PPT-style cut-in bands (see
-// include/view/duelFx.h, VISUAL_DIRECTION 6, design-refs/CUTIN_SPEC.md).
+// PPT-style cut-in bands, their volley and the results figure (see
+// include/view/duelFx.h, design-refs/CUTIN_SPEC.md).
 #include "view/duelFx.h"
-#include "view/charSelect.h"
 #include "view/meters.h"
 #include "view/preview.h"
-#include "model/board.h"
-#include "view/block.h"
 #include "view/stats.h"
 #include "view/menu.h"
 #include "view/results.h"
 #include "view/theme.h"
 #include "view/ui.h"
 #include "view/particles.h"
-#include "shared/characters.h"
 #include "shared/definitions.h"
 #include "shared/settings.h"
 #include "net/network.h"
 #include "rlgl.h"
 #include <math.h>
 #include <string.h>
-// --- expressions ------------------------------------------------------------
-static int resolveFace(const Portrait *p) {
-    if (p->final >= 0) return p->final;
-    if (p->timedLeft > 0.0f) return p->timedFace;
-    return p->danger ? EXPR_DANGER : EXPR_NEUTRAL;
-}
-static void portraitRefresh(Portrait *p) {
-    int f = resolveFace(p);
-    if (f != p->face) {
-        p->face = f;
-        p->swapAge = 0.0f;
-    }
-}
-void portraitReset(Portrait *p) {
-    p->face = EXPR_NEUTRAL;
-    p->timedFace = EXPR_NEUTRAL;
-    p->timedLeft = 0.0f;
-    p->danger = false;
-    p->final = -1;
-    p->swapAge = PORTRAIT_SWAP_TIME;
-}
-void portraitTrigger(Portrait *p, int expr) {
-    if (expr == EXPR_KO || expr == EXPR_WIN) {
-        p->final = expr;
-    } else if (expr == EXPR_ATTACK || expr == EXPR_HURT) {
-        // a fresh event restarts the timer; the same face again does not re-bounce
-        p->timedFace = expr;
-        p->timedLeft = expr == EXPR_ATTACK ? PORTRAIT_ATTACK_HOLD : PORTRAIT_HURT_HOLD;
-    }
-    portraitRefresh(p);
-}
-void portraitSetDanger(Portrait *p, bool danger) {
-    p->danger = danger;
-    portraitRefresh(p);
-}
-void portraitTick(Portrait *p, float dt) {
-    if (p->timedLeft > 0.0f) {
-        p->timedLeft -= dt;
-        if (p->timedLeft < 0.0f) p->timedLeft = 0.0f;
-    }
-    p->swapAge += dt;
-    portraitRefresh(p);
-}
-int portraitFace(const Portrait *p) { return p->face; }
-void portraitBounce(const Portrait *p, float *squash, float *lift) {
-    *squash = 0.0f;
-    *lift = 0.0f;
-    float t = p->swapAge;
-    if (t < 0.0f || t >= PORTRAIT_SWAP_TIME) return;
-    // 4 px squash for the first 50 ms, then a 4 px hop that settles by 120 ms
-    const float squashEnd = 0.05f;
-    if (t < squashEnd) *squash = PORTRAIT_SQUASH_PX * sinf((float)M_PI * t / squashEnd);
-    else *lift = PORTRAIT_SQUASH_PX * sinf((float)M_PI * (t - squashEnd) / (PORTRAIT_SWAP_TIME - squashEnd));
-}
-bool boardInDanger(const Board *board) {
-    if (board == NULL) return false;
-    int limit = (board->yBlocks > BUFFER_ROWS ? BUFFER_ROWS : 0) + DANGER_ROWS;
-    if (limit > board->yBlocks) limit = board->yBlocks;
-    for (int y = 0; y < limit; y++)
-        for (int x = 0; x < board->xBlocks; x++)
-            if (getBlock((Board *)board, x, y)->occupied) return true;
-    return false;
-}
 // --- cut-in rules -------------------------------------------------------------
-bool cutinAttackTriggered(int characterId, int linesSent, bool perfectClear, bool spell) {
-    if (!charArtHasCutins(characterId)) return false;
-    return linesSent >= CUTIN_ATTACK_LINES || perfectClear || spell;
+bool cutinAttackTriggered(int characterId, int rawAttack) {
+    return charArtHasCutins(characterId) && rawAttack >= CUTIN_ATTACK_LINES;
 }
 bool cutinHurtTriggered(int characterId, int linesHit) {
     return charArtHasCutins(characterId) && linesHit >= CUTIN_HURT_LINES;
@@ -114,23 +46,26 @@ bool duelGeom(const GameState *gs, int side, DuelGeom *out) {
     float bs = (float)s->BlockSize;
     out->board = boardRect(b, bs);
     out->well = wellRect(b, bs);
+    out->meter = garbageMeterRect(out->board.x, out->board.y, b->yBlocks, s);
     // the column: from the screen edge (side 0) or the left side's next panel,
     // to the stamina candle, with a little air either way
     float colR = out->board.x - METER_COLUMN_W - 6.0f;
-    float colL = 0.0f;
+    float outer = 0.0f;
     if (side == 1) {
-        const Board *left = sideBoard(gs, 0);
-        Rectangle lb = boardRect(left, bs);
-        colL = lb.x + lb.width;
+        Rectangle lb = boardRect(sideBoard(gs, 0), bs);
+        outer = lb.x + lb.width;
         const PreviewCol *pc = gs->previewCol;
         for (int i = 0; pc != NULL && i < pc->size; i++) {
             Rectangle r = pc->previews[i].rect;
-            if (r.x + r.width > colL) colL = r.x + r.width;
+            if (r.x + r.width > outer) outer = r.x + r.width;
         }
-        colL += 8.0f;
     }
     Rectangle callout = calloutRect(out->board.x, s);
     Rectangle stats = statsPanelRect(out->board.x, s);
+    // the volley's lane: outside the stats and the callout, hugging them
+    float inner = fminf(stats.x, callout.x);
+    out->gutterX = fmaxf(outer + (inner - outer) / 2.0f, inner - 48.0f);
+    float colL = side == 1 ? outer + 8.0f : 0.0f;
     float top = fmaxf(callout.y + callout.height, stats.y + stats.height) + 8.0f;
     float bottom = out->well.y + out->well.height;
     // a small window puts the board's bottom above the callout: use the rest of the column
@@ -143,8 +78,6 @@ bool duelGeom(const GameState *gs, int side, DuelGeom *out) {
     // a board past the window's edge (online at 1080 px wide): no column for it
     if (colR > s->ScreenWidth || bottom > s->ScreenHeight) return false;
     out->slot = (Rectangle){ colL, top, colR - colL, h };
-    float p = fminf(PORTRAIT_MAX, fminf(h, colR - colL));
-    out->portrait = (Rectangle){ colR - p, bottom - p, p, p };
     out->outerLeft = side == 0;
     out->valid = true;
     return true;
@@ -184,19 +117,93 @@ void cutinBandShape(Rectangle band, bool outerLeft, float open, Vector2 out[4]) 
         out[3] = (Vector2){ bl, bot };
     }
 }
-int volleyPath(Vector2 from, Vector2 to, Vector2 *out, int maxOut) {
-    if (maxOut < 2) return 0;
-    // a quadratic arc peaking a little above the higher end
-    float dx = fabsf(to.x - from.x);
-    float peak = fminf(from.y, to.y) - fmaxf(36.0f, dx * 0.10f);
-    Vector2 ctrl = { (from.x + to.x) / 2, 2 * peak - (from.y + to.y) / 2 };
-    int n = maxOut < 32 ? maxOut : 32;
-    for (int i = 0; i < n; i++) {
-        float t = (float)i / (n - 1), u = 1 - t;
-        out[i] = (Vector2){ u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x,
-                            u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y };
+float volleyCruiseY(const DuelGeom *a, const DuelGeom *b) {
+    // the hold and next panels sit a few px above the boards' top edge
+    float top = a->board.y;
+    if (b != NULL && b->board.height > 0 && b->board.y < top) top = b->board.y;
+    float half = VOLLEY_CRUISE_PX / 2.0f;
+    float y = top - 3.0f - half - 2.0f;
+    return fmaxf(y, half + 2.0f);
+}
+static float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+float volleyPieceScale(float y, float cruiseY, float pieceSize) {
+    float lo = pieceSize > VOLLEY_CRUISE_PX ? VOLLEY_CRUISE_PX / pieceSize : 1.0f;
+    return lo + (1.0f - lo) * clamp01((y - cruiseY) / 48.0f);
+}
+static float dist(Vector2 a, Vector2 b) { return sqrtf((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)); }
+// Resamples a polyline to n points evenly spaced along it.
+static int resample(const Vector2 *pts, int count, Vector2 *out, int n) {
+    if (count < 2 || n < 2) return 0;
+    float total = 0.0f;
+    for (int i = 1; i < count; i++) total += dist(pts[i - 1], pts[i]);
+    int seg = 1;
+    float acc = 0.0f;
+    for (int k = 0; k < n; k++) {
+        float d = total * k / (n - 1);
+        while (seg < count - 1 && acc + dist(pts[seg - 1], pts[seg]) < d) {
+            acc += dist(pts[seg - 1], pts[seg]);
+            seg++;
+        }
+        float len = dist(pts[seg - 1], pts[seg]);
+        float u = len > 0.0f ? (d - acc) / len : 0.0f;
+        if (u > 1.0f) u = 1.0f;
+        out[k] = (Vector2){ pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * u,
+                            pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * u };
     }
     return n;
+}
+#define VOLLEY_CORNER_R 36.0f
+int volleyPath(const DuelGeom *from, const DuelGeom *to, Vector2 book, Vector2 land, float cruiseY,
+               Vector2 *out, int maxOut) {
+    if (maxOut < 2) return 0;
+    Vector2 way[8];
+    int nw = 0;
+    way[nw++] = book;
+    if (from == to) {
+        // blocked: a short hop over the stamina candle onto its own lantern
+        float peak = fminf(book.y, land.y) - 40.0f;
+        way[nw++] = (Vector2){ (book.x + land.x) / 2.0f, peak };
+    } else {
+        // out to the gutter, up, over both boards, down the target's gutter, in
+        // along its band row (under its callout) and onto the lantern
+        float landY = land.y;
+        float lo = to->slot.y + 12.0f, hi = to->slot.y + to->slot.height - 12.0f;
+        if (landY < lo) landY = lo;
+        if (landY > hi) landY = hi;
+        way[nw++] = (Vector2){ from->gutterX, book.y };
+        way[nw++] = (Vector2){ from->gutterX, cruiseY };
+        way[nw++] = (Vector2){ to->gutterX, cruiseY };
+        way[nw++] = (Vector2){ to->gutterX, landY };
+        way[nw++] = (Vector2){ land.x, landY };
+    }
+    if (dist(way[nw - 1], land) > 0.5f) way[nw++] = land;
+    // drop repeated points, then round every corner with a quadratic fillet
+    Vector2 w[8];
+    int n = 0;
+    for (int i = 0; i < nw; i++)
+        if (n == 0 || dist(w[n - 1], way[i]) > 0.5f) w[n++] = way[i];
+    if (n < 2) {
+        out[0] = book;
+        out[1] = land;
+        return 2;
+    }
+    Vector2 dense[8 * 10];
+    int nd = 0;
+    dense[nd++] = w[0];
+    for (int i = 1; i < n - 1; i++) {
+        float r = fminf(VOLLEY_CORNER_R, fminf(dist(w[i - 1], w[i]), dist(w[i], w[i + 1])) / 2.0f);
+        if (from == to) r = fminf(dist(w[i - 1], w[i]), dist(w[i], w[i + 1]));  // the hop is one curve
+        float la = dist(w[i - 1], w[i]), lb = dist(w[i], w[i + 1]);
+        Vector2 a = { w[i].x + (w[i - 1].x - w[i].x) * r / la, w[i].y + (w[i - 1].y - w[i].y) * r / la };
+        Vector2 b = { w[i].x + (w[i + 1].x - w[i].x) * r / lb, w[i].y + (w[i + 1].y - w[i].y) * r / lb };
+        for (int k = 0; k <= 8; k++) {
+            float t = k / 8.0f, u = 1.0f - t;
+            dense[nd++] = (Vector2){ u * u * a.x + 2 * u * t * w[i].x + t * t * b.x,
+                                     u * u * a.y + 2 * u * t * w[i].y + t * t * b.y };
+        }
+    }
+    dense[nd++] = w[n - 1];
+    return resample(dense, nd, out, maxOut);
 }
 // --- runtime state --------------------------------------------------------------
 typedef struct Band {
@@ -204,32 +211,44 @@ typedef struct Band {
     float t;
     bool skipWipe;     // re-triggered while open: no new wipe
 } Band;
-#define VOLLEY_PATH_MAX 32
+#define VOLLEY_PATH_MAX 64
 typedef struct Projectile {
     bool active;
     int from, to, character;
     float t, flight;
     float size;
+    float cruise;
     int n;
     Vector2 pts[VOLLEY_PATH_MAX];
     float cum[VOLLEY_PATH_MAX];
 } Projectile;
+typedef struct Impact {
+    bool active;
+    int character;
+    Vector2 pos;
+    float t, size;
+} Impact;
 typedef struct Side {
     bool present;
     int character;
-    Portrait portrait;
+    int face;          // EXPR_NEUTRAL, or EXPR_WIN / EXPR_KO once the match is decided
     Band band;
     int launched;
+    int volleyTarget;  // the side this band's volley flies to (itself when blocked)
     bool hurtPending;
     float hurtWait;
-    int lastSpells, lastPCs;
+    int lastSeq;
     DuelGeom geom;
+    Vector2 land;      // where a piece lands on this side's lantern: the top of its lit stack
     RenderTexture2D rt;
 } Side;
 #define MAX_PROJECTILES 20
+#define MAX_IMPACTS 12
+#define IMPACT_LIFE 0.32f
 static Side g_side[DUEL_SIDES];
 static Projectile g_proj[MAX_PROJECTILES];
-static bool g_synced;           // counters read since the last reset
+static Impact g_impact[MAX_IMPACTS];
+static bool g_synced;            // attack counters read since the last reset
 static bool g_cutins = true;
 static bool g_fancy = true;      // speed lines and thread trails (off with particles off)
 static bool g_shake = true;
@@ -239,21 +258,20 @@ static int g_prevMenu = -1;
 void duelFxReset(void) {
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
-        portraitReset(&s->portrait);
+        s->face = EXPR_NEUTRAL;
         s->band = (Band){ 0 };
         s->launched = 0;
+        s->volleyTarget = -1;
         s->hurtPending = false;
         s->hurtWait = 0.0f;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) g_proj[i].active = false;
+    for (int i = 0; i < MAX_IMPACTS; i++) g_impact[i].active = false;
     g_synced = false;
 }
 static float bandLength(int kind) { return kind == CUTIN_ATTACK ? CUTIN_ATTACK_LEN : CUTIN_HURT_LEN; }
 static float bandOpenTime(int kind) { return kind == CUTIN_ATTACK ? 0.12f : 0.10f; }
-static float bandCloseStart(int kind) { return kind == CUTIN_ATTACK ? 1.10f : 0.90f; }
-// The band covers the portrait, so the face it shows stays on for a moment
-// after the band closes.
-#define PORTRAIT_AFTER_BAND 0.8f
+static float bandCloseStart(int kind) { return kind == CUTIN_ATTACK ? CUTIN_ATTACK_CLOSE : CUTIN_HURT_CLOSE; }
 static void bandStart(int side, int kind) {
     Side *s = &g_side[side];
     Band *b = &s->band;
@@ -277,50 +295,45 @@ static void bandStart(int side, int kind) {
         b->skipWipe = false;
         s->launched = 0;
     }
-    Portrait *p = &s->portrait;
-    p->timedFace = kind == CUTIN_ATTACK ? EXPR_ATTACK : EXPR_HURT;
-    float hold = bandLength(kind) - b->t + PORTRAIT_AFTER_BAND;
-    if (p->timedLeft < hold) p->timedLeft = hold;
-    portraitRefresh(p);
 }
 static bool canCutin(int side) {
     return g_cutins && g_side[side].present && g_side[1 - side].present;
 }
-static void attackEvent(int side, int lines, bool pc, bool spell) {
+void duelFxAttack(int side, int rawAttack, int sent) {
+    if (side < 0 || side >= DUEL_SIDES) return;
     Side *s = &g_side[side];
-    if (!s->present) return;
-    portraitTrigger(&s->portrait, EXPR_ATTACK);
-    if (canCutin(side) && cutinAttackTriggered(s->character, lines, pc, spell)) bandStart(side, CUTIN_ATTACK);
+    if (!canCutin(side) || !cutinAttackTriggered(s->character, rawAttack)) return;
+    s->volleyTarget = sent > 0 ? 1 - side : side;
+    bandStart(side, CUTIN_ATTACK);
 }
-void duelFxSent(int side, int lines) {
-    if (side < 0 || side >= DUEL_SIDES || lines < CUTIN_ATTACK_LINES) return;
-    attackEvent(side, lines, false, false);
-}
-void duelFxSpell(int side) {
-    if (side >= 0 && side < DUEL_SIDES) attackEvent(side, 0, false, true);
-}
-void duelFxPerfectClear(int side) {
-    if (side >= 0 && side < DUEL_SIDES) attackEvent(side, 0, true, false);
+void duelFxPollAttacks(const GameState *gs) {
+    if (gs == NULL || gs->menuState == NULL) return;
+    const GameState *src[DUEL_SIDES] = {
+        gs, gs->menuState->whichMenu == gamingMenu ? gs->botState : NULL };
+    for (int i = 0; i < DUEL_SIDES; i++) {
+        if (src[i] == NULL) continue;
+        if (g_synced && src[i]->attackSeq != g_side[i].lastSeq)
+            duelFxAttack(i, src[i]->lastAttackRaw, src[i]->lastAttackSent);
+        g_side[i].lastSeq = src[i]->attackSeq;
+    }
+    g_synced = true;
 }
 void duelFxHit(int side, int lines) {
-    if (side < 0 || side >= DUEL_SIDES || lines <= 0) return;
+    if (side < 0 || side >= DUEL_SIDES) return;
     Side *s = &g_side[side];
-    if (!s->present) return;
-    portraitTrigger(&s->portrait, EXPR_HURT);
     if (!canCutin(side) || !cutinHurtTriggered(s->character, lines)) return;
     // the attacker's volley is on its way: the hurt band waits for the first piece
-    const Band *ab = &g_side[1 - side].band;
-    bool volleyComing = ab->kind == CUTIN_ATTACK && ab->t < bandCloseStart(CUTIN_ATTACK) &&
-                        g_side[1 - side].geom.valid && s->geom.valid;
+    const Side *a = &g_side[1 - side];
+    bool volleyComing = a->band.kind == CUTIN_ATTACK && a->volleyTarget == side &&
+                        a->band.t < CUTIN_VOLLEY_START + CUTIN_VOLLEY_FLIGHT && a->geom.valid && s->geom.valid;
     if (volleyComing) {
         s->hurtPending = true;
-        s->hurtWait = 1.8f;   // fallback if no piece ever lands
+        s->hurtWait = 1.2f;   // fallback if no piece ever lands
     } else {
         bandStart(side, CUTIN_HURT);
     }
 }
 // --- poses ----------------------------------------------------------------------
-static float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 static float easeOutCubic(float x) { x = clamp01(x); return 1 - powf(1 - x, 3); }
 static float easeInCubic(float x) { x = clamp01(x); return x * x * x; }
 static float easeOutBack(float x) {
@@ -352,7 +365,8 @@ static Pose bandPose(const Band *b, float w, float h, bool outerLeft) {
         dx = out * (1.0f - in) * travel;
         if (t >= 0.30f && t < 0.42f && g_shake) dx += 4.0f * sinf((t - 0.30f) * 2.0f * (float)M_PI * 25.0f);
         if (t >= 0.30f) dy = 2.0f * sinf((t - 0.30f) * 2.0f * (float)M_PI * 1.4f);
-        if (t > 1.10f) dx += out * easeInCubic((t - 1.10f) / 0.18f) * travel;
+        if (t > CUTIN_ATTACK_CLOSE)
+            dx += out * easeInCubic((t - CUTIN_ATTACK_CLOSE) / (CUTIN_ATTACK_LEN - CUTIN_ATTACK_CLOSE)) * travel;
     } else if (b->kind == CUTIN_HURT) {
         // knocked back away from the board (both bands sit left of their board)
         float k = easeOutCubic((t - 0.08f) / 0.25f);
@@ -363,7 +377,8 @@ static Pose bandPose(const Band *b, float w, float h, bool outerLeft) {
             dx += 6.0f * decay * sinf((t - 0.08f) * 2.0f * (float)M_PI * 22.0f);
         }
         if (t >= 0.33f) p.rotation += 1.5f * sinf((t - 0.33f) * 2.0f * (float)M_PI * 2.2f);
-        if (t > 0.90f) dx += out * easeInCubic((t - 0.90f) / 0.18f) * travel;
+        if (t > CUTIN_HURT_CLOSE)
+            dx += out * easeInCubic((t - CUTIN_HURT_CLOSE) / (CUTIN_HURT_LEN - CUTIN_HURT_CLOSE)) * travel;
         if (t >= 0.08f && t < 0.14f) p.flash = 0.45f * (1.0f - (t - 0.08f) / 0.06f);
     }
     p.dest = (Rectangle){ restCx - size / 2 + dx, -h * 0.02f + dy, size, size };
@@ -375,22 +390,25 @@ static Color bandColor(int character, bool top) {
     Color c = uiCharacterColor(character, THEME_GOLD);
     return top ? themeScale(c, 0.52f) : themeScale(c, 0.22f);
 }
-// The point the volley leaves from (side's attack pose) or lands on (its band).
-static Vector2 bandPoint(int side, bool launch) {
+// The book in a side's attack pose, where the volley leaves.
+static Vector2 bookPoint(int side) {
     Side *s = &g_side[side];
     const DuelGeom *g = &s->geom;
     const CharArtInfo *a = charArtInfo(s->character);
-    if (launch && a != NULL) {
-        Pose p = bandPose(&s->band, g->slot.width, g->slot.height, g->outerLeft);
-        return (Vector2){ g->slot.x + p.dest.x + a->launch.x * p.dest.width,
-                          g->slot.y + p.dest.y + a->launch.y * p.dest.height };
-    }
-    float cx = g->outerLeft ? 0.42f : 0.58f;
-    return (Vector2){ g->slot.x + g->slot.width * cx, g->slot.y + g->slot.height * 0.52f };
+    Pose p = bandPose(&s->band, g->slot.width, g->slot.height, g->outerLeft);
+    Vector2 l = a != NULL ? a->launch : (Vector2){ 0.8f, 0.55f };
+    Vector2 v = { g->slot.x + p.dest.x + l.x * p.dest.width, g->slot.y + p.dest.y + l.y * p.dest.height };
+    // the book can sit past the band's slanted edge: keep the start inside the slot
+    v.x = fminf(fmaxf(v.x, g->slot.x + 8.0f), g->slot.x + g->slot.width - 8.0f);
+    v.y = fminf(fmaxf(v.y, g->slot.y + 8.0f), g->slot.y + g->slot.height - 8.0f);
+    return v;
 }
+static float pieceSize(const DuelGeom *g) { return fminf(34.0f, fmaxf(22.0f, g->slot.height * 0.16f)); }
 static void launchPiece(int from) {
-    int to = 1 - from;
-    Side *a = &g_side[from], *b = &g_side[to];
+    Side *a = &g_side[from];
+    int to = a->volleyTarget;
+    if (to < 0 || to >= DUEL_SIDES) return;
+    Side *b = &g_side[to];
     if (!a->geom.valid || !b->geom.valid) return;
     Projectile *p = NULL;
     for (int i = 0; i < MAX_PROJECTILES; i++)
@@ -401,14 +419,12 @@ static void launchPiece(int from) {
     p->from = from;
     p->to = to;
     p->character = a->character;
-    p->size = a->geom.slot.height * 0.22f;
-    p->n = volleyPath(bandPoint(from, true), bandPoint(to, false), p->pts, VOLLEY_PATH_MAX);
+    p->size = pieceSize(&a->geom);
+    p->cruise = volleyCruiseY(&a->geom, &g_side[1 - from].geom);
+    p->n = volleyPath(&a->geom, &b->geom, bookPoint(from), b->land, p->cruise, p->pts, VOLLEY_PATH_MAX);
     p->cum[0] = 0.0f;
-    for (int i = 1; i < p->n; i++) {
-        float dx = p->pts[i].x - p->pts[i - 1].x, dy = p->pts[i].y - p->pts[i - 1].y;
-        p->cum[i] = p->cum[i - 1] + sqrtf(dx * dx + dy * dy);
-    }
-    p->flight = CUTIN_VOLLEY_FLIGHT;
+    for (int i = 1; i < p->n; i++) p->cum[i] = p->cum[i - 1] + dist(p->pts[i - 1], p->pts[i]);
+    p->flight = to == from ? 0.30f : CUTIN_VOLLEY_FLIGHT;
 }
 static Vector2 pieceAt(const Projectile *p, float frac, float *angle) {
     float len = p->cum[p->n - 1], d = clamp01(frac) * len;
@@ -420,16 +436,22 @@ static Vector2 pieceAt(const Projectile *p, float frac, float *angle) {
     if (angle) *angle = atan2f(b.y - a.y, b.x - a.x);
     return (Vector2){ a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u };
 }
+static void spawnImpact(int character, Vector2 pos, float size) {
+    for (int i = 0; i < MAX_IMPACTS; i++)
+        if (!g_impact[i].active) {
+            g_impact[i] = (Impact){ true, character, pos, 0.0f, size };
+            return;
+        }
+}
 void duelFxAdvance(float dt) {
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
-        portraitTick(&s->portrait, dt);
         Band *b = &s->band;
         if (b->kind != CUTIN_NONE) {
             b->t += dt;
             if (b->kind == CUTIN_ATTACK) {
                 while (s->launched < CUTIN_VOLLEY_COUNT &&
-                       b->t >= CUTIN_VOLLEY_START + s->launched * CUTIN_VOLLEY_GAP && b->t < bandCloseStart(CUTIN_ATTACK)) {
+                       b->t >= CUTIN_VOLLEY_START + s->launched * CUTIN_VOLLEY_GAP && b->t < CUTIN_ATTACK_CLOSE) {
                     launchPiece(i);
                     s->launched++;
                 }
@@ -450,12 +472,18 @@ void duelFxAdvance(float dt) {
         p->t += dt;
         if (p->t >= p->flight) {
             p->active = false;
+            spawnImpact(p->character, p->pts[p->n - 1], p->size * 1.5f);
             Side *target = &g_side[p->to];
-            if (target->hurtPending) {
+            if (p->to != p->from && target->hurtPending) {
                 target->hurtPending = false;
                 bandStart(p->to, CUTIN_HURT);
             }
         }
+    }
+    for (int i = 0; i < MAX_IMPACTS; i++) {
+        if (!g_impact[i].active) continue;
+        g_impact[i].t += dt;
+        if (g_impact[i].t >= IMPACT_LIFE) g_impact[i].active = false;
     }
 }
 // --- per-frame observation ---------------------------------------------------------
@@ -476,11 +504,15 @@ static int sideCharacter(const GameState *gs, int side, bool *present) {
     }
     return 0;
 }
+static void decide(int winner) {
+    g_side[winner].face = EXPR_WIN;
+    g_side[1 - winner].face = EXPR_KO;
+}
 void duelFxFrame(GameState *gs, float dt) {
     if (gs == NULL || gs->menuState == NULL) return;
     WhichMenu m = gs->menuState->whichMenu;
     bool match = m == gamingMenu || m == multiplayerMenu;
-    // a new match, round or restart: fresh faces, no bands
+    // a new match, round or restart: no bands
     if ((int)m != g_prevMenu || gs->countdown > g_prevCountdown + 0.25f || (g_prevDead && !gs->dead) ||
         gs->elapsedTime < g_prevElapsed - 0.5f)
         duelFxReset();
@@ -494,6 +526,9 @@ void duelFxFrame(GameState *gs, float dt) {
     g_fancy = st->ParticlesEnabled != 0 && st->ParticleScale > 0.0f;
     g_shake = st->ShakeEnabled != 0 && st->ShakeScale > 0.0f;
     GameState *bot = m == gamingMenu ? gs->botState : NULL;
+    int incoming[DUEL_SIDES] = { gs->linesToRecieve, 0 };
+    if (bot != NULL) incoming[1] = bot->linesToRecieve;
+    else if (m == multiplayerMenu && gs->remoteMeterKnown) incoming[1] = gs->remoteIncoming;
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         bool present;
@@ -505,44 +540,23 @@ void duelFxFrame(GameState *gs, float dt) {
         s->character = c;
         s->present = present;
         duelGeom(gs, i, &s->geom);
+        if (s->geom.valid) s->land = garbageMeterImpact(s->geom.meter, incoming[i], (float)st->BlockSize);
     }
-    // danger: the stack in the top rows (no sound, ever)
-    portraitSetDanger(&g_side[0].portrait, !gs->dead && boardInDanger(gs->boards->leftBoard));
-    if (bot != NULL) portraitSetDanger(&g_side[1].portrait, !bot->dead && boardInDanger(bot->boards->leftBoard));
-    else if (m == multiplayerMenu) portraitSetDanger(&g_side[1].portrait, boardInDanger(gs->boards->rightBoard));
-    // results
+    // results: KO and WIN stick until the next match or round
     if (m == gamingMenu) {
         if (gs->dead) {
-            portraitTrigger(&g_side[0].portrait, EXPR_KO);
-            if (bot != NULL) portraitTrigger(&g_side[1].portrait, EXPR_WIN);
+            g_side[0].face = EXPR_KO;
+            if (bot != NULL) g_side[1].face = EXPR_WIN;
         } else if (bot != NULL && bot->dead) {
-            portraitTrigger(&g_side[1].portrait, EXPR_KO);
-            portraitTrigger(&g_side[0].portrait, EXPR_WIN);
+            decide(0);
         }
     } else if (gs->networkState != NULL) {
         const Series *se = &gs->networkState->series;
-        if ((se->phase == MATCH_ROUND_OVER || se->phase == MATCH_SERIES_OVER) && se->lastWinner >= 0) {
-            bool selfWon = se->lastWinner == netSelfSide(gs->networkState);
-            portraitTrigger(&g_side[0].portrait, selfWon ? EXPR_WIN : EXPR_KO);
-            portraitTrigger(&g_side[1].portrait, selfWon ? EXPR_KO : EXPR_WIN);
-        } else if (gs->dead) {
-            portraitTrigger(&g_side[0].portrait, EXPR_KO);
-        }
+        if ((se->phase == MATCH_ROUND_OVER || se->phase == MATCH_SERIES_OVER) && se->lastWinner >= 0)
+            decide(se->lastWinner == netSelfSide(gs->networkState) ? 0 : 1);
+        else if (gs->dead)
+            g_side[0].face = EXPR_KO;
     }
-    // spells and perfect clears (the bot's too; an online opponent's are not sent)
-    GameState *src[DUEL_SIDES] = { gs, bot };
-    for (int i = 0; i < DUEL_SIDES; i++) {
-        Side *s = &g_side[i];
-        if (src[i] == NULL) continue;
-        int spells = src[i]->spellCasts, pcs = src[i]->perfectClears;
-        if (g_synced && !src[i]->dead) {
-            if (spells > s->lastSpells) duelFxSpell(i);
-            if (pcs > s->lastPCs) duelFxPerfectClear(i);
-        }
-        s->lastSpells = spells;
-        s->lastPCs = pcs;
-    }
-    g_synced = true;
     if (!particlesFrozen()) duelFxAdvance(dt);
 }
 // --- drawing -----------------------------------------------------------------------
@@ -593,7 +607,7 @@ void duelFxPrerender(const GameState *gs) {
                            (Vector2){ p.dest.width / 2, p.dest.height / 2 }, p.rotation, WHITE);
         }
         // a glint on the book while the volley leaves
-        if (b->kind == CUTIN_ATTACK && g_fancy && tex->sparkle.id != 0 && b->t > 0.30f && b->t < 1.10f) {
+        if (b->kind == CUTIN_ATTACK && g_fancy && tex->sparkle.id != 0 && b->t > 0.30f && b->t < CUTIN_ATTACK_CLOSE) {
             float tw = 0.5f + 0.5f * sinf(b->t * 18.0f);
             float sz = h * 0.16f * (0.7f + 0.3f * tw);
             Vector2 c = { p.dest.x + art->launch.x * p.dest.width, p.dest.y + (art->launch.y - 0.08f) * p.dest.height };
@@ -639,7 +653,6 @@ static void drawBandQuad(const Side *s, const Vector2 c[4]) {
     rlEnd();
     rlSetTexture(0);
 }
-#define VOLLEY_WELL_ALPHA 0.45f
 static void drawProjectiles(void) {
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         const Projectile *p = &g_proj[i];
@@ -648,19 +661,32 @@ static void drawProjectiles(void) {
         if (tex == NULL || tex->projectile.id == 0) continue;
         float u = p->t / p->flight, angle;
         Vector2 pos = pieceAt(p, u, &angle);
-        if (g_fancy && tex->trail.id != 0 && !CheckCollisionPointRec(pos, g_side[0].geom.well) &&
-            !CheckCollisionPointRec(pos, g_side[1].geom.well)) {
-            float len = p->size * 2.6f, th = p->size * 0.42f;
+        float size = p->size * volleyPieceScale(pos.y, p->cruise, p->size);
+        if (g_fancy && tex->trail.id != 0) {
+            float len = size * 2.6f, th = size * 0.42f;
             DrawTexturePro(tex->trail, (Rectangle){ 0, 0, (float)tex->trail.width, (float)tex->trail.height },
                            (Rectangle){ pos.x, pos.y, len, th }, (Vector2){ len, th / 2 }, angle * RAD2DEG,
                            ColorAlpha(WHITE, 0.85f * (1.0f - 0.6f * u)));
         }
-        // over a live well the piece goes see-through, so the stack under it stays readable
-        bool overWell = CheckCollisionPointRec(pos, g_side[0].geom.well) || CheckCollisionPointRec(pos, g_side[1].geom.well);
-        float w = p->size, h = p->size * tex->projectile.height / (float)tex->projectile.width;
+        // it shrinks into the lantern over the last fifth of its flight
+        float sc = u > 0.8f ? 1.0f - 0.45f * (u - 0.8f) / 0.2f : 1.0f;
+        float w = size * sc, h = w * tex->projectile.height / (float)tex->projectile.width;
         DrawTexturePro(tex->projectile, (Rectangle){ 0, 0, (float)tex->projectile.width, (float)tex->projectile.height },
-                       (Rectangle){ pos.x, pos.y, w, h }, (Vector2){ w / 2, h / 2 }, 540.0f * u,
-                       ColorAlpha(WHITE, overWell ? VOLLEY_WELL_ALPHA : 1.0f));
+                       (Rectangle){ pos.x, pos.y, w, h }, (Vector2){ w / 2, h / 2 }, 540.0f * u, WHITE);
+    }
+}
+static void drawImpacts(void) {
+    for (int i = 0; i < MAX_IMPACTS; i++) {
+        const Impact *m = &g_impact[i];
+        if (!m->active) continue;
+        const CharArtTextures *tex = charArtTextures(m->character);
+        if (tex == NULL || tex->sparkle.id == 0) continue;
+        float u = m->t / IMPACT_LIFE;
+        float sz = m->size * (0.4f + 0.8f * easeOutCubic(u * 1.6f));
+        float a = u < 0.4f ? 1.0f : 1.0f - (u - 0.4f) / 0.6f;
+        DrawTexturePro(tex->sparkle, (Rectangle){ 0, 0, (float)tex->sparkle.width, (float)tex->sparkle.height },
+                       (Rectangle){ m->pos.x, m->pos.y, sz, sz }, (Vector2){ sz / 2, sz / 2 }, 45.0f * u,
+                       ColorAlpha(WHITE, a));
     }
 }
 void duelFxDrawBands(const GameState *gs) {
@@ -678,54 +704,18 @@ void duelFxDrawBands(const GameState *gs) {
         for (int k = 0; k < 4; k++) DrawLineEx(c[k], c[(k + 1) % 4], 3.0f, WHITE);
     }
     drawProjectiles();
+    drawImpacts();
 }
-// Crest seal for a character without art (the duel card's placeholder).
-static void drawPortraitCrest(int character, Rectangle r) {
-    CharacterDef def;
-    getPredefinedCharacter(character, &def);
-    if (def.characterId != character) return;
-    float rad = fminf(r.width, r.height) * 0.30f;
-    drawCharCrest(&def, (Vector2){ r.x + r.width / 2, r.y + r.height - rad - 12.0f }, rad, false);
-}
-void duelFxDrawPortraits(const GameState *gs) {
+void duelFxDrawResults(const GameState *gs) {
     if (!IsWindowReady() || gs == NULL || gs->menuState == NULL) return;
-    WhichMenu m = gs->menuState->whichMenu;
-    for (int i = 0; i < DUEL_SIDES; i++) {
-        const Side *s = &g_side[i];
-        if (!s->present || !s->geom.valid || s->character <= 0) continue;
-        Color accent = uiCharacterColor(s->character, THEME_GOLD);
-        // the results card: the full body, win or lose pose, beside it
-        if (i == 0 && m == gamingMenu && resultsCardVisible(gs) && charArtHasSprites(s->character)) {
-            Rectangle box = resultsFigureBox(gs);
-            if (box.height > 0) {
-                float in = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
-                float ease = 1.0f - (1.0f - in) * (1.0f - in);
-                box.y += (1.0f - ease) * 16.0f;
-                charArtDrawFull(s->character, portraitFace(&s->portrait), box, ColorAlpha(WHITE, ease));
-                continue;
-            }
-        }
-        Rectangle r = s->geom.portrait;
-        // the cut-in band takes the portrait's place: it fades out while the band is up
-        float shown = 1.0f;
-        if (s->band.kind != CUTIN_NONE && s->rt.id != 0) shown = 1.0f - bandOpenFrac(&s->band);
-        if (shown <= 0.01f) continue;
-        if (!charArtHasSprites(s->character)) {
-            drawPortraitCrest(s->character, r);
-            continue;
-        }
-        float squash, lift;
-        portraitBounce(&s->portrait, &squash, &lift);
-        // a soft plate in the character's colour; the bust is clipped to it, its
-        // cut-off chest running out of the plate's bottom edge
-        uiPanel(r, 14.0f, ColorAlpha(THEME_PANEL, 0.55f * shown), ColorAlpha(accent, 0.45f * shown), 1.5f);
-        float over = r.height * 0.06f;
-        Rectangle dest = { r.x - squash / 2, r.y - lift + squash, r.width + squash, r.height + over - squash };
-        BeginScissorMode((int)r.x, (int)r.y, (int)r.width, (int)r.height);
-        charArtDrawBust(s->character, portraitFace(&s->portrait), dest,
-                        ColorAlpha(s->portrait.face == EXPR_KO ? (Color){ 200, 196, 214, 255 } : WHITE, shown));
-        EndScissorMode();
-    }
+    const Side *s = &g_side[0];
+    if (gs->menuState->whichMenu != gamingMenu || !resultsCardVisible(gs) || !charArtHasSprites(s->character)) return;
+    Rectangle box = resultsFigureBox(gs);
+    if (box.height <= 0) return;
+    float in = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
+    float ease = 1.0f - (1.0f - in) * (1.0f - in);
+    box.y += (1.0f - ease) * 16.0f;
+    charArtDrawFull(s->character, s->face, box, ColorAlpha(WHITE, ease));
 }
 void duelFxUnload(void) {
     for (int i = 0; i < DUEL_SIDES; i++) {
@@ -734,13 +724,29 @@ void duelFxUnload(void) {
     }
     charArtUnloadAll();
 }
-int duelFxFace(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].portrait.face : EXPR_NEUTRAL; }
+int duelFxFace(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].face : EXPR_NEUTRAL; }
 int duelFxBandKind(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].band.kind : CUTIN_NONE; }
 float duelFxBandTime(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].band.t : 0.0f; }
 int duelFxCharacter(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].character : 0; }
 bool duelFxHurtPending(int side) { return side >= 0 && side < DUEL_SIDES && g_side[side].hurtPending; }
+int duelFxVolleyTarget(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].volleyTarget : -1; }
 int duelFxProjectiles(void) {
     int n = 0;
     for (int i = 0; i < MAX_PROJECTILES; i++) n += g_proj[i].active;
     return n;
+}
+int duelFxImpacts(void) {
+    int n = 0;
+    for (int i = 0; i < MAX_IMPACTS; i++) n += g_impact[i].active;
+    return n;
+}
+int duelFxProjectilePath(Vector2 *out, int maxOut) {
+    for (int i = 0; i < MAX_PROJECTILES; i++) {
+        const Projectile *p = &g_proj[i];
+        if (!p->active) continue;
+        int n = p->n < maxOut ? p->n : maxOut;
+        memcpy(out, p->pts, sizeof(Vector2) * (size_t)n);
+        return n;
+    }
+    return 0;
 }

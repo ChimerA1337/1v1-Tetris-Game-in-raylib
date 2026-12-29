@@ -217,6 +217,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
     addField(menu, i++, "Scene", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
     addField(menu, i++, "Scene", "Character cut-ins", SETTING_BOOL, &settings->CutinsEnabled, 0, 1);
+    addField(menu, i++, "Scene", "Character in board", SETTING_BOOL, &settings->CharacterInBoard, 0, 1);
     addField(menu, i++, "Handling", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
     addField(menu, i++, "Handling", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
     addField(menu, i++, "Handling", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1);
