@@ -83,3 +83,107 @@ void test_clear_sets_callout_and_fireworks_follow_particles(void) {
     clearFireworks();
     freeTestGame(gs);
 }
+// ---- W-272: lantern meters and comets ----
+#include "view/meters.h"
+#include "view/hold.h"
+#include "view/theme.h"
+#include "view/menu.h"
+#include "net/network.h"
+void test_lantern_meters_sit_between_stats_and_board(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    for (int k = 0; k < RESOLUTION_COUNT; k++) {
+        applyResolution(s, k);
+        float bx = (float)s->StartX, by = (float)s->StartY, bs = (float)s->BlockSize;
+        Rectangle g = garbageMeterRect(bx, by, s->GridHeight, s);
+        Rectangle st = staminaMeterRect(bx, by, s->GridHeight, s);
+        Rectangle stats = statsPanelRect(bx, s);
+        CHECK(g.x + g.width <= bx - 4);                     // clear of the board frame
+        CHECK(st.x + st.width < g.x);
+        CHECK(stats.x + stats.width <= st.x - 3 - 12);      // rims and a margin
+        CHECK(fabsf(g.y - (by + BUFFER_ROWS * bs)) < 0.01f); // spans the visible field
+        CHECK(fabsf(g.height - (s->GridHeight - BUFFER_ROWS) * bs) < 0.01f);
+        Vector2 dial = garbageDialCenter(g);
+        CHECK(dial.y + METER_DIAL_R < g.y);
+        CHECK(dial.y - METER_DIAL_R > by);                  // inside the buffer band, not above the board
+        CHECK(stats.x >= 0);
+    }
+    freeSettings(s);
+}
+void test_lantern_colour_and_impact(void) {
+    Color c0 = garbageMeterColor(0.0f, false), c1 = garbageMeterColor(1.0f, false);
+    Color fin = garbageMeterColor(0.2f, true);
+    CHECK(c0.r == THEME_GOLD.r && c0.g == THEME_GOLD.g);
+    CHECK(c1.r == THEME_VERMILION.r && c1.g == THEME_VERMILION.g);
+    CHECK(fin.r == THEME_VERMILION.r && fin.b == THEME_VERMILION.b);
+    Rectangle m = { 100, 200, 14, 600 };
+    Vector2 p = garbageMeterImpact(m, 3, 30);
+    CHECK(fabsf(p.y - (800 - 90)) < 0.01f && fabsf(p.x - 107) < 0.01f);
+    CHECK(fabsf(garbageMeterImpact(m, 0, 30).y - 770) < 0.01f);    // at least one cell up
+    CHECK(fabsf(garbageMeterImpact(m, 999, 30).y - 200) < 0.01f);  // capped at the top
+}
+static unsigned char g_stateBuf[256];
+static size_t g_stateLen = 0;
+static void captureState(NetworkState *from, uint8_t type, const void *payload, size_t len) {
+    (void)from;
+    if (type != MSG_STATE || len > sizeof(g_stateBuf)) return;
+    memcpy(g_stateBuf, payload, len);
+    g_stateLen = len;
+}
+void test_state_packet_carries_meters_and_reads_v1(void) {
+    GameState *a = createGameState();
+    GameState *b = createGameState();
+    a->linesToRecieve = 6;
+    a->garbageTimer = a->garbageInterval * 0.25f;  // 75% of the way to landing
+    a->stamina = a->staminaMax * 0.5f;
+    a->garbageEdgeGlow = true;
+    a->linesSent = 3;
+    a->networkState->tick = 10;  // a state at tick 0 reads as stale
+    netSetSendHook(captureState);
+    sendState(a);
+    netSetSendHook(NULL);
+    CHECK(g_stateLen == sizeof(StateUpdate));
+    NetMessage msg = { MSG_STATE, (uint32_t)g_stateLen };
+    handleNetMessage(b, &msg, (char *)g_stateBuf, g_stateLen);
+    CHECK(b->remoteMeterKnown);
+    CHECK(b->remoteIncoming == 6);
+    CHECK(fabsf(b->remoteGarbageFrac - 0.75f) < 0.01f);
+    CHECK(fabsf(b->remoteStamina - 0.5f) < 0.01f);
+    CHECK(b->remoteFinalSecond);
+    // an older build sends the 60-byte v1 layout: still read, meters unknown
+    StateUpdate old;
+    memset(&old, 0xAB, sizeof(old));   // the padding bytes of an old sender are junk
+    old.tick = 99;
+    old.round = b->networkState->series.round;
+    old.linesSent = 5;
+    old.hasMino = 0;
+    old.previewCount = 0;
+    old.holdHasMino = 1;
+    old.holdMinoType = 2;
+    NetMessage v1 = { MSG_STATE, STATE_UPDATE_V1_SIZE };
+    handleNetMessage(b, &v1, (char *)&old, STATE_UPDATE_V1_SIZE);
+    CHECK(!b->remoteMeterKnown);
+    CHECK(b->rightHold->hasMino && b->rightHold->minoType == 2);  // the v1 fields still apply
+    CHECK(b->networkState->lastRemoteTick == 99);
+    // too short to be a state: ignored
+    old.tick = 100;
+    old.linesSent = 50;
+    NetMessage tiny = { MSG_STATE, 20 };
+    handleNetMessage(b, &tiny, (char *)&old, 20);
+    CHECK(b->networkState->lastRemoteTick == 99);
+    freeGameState(a);
+    freeGameState(b);
+}
+void test_comets_fly_and_land(void) {
+    clearComets();
+    spawnComet((Vector2){ 500, 400 }, (Vector2){ 1200, 700 }, 4, THEME_JADE, true);
+    spawnComet((Vector2){ 500, 400 }, (Vector2){ 1200, 700 }, 0, THEME_JADE, true);  // nothing sent: no comet
+    CHECK(activeCometCount() == 1);
+    updateComets(0.3f);
+    CHECK(activeCometCount() == 1);
+    updateComets(1.0f);
+    CHECK(activeCometCount() == 0);
+    for (int i = 0; i < 40; i++) spawnComet((Vector2){ 0, 0 }, (Vector2){ 10, 10 }, 2, THEME_GOLD, false);
+    CHECK(activeCometCount() == 12);   // bounded pool, oldest reused
+    clearComets();
+}

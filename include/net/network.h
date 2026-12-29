@@ -89,7 +89,17 @@ typedef struct StateUpdate {
     uint8_t previewTypes[8];
     uint8_t holdHasMino;
     uint8_t holdMinoType;
+    // W-272: the sender's meters. Older builds send the struct without these
+    // (STATE_UPDATE_V1_SIZE bytes); they are read only from a full-size packet.
+    uint8_t incoming;      // pending garbage lines, clamped to 255
+    uint8_t garbageQ;      // garbage timer fraction x 255 (0 just arrived, 255 lands)
+    uint8_t staminaQ;      // stamina fraction x 255
+    uint8_t meterFlags;    // bit 0: the garbage timer is in its final second
 } StateUpdate;
+#define STATE_UPDATE_V1_SIZE 60
+#define STATE_UPDATE_V1_MIN offsetof(StateUpdate, incoming)
+_Static_assert(offsetof(StateUpdate, incoming) == 57 && sizeof(StateUpdate) > STATE_UPDATE_V1_SIZE,
+               "StateUpdate wire layout: the W-272 meter bytes follow the v1 fields");
 typedef struct Snapshot {
     uint32_t tick;
     uint32_t round;

@@ -304,6 +304,10 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->dasFired = false;
     gameState->slowDropTimer = 0;
     gameState->garbageEdgeGlow = false;
+    gameState->remoteIncoming = 0;
+    gameState->remoteGarbageFrac = 0;
+    gameState->remoteStamina = 1.0f;
+    gameState->remoteFinalSecond = false;
     gameState->garbageSiren = false;
     gameState->boards->leftBoard->pushAnim = 0;
     gameState->combatTickerCount = 0;

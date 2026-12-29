@@ -69,6 +69,11 @@ GameState *createGameState() {
     gameState->foresightCellCount = 0;
     gameState->foresightLines = 0;
     gameState->garbageEdgeGlow = false;
+    gameState->remoteMeterKnown = false;
+    gameState->remoteIncoming = 0;
+    gameState->remoteGarbageFrac = 0;
+    gameState->remoteStamina = 1.0f;
+    gameState->remoteFinalSecond = false;
     gameState->garbageSiren = false;
     gameState->frameIndex = 0;
     replayReset(gameState, 0);

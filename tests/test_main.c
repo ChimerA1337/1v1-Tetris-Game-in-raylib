@@ -93,6 +93,10 @@ void test_das_runs_at_fixed_step_to_wall(void);
 void test_broadcast_fires_once_per_transition(void);
 void test_no_parry_remains(void);
 void test_clear_callout_tiers_and_text(void);
+void test_lantern_meters_sit_between_stats_and_board(void);
+void test_lantern_colour_and_impact(void);
+void test_state_packet_carries_meters_and_reads_v1(void);
+void test_comets_fly_and_land(void);
 void test_clear_sets_callout_and_fireworks_follow_particles(void);
 void test_w270_removal_is_complete(void);
 void test_bot_roster_and_character_mapping(void);
@@ -617,5 +621,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_crazy_spins_hammer);
     RUN_TEST(test_clear_callout_tiers_and_text);
     RUN_TEST(test_clear_sets_callout_and_fireworks_follow_particles);
+    RUN_TEST(test_lantern_meters_sit_between_stats_and_board);
+    RUN_TEST(test_lantern_colour_and_impact);
+    RUN_TEST(test_state_packet_carries_meters_and_reads_v1);
+    RUN_TEST(test_comets_fly_and_land);
     TEST_SUMMARY();
 }

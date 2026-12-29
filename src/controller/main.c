@@ -36,6 +36,8 @@
 #include "shared/audio.h"
 #include "shared/spells.h"
 #include "view/particles.h"
+#include "view/meters.h"
+#include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
 #include <math.h>
@@ -43,6 +45,14 @@
 #include <signal.h>
 #include <string.h>
 #endif
+// W-272: an attack comet from one board to the other side's lantern.
+static void attackComet(Board *from, Board *to, int toIncoming, int lines, int characterId, const Settings *s) {
+    float bs = (float)s->BlockSize;
+    Vector2 a = boardCometOrigin((float)from->startX, (float)from->startY, from->xBlocks, from->yBlocks, bs);
+    Rectangle m = garbageMeterRect((float)to->startX, (float)to->startY, to->yBlocks, s);
+    spawnComet(a, garbageMeterImpact(m, toIncoming, bs), lines, uiCharacterColor(characterId, THEME_GOLD),
+               s->ParticlesEnabled != 0);
+}
 static float inputAcc = 0.0f;
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
     pollInputEvents(gameState);
@@ -73,10 +83,15 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
 }
 // W-271: screenshot harness for the festival effects. what: 0 graphics preset
 // High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
-// clearLines path on the local board; the bot's board with +10).
+// clearLines path on the local board; the bot's board with +10), 4 / 14
+// attacks (below).
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     GameState *gs = g_gameState;
     if (what == 0) { applyGraphicsPreset(gs->settings, 3); return; }
+    // 4: the bot attacks the player (5 lines), 14: the player attacks the bot
+    // (4 lines); both go through the vs-bot sent-lines path, comet included.
+    if (what == 4 && gs->botState != NULL) { gs->botState->linesSent += 5; return; }
+    if (what == 14) { gs->linesSent += 4; return; }
     if (what >= 10) { if (gs->botState == NULL) return; gs = gs->botState; what -= 10; }
     Board *b = gs->boards->leftBoard;
     int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
@@ -103,7 +118,7 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
     GameState *gs = g_gameState;
     if (ms < 0) { particlesFreeze(false); return; }
     particlesFreeze(false);
-    for (int t = 0; t < ms; t += 16) updateParticles(0.016f);
+    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); }
     particlesFreeze(true);
     float age = ms / 1000.0f;
     gs->calloutAge = gs->actionTextAge = age;
@@ -200,6 +215,7 @@ static void frameBody(void) {
             if (g_menuFade < 0) g_menuFade = 0;
         }
         updateParticles(GetFrameTime());
+        updateComets(GetFrameTime());
         if(gameState->menuState->running) {
             bool glow = settings->GlowEnabled != 0;
             if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
@@ -275,14 +291,21 @@ static void frameBody(void) {
                         int dBot = bot->linesSent - lastBotSent;
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
-                        if(dPlayer > 0) bot->linesToRecieve += dPlayer;
-                        if(dBot > 0) gameState->linesToRecieve += dBot;
+                        if(dPlayer > 0) {
+                            bot->linesToRecieve += dPlayer;
+                            attackComet(gameState->boards->leftBoard, bot->boards->leftBoard, bot->linesToRecieve,
+                                        dPlayer, gameState->characterId, settings);
+                        }
+                        if(dBot > 0) {
+                            gameState->linesToRecieve += dBot;
+                            attackComet(bot->boards->leftBoard, gameState->boards->leftBoard, gameState->linesToRecieve,
+                                        dBot, bot->characterId, settings);
+                        }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
-                        drawStaminaBar(gameState);
-                        drawGarbageTimerBar(gameState);
+                        drawBoardMeters(gameState);
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
@@ -294,13 +317,11 @@ static void frameBody(void) {
                         drawClearFx(bot);
                         drawLockFx(bot);
                         drawGarbageWarning(bot);
-                        drawStaminaBar(bot);
-                        drawGarbageTimerBar(bot);
+                        drawBoardMeters(bot);
                     } else {
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
-                        drawStaminaBar(gameState);
-                        drawGarbageTimerBar(gameState);
+                        drawBoardMeters(gameState);
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
@@ -348,8 +369,25 @@ static void frameBody(void) {
                     NetworkState *network = gameState->networkState;
                     drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, THEME_FRAME), THEME_FRAME);
                     drawGarbageWarning(gameState);
-                    drawStaminaBar(gameState);
-                    drawGarbageTimerBar(gameState);
+                    drawBoardMeters(gameState);
+                    drawRemoteMeters(gameState);
+                    {
+                        // comets both ways: our sent lines, and the peer's as they arrive
+                        static int lastLocalSent = 0;
+                        static uint32_t lastRemoteSeen = 0;
+                        int dl = gameState->linesSent - lastLocalSent;
+                        uint32_t rs = network->lastRemoteLinesSent;
+                        bool live = netRoundLive(network);
+                        if (dl > 0 && live)
+                            attackComet(gameState->boards->leftBoard, gameState->boards->rightBoard,
+                                        gameState->remoteIncoming + dl, dl, gameState->characterId, settings);
+                        if (rs > lastRemoteSeen && live)
+                            attackComet(gameState->boards->rightBoard, gameState->boards->leftBoard,
+                                        gameState->linesToRecieve, (int)(rs - lastRemoteSeen),
+                                        gameState->menuState->mpCharMenu->peerChar, settings);
+                        lastLocalSent = gameState->linesSent;
+                        lastRemoteSeen = rs;
+                    }
                     drawAbilityBar(gameState);
                     drawUndoFx(gameState);
                     drawZenFlash(gameState);
@@ -382,6 +420,8 @@ static void frameBody(void) {
                         drawEndSeal(gameState, true);
                     }
                 }
+            if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu)
+                drawComets();
             drawToast(gameState->menuState);
             drawParticles();
             if (g_menuFade > 0)

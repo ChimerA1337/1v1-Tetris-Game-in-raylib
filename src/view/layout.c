@@ -8,6 +8,7 @@
 #include "shared/settings.h"
 #include "shared/characters.h"
 #include "view/stats.h"
+#include "view/meters.h"
 #include "net/network.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
@@ -231,10 +232,16 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements,
             (Rectangle){ settings->StartX - 5, settings->StartY - 5, boardW + 10, boardH + 10 },
             "garbage edge glow");
-    count = addElement(out, count, maxElements,
-        (Rectangle){ settings->StartX, settings->StartY - 36, boardW, 12 }, "stamina bar");
-    count = addElement(out, count, maxElements,
-        (Rectangle){ settings->StartX, settings->StartY - 22, boardW, 10 }, "garbage timer bar");
+    {
+        int rows = gameState->boards->leftBoard->yBlocks;
+        Rectangle g = garbageMeterRect(settings->StartX, settings->StartY, rows, settings);
+        Vector2 dial = garbageDialCenter(g);
+        count = addElement(out, count, maxElements, g, "garbage lantern");
+        count = addElement(out, count, maxElements,
+            (Rectangle){ dial.x - METER_DIAL_R, dial.y - METER_DIAL_R, 2 * METER_DIAL_R, 2 * METER_DIAL_R }, "garbage dial");
+        count = addElement(out, count, maxElements, staminaMeterRect(settings->StartX, settings->StartY, rows, settings),
+            "stamina candle");
+    }
     count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
     count = addElement(out, count, maxElements, calloutRect(settings->StartX, settings), "clear callout");
@@ -258,10 +265,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements, calloutRect(botStartX, settings), "bot clear callout");
         if (bot->botWeights.allowHold)
             count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
-        count = addElement(out, count, maxElements,
-            (Rectangle){ botStartX, settings->StartY - 36, boardW, 12 }, "bot stamina bar");
-        count = addElement(out, count, maxElements,
-            (Rectangle){ botStartX, settings->StartY - 22, boardW, 10 }, "bot garbage timer bar");
+        {
+            int rows = bot->boards->leftBoard->yBlocks;
+            count = addElement(out, count, maxElements, garbageMeterRect(botStartX, settings->StartY, rows, settings),
+                "bot garbage lantern");
+            count = addElement(out, count, maxElements, staminaMeterRect(botStartX, settings->StartY, rows, settings),
+                "bot stamina candle");
+        }
         for (int i = 0; i < bot->previewCol->size; i++)
             count = addElement(out, count, maxElements, bot->previewCol->previews[i].rect, "bot preview");
     }
@@ -277,6 +287,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");
         count = addElement(out, count, maxElements, statsPanelRect(rightX, settings),
             "opponent stats");
+        {
+            int rows = gameState->boards->rightBoard->yBlocks;
+            count = addElement(out, count, maxElements, garbageMeterRect(rightX, settings->StartY, rows, settings),
+                "opponent garbage lantern");
+            count = addElement(out, count, maxElements, staminaMeterRect(rightX, settings->StartY, rows, settings),
+                "opponent stamina candle");
+        }
         const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
                                                                 : "WWWWWWWWWWWWWWWWWWWWWWWW";
         count = addTextElement(out, count, maxElements, combatTickerRect(), "mp: combat ticker", tickText, TYPE_CAPTION);

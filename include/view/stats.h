@@ -5,7 +5,8 @@
 #include <stdbool.h>
 void drawStatsPanel(GameState *gameState, float boardStartX, const char *header, bool showValues);
 // W-149: the in-match panel shows only PPS, SENT and COMBO, 20 px from the board.
-#define STATS_PANEL_GAP 20.0f
+// W-272: room for the lantern meters between the stats and the board
+#define STATS_PANEL_GAP 54.0f
 #define STATS_PANEL_W 180.0f
 int statsPanelFieldCount(void);
 const char *statsPanelFieldLabel(int i);
@@ -23,8 +24,6 @@ void tickerPush(GameState *gameState, uint8_t event, const char *text);
 void drawCombatTicker(GameState *gameState);
 Rectangle combatTickerRect(void);
 Rectangle duelRecordRect(void);
-void drawStaminaBar(GameState *gameState);
-void drawGarbageTimerBar(GameState *gameState);
 void drawGarbageWarning(GameState *gameState);
 // W-156: the wash over the rows where incoming garbage will land is a danger
 // signal, so it stays but subtle (was alpha 26, read as #241321 behind the cells).
@@ -33,7 +32,6 @@ void drawGarbageWarning(GameState *gameState);
 int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 // Stamina fill: a lifted frame blue (not a piece or identity colour).
 #define HUD_STAMINA_COLOR (Color){ 0x8F, 0xA6, 0xF0, 0xFF }
-void drawHudBar(Rectangle r, float frac, Color fill);
 // W-271: the clear callout beside the board (under the stats column).
 Color calloutColor(int kind);
 float calloutLifetime(int tier);

@@ -1,4 +1,5 @@
 #include "test.h"
+#include "view/meters.h"
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/fonts.h"
@@ -1286,8 +1287,11 @@ void test_stats_panel_trimmed_to_pps_sent_combo(void) {
     Rectangle r = statsPanelRect(s->StartX, s);
     float boardW = s->GridWidth * s->BlockSize;
     Rectangle board = { (float)s->StartX, (float)s->StartY, boardW, s->GridHeight * s->BlockSize };
-    float gap = s->StartX - (r.x + r.width);
-    CHECK(gap >= 16.0f && gap <= 24.0f);          // 16-24 px from the board
+    // W-272: 16-24 px from the lantern meters, which sit between it and the board
+    Rectangle candle = staminaMeterRect(s->StartX, s->StartY, s->GridHeight, s);
+    float gap = (candle.x - 3.0f) - (r.x + r.width);
+    CHECK(gap >= 16.0f && gap <= 24.0f);
+    CHECK(s->StartX - (r.x + r.width) <= 24.0f + METER_COLUMN_W);
     CHECK(!CheckCollisionRecs(r, board));
     CHECK(r.x >= 0 && r.y >= 0 && r.x + r.width <= s->ScreenWidth && r.y + r.height <= s->ScreenHeight);
     layoutHold(gs->hold, s);

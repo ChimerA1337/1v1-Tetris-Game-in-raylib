@@ -165,6 +165,12 @@ typedef struct GameState {
     int remoteGhostCells[4][2];
     int botCharacterId;
     bool garbageEdgeGlow;
+    // W-272: the online opponent's meters, from its state packets
+    bool remoteMeterKnown;
+    int remoteIncoming;
+    float remoteGarbageFrac;
+    float remoteStamina;
+    bool remoteFinalSecond;
     bool garbageSiren;
     char combatTicker[4][72];
     float combatTickerAge[4];

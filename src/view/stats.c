@@ -15,6 +15,7 @@
 #include "model/minos.h"
 #include "shared/characters.h"
 #include "net/network.h"
+#include "view/meters.h"
 #include <stdio.h>
 #include <math.h>
 static void formatTime(float seconds, char *out, size_t outSize) {
@@ -317,37 +318,6 @@ void drawCountdown(GameState *gameState) {
     uiDrawTabular(FACE_DISPLAY, num, (Vector2){ at.x + 3, at.y + 4 }, TYPE_COUNTDOWN, ColorAlpha(THEME_INK, 0.8f));
     uiDrawTabular(FACE_DISPLAY, num, at, TYPE_COUNTDOWN, THEME_GOLD);
 }
-// A HUD meter: a recessed well with a rounded fill and a thin frame.
-void drawHudBar(Rectangle r, float frac, Color fill) {
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    float rad = r.height / 2.0f;
-    uiPanel(r, rad, THEME_WELL, BLANK, 0.0f);
-    Rectangle f = uiInset(r, 2, 2);
-    f.width *= frac;
-    if (f.width >= 1.0f) DrawRectangleRounded(f, uiRoundness(f, rad - 2), 6, fill);
-    uiPanel(r, rad, BLANK, THEME_FRAME, 1.0f);
-}
-void drawStaminaBar(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    float w = settings->GridWidth * settings->BlockSize;
-    float x = settings->StartX;
-    float y = settings->StartY - 36;
-    float frac = gameState->stamina / gameState->staminaMax;
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    drawHudBar((Rectangle){ x, y, w, 12 }, frac, frac > 0.25f ? HUD_STAMINA_COLOR : THEME_VERMILION);
-}
-void drawGarbageTimerBar(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    float w = settings->GridWidth * settings->BlockSize;
-    float x = settings->StartX;
-    float y = settings->StartY - 22;
-    float frac = garbageBarFraction(gameState);
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    drawHudBar((Rectangle){ x, y, w, 10 }, frac, THEME_VERMILION);
-}
 void drawGarbageWarning(GameState *gameState) {
     if (gameState->linesToRecieve <= 0) return;
     Board *board = gameState->boards->leftBoard;
@@ -451,12 +421,12 @@ void drawCombatTicker(GameState *gameState) {
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));
     }
 }
-// One board's column: the stamina + garbage bars above it (StartY-36),
-// the board, and its hold and next panels.
+// One board's column: the lantern meters left of it (W-272), the board, and
+// its hold and next panels.
 static int boardColumn(Board *b, float blockSize, Hold *hold, PreviewCol *next, Rectangle *out, int n, int max) {
     if (b == NULL || n >= max) return n;
     float bw = b->xBlocks * blockSize, bh = b->yBlocks * blockSize;
-    float x0 = (float)b->startX, x1 = b->startX + bw, y0 = b->startY - 36.0f, y1 = b->startY + bh;
+    float x0 = b->startX - METER_COLUMN_W, x1 = b->startX + bw, y0 = (float)b->startY, y1 = b->startY + bh;
     if (hold != NULL) {
         Rectangle h = holdPanelRect(hold->rect);
         if (h.x < x0) x0 = h.x;
