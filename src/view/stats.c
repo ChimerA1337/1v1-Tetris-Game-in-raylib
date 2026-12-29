@@ -287,6 +287,32 @@ void drawGarbageTimerBar(GameState *gameState) {
     if (frac > 1) frac = 1;
     drawHudBar((Rectangle){ x, y, w, 10 }, frac, THEME_VERMILION);
 }
+Rectangle holdActionBarRect(const GameState *gameState) {
+    const Board *board = gameState->boards->leftBoard;
+    float bs = (float)gameState->settings->BlockSize;
+    float bw = board->xBlocks * bs;
+    float w = bw - 16.0f < 240.0f ? bw - 16.0f : 240.0f;
+    if (w < 80.0f) w = bw;
+    // one line in the top buffer row, above where pieces spawn (rows 1-2)
+    float h = bs - 4.0f < 26.0f ? bs - 4.0f : 26.0f;
+    if (h < 18.0f) h = 18.0f;
+    return (Rectangle){ board->startX + (bw - w) / 2.0f, board->startY + 2.0f, w, h };
+}
+void drawHoldActionBar(GameState *gameState) {
+    if (!holdActionVisible(&gameState->holdAction)) return;
+    bool online = gameState->menuState->whichMenu == multiplayerMenu;
+    HoldOutcome outcome = holdActionOutcome(online, gameState->botState != NULL);
+    Color accent = outcome == HOLD_OUTCOME_RESTART ? THEME_GOLD : THEME_VERMILION;
+    Rectangle r = holdActionBarRect(gameState);
+    uiPanel(r, r.height / 2.0f, ColorAlpha(THEME_PANEL, 0.94f), accent, 1.5f);
+    const char *label = holdActionLabel(outcome);
+    float lw = uiTextWidth(FACE_UI_BOLD, label, TYPE_CAPTION);
+    uiDrawText(FACE_UI_BOLD, label, (Vector2){ r.x + 12, uiCenteredY(FACE_UI_BOLD, r, TYPE_CAPTION) }, TYPE_CAPTION,
+               THEME_CREAM);
+    float bx = r.x + 12 + lw + 10;
+    drawHudBar((Rectangle){ bx, r.y + r.height / 2.0f - 4.0f, r.x + r.width - 12 - bx, 8 },
+               holdActionProgress(&gameState->holdAction), accent);
+}
 void drawGarbageWarning(GameState *gameState) {
     if (gameState->linesToRecieve <= 0) return;
     Board *board = gameState->boards->leftBoard;

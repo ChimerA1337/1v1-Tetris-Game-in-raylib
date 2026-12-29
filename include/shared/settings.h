@@ -39,6 +39,7 @@ typedef struct Settings {
     int RotateRight;
     int Rotate180;
     int Hold;
+    int Restart;   // W-260: hold to restart (solo) / forfeit (vs bot, online)
     int BotDifficulty;
     int BotPreset;
 }Settings;

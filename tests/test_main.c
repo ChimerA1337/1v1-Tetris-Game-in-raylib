@@ -307,6 +307,16 @@ void test_score_card_text(void);
 void test_guest_names_differ_without_seeding(void);
 void test_lost_hello_is_retried_until_answered(void);
 void test_lost_hello_is_answered_at_once(void);
+void test_hold_action_timer_press_hold_release(void);
+void test_hold_action_tick_timing(void);
+void test_hold_action_outcome_and_label(void);
+void test_hold_action_solo_restarts(void);
+void test_hold_action_vs_bot_forfeits(void);
+void test_hold_action_restart_key_setting(void);
+void test_hold_action_bar_over_own_board(void);
+void test_net_forfeit_payload_encode_decode(void);
+void test_loopback_hold_forfeit_counts_for_the_opponent(void);
+void test_loopback_old_peer_ko_still_counts(void);
 int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--replay-record") == 0) {
         GameState *gs = makeTestGame();
@@ -582,6 +592,16 @@ int main(int argc, char **argv) {
     RUN_TEST(test_guest_names_differ_without_seeding);
     RUN_TEST(test_lost_hello_is_retried_until_answered);
     RUN_TEST(test_lost_hello_is_answered_at_once);
+    RUN_TEST(test_hold_action_timer_press_hold_release);
+    RUN_TEST(test_hold_action_tick_timing);
+    RUN_TEST(test_hold_action_outcome_and_label);
+    RUN_TEST(test_hold_action_solo_restarts);
+    RUN_TEST(test_hold_action_vs_bot_forfeits);
+    RUN_TEST(test_hold_action_restart_key_setting);
+    RUN_TEST(test_hold_action_bar_over_own_board);
+    RUN_TEST(test_net_forfeit_payload_encode_decode);
+    RUN_TEST(test_loopback_hold_forfeit_counts_for_the_opponent);
+    RUN_TEST(test_loopback_old_peer_ko_still_counts);
     RUN_TEST(test_key_repeat_tick);
     RUN_TEST(test_email_password_auth_flow);
     RUN_TEST(test_signup_short_password_never_hits_the_network);

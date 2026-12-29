@@ -32,6 +32,10 @@ typedef enum SfxId {
     SFX_GARBAGE_SIREN,
     SFX_MOVE,
     SFX_ROTATE,
+    SFX_HOLD_TICK1,     // W-260 hold-to-restart ticks at 0.5 / 1.0 / 1.5 s
+    SFX_HOLD_TICK2,
+    SFX_HOLD_TICK3,
+    SFX_HOLD_CONFIRM,   // ...and the clack when it fires at 2.0 s
     SFX_NUM
 } SfxId;
 void initAudio(void);

@@ -15,6 +15,8 @@
 #include "model/abilities.h"
 #include "model/combat.h"
 #include "model/replay.h"
+#include "model/holdAction.h"
+#include "view/menu.h"
 void queuePress(GameState *gameState, InputAction action) {
     if (gameState->inputQueueLen < 32)
         gameState->inputQueue[gameState->inputQueueLen++] = action;
@@ -146,4 +148,57 @@ void processInputsFixed(GameState *gameState, float dt) {
     } else {
         gameState->slowDropTimer = 0;
     }
+}
+bool holdActionEnabled(GameState *gameState) {
+    if (gameState->menuState == NULL) return false;
+    WhichMenu m = gameState->menuState->whichMenu;
+    if (m == gamingMenu) {
+        if (gameState->paused) return false;
+        // solo restarts even from a top-out; vs bot only forfeits a live match
+        return gameState->botState == NULL || matchLive(gameState);
+    }
+    if (m == multiplayerMenu) {
+        NetworkState *n = gameState->networkState;
+        return netRoundLive(n) && !gameState->dead && !n->deathHandled;
+    }
+    return false;
+}
+HoldOutcome holdActionCurrentOutcome(GameState *gameState) {
+    bool online = gameState->menuState != NULL && gameState->menuState->whichMenu == multiplayerMenu;
+    return holdActionOutcome(online, gameState->botState != NULL);
+}
+// The same restart as Enter after a top-out in main.c: fresh seed, countdown.
+static void holdRestart(GameState *gameState) {
+    GameState *bot = gameState->botState;
+    resetGame(gameState);
+    gameState->countdown = 3.0f;
+    gameState->countdownStage = 0;
+    if (bot != NULL) {
+        resetGame(bot);
+        bot->countdown = 3.0f;
+        bot->countdownStage = 0;
+    }
+    gameState->inputQueueLen = 0;
+    gameState->inputBufferLen = 0;
+}
+HoldActionEvent holdActionApply(GameState *gameState, bool down, float dt) {
+    bool enabled = holdActionEnabled(gameState);
+    HoldActionEvent ev = holdActionUpdate(&gameState->holdAction, down, enabled, dt);
+    if (ev == HOLD_EVENT_TICK) {
+        int t = gameState->holdAction.ticks;
+        playSfx(t <= 1 ? SFX_HOLD_TICK1 : (t == 2 ? SFX_HOLD_TICK2 : SFX_HOLD_TICK3));
+    } else if (ev == HOLD_EVENT_TRIGGER) {
+        playSfx(SFX_HOLD_CONFIRM);
+        HoldOutcome outcome = holdActionCurrentOutcome(gameState);
+        dbgLog("hold action fired: %s", outcome == HOLD_OUTCOME_RESTART ? "restart" : "forfeit");
+        // never recorded as a replay input: a restart starts a new replay
+        // (resetGame), a forfeit simply ends this one
+        if (outcome == HOLD_OUTCOME_RESTART) holdRestart(gameState);
+        else if (outcome == HOLD_OUTCOME_FORFEIT_ONLINE) netForfeit(gameState);
+        else gameState->dead = true;
+    }
+    return ev;
+}
+void holdActionStep(GameState *gameState, float dt) {
+    holdActionApply(gameState, uiKeyDown(gameState->settings->Restart), dt);
 }

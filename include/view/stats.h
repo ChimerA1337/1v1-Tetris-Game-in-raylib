@@ -34,4 +34,8 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 // Stamina fill: a lifted frame blue (not a piece or identity colour).
 #define HUD_STAMINA_COLOR (Color){ 0x8F, 0xA6, 0xF0, 0xFF }
 void drawHudBar(Rectangle r, float frac, Color fill);
+// W-260: the hold-to-restart / forfeit pill, over the top (buffer rows) of the
+// player's own board while the key is held; nothing is drawn otherwise.
+Rectangle holdActionBarRect(const GameState *gameState);
+void drawHoldActionBar(GameState *gameState);
 #endif
