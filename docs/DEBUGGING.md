@@ -1,56 +1,93 @@
-# Debugging tetorisu
+# Debugging and automated play
 
-All debug facilities are opt-in; the release build path is unchanged.
+Every debug facility here is opt-in. The release build path is unchanged.
+
+## F3 overlay
+
+Press F3 in any screen to toggle a text overlay. It shows:
+- fps and frame time, the current menu, the input queue and buffer;
+- combo, lines, pieces, sent, finesse errors, ability charge, match time;
+- shake, bloom, graphics preset, resolution;
+- in vs bot, the bot's plan state (`docs/BOTS.md`);
+- the last lines of `dbgLog`.
 
 ## Native debug binary
 
-```
-bash build.bash                 # release: ./tetorisu-linux (-O3)
-DEBUG=1 bash build.bash         # debug:   build/tetorisu_debug (-g -O0 -fsanitize=address,undefined)
-```
-
-Run under a debugger:
-
-```
-gdb --args build/tetorisu_debug        # or: lldb build/tetorisu_debug
-(gdb) run
+```bash
+./build.bash                 # release: ./tetorisu-linux (-O3)
+DEBUG=1 ./build.bash         # debug:   build/tetorisu_debug (-g -O0, ASan + UBSan)
+gdb --args build/tetorisu_debug
+ulimit -c unlimited          # keep core dumps: gdb build/tetorisu_debug core
 ```
 
-Enable core dumps so crashes leave a core to inspect (`gdb build/tetorisu_debug core`):
+The debug binary installs SIGSEGV/SIGABRT/SIGFPE handlers. On a crash it
+writes the input replay ring, the RNG seed and the last `dbgLog` lines to
+`runs/crash_<timestamp>/replay.txt` (and stderr), then re-raises.
 
-```
-ulimit -c unlimited
-```
+## Replays (headless)
 
-The debug binary also installs SIGSEGV/SIGABRT/SIGFPE handlers: on a crash it
-writes the input replay ring + rng seed + last dbgLog lines to
-`runs/crash_<timestamp>/replay.txt` (and stderr) before re-raising.
-
-## Replay record / replay (headless)
-
-```
+```bash
 ./run_tests --replay-record runs/my_session.txt   # record a scripted session
-./run_tests --replay-check  runs/my_session.txt   # replay twice + scripted run,
-                                                  # assert identical final hash
+./run_tests --replay-check  runs/my_session.txt   # replay it twice + the script, compare hashes
 ```
 
-A replay file is plain text: `seed`, event count, then `frame input` lines.
-The unit test `test_replay_determinism_same_seed_same_hash` proves
-same seed + same inputs -> same final state hash.
+- `run_tests` is built by `./test.bash`.
+- A replay file is plain text: the seed, the event count, then one
+  `frame input` line per event.
+- Same seed + same inputs gives the same final state hash
+  (`test_replay_determinism_same_seed_same_hash`).
 
-## Web (wasm) debug build + crash overlay
+## Web debug build and crash overlay
 
+```bash
+DEBUG=1 bash web/build-wasm.sh    # -> web/out-debug/ (web/out/ untouched)
 ```
-DEBUG=1 bash web/build-wasm.sh    # -> web/out-debug/ (release web/out/ untouched)
+
+- Builds with `-O1 -g -s ASSERTIONS=2 -s SAFE_HEAP=1 -s STACK_OVERFLOW_CHECK=2`
+  and DWARF sections, so devtools map traps to C source lines.
+- Serve the folder and open `tetorisu.html?debug=1`. Errors and unhandled
+  rejections then show an overlay with the error, the replay ring and the
+  last 100 `dbgLog` lines.
+- `window.__tetorisuCrashDump()` returns the same dump as a string.
+- The debug build runs the same key checks as the release build:
+  no `sb_secret_`, exactly one `sb_publishable_`.
+
+## Scripted playtests
+
+```bash
+./build.bash
+bash tools/playtest.sh tools/scenarios/smoke.txt 30    # scenario, max seconds
 ```
 
-Debug build adds `-O1 -g -s ASSERTIONS=2 -s SAFE_HEAP=1 -s STACK_OVERFLOW_CHECK=2
--s ABORT_ON_WASM_EXCEPTIONS=0`; the `.wasm` carries DWARF `.debug_*` sections, so
-browser devtools map traps back to C source lines. Serve the folder and open
-`tetorisu.html?debug=1`: window.onerror / unhandledrejection then show an overlay
-with the error + replay ring + last 100 dbgLog lines, and
-`window.__tetorisuCrashDump()` returns the same dump as a string.
+- Runs the real binary on the live display (`DISPLAY=:0`).
+- A scenario is a list of `<seconds> <kind> <arg>` lines (`click x y`,
+  `key NAME`, …), see `tools/scenarios/`.
+- Output goes to `runs/<name>_<time>/`: a screenshot every 30 frames in
+  `shots/`, one JSON state line per frame in `state.jsonl`, and `stderr.log`.
+- Under the hood these are environment variables: `TETORISU_SCENARIO`,
+  `TETORISU_SHOTS`, `TETORISU_STATE`, `TETORISU_MAXTIME`.
+- `TETORISU_AUTOPLAY=<pps>` (web: `?autoplay=<pps>`) lets the built-in bot play
+  your own board.
 
-The default build keeps the anon-key bundle checks (`sb_secret_` must be absent,
-exactly one `sb_publishable_` in the .data); the debug build runs the same checks
-on `web/out-debug/`.
+The playtester agent's report format is in `PLAYTEST.md`.
+
+## Online self-play
+
+```bash
+node tools/mp-selfplay.mjs [--build] [--only NAME[,NAME]] [--out DIR]
+node tools/mp-selfplay.mjs --only accounts      # sign-up / login checks, one browser
+```
+
+- Needs Node 22 or newer and Chrome. It serves `web/out` locally and drives
+  two headless Chromes as guests through host, join, character select, a Bo3
+  series, rematch, hold-R forfeits and leaving from each side.
+- Signalling uses Trystero's public trackers, so it needs internet.
+- It logs every step and screenshot, and exits 0 only if every check passed.
+- Web test hooks (exported from the wasm): `tetorisuTestState`,
+  `tetorisuTestTopOut`, `tetorisuTestFx`, `tetorisuTestFxFreeze`
+  (pose the clear effects for screenshots).
+
+## Bots
+
+Headless bot-vs-bot runs (`tools/botduel`) and the weight trainer
+(`tools/tune63`) are in `docs/BOTS.md`.
