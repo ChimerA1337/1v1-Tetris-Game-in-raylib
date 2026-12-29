@@ -234,6 +234,7 @@ typedef struct {
     double scale[N];
     double bestTrain, bestTrainX[N];      // best single training score so far (optimistic!)
     double bestVal, bestValX[N];          // best validation score so far: the model we keep
+    int bestValGen;                       // the generation that scored it
     unsigned long long rng;
     double elapsed;
 } Cma;
@@ -353,6 +354,7 @@ static bool saveCheckpoint(const char *path, const Cma *s) {
     }
     for (int i = 0; i < N; i++) { for (int j = 0; j < N; j++) fprintf(f, "%.17g ", s->C[i][j]); fprintf(f, "\n"); }
     for (int i = 0; i < N; i++) { for (int j = 0; j < N; j++) fprintf(f, "%.17g ", s->B[i][j]); fprintf(f, "\n"); }
+    fprintf(f, "%d\n", s->bestValGen);
     bool ok = fclose(f) == 0;
     return ok && rename(tmp, path) == 0;
 }
@@ -369,6 +371,7 @@ static bool loadCheckpoint(const char *path, Cma *s) {
         for (int i = 0; ok && i < N; i++) ok = fscanf(f, "%lg", &vecs[v][i]) == 1;
     for (int i = 0; ok && i < N; i++) for (int j = 0; ok && j < N; j++) ok = fscanf(f, "%lg", &s->C[i][j]) == 1;
     for (int i = 0; ok && i < N; i++) for (int j = 0; ok && j < N; j++) ok = fscanf(f, "%lg", &s->B[i][j]) == 1;
+    if (ok && fscanf(f, "%d", &s->bestValGen) != 1) s->bestValGen = s->gen;   // older checkpoints
     fclose(f);
     return ok && s->lambda >= 2 && s->lambda <= MAX_POP;
 }
@@ -380,11 +383,11 @@ typedef struct {
     unsigned long long rngSeed;
     const char *out, *init;
 } Opts;
-static void weightsHeader(char *buf, size_t n, const char *what, const Cma *s, const Opts *o, double score) {
+static void weightsHeader(char *buf, size_t n, const char *what, int gen, const Cma *s, const Opts *o, double score) {
     snprintf(buf, n, "6-3 Learned weights (tools/tune63): %s\n"
-             "generation %d, score %.3f, pop %d, %d train seeds x %d pieces, lookahead %d\n"
+             "from generation %d, score %.3f, pop %d, %d train seeds x %d pieces, lookahead %d\n"
              "one \"name value\" per line; see tools/TUNE63.md for what each feature means",
-             what, s->gen, score, s->lambda, o->seeds, o->pieces, o->lookahead);
+             what, gen, score, s->lambda, o->seeds, o->pieces, o->lookahead);
 }
 static int train(const Opts *o) {
     char ckpt[512], csv[512], meanPath[512], bestPath[512];
@@ -465,6 +468,7 @@ static int train(const Opts *o) {
             for (int v = 0; v < 2; v++)
                 if (vf[v] > next.bestVal) {
                     next.bestVal = vf[v];
+                    next.bestValGen = next.gen;
                     memcpy(next.bestValX, v == 0 ? next.xmean : next.bestTrainX, sizeof(X[0]));
                 }
         }
@@ -487,11 +491,11 @@ static int train(const Opts *o) {
         char header[512];
         double w[N];
         toWeights(&s, s.xmean, w);
-        weightsHeader(header, sizeof(header), "current CMA-ES mean", &s, o, centreTrain);
+        weightsHeader(header, sizeof(header), "current CMA-ES mean (train-seed score)", s.gen, &s, o, centreTrain);
         feat63SaveWeights(meanPath, w, header);
         if (s.bestVal > -1e17) {
             toWeights(&s, s.bestValX, w);
-            weightsHeader(header, sizeof(header), "best validation score so far", &s, o, s.bestVal);
+            weightsHeader(header, sizeof(header), "best validation score so far", s.bestValGen, &s, o, s.bestVal);
             feat63SaveWeights(bestPath, w, header);
         }
         saveCheckpoint(ckpt, &s);
