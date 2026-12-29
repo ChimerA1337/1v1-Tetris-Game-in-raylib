@@ -1,5 +1,6 @@
 #include "raylib.h"
 #include "view/stats.h"
+#include "view/results.h"
 #include "view/charSelect.h"
 #include "model/board.h"
 #include "view/preview.h"
@@ -72,6 +73,8 @@ Rectangle calloutRect(float boardStartX, const Settings *s) {
 }
 void drawClearCallout(GameState *gameState, float boardStartX) {
     if (gameState->calloutMain[0] == '\0') return;
+    // the results card's full-body figure takes the column once the match is over
+    if (resultsCardVisible(gameState)) return;
     float age = gameState->calloutAge;
     float life = calloutLifetime(gameState->calloutTier);
     if (age >= life) return;

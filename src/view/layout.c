@@ -9,6 +9,7 @@
 #include "shared/characters.h"
 #include "view/stats.h"
 #include "view/meters.h"
+#include "view/duelFx.h"
 #include "net/network.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
@@ -308,6 +309,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", TYPE_BODY);
             out[count - 1].face = FACE_UI_BOLD;
         }
+    }
+    // W-290: each side's portrait, which the cut-in band covers while it plays
+    static const char *DUEL_SLOT_NAMES[DUEL_SIDES] = { "player portrait / cut-in", "opponent portrait / cut-in" };
+    for (int side = 0; side < DUEL_SIDES; side++) {
+        DuelGeom g;
+        if (duelGeom(gameState, side, &g))
+            count = addElement(out, count, maxElements, g.slot, DUEL_SLOT_NAMES[side]);
     }
     return count;
 }

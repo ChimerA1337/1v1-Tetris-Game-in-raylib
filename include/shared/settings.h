@@ -31,6 +31,7 @@ typedef struct Settings {
     float ParticleScale;
     int GraphicsPreset;
     int BackgroundsEnabled;
+    int CutinsEnabled;  // character cut-in bands in a match (VISUAL_DIRECTION 6, CUTIN_SPEC)
     int BotEnabled;
     int HardDrop;
     int SoftDrop;

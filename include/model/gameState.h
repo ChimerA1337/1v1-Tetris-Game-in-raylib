@@ -185,6 +185,10 @@ typedef struct GameState {
     uint8_t combatTickerEvent[4];
     int combatTickerCount;
     HoldAction holdAction;  // W-260 hold-to-restart / forfeit (kept across resetGame)
+    // Presentation counters (never reset; the character portrait and cut-ins
+    // react to their changes): spells cast and perfect clears.
+    int spellCasts;
+    int perfectClears;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

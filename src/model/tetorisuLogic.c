@@ -611,7 +611,10 @@ int clearLines(GameState *gameState) {
         if (gameState->pendingSpinType >= 0) playSfx(SFX_TSPIN);
         else if (lineCount == 4) playSfx(SFX_TETORISU);
         else playSfx(SFX_LINE);
-        if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
+        if (perfectClear) {
+            playSfx(SFX_PERFECT_CLEAR);
+            gameState->perfectClears++;
+        }
         gameState->combo++;
         if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
         if (gameState->combo >= 2) playComboSfx(gameState->combo);

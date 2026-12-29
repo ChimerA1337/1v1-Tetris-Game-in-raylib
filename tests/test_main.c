@@ -3,6 +3,14 @@
 #include "model/replay.h"
 int tests_run = 0;
 int tests_failed = 0;
+void test_char_art_manifest_and_frame_rects(void);
+void test_char_art_parse(void);
+void test_portrait_expression_state_machine(void);
+void test_board_danger_rows(void);
+void test_cutin_triggers(void);
+void test_cutin_band_never_covers_a_well(void);
+void test_cutins_setting_round_trip(void);
+void test_char_card_art_layout(void);
 void test_replay_ring_records_and_wraps(void);
 void test_replay_save_load_roundtrip(void);
 void test_replay_determinism_same_seed_same_hash(void);
@@ -679,5 +687,13 @@ int main(int argc, char **argv) {
     RUN_TEST(test_comets_fly_and_land);
     RUN_TEST(test_results_stats_best_clear_and_max_combo);
     RUN_TEST(test_results_card_layout_and_keyboard);
+    RUN_TEST(test_char_art_manifest_and_frame_rects);
+    RUN_TEST(test_char_art_parse);
+    RUN_TEST(test_portrait_expression_state_machine);
+    RUN_TEST(test_board_danger_rows);
+    RUN_TEST(test_cutin_triggers);
+    RUN_TEST(test_cutin_band_never_covers_a_well);
+    RUN_TEST(test_cutins_setting_round_trip);
+    RUN_TEST(test_char_card_art_layout);
     TEST_SUMMARY();
 }

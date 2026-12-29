@@ -3,6 +3,7 @@
 #include "view/theme.h"
 #include "view/ui.h"
 #include "view/stats.h"
+#include "view/charArt.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,6 +33,39 @@ const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize) {
     if (c->characterId == CHARACTER_BLANK) return "";
     snprintf(buf, (size_t)bufSize, "%c", c->name[0] ? (char)toupper((unsigned char)c->name[0]) : '?');
     return buf;
+}
+void drawCharCrest(const CharacterDef *c, Vector2 cc, float radius, bool selected) {
+    Color accent = uiCharacterColor(c->characterId, THEME_GOLD);
+    if (selected) DrawCircleV(cc, radius + radius * 0.17f, ColorAlpha(accent, 0.18f));
+    DrawCircleV(cc, radius, themeScale(accent, 0.42f));
+    float ring = radius * 0.075f < 2.0f ? 2.0f : radius * 0.075f;
+    DrawRing(cc, radius - ring, radius, 0, 360, 48, accent);
+    if (c->characterId == CHARACTER_BLANK) {
+        // the neutral crest: an empty ring, nothing written in it
+        DrawRing(cc, radius * 0.36f, radius * 0.36f + radius * 0.1f, 0, 360, 48, THEME_CREAM);
+        return;
+    }
+    char buf[8];
+    const char *crest = charCardCrest(c, buf, sizeof(buf));
+    uiDrawTextCentered(FACE_DISPLAY, crest, (Rectangle){ cc.x - radius, cc.y - radius, 2 * radius, 2 * radius },
+                       radius, THEME_CREAM);
+}
+// W-290: a character with art (data/art/characters/<name>/) stands full-body on
+// its card as the hero; the crest shrinks to a corner badge and the text keeps
+// to the left part of the card, over a scrim.
+#define ART_BADGE_R 22.0f
+#define ART_FIGURE_H 420.0f
+#define ART_TEXT_FRAC 0.60f   // text column above the passive: this much of the card width
+bool charCardHasArt(const CharacterDef *c, Rectangle r) {
+    return charArtHasSprites(c->characterId) && r.width >= 440.0f;
+}
+Rectangle charCardFigureBox(Rectangle r) {
+    // stands on the passive section's top rule, beside the ability rows
+    float bottom = r.y + PASSIVE_Y - 8.0f;
+    float h = bottom - (r.y + CHAR_CARD_PAD);
+    if (h > ART_FIGURE_H) h = ART_FIGURE_H;
+    float w = r.width * 0.52f;
+    return (Rectangle){ r.x + r.width - w - 6.0f, bottom - h, w, h };
 }
 // One pass over the card: draws when `draw`, and always counts overflowing text.
 typedef struct CardPass {
@@ -64,34 +98,55 @@ static int cardBlock(CardPass *k, FontFace face, const char *text, float x, floa
 }
 static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool selected, Texture2D portrait) {
     Color accent = uiCharacterColor(c->characterId, THEME_GOLD);
+    bool art = charCardHasArt(c, r);
     float x0 = r.x + CHAR_CARD_PAD, w = r.width - 2 * CHAR_CARD_PAD;
-    // crest
-    Vector2 cc = { x0 + CREST_R, r.y + CHAR_CARD_PAD + CREST_R };
+    // the text column: the whole card, or its left part beside the figure
+    float tcw = art ? r.width * ART_TEXT_FRAC - CHAR_CARD_PAD : w;
+    if (art && k->draw) {
+        Rectangle fig = charCardFigureBox(r);
+        Rectangle clip = uiInset(r, 3, 3);
+        BeginScissorMode((int)clip.x, (int)clip.y, (int)clip.width, (int)clip.height);
+        charArtDrawFull(c->characterId, EXPR_NEUTRAL, fig, WHITE);
+        EndScissorMode();
+        // scrim: the card's own panel colour, opaque under the text, fading out
+        // across the figure's near side
+        Color sc = ColorLerp(THEME_PANEL, accent, 0.06f);
+        float solid = r.width * (ART_TEXT_FRAC - 0.03f), fade = r.width * 0.16f;
+        DrawRectangleGradientH((int)(r.x + 3 + solid), (int)(r.y + 3), (int)fade, (int)(r.height - 6),
+                               ColorAlpha(sc, 0.86f), ColorAlpha(sc, 0.0f));
+        DrawRectangleRounded((Rectangle){ r.x + 3, r.y + 3, solid + 1, r.height - 6 },
+                             uiRoundness((Rectangle){ r.x + 3, r.y + 3, solid + 1, r.height - 6 }, 15.0f), 8,
+                             ColorAlpha(sc, 0.86f));
+    }
+    // crest (a corner badge when the figure is the hero)
+    float crestR = art ? ART_BADGE_R : CREST_R;
+    // the badge sits beside the name, the full crest beside name and epithet
+    Vector2 cc = { x0 + crestR, r.y + CHAR_CARD_PAD + (art ? 34.0f : crestR) };
     char crestBuf[8];
     const char *crest = charCardCrest(c, crestBuf, sizeof(crestBuf));
-    float crestSize = 40.0f;
+    float crestSize = art ? 22.0f : 40.0f;
     if (k->draw) {
-        if (selected) DrawCircleV(cc, CREST_R + 7, ColorAlpha(accent, 0.18f));
-        DrawCircleV(cc, CREST_R, themeScale(accent, 0.42f));
-        DrawRing(cc, CREST_R - 3, CREST_R, 0, 360, 48, accent);
+        if (selected) DrawCircleV(cc, crestR + 7, ColorAlpha(accent, 0.18f));
+        DrawCircleV(cc, crestR, themeScale(accent, 0.42f));
+        DrawRing(cc, crestR - 3, crestR, 0, 360, 48, accent);
     }
     if (c->characterId == CHARACTER_BLANK) {
         // the neutral crest: an empty ring, nothing written in it
-        if (k->draw) DrawRing(cc, CREST_R * 0.36f, CREST_R * 0.36f + 4.0f, 0, 360, 48, THEME_CREAM);
+        if (k->draw) DrawRing(cc, crestR * 0.36f, crestR * 0.36f + 4.0f, 0, 360, 48, THEME_CREAM);
     } else if (portrait.id != 0) {
         if (k->draw) {
-            float side = CREST_R * 1.4f;
+            float side = crestR * 1.4f;
             DrawTexturePro(portrait, (Rectangle){ 0, 0, (float)portrait.width, (float)portrait.height },
                            (Rectangle){ cc.x - side / 2, cc.y - side / 2, side, side }, (Vector2){ 0, 0 }, 0.0f, WHITE);
         }
     } else {
-        if (uiTextWidth(FACE_DISPLAY, crest, crestSize) > CREST_R * 1.6f) k->overflow++;
+        if (uiTextWidth(FACE_DISPLAY, crest, crestSize) > crestR * 1.6f) k->overflow++;
         if (k->draw)
-            uiDrawTextCentered(FACE_DISPLAY, crest, (Rectangle){ cc.x - CREST_R, cc.y - CREST_R, 2 * CREST_R, 2 * CREST_R },
+            uiDrawTextCentered(FACE_DISPLAY, crest, (Rectangle){ cc.x - crestR, cc.y - crestR, 2 * crestR, 2 * crestR },
                                crestSize, THEME_CREAM);
     }
     // name, epithet ("Jiawei, Archivist of Stillness - a battle-mage ...") and the rest of the lore
-    float nx = x0 + 2 * CREST_R + 20, nw = w - (2 * CREST_R + 20);
+    float nx = x0 + 2 * crestR + (art ? 14 : 20), nw = tcw - (2 * crestR + (art ? 14 : 20));
     const char *lore = characterLore(c->characterId);
     char epithet[96] = "", rest[256] = "";
     if (lore != NULL) {
@@ -114,8 +169,8 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
                  TYPE_HEADING, nw, THEME_CREAM);
     }
     if (rest[0] != '\0')
-        cardBlock(k, FACE_UI, rest, x0, r.y + CHAR_CARD_PAD + 2 * CREST_R + 18, TYPE_BODY, w, 2, BODY_LH, THEME_CREAM);
-    if (k->draw) DrawRectangleRec((Rectangle){ x0, r.y + ROW_Y - 16, w, 1 }, THEME_PANEL_LINE);
+        cardBlock(k, FACE_UI, rest, x0, r.y + CHAR_CARD_PAD + 2 * CREST_R + 18, TYPE_BODY, tcw, 2, BODY_LH, THEME_CREAM);
+    if (k->draw) DrawRectangleRec((Rectangle){ x0, r.y + ROW_Y - 16, tcw, 1 }, THEME_PANEL_LINE);
     // A / S / D rows
     static const char *keys[3] = { "A", "S", "D" };
     for (int slot = 0; slot < 3; slot++) {
@@ -131,7 +186,7 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
             drawAbilityIcon(c->characterId, slot, (Vector2){ box.x + ICON_BOX / 2, box.y + ICON_BOX / 2 + 4 },
                             ICON_BOX * 0.30f);
         }
-        float tx = x0 + ICON_BOX + 16, tw = w - ICON_BOX - 16;
+        float tx = x0 + ICON_BOX + 16, tw = tcw - ICON_BOX - 16;
         // "free, 10s cooldown" -> "free · 10s cooldown"
         char shown[80];
         int o = 0;
@@ -147,13 +202,20 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
         shown[o] = '\0';
         float metaW = uiTextWidth(FACE_UI_BOLD, shown, TYPE_CAPTION);
         bool passive = strcmp(meta, "passive") == 0;
+        char eff[256];
+        snprintf(eff, sizeof(eff), "%s", effect);
+        capFirst(eff);
+        if (art) {
+            // name, then cost and cooldown under it, then the effect
+            cardLine(k, FACE_UI_BOLD, name, (Vector2){ tx, rowY - 2 }, TYPE_BODY, tw, THEME_CREAM);
+            cardLine(k, FACE_UI_BOLD, shown, (Vector2){ tx, rowY + 21 }, TYPE_CAPTION, tw, passive ? THEME_MUTED : THEME_GOLD);
+            cardBlock(k, FACE_UI, eff, tx, rowY + 41, TYPE_CAPTION, tw, 2, CAPTION_LH - 2, THEME_CREAM_DIM);
+            continue;
+        }
         cardLine(k, FACE_UI_BOLD, name, (Vector2){ tx, rowY + 2 }, TYPE_BODY, tw - metaW - 12, THEME_CREAM);
         if (k->draw)
             uiDrawText(FACE_UI_BOLD, shown, (Vector2){ tx + tw - metaW, rowY + 5 }, TYPE_CAPTION,
                        passive ? THEME_MUTED : THEME_GOLD);
-        char eff[256];
-        snprintf(eff, sizeof(eff), "%s", effect);
-        capFirst(eff);
         cardBlock(k, FACE_UI, eff, tx, rowY + 30, TYPE_CAPTION, tw, 2, CAPTION_LH, THEME_CREAM_DIM);
     }
     // passive lines
@@ -163,14 +225,15 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
         cardLine(k, FACE_UI_BOLD, "PASSIVE", (Vector2){ x0, py }, TYPE_CAPTION, w, THEME_GOLD);
         py += 24;
         int used = 0;
+        float lh = CAPTION_LH;
         for (int i = 0; characterPassiveLine(c->characterId, i, line, sizeof(line)); i++) {
             capFirst(line);
             int left = PASSIVE_LINES - used;
             if (left <= 0) { k->overflow++; break; }
             if (k->draw) uiDrawText(FACE_UI, "\u2022", (Vector2){ x0, py }, TYPE_CAPTION, accent);
-            int n = cardBlock(k, FACE_UI, line, x0 + 14, py, TYPE_CAPTION, w - 14, left, CAPTION_LH, THEME_CREAM);
+            int n = cardBlock(k, FACE_UI, line, x0 + 14, py, TYPE_CAPTION, w - 14, left, lh, THEME_CREAM);
             used += n;
-            py += n * CAPTION_LH + 4;
+            py += n * lh + 4;
         }
     }
     if (py > r.y + r.height - 12) k->overflow++;

@@ -6,6 +6,8 @@
 #include "view/menu.h"
 #include "view/block.h"
 #include "view/scoreCard.h"
+#include "view/charSelect.h"
+#include "view/duelFx.h"
 #include "shared/characters.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -123,7 +125,31 @@ static void screenTargets(JsonOut *j, MenuState *m) {
     switch (m->whichMenu) {
         case mainMenu:
             jtarget(j, "online", m->mainMenu->online->button);
+            jtarget(j, "solo", m->mainMenu->solo->button);
             break;
+        case soloMenu:
+            jtarget(j, "justMe", m->soloMenu->justMe->button);
+            jtarget(j, "vsBot", m->soloMenu->vsBot->button);
+            break;
+        case botMenu: {
+            BotMenu *b = m->botMenu;
+            jtarget(j, "start", b->start);
+            char name[16];
+            for (int i = 0; i < BOT_PRESET_COUNT; i++) {
+                snprintf(name, sizeof(name), "preset%d", i);
+                jtarget(j, name, b->presetButtons[i]);
+            }
+            break;
+        }
+        case charMenu: {
+            CharMenu *c = m->charMenu;
+            jtarget(j, "play", c->play);
+            for (int i = 0; i < c->charCount; i++)
+                jrect(j, c->chars[i].characterId == CHARACTER_LISA ? "charLisa"
+                         : c->chars[i].characterId == CHARACTER_BLANK ? "charBlank" : "charJiawei",
+                      charCardRect(i, c->charCount));
+            break;
+        }
         case loginMenu:
             jtarget(j, "guest", m->loginMenu->guest);
             jtarget(j, "back", m->loginMenu->exit);
@@ -186,6 +212,10 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
          gs->dead ? "true" : "false", gs->countdown, gs->piecesPlaced, gs->linesSent, gs->linesToRecieve,
          gs->elapsedTime);
     jput(&j, "\"hold\":%.3f,\"roundReason\":%d,", holdActionProgress(&gs->holdAction), (int)n->lastRoundReason);
+    // W-290: the character portraits and cut-in bands (side 0 local, 1 opponent)
+    jput(&j, "\"duel\":{\"char\":[%d,%d],\"face\":[%d,%d],\"band\":[%d,%d],\"bandT\":[%.3f,%.3f],\"volley\":%d},",
+         duelFxCharacter(0), duelFxCharacter(1), duelFxFace(0), duelFxFace(1), duelFxBandKind(0), duelFxBandKind(1),
+         duelFxBandTime(0), duelFxBandTime(1), duelFxProjectiles());
     jput(&j, "\"leftHash\":%u,\"rightHash\":%u,\"leftCells\":%d,\"rightCells\":%d,",
          boardOccupancyHash(gs->boards->leftBoard), boardOccupancyHash(gs->boards->rightBoard),
          boardOccupiedCount(gs->boards->leftBoard), boardOccupiedCount(gs->boards->rightBoard));

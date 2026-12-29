@@ -166,6 +166,7 @@ void detonateZone(GameState *gameState) {
     setActionText(gameState, text);
     playSfx(SFX_ZEN_SHATTER);
     spellYell(gameState, "ult");
+    gameState->spellCasts++;
 }
 bool tryZen(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
@@ -342,6 +343,7 @@ bool tryAbility(GameState *gameState, int slot) {
         else if (slot == 1) ok = trySpike(gameState);
         else if (slot == 2) ok = tryCleanStack(gameState);
     }
+    if (ok) gameState->spellCasts++;
     if (ok && slot != 2) spellYell(gameState, "ability");
     return ok;
 }

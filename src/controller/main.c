@@ -37,6 +37,7 @@
 #include "shared/spells.h"
 #include "view/particles.h"
 #include "view/meters.h"
+#include "view/duelFx.h"
 #include "view/results.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
@@ -65,6 +66,8 @@ static void stepPlayerInputs(GameState *gameState, float frameDt) {
     }
 }
 static GameState *g_gameState;
+// Screenshot harness (tetorisuTestFx 20): the match stands still.
+static bool g_testHold = false;
 #ifdef WEB_BUILD
 EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
     dbgLog(joined ? "peer connected: %s" : "peer left: %s", peerId);
@@ -85,10 +88,12 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
 // W-271: screenshot harness for the festival effects. what: 0 graphics preset
 // High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
 // clearLines path on the local board; the bot's board with +10), 4 / 14
-// attacks (below).
+// attacks (below), 7 a stack in the danger rows.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     GameState *gs = g_gameState;
     if (what == 0) { applyGraphicsPreset(gs->settings, 3); return; }
+    // 20 / 21: hold the match still (no clock, no bot moves) / let it run
+    if (what == 20 || what == 21) { g_testHold = what == 20; return; }
     // 4: the bot attacks the player (5 lines), 14: the player attacks the bot
     // (4 lines); both go through the vs-bot sent-lines path, comet included.
     if (what == 4 && gs->botState != NULL) { gs->botState->linesSent += 5; return; }
@@ -106,6 +111,16 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
                 if (!wall) continue;
                 getBlock(b, x, y)->occupied = true;
                 getBlock(b, x, y)->color = THEME_PIECE_T;
+            }
+        return;
+    }
+    if (what == 7) {  // W-290: a stack up into the top rows (the danger face), one column open
+        int w = b->xBlocks, h = b->yBlocks;
+        for (int y = BUFFER_ROWS + 3; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (x == w - 2) continue;
+                getBlock(b, x, y)->occupied = true;
+                getBlock(b, x, y)->color = x % 2 ? THEME_PIECE_T : THEME_PIECE_J;
             }
         return;
     }
@@ -133,7 +148,7 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
     GameState *gs = g_gameState;
     if (ms < 0) { particlesFreeze(false); return; }
     particlesFreeze(false);
-    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); }
+    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); duelFxAdvance(0.016f); }
     particlesFreeze(true);
     float age = ms / 1000.0f;
     gs->calloutAge = gs->actionTextAge = age;
@@ -167,7 +182,7 @@ static void frameBody(void) {
         float botDt = gameState->botState != NULL ? GetFrameTime() : 0.0f;
         // Solo / vs-bot pause: the whole match is frozen (no time, no input, no bot).
         bool pausedAtStart = gameState->paused && gameState->menuState->whichMenu == gamingMenu;
-        if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
+        if (pausedAtStart || g_testHold) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
         setSpellVoices(settings->SpellVoices != 0);
@@ -234,6 +249,7 @@ static void frameBody(void) {
         }
         updateParticles(GetFrameTime());
         updateComets(GetFrameTime());
+        duelFxFrame(gameState, GetFrameTime());
         if(gameState->menuState->running) {
             bool glow = settings->GlowEnabled != 0;
             if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
@@ -242,6 +258,7 @@ static void frameBody(void) {
                 g_target = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
                 g_bloomTex = LoadRenderTexture(GetScreenWidth() / 2, GetScreenHeight() / 2);
             }
+            duelFxPrerender(gameState);  // the cut-in bands render to their own textures first
             if (glow) BeginTextureMode(g_target);
             else { BeginDrawing(); ClearBackground(BLACK); }
             {
@@ -315,11 +332,15 @@ static void frameBody(void) {
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
                         if(dPlayer > 0) {
+                            duelFxSent(0, dPlayer);
+                            duelFxHit(1, dPlayer);
                             bot->linesToRecieve += dPlayer;
                             attackComet(gameState->boards->leftBoard, bot->boards->leftBoard, bot->linesToRecieve,
                                         dPlayer, gameState->characterId, settings);
                         }
                         if(dBot > 0) {
+                            duelFxSent(1, dBot);
+                            duelFxHit(0, dBot);
                             gameState->linesToRecieve += dBot;
                             attackComet(bot->boards->leftBoard, gameState->boards->leftBoard, gameState->linesToRecieve,
                                         dBot, bot->characterId, settings);
@@ -342,6 +363,10 @@ static void frameBody(void) {
                         drawGarbageWarning(bot);
                         drawBoardMeters(bot);
                     } else {
+                        static int lastSoloSent = 0;
+                        int dSolo = gameState->linesSent - lastSoloSent;
+                        lastSoloSent = gameState->linesSent;
+                        if (dSolo > 0) duelFxSent(0, dSolo);
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
                         drawBoardMeters(gameState);
@@ -369,6 +394,7 @@ static void frameBody(void) {
                     drawActionText(gameState);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
+                    duelFxDrawPortraits(gameState);
                     drawClearCallout(gameState, settings->StartX);
                     if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
@@ -404,6 +430,14 @@ static void frameBody(void) {
                         int dl = gameState->linesSent - lastLocalSent;
                         uint32_t rs = network->lastRemoteLinesSent;
                         bool live = netRoundLive(network);
+                        if (dl > 0 && live) {
+                            duelFxSent(0, dl);
+                            duelFxHit(1, dl);
+                        }
+                        if (rs > lastRemoteSeen && live) {
+                            duelFxSent(1, (int)(rs - lastRemoteSeen));
+                            duelFxHit(0, (int)(rs - lastRemoteSeen));
+                        }
                         if (dl > 0 && live)
                             attackComet(gameState->boards->leftBoard, gameState->boards->rightBoard,
                                         gameState->remoteIncoming + dl, dl, gameState->characterId, settings);
@@ -434,6 +468,7 @@ static void frameBody(void) {
                     if (network->series.format > 1) drawSeriesRecord(gameState);
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
+                    duelFxDrawPortraits(gameState);
                     drawClearCallout(gameState, settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
@@ -448,8 +483,10 @@ static void frameBody(void) {
                         drawEndSeal(gameState, true);
                     }
                 }
-            if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu)
+            if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu) {
+                duelFxDrawBands(gameState);
                 drawComets();
+            }
             drawToast(gameState->menuState);
             drawParticles();
             if (g_menuFade > 0)
@@ -616,6 +653,7 @@ int main(void) {
 #else
     while (!WindowShouldClose()) frameBody();
 #endif
+    duelFxUnload();
     UnloadRenderTexture(g_target);
     UnloadRenderTexture(g_bloomTex);
     UnloadShader(g_postShader);
