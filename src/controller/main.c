@@ -36,6 +36,9 @@
 #include "shared/audio.h"
 #include "shared/spells.h"
 #include "view/particles.h"
+#include "view/meters.h"
+#include "view/results.h"
+#include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
 #include <math.h>
@@ -43,6 +46,14 @@
 #include <signal.h>
 #include <string.h>
 #endif
+// W-272: an attack comet from one board to the other side's lantern.
+static void attackComet(Board *from, Board *to, int toIncoming, int lines, int characterId, const Settings *s) {
+    float bs = (float)s->BlockSize;
+    Vector2 a = boardCometOrigin((float)from->startX, (float)from->startY, from->xBlocks, from->yBlocks, bs);
+    Rectangle m = garbageMeterRect((float)to->startX, (float)to->startY, to->yBlocks, s);
+    spawnComet(a, garbageMeterImpact(m, toIncoming, bs), lines, uiCharacterColor(characterId, THEME_GOLD),
+               s->ParticlesEnabled != 0);
+}
 static float inputAcc = 0.0f;
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
     pollInputEvents(gameState);
@@ -71,6 +82,63 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
     GameState *gs = g_gameState;
     if (gs->menuState->whichMenu == multiplayerMenu && gs->countdown <= 0) gs->dead = true;
 }
+// W-271: screenshot harness for the festival effects. what: 0 graphics preset
+// High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
+// clearLines path on the local board; the bot's board with +10), 4 / 14
+// attacks (below).
+EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
+    GameState *gs = g_gameState;
+    if (what == 0) { applyGraphicsPreset(gs->settings, 3); return; }
+    // 4: the bot attacks the player (5 lines), 14: the player attacks the bot
+    // (4 lines); both go through the vs-bot sent-lines path, comet included.
+    if (what == 4 && gs->botState != NULL) { gs->botState->linesSent += 5; return; }
+    if (what == 14) { gs->linesSent += 4; return; }
+    // 5: the player tops out, 15: the bot does (the match ends either way)
+    if (what == 5) { gs->dead = true; return; }
+    if (what == 15 && gs->botState != NULL) { gs->botState->dead = true; return; }
+    if (what >= 10) { if (gs->botState == NULL) return; gs = gs->botState; what -= 10; }
+    Board *b = gs->boards->leftBoard;
+    if (what == 6) {  // W-276: T-purple cells against both walls (frame readability)
+        int w = b->xBlocks, h = b->yBlocks;
+        for (int y = h - 8; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                bool wall = x == 0 || x == w - 1 || (y >= h - 2 && x < 3) || (y == h - 3 && x == 1);
+                if (!wall) continue;
+                getBlock(b, x, y)->occupied = true;
+                getBlock(b, x, y)->color = THEME_PIECE_T;
+            }
+        return;
+    }
+    int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
+    if (what == 3)
+        for (int y = 0; y < b->yBlocks; y++)
+            for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+    for (int y = b->yBlocks - rows; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++) {
+            getBlock(b, x, y)->occupied = true;
+            getBlock(b, x, y)->color = THEME_PIECE_T;
+        }
+    if (what != 3) {  // keep one cell so it is not a perfect clear
+        getBlock(b, 0, b->yBlocks - rows - 1)->occupied = true;
+        getBlock(b, 0, b->yBlocks - rows - 1)->color = THEME_GARBAGE;
+    }
+    gs->pendingSpinType = what == 1 ? MinoT : -1;
+    gs->spinTier = 0;
+    if (gs->piecesPlaced < 1) gs->piecesPlaced = 1;
+    clearLines(gs);
+}
+// Poses the effects `ms` after they started and holds them (the headless
+// browser draws a few frames a second); ms < 0 lets them run again.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
+    GameState *gs = g_gameState;
+    if (ms < 0) { particlesFreeze(false); return; }
+    particlesFreeze(false);
+    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); }
+    particlesFreeze(true);
+    float age = ms / 1000.0f;
+    gs->calloutAge = gs->actionTextAge = age;
+    if (gs->botState != NULL) gs->botState->calloutAge = gs->botState->actionTextAge = age;
+}
 #endif
 static Settings *g_settings;
 static Shader g_postShader;
@@ -81,43 +149,6 @@ static RenderTexture2D g_target, g_bloomTex;
 static int g_appliedFrameRate = 0;
 static WhichMenu g_prevMenu = mainMenu;
 static float g_menuFade = 0.0f;
-static bool g_laststandYelled = false;
-static bool boardDanger(GameState *gameState) {
-    Board *b = gameState->boards->leftBoard;
-    for (int y = 0; y < BUFFER_ROWS + 6; y++)
-        for (int x = 0; x < b->xBlocks; x++)
-            if (getBlock(b, x, y)->occupied) return true;
-    return false;
-}
-static void updateLaststandYell(GameState *gameState) {
-    WhichMenu m = gameState->menuState->whichMenu;
-    if (m == gamingMenu || m == multiplayerMenu) {
-        if (gameState->dead) return;
-        GameState *bot = gameState->botState;
-        if (bot != NULL && bot->dead) return;
-        bool danger = boardDanger(gameState);
-        if (danger && !g_laststandYelled) {
-            g_laststandYelled = true;
-            spellYell(gameState, "laststand");
-            playSpellSfx("laststand.wav");
-        }
-        if (!danger) g_laststandYelled = false;
-        return;
-    }
-    g_laststandYelled = false;
-}
-
-static void drawCombatFx(GameState *gameState, Settings *settings) {
-    if (gameState->lastStandActive) {
-        float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
-        Color red = ColorAlpha(THEME_VERMILION, 0.10f + 0.25f * pulse);
-        int t = 14 + (int)(10.0f * pulse);
-        DrawRectangle(0, 0, settings->ScreenWidth, t, red);
-        DrawRectangle(0, settings->ScreenHeight - t, settings->ScreenWidth, t, red);
-        DrawRectangle(0, 0, t, settings->ScreenHeight, red);
-        DrawRectangle(settings->ScreenWidth - t, 0, t, settings->ScreenHeight, red);
-    }
-}
 static void frameBody(void) {
     uiNewFrame();
     GameState *gameState = g_gameState;
@@ -129,18 +160,27 @@ static void frameBody(void) {
             g_appliedFrameRate = settings->FrameRate;
         }
         pollNetworkEvents(gameState);
-        float dt = GetFrameTime() * gameState->timeScale;
+        float dt = GetFrameTime();
         // online: after a KO both boards stay frozen until the next round (W-201)
         bool mpFrozen = gameState->menuState->whichMenu == multiplayerMenu &&
                         !netRoundLive(gameState->networkState);
-        float botDt = gameState->botState != NULL ? GetFrameTime() * gameState->botState->timeScale : 0.0f;
+        float botDt = gameState->botState != NULL ? GetFrameTime() : 0.0f;
         // Solo / vs-bot pause: the whole match is frozen (no time, no input, no bot).
         bool pausedAtStart = gameState->paused && gameState->menuState->whichMenu == gamingMenu;
         if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
-        updateLaststandYell(gameState);
-        gameState->actionTextAge += GetFrameTime();
+        setSpellVoices(settings->SpellVoices != 0);
+        if (gameState->menuState->whichMenu == gamingMenu && !matchLive(gameState) && !gameState->paused)
+            gameState->resultsAge += GetFrameTime();
+        if (!particlesFrozen()) {
+            gameState->actionTextAge += GetFrameTime();
+            gameState->calloutAge += GetFrameTime();
+            if (gameState->botState != NULL) {
+                gameState->botState->actionTextAge += GetFrameTime();
+                gameState->botState->calloutAge += GetFrameTime();
+            }
+        }
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
             && gameState->countdown <= 0 && !mpFrozen) {
@@ -161,7 +201,7 @@ static void frameBody(void) {
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
             && gameState->countdown <= 0 && !mpFrozen) {
-            gameState->stamina += gameState->staminaRegen * lastStandRegenMult(gameState) * dt;
+            gameState->stamina += gameState->staminaRegen * dt;
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
             tickCharacterAbilities(gameState, dt);
             tickCombat(gameState, dt);
@@ -193,6 +233,7 @@ static void frameBody(void) {
             if (g_menuFade < 0) g_menuFade = 0;
         }
         updateParticles(GetFrameTime());
+        updateComets(GetFrameTime());
         if(gameState->menuState->running) {
             bool glow = settings->GlowEnabled != 0;
             if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
@@ -222,6 +263,8 @@ static void frameBody(void) {
                     for (int i = 0; i < nk; i++) festivalAvoid(keep[i]);
                 }
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
+                // W-271: fireworks go off behind the boards
+                if (now == gamingMenu || now == multiplayerMenu) drawFireworks();
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
@@ -238,7 +281,11 @@ static void frameBody(void) {
                         botTickAuto(bot);
                     }
                     if(gameState->dead || (bot != NULL && bot->dead)) {
-                        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER)) {
+                        // W-273: Rematch on the results card (Menu is handled by the menu layer)
+                        GamingMenu *gm = gameState->menuState->gamingMenu;
+                        if(gm->rematchRequested) {
+                            gm->rematchRequested = false;
+                            gm->resultsFocus = 0;
                             resetGame(gameState);
                             if(bot != NULL) resetGame(bot);
                             gameState->countdown = 3.0f;
@@ -254,7 +301,7 @@ static void frameBody(void) {
                     holdActionStep(gameState, GetFrameTime());
                     if(bot != NULL) {
                         if (matchLive(gameState) && bot->countdown <= 0) {  // the match is over once either side is out
-                            bot->stamina += bot->staminaRegen * lastStandRegenMult(bot) * botDt;
+                            bot->stamina += bot->staminaRegen * botDt;
                             if (bot->stamina > bot->staminaMax) bot->stamina = bot->staminaMax;
                             bool botGarbagePending = bot->linesToRecieve > 0;
                             tickGarbageTimer(bot, botDt);
@@ -267,14 +314,21 @@ static void frameBody(void) {
                         int dBot = bot->linesSent - lastBotSent;
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
-                        if(dPlayer > 0) bot->linesToRecieve += dPlayer;
-                        if(dBot > 0) gameState->linesToRecieve += dBot;
+                        if(dPlayer > 0) {
+                            bot->linesToRecieve += dPlayer;
+                            attackComet(gameState->boards->leftBoard, bot->boards->leftBoard, bot->linesToRecieve,
+                                        dPlayer, gameState->characterId, settings);
+                        }
+                        if(dBot > 0) {
+                            gameState->linesToRecieve += dBot;
+                            attackComet(bot->boards->leftBoard, gameState->boards->leftBoard, gameState->linesToRecieve,
+                                        dBot, bot->characterId, settings);
+                        }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                     if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
-                        drawStaminaBar(gameState);
-                        drawGarbageTimerBar(gameState);
+                        drawBoardMeters(gameState);
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
@@ -286,13 +340,11 @@ static void frameBody(void) {
                         drawClearFx(bot);
                         drawLockFx(bot);
                         drawGarbageWarning(bot);
-                        drawStaminaBar(bot);
-                        drawGarbageTimerBar(bot);
+                        drawBoardMeters(bot);
                     } else {
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
-                        drawStaminaBar(gameState);
-                        drawGarbageTimerBar(gameState);
+                        drawBoardMeters(gameState);
                         drawAbilityBar(gameState);
                         drawUndoFx(gameState);
                         drawZenFlash(gameState);
@@ -315,16 +367,17 @@ static void frameBody(void) {
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
                     drawActionText(gameState);
-                    drawCombatFx(gameState, settings);
-                    if (bot != NULL) drawCombatFx(bot, bot->settings);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
+                    drawClearCallout(gameState, settings->StartX);
+                    if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
                     if(bot != NULL && bot->dead)
                         drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
+                    drawResultsCard(gameState, gameState->menuState->gamingMenu->resultsFocus);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
@@ -342,8 +395,25 @@ static void frameBody(void) {
                     NetworkState *network = gameState->networkState;
                     drawBoardsFramed(gameState->boards, settings, uiCharacterColor(gameState->characterId, THEME_FRAME), THEME_FRAME);
                     drawGarbageWarning(gameState);
-                    drawStaminaBar(gameState);
-                    drawGarbageTimerBar(gameState);
+                    drawBoardMeters(gameState);
+                    drawRemoteMeters(gameState);
+                    {
+                        // comets both ways: our sent lines, and the peer's as they arrive
+                        static int lastLocalSent = 0;
+                        static uint32_t lastRemoteSeen = 0;
+                        int dl = gameState->linesSent - lastLocalSent;
+                        uint32_t rs = network->lastRemoteLinesSent;
+                        bool live = netRoundLive(network);
+                        if (dl > 0 && live)
+                            attackComet(gameState->boards->leftBoard, gameState->boards->rightBoard,
+                                        gameState->remoteIncoming + dl, dl, gameState->characterId, settings);
+                        if (rs > lastRemoteSeen && live)
+                            attackComet(gameState->boards->rightBoard, gameState->boards->leftBoard,
+                                        gameState->linesToRecieve, (int)(rs - lastRemoteSeen),
+                                        gameState->menuState->mpCharMenu->peerChar, settings);
+                        lastLocalSent = gameState->linesSent;
+                        lastRemoteSeen = rs;
+                    }
                     drawAbilityBar(gameState);
                     drawUndoFx(gameState);
                     drawZenFlash(gameState);
@@ -360,21 +430,11 @@ static void frameBody(void) {
                     if (gameState->foresightActive) drawForesightOutline(gameState);
                     if (netRoundLive(network)) drawRemoteMino(gameState, settings);
                     drawActionText(gameState);
-                    drawCombatFx(gameState, settings);
                     drawCombatTicker(gameState);
-                    {
-                        float rightX = gameState->boards->rightBoard->startX;
-                        float bw = settings->GridWidth * settings->BlockSize;
-                        float bh = settings->GridHeight * settings->BlockSize;
-                        if (gameState->remoteLastStandFx > 0) {
-                            float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 12.0f);
-                            DrawRectangleLinesEx((Rectangle){ rightX - 4, settings->StartY - 4, bw + 8, bh + 8 },
-                                                 3.0f + 2.0f * pulse, ColorAlpha(THEME_VERMILION, 0.5f + 0.4f * pulse));
-                        }
-                    }
                     if (network->series.format > 1) drawSeriesRecord(gameState);
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
+                    drawClearCallout(gameState, settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
@@ -383,10 +443,13 @@ static void frameBody(void) {
                         drawEndSeal(gameState, !selfWon);
                         drawRightEndSeal(gameState, selfWon);
                         drawSeriesScoreCard(gameState);
+                        drawResultsStrip(gameState);
                     } else if (gameState->dead) {
                         drawEndSeal(gameState, true);
                     }
                 }
+            if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu)
+                drawComets();
             drawToast(gameState->menuState);
             drawParticles();
             if (g_menuFade > 0)
@@ -422,7 +485,6 @@ static void frameBody(void) {
                 SetShaderValue(g_postShader, g_locTime, (float[1]){ (float)GetTime() }, SHADER_UNIFORM_FLOAT);
                 SetShaderValue(g_postShader, g_locShake, (float[1]){ shake }, SHADER_UNIFORM_FLOAT);
                 float vig = settings->VignetteStrength;
-                if (gameState->lastStandActive) vig += 0.35f * (0.5f + 0.5f * sinf((float)GetTime() * 12.0f));
                 SetShaderValue(g_postShader, g_locVignette, (float[1]){ vig }, SHADER_UNIFORM_FLOAT);
                 BeginShaderMode(g_postShader);
                 DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
@@ -529,6 +591,7 @@ int main(void) {
     initAudio();
     setSfxVolume(settings->SfxVolume);
     setVoiceVolume(settings->VoiceVolume);
+    setSpellVoices(settings->SpellVoices != 0);
 #ifdef WEB_BUILD
     g_postShader = LoadShader(NULL, "data/shaders/bloom_es.fs");
 #else

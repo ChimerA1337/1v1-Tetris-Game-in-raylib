@@ -3,6 +3,7 @@
 #include "shared/characters.h"
 #include "shared/settings.h"
 #include "shared/audio.h"
+#include "view/menu.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include <string.h>
@@ -145,4 +146,67 @@ void test_audio_channel_volumes_map_independently(void) {
     CHECK(getVoiceVolume() == 0.0f);
     setSfxVolume(1.0f);
     setVoiceVolume(1.0f);
+}
+
+// W-275: Settings -> Spell voices. Off by default and persisted like
+// VoiceVolume; it gates only the voice wav, never the spell-name callout.
+void test_spell_voices_default_off_and_persist(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->SpellVoices == 0);
+    FILE *f = fopen("/tmp/test_spell_voices_old.txt", "w");  // a file from before W-275
+    fprintf(f, "VoiceVolume=0.60\nSfxVolume=0.80\n");
+    fclose(f);
+    loadSettings(s, "/tmp/test_spell_voices_old.txt");
+    CHECK(s->SpellVoices == 0);
+    s->SpellVoices = 1;
+    saveSettings(s, "/tmp/test_spell_voices.txt");
+    Settings *s2 = createSettingsStruct();
+    loadSettings(s2, "/tmp/test_spell_voices.txt");
+    CHECK(s2->SpellVoices == 1);
+    s2->SpellVoices = 0;
+    saveSettings(s2, "/tmp/test_spell_voices.txt");
+    loadSettings(s, "/tmp/test_spell_voices.txt");
+    CHECK(s->SpellVoices == 0);
+    f = fopen("/tmp/test_spell_voices_odd.txt", "w");  // hand-edited: any non-zero is on
+    fprintf(f, "SpellVoices=7\n");
+    fclose(f);
+    loadSettings(s, "/tmp/test_spell_voices_odd.txt");
+    CHECK(s->SpellVoices == 1);
+    // the menu row sits right after Voice volume and edits this field
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    int voice = -1, spell = -1;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        if (strcmp(menu->fields[i].label, "Voice volume") == 0) voice = i;
+        if (strcmp(menu->fields[i].label, "Spell voices") == 0) spell = i;
+    }
+    CHECK(voice >= 0 && spell == voice + 1);
+    if (spell >= 0) {
+        CHECK(menu->fields[spell].type == SETTING_BOOL);
+        CHECK(menu->fields[spell].target == &s->SpellVoices);
+        CHECK(strcmp(menu->fields[spell].section, menu->fields[voice].section) == 0);
+    }
+    freeSettingsMenu(menu);
+    freeSettings(s);
+    freeSettings(s2);
+}
+void test_spell_voices_gate_only_the_voice(void) {
+    GameState *gs = createGameState();
+    CharacterDef jw;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+    applyCharacter(gs, &jw);
+    bool was = spellVoicesOn();
+    setSpellVoices(false);
+    int before = spellVoiceRequestCount();
+    setActionText(gs, "");
+    spellYell(gs, "tetorisu");
+    CHECK(spellVoiceRequestCount() == before);        // silent
+    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);   // the callout still shows
+    setSpellVoices(true);
+    setActionText(gs, "");
+    spellYell(gs, "tetorisu");
+    CHECK(spellVoiceRequestCount() == before + 1);    // voiced
+    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
+    setSpellVoices(was);
+    freeGameState(gs);
 }

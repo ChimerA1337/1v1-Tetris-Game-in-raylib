@@ -15,6 +15,7 @@
 #include "model/minos.h"
 #include "shared/characters.h"
 #include "net/network.h"
+#include "view/meters.h"
 #include <stdio.h>
 #include <math.h>
 static void formatTime(float seconds, char *out, size_t outSize) {
@@ -52,6 +53,67 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
         uiDrawText(FACE_UI, STATS_LABELS[i], (Vector2){ r.x, y + 10 }, TYPE_CAPTION, ColorAlpha(THEME_CREAM, 0.6f));
         uiDrawTabularRight(FACE_UI_BOLD, showValues ? values[i] : "-", r.x + r.width, y, TYPE_HEADING, THEME_CREAM);
         y += 40.0f;
+    }
+}
+// W-271: the clear callout under the stats column, beside the board: an
+// optional prefix ("T-SPIN", "PERFECT"), the clear in Dela sized by tier, the
+// combo, and the character's spell name when it yelled one. Slides in from
+// the left over 150 ms, pops, holds longer for bigger clears, fades out.
+Color calloutColor(int kind) {
+    if (kind == CALLOUT_PC) return THEME_GOLD;
+    if (kind == CALLOUT_TSPIN) return themeLighten(THEME_PIECE_T, 0.25f);
+    if (kind == CALLOUT_TETORISU) return THEME_PIECE_I;
+    return THEME_CREAM;
+}
+float calloutLifetime(int tier) { return 1.2f + 0.3f * (float)tier; }
+Rectangle calloutRect(float boardStartX, const Settings *s) {
+    Rectangle sp = statsPanelRect(boardStartX, s);
+    return (Rectangle){ sp.x - 40, sp.y + sp.height + 24, sp.width + 40, 132 };
+}
+void drawClearCallout(GameState *gameState, float boardStartX) {
+    if (gameState->calloutMain[0] == '\0') return;
+    float age = gameState->calloutAge;
+    float life = calloutLifetime(gameState->calloutTier);
+    if (age >= life) return;
+    // a newer ability/spell text (cast after this clear) takes over the spot
+    if (gameState->actionTextAge < age - 0.001f) return;
+    float alpha = age > life - 0.3f ? (life - age) / 0.3f : 1.0f;
+    float in = fminf(1.0f, age / 0.15f);
+    float ease = 1.0f - (1.0f - in) * (1.0f - in);
+    alpha *= ease;
+    Rectangle r = calloutRect(boardStartX, gameState->settings);
+    float right = r.x + r.width - (1.0f - ease) * 24.0f;
+    static const float mainSize[4] = { 30.0f, 36.0f, 42.0f, 48.0f };
+    int tier = gameState->calloutTier < 0 ? 0 : (gameState->calloutTier > 3 ? 3 : gameState->calloutTier);
+    float pop = 1.0f + 0.3f * expf(-age * 9.0f);
+    Color col = calloutColor(gameState->calloutKind);
+    float y = r.y;
+    if (gameState->calloutPrefix[0]) {
+        float ps = uiFitSize(FACE_DISPLAY, gameState->calloutPrefix, r.width, TYPE_BODY, 10.0f);
+        float pw = uiTextWidth(FACE_DISPLAY, gameState->calloutPrefix, ps);
+        uiDrawText(FACE_DISPLAY, gameState->calloutPrefix, (Vector2){ right - pw + 2, y + 2 }, ps, ColorAlpha(THEME_INK, 0.7f * alpha));
+        uiDrawText(FACE_DISPLAY, gameState->calloutPrefix, (Vector2){ right - pw, y }, ps, ColorAlpha(col, alpha));
+        y += uiCapHeight(FACE_DISPLAY, ps) + 10;
+    }
+    float ms = uiFitSize(FACE_DISPLAY, gameState->calloutMain, r.width, mainSize[tier], 14.0f) * pop;
+    float mw = uiTextWidth(FACE_DISPLAY, gameState->calloutMain, ms);
+    uiDrawText(FACE_DISPLAY, gameState->calloutMain, (Vector2){ right - mw + 3, y + 3 }, ms, ColorAlpha(THEME_INK, 0.75f * alpha));
+    uiDrawText(FACE_DISPLAY, gameState->calloutMain, (Vector2){ right - mw, y }, ms, ColorAlpha(col, alpha));
+    y += uiCapHeight(FACE_DISPLAY, ms / pop) + 12;
+    if (gameState->calloutCombo >= 2) {
+        char combo[24];
+        snprintf(combo, sizeof(combo), "%d COMBO", gameState->calloutCombo);
+        float cw = uiTextWidth(FACE_UI_BOLD, combo, TYPE_BODY);
+        uiDrawText(FACE_UI_BOLD, combo, (Vector2){ right - cw, y }, TYPE_BODY, ColorAlpha(THEME_GOLD, alpha));
+        y += uiCapHeight(FACE_UI_BOLD, TYPE_BODY) + 10;
+    }
+    // the spell the character yelled for this clear, in its colour
+    if (characterHasAbilities(gameState->characterId) && gameState->actionText[0] &&
+        fabsf(gameState->actionTextAge - age) < 0.001f) {
+        float ss = uiFitSize(FACE_UI_BOLD, gameState->actionText, r.width, TYPE_CAPTION, 10.0f);
+        float sw = uiTextWidth(FACE_UI_BOLD, gameState->actionText, ss);
+        uiDrawText(FACE_UI_BOLD, gameState->actionText, (Vector2){ right - sw, y }, ss,
+                   ColorAlpha(uiCharacterColor(gameState->characterId, THEME_CREAM), alpha));
     }
 }
 // The A/S/D icon for one ability, centred on c. rad = 15.6 is the size the match
@@ -267,26 +329,6 @@ void drawHudBar(Rectangle r, float frac, Color fill) {
     if (f.width >= 1.0f) DrawRectangleRounded(f, uiRoundness(f, rad - 2), 6, fill);
     uiPanel(r, rad, BLANK, THEME_FRAME, 1.0f);
 }
-void drawStaminaBar(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    float w = settings->GridWidth * settings->BlockSize;
-    float x = settings->StartX;
-    float y = settings->StartY - 36;
-    float frac = gameState->stamina / gameState->staminaMax;
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    drawHudBar((Rectangle){ x, y, w, 12 }, frac, frac > 0.25f ? HUD_STAMINA_COLOR : THEME_VERMILION);
-}
-void drawGarbageTimerBar(GameState *gameState) {
-    Settings *settings = gameState->settings;
-    float w = settings->GridWidth * settings->BlockSize;
-    float x = settings->StartX;
-    float y = settings->StartY - 22;
-    float frac = garbageBarFraction(gameState);
-    if (frac < 0) frac = 0;
-    if (frac > 1) frac = 1;
-    drawHudBar((Rectangle){ x, y, w, 10 }, frac, THEME_VERMILION);
-}
 Rectangle holdActionBarRect(const GameState *gameState) {
     const Board *board = gameState->boards->leftBoard;
     float bs = (float)gameState->settings->BlockSize;
@@ -410,19 +452,18 @@ void drawCombatTicker(GameState *gameState) {
         float age = gameState->combatTickerAge[i];
         float alpha = age < 0.2f ? age / 0.2f : (age > 3.4f ? (4.0f - age) / 0.6f : 1.0f);
         if (alpha <= 0) continue;
-        uint8_t ev = gameState->combatTickerEvent[i];
-        Color c = ev == BCAST_LASTSTAND ? THEME_VERMILION : THEME_CREAM;
+        Color c = THEME_CREAM;
         float y = r.y + 4 + i * 23;
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6 + 2, y + 2 }, TYPE_CAPTION, ColorAlpha(THEME_INK, alpha * 0.7f));
         uiDrawText(FACE_UI_BOLD, gameState->combatTicker[i], (Vector2){ r.x + 6, y }, TYPE_CAPTION, ColorAlpha(c, alpha));
     }
 }
-// One board's column: the stamina + garbage bars above it (StartY-36),
-// the board, and its hold and next panels.
+// One board's column: the lantern meters left of it (W-272), the board, and
+// its hold and next panels.
 static int boardColumn(Board *b, float blockSize, Hold *hold, PreviewCol *next, Rectangle *out, int n, int max) {
     if (b == NULL || n >= max) return n;
     float bw = b->xBlocks * blockSize, bh = b->yBlocks * blockSize;
-    float x0 = (float)b->startX, x1 = b->startX + bw, y0 = b->startY - 36.0f, y1 = b->startY + bh;
+    float x0 = b->startX - METER_COLUMN_W, x1 = b->startX + bw, y0 = (float)b->startY, y1 = b->startY + bh;
     if (hold != NULL) {
         Rectangle h = holdPanelRect(hold->rect);
         if (h.x < x0) x0 = h.x;

@@ -14,6 +14,6 @@ void uiButton(Rectangle r, const char *text, float fontSize, float padX, UiButto
               float hot, bool pressed, bool selected, bool enabled);
 // W-153: the disabled button look, as pure colours (testable headless).
 void uiDisabledButtonColors(Color *fill, Color *line, Color *text);
-// Identity colour: Jiawei jade, Lisa plum, `neutral` for no character.
+// Identity colour: Jiawei jade, Lisa T-piece purple, `neutral` for no character.
 Color uiCharacterColor(int characterId, Color neutral);
 #endif

@@ -1,4 +1,5 @@
 #include "test.h"
+#include "view/meters.h"
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/fonts.h"
@@ -28,7 +29,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 34);
+    CHECK(menu->fieldCount == 35);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -311,18 +312,34 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 34);
+    CHECK(menu->fieldCount == 35);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
-    layoutFields(menu);
+    // W-274: every field opens in exactly one tab of the rail, and each tab
+    // fits the list without scrolling.
     int visible = 0;
     bool das = false, arr = false;
-    for (int i = 0; i < menu->fieldCount; i++) {
-        CHECK(strcmp(menu->fields[i].label, "Advanced") != 0);
-        if (menu->fields[i].rect.height > 0) visible++;
-        if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
-        if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
+    int seen[SETTINGS_FIELD_MAX] = { 0 };
+    Rectangle list = settingsListRect();
+    for (int t = 0; t < SETTINGS_TAB_COUNT; t++) {
+        settingsSelectTab(menu, t);
+        CHECK(menu->tab == t);
+        float content = layoutFields(menu);
+        CHECK(content <= list.height);
+        for (int i = 0; i < menu->fieldCount; i++) {
+            CHECK(strcmp(menu->fields[i].label, "Advanced") != 0);
+            Rectangle r = menu->fields[i].rect;
+            if (r.height <= 0) continue;
+            visible++;
+            seen[i]++;
+            CHECK(settingsFieldTab(&menu->fields[i]) == t);
+            CHECK(r.x >= list.x && r.x + r.width <= list.x + list.width);
+            CHECK(r.y >= list.y && r.y + r.height <= list.y + list.height);
+            if (strcmp(menu->fields[i].label, "Das") == 0) das = t == SETTINGS_TAB_HANDLING;
+            if (strcmp(menu->fields[i].label, "Arr") == 0) arr = t == SETTINGS_TAB_HANDLING;
+        }
     }
-    CHECK(visible == 34);
+    CHECK(visible == menu->fieldCount);
+    for (int i = 0; i < menu->fieldCount; i++) CHECK(seen[i] == 1);
     CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);
@@ -502,7 +519,9 @@ void test_festival_background_stays_above_the_boards(void) {
     }
     drawBackgroundIfEnabled(s, 1600, 900, true);  // headless: no window, must be a safe no-op
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
-    CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
+    Color lisa = uiCharacterColor(CHARACTER_LISA, BLACK);  // W-276: T-piece purple #B36BE6
+    CHECK(lisa.r == 0xB3 && lisa.g == 0x6B && lisa.b == 0xE6);
+    CHECK(lisa.r == THEME_PIECE_T.r && lisa.g == THEME_PIECE_T.g && lisa.b == THEME_PIECE_T.b);
     CHECK(uiCharacterColor(0, THEME_FRAME).b == THEME_FRAME.b);
     CHECK(uiCharacterColor(CHARACTER_BLANK, BLACK).r == THEME_MUTED.r);  // slate
     freeSettings(s);
@@ -616,7 +635,8 @@ void test_piece_symbols_toggle(void) {
     for (int i = 0; i < menu->fieldCount; i++)
         if (strcmp(menu->fields[i].label, "Piece symbols") == 0) {
             found = true;
-            CHECK(strcmp(menu->fields[i].section, "Gameplay") == 0);
+            CHECK(strcmp(menu->fields[i].section, "Colours") == 0);
+            CHECK(settingsFieldTab(&menu->fields[i]) == SETTINGS_TAB_COLOURS);
             CHECK(menu->fields[i].type == SETTING_BOOL);
             CHECK(menu->fields[i].target == &s->PieceSymbols);
         }
@@ -1286,8 +1306,11 @@ void test_stats_panel_trimmed_to_pps_sent_combo(void) {
     Rectangle r = statsPanelRect(s->StartX, s);
     float boardW = s->GridWidth * s->BlockSize;
     Rectangle board = { (float)s->StartX, (float)s->StartY, boardW, s->GridHeight * s->BlockSize };
-    float gap = s->StartX - (r.x + r.width);
-    CHECK(gap >= 16.0f && gap <= 24.0f);          // 16-24 px from the board
+    // W-272: 16-24 px from the lantern meters, which sit between it and the board
+    Rectangle candle = staminaMeterRect(s->StartX, s->StartY, s->GridHeight, s);
+    float gap = (candle.x - 3.0f) - (r.x + r.width);
+    CHECK(gap >= 16.0f && gap <= 24.0f);
+    CHECK(s->StartX - (r.x + r.width) <= 24.0f + METER_COLUMN_W);
     CHECK(!CheckCollisionRecs(r, board));
     CHECK(r.x >= 0 && r.y >= 0 && r.x + r.width <= s->ScreenWidth && r.y + r.height <= s->ScreenHeight);
     layoutHold(gs->hold, s);
@@ -1391,4 +1414,86 @@ void test_control_labels_are_words(void) {
 void test_garbage_wash_is_subtle(void) {
     CHECK(GARBAGE_WASH_ALPHA <= 12);   // subtle danger wash, not a red wash
     CHECK(GARBAGE_WASH_ALPHA > 0);      // still visible as a hint
+}
+
+// W-274: the settings tab rail. Display, Graphics, Handling, Controls,
+// Colours down the left; any key binding opens under Controls, so a row
+// added to the bindings block shows up there with no tab code to touch.
+void test_settings_tab_rail(void) {
+    CHECK(fontsLoadMetrics());
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    const char *want[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Handling", "Controls", "Colours" };
+    Rectangle list = settingsListRect();
+    for (int t = 0; t < SETTINGS_TAB_COUNT; t++) {
+        CHECK(strcmp(settingsTabName(t), want[t]) == 0);
+        Rectangle r = settingsTabRect(t);
+        CHECK(r.x >= 40 && r.x + r.width < list.x);              // the rail sits left of the list
+        CHECK(r.y >= list.y && r.y + r.height <= list.y + list.height);
+        if (t > 0) CHECK(r.y >= settingsTabRect(t - 1).y + settingsTabRect(t - 1).height);
+        CHECK(uiTextWidth(FACE_UI_BOLD, want[t], TYPE_BODY) <= r.width - 24);
+    }
+    CHECK(menu->tab == SETTINGS_TAB_DISPLAY);
+    // which tab holds what
+    struct { const char *label; int tab; } where[] = {
+        { "Resolution", SETTINGS_TAB_DISPLAY }, { "Block size", SETTINGS_TAB_DISPLAY },
+        { "Voice volume", SETTINGS_TAB_DISPLAY }, { "Spell voices", SETTINGS_TAB_DISPLAY },
+        { "Sfx volume", SETTINGS_TAB_DISPLAY },
+        { "Preset", SETTINGS_TAB_GRAPHICS }, { "Particle amount", SETTINGS_TAB_GRAPHICS },
+        { "Backgrounds", SETTINGS_TAB_GRAPHICS },
+        { "Das", SETTINGS_TAB_HANDLING }, { "Arr", SETTINGS_TAB_HANDLING }, { "Finesse sound", SETTINGS_TAB_HANDLING },
+        { "Hard drop", SETTINGS_TAB_CONTROLS }, { "Hold", SETTINGS_TAB_CONTROLS },
+        { "Ghost alpha", SETTINGS_TAB_COLOURS }, { "Piece symbols", SETTINGS_TAB_COLOURS },
+        { "Garbage blink", SETTINGS_TAB_COLOURS },
+    };
+    for (size_t k = 0; k < sizeof(where) / sizeof(where[0]); k++) {
+        bool found = false;
+        for (int i = 0; i < menu->fieldCount; i++)
+            if (strcmp(menu->fields[i].label, where[k].label) == 0) {
+                found = true;
+                CHECK(settingsFieldTab(&menu->fields[i]) == where[k].tab);
+            }
+        CHECK(found);
+    }
+    // every key binding lands under Controls, whatever its section says
+    SettingField probe = { .label = "Restart", .section = "Gameplay", .type = SETTING_KEY, .target = &s->Hold };
+    CHECK(settingsFieldTab(&probe) == SETTINGS_TAB_CONTROLS);
+    probe.type = SETTING_BOOL;
+    probe.section = "Something new";
+    CHECK(settingsFieldTab(&probe) == SETTINGS_TAB_DISPLAY);  // unknown sections still show
+    // a new binding row appended after createSettingsMenu shows in Controls
+    int n = menu->fieldCount;
+    CHECK(n < SETTINGS_FIELD_MAX);
+    menu->fields[n] = (SettingField){ .label = "New binding", .section = "Controls", .type = SETTING_KEY, .target = &s->Hold };
+    menu->fieldCount = n + 1;
+    settingsSelectTab(menu, SETTINGS_TAB_CONTROLS);
+    layoutFields(menu);
+    CHECK(menu->fields[n].rect.height > 0);
+    CHECK(menu->fields[n].rect.y + menu->fields[n].rect.height <= list.y + list.height);
+    CHECK(menu->fields[n].rect.y > menu->fields[n - 1].rect.y);
+    menu->fieldCount = n;
+    // section titles: only inside a tab with several sections
+    settingsSelectTab(menu, SETTINGS_TAB_DISPLAY);
+    int headers = 0;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (settingsFieldHasHeader(menu, i)) {
+            headers++;
+            CHECK(strcmp(menu->fields[i].label, "Resolution") == 0 || strcmp(menu->fields[i].label, "Start X") == 0 ||
+                  strcmp(menu->fields[i].label, "Voice volume") == 0);
+        }
+    CHECK(headers == 3);
+    settingsSelectTab(menu, SETTINGS_TAB_CONTROLS);
+    for (int i = 0; i < menu->fieldCount; i++) CHECK(!settingsFieldHasHeader(menu, i));
+    // Shift+Tab from Display wraps to Colours; each tab keeps its scroll
+    settingsSelectTab(menu, SETTINGS_TAB_DISPLAY);
+    menu->scroll = 12;
+    settingsSelectTab(menu, SETTINGS_TAB_DISPLAY - 1);
+    CHECK(menu->tab == SETTINGS_TAB_COLOURS);
+    CHECK(menu->scroll == 0);
+    settingsSelectTab(menu, SETTINGS_TAB_COLOURS + 1);
+    CHECK(menu->tab == SETTINGS_TAB_DISPLAY);
+    CHECK(menu->scroll == 12);
+    freeSettingsMenu(menu);
+    freeSettings(s);
 }

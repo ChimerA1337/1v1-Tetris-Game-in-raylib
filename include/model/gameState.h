@@ -141,6 +141,21 @@ typedef struct GameState {
     char actionText[48];
     float actionTextAge;
     int actionTextRarity;
+    // W-271: the clear callout beside the board (Dela, the effects ladder).
+    // Prefix "T-SPIN" / "PERFECT", main "DOUBLE" / "CLEAR", tier 0..3.
+    char calloutPrefix[16];
+    char calloutMain[16];
+    int calloutTier;
+    int calloutKind;     // CALLOUT_PLAIN / _TSPIN / _TETORISU / _PC
+    int calloutCombo;
+    float calloutAge;
+    // W-273: the results card (best clear = the clear with the highest rank)
+    int maxCombo;
+    int attackTotal;
+    int bestClearRank;
+    char bestClearText[32];
+    int bestClearKind;
+    float resultsAge;    // seconds since the match ended (vs bot / solo)
     bool lockFxActive;
     float lockFxTimer;
     int lockFxCells[4][2];
@@ -157,13 +172,13 @@ typedef struct GameState {
     int remoteMinoCells[4][2];
     int remoteGhostCells[4][2];
     int botCharacterId;
-    bool lastStandUsed;
-    bool lastStandActive;
-    float lastStandTimer;
-    int lastStandHeartbeatStage;
-    float timeScale;
-    float remoteLastStandFx;
     bool garbageEdgeGlow;
+    // W-272: the online opponent's meters, from its state packets
+    bool remoteMeterKnown;
+    int remoteIncoming;
+    float remoteGarbageFrac;
+    float remoteStamina;
+    bool remoteFinalSecond;
     bool garbageSiren;
     char combatTicker[4][72];
     float combatTickerAge[4];

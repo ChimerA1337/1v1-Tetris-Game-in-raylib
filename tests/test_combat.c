@@ -48,7 +48,6 @@ static GameState *makeGame(void) {
     gs->allowHold = 1;
     gs->damageMultiplier = 1.0f;
     gs->defenceMultiplier = 1.0f;
-    gs->timeScale = 1.0f;
     gs->pendingSpinType = -1;
     gs->lastKickTest = -1;
     gs->lastTSpinAnchorX = -1;
@@ -76,83 +75,6 @@ static void setStackTop(GameState *gs, int row) {
     getBlock(b, 4, row)->occupied = true;
     getBlock(b, 4, row)->color = RED;
 }
-void test_last_stand_triggers_once_and_scales_time(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    setStackTop(gs, 3);
-    gs->linesToRecieve = 2;
-    tickCombat(gs, FIXED_DT);
-    CHECK(gs->lastStandActive);
-    CHECK(gs->lastStandUsed);
-    CHECK(gs->timeScale == LASTSTAND_TIMESCALE);
-    gs->lastStandTimer = 0.001f;
-    tickCombat(gs, FIXED_DT);
-    CHECK(!gs->lastStandActive);
-    CHECK(gs->timeScale == 1.0f);
-    tickCombat(gs, FIXED_DT);
-    CHECK(!gs->lastStandActive);
-    freeGame(gs);
-}
-void test_last_stand_no_trigger_when_stack_low(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    setStackTop(gs, 10);
-    gs->linesToRecieve = 2;
-    tickCombat(gs, FIXED_DT);
-    CHECK(!gs->lastStandActive);
-    CHECK(!gs->lastStandUsed);
-    freeGame(gs);
-}
-void test_last_stand_survive_grants_charge(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    setStackTop(gs, 3);
-    gs->linesToRecieve = 2;
-    tickCombat(gs, FIXED_DT);
-    CHECK(gs->lastStandActive);
-    float charge0 = gs->abilityCharge;
-    for (int i = 0; i < 1500 && gs->lastStandActive; i++)
-        tickCombat(gs, FIXED_DT * LASTSTAND_TIMESCALE);
-    CHECK(!gs->lastStandActive);
-    CHECK(gs->timeScale == 1.0f);
-    CHECK(gs->abilityCharge == charge0 + LASTSTAND_CHARGE);
-    CHECK(strcmp(gs->actionText, "LAST STAND") == 0);
-    freeGame(gs);
-}
-void test_last_stand_survives_incoming_garbage(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    setStackTop(gs, 5);
-    gs->linesToRecieve = 1;
-    tickCombat(gs, FIXED_DT);
-    CHECK(gs->lastStandActive);
-    float charge0 = gs->abilityCharge;
-    recieveLines(gs);
-    CHECK(!gs->dead);
-    CHECK(!gs->lastStandActive);
-    CHECK(gs->abilityCharge == charge0 + LASTSTAND_CHARGE);
-    freeGame(gs);
-}
-void test_last_stand_reset_on_rematch(void) {
-    GameState *gs = makeGame();
-    spawnTestMino(gs);
-    setStackTop(gs, 3);
-    gs->linesToRecieve = 2;
-    tickCombat(gs, FIXED_DT);
-    CHECK(gs->lastStandActive);
-    resetGame(gs);
-    CHECK(!gs->lastStandUsed);
-    CHECK(!gs->lastStandActive);
-    CHECK(gs->timeScale == 1.0f);
-    freeGame(gs);
-}
-void test_last_stand_regen_mult(void) {
-    GameState *gs = makeGame();
-    CHECK(lastStandRegenMult(gs) == 1.0f);
-    gs->lastStandActive = true;
-    CHECK(lastStandRegenMult(gs) == LASTSTAND_REGEN_MULT);
-    freeGame(gs);
-}
 void test_broadcast_fires_once_per_transition(void) {
     GameState *gs = makeGame();
     BroadcastPayload b;
@@ -166,13 +88,22 @@ void test_broadcast_fires_once_per_transition(void) {
     CHECK(gs->combatTickerCount == 0);
     handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
     CHECK(gs->combatTickerCount == 0);
+    // W-270: id 2 was the old Last Stand broadcast; it and unknown ids are ignored
     b.seq = 2;
-    b.event = BCAST_LASTSTAND;
+    b.event = 2;
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
+    CHECK(gs->combatTickerCount == 0);
+    b.seq = 3;
+    b.event = 200;
+    handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
+    CHECK(gs->combatTickerCount == 0);
+    b.seq = 4;
+    b.event = BCAST_EMOTE;
     handleNetMessage(gs, &msg, (char *)&b, sizeof(BroadcastPayload));
     CHECK(gs->combatTickerCount == 1);
-    CHECK(gs->remoteLastStandFx > 0);
-    CHECK(strstr(gs->combatTicker[0], "LAST STAND") != NULL);
+    CHECK(strstr(gs->combatTicker[0], "good duel") != NULL);
     NetMessage bad = { MSG_BROADCAST, 3 };
+    b.seq = 5;
     handleNetMessage(gs, &bad, (char *)&b, 3);
     CHECK(gs->combatTickerCount == 1);
     sendBroadcast(gs, BCAST_EMOTE, 0);
@@ -270,7 +201,6 @@ void test_garbage_push_anim_set_on_receive(void) {
 void test_combat_ticker_initialized_and_hostile_broadcast_safe(void) {
     GameState *gs = createGameState();
     CHECK(gs->combatTickerCount == 0);
-    CHECK(gs->remoteLastStandFx == 0);
     BroadcastPayload b;
     memset(&b, 0xFF, sizeof(b));
     NetMessage msg = { MSG_BROADCAST, (uint16_t)sizeof(BroadcastPayload) };
@@ -300,7 +230,7 @@ void test_recieve_lines_zero_defence_no_trap(void) {
 // W-180 compatibility markers.
 #include <dirent.h>
 #include <ctype.h>
-static int countParryLines(const char *path) {
+static int countWordLines(const char *path, const char *word, const char *marker) {
     FILE *f = fopen(path, "r");
     if (f == NULL) return 0;
     char line[1024];
@@ -310,15 +240,15 @@ static int countParryLines(const char *path) {
         size_t i = 0;
         for (; line[i] && i < sizeof(low) - 1; i++) low[i] = (char)tolower((unsigned char)line[i]);
         low[i] = '\0';
-        if (strstr(low, "parry") && !strstr(line, "W-180")) {
-            printf("parry left in %s: %s", path, line);
+        if (strstr(low, word) && !strstr(line, marker)) {
+            printf("%s left in %s: %s", word, path, line);
             hits++;
         }
     }
     fclose(f);
     return hits;
 }
-static int scanDirForParry(const char *dir) {
+static int scanDirForWord(const char *dir, const char *word, const char *marker) {
     DIR *d = opendir(dir);
     if (d == NULL) return 0;
     int hits = 0;
@@ -330,11 +260,13 @@ static int scanDirForParry(const char *dir) {
         if (strcmp(n + len - 2, ".c") != 0 && strcmp(n + len - 2, ".h") != 0) continue;
         char path[512];
         snprintf(path, sizeof(path), "%s/%s", dir, n);
-        hits += countParryLines(path);
+        hits += countWordLines(path, word, marker);
     }
     closedir(d);
     return hits;
 }
+static int countParryLines(const char *path) { return countWordLines(path, "parry", "W-180"); }
+static int scanDirForParry(const char *dir) { return scanDirForWord(dir, "parry", "W-180"); }
 void test_no_parry_remains(void) {
     const char *dirs[] = { "src/model", "src/view", "src/controller", "src/net", "src/shared",
                            "include/model", "include/view", "include/controller", "include/net",
@@ -380,4 +312,21 @@ void test_no_parry_remains(void) {
         CHECK(defs[0].characterId == 2);
         CHECK(defs[0].staminaMax == 77.0f);
     }
+}
+// W-270: Last Stand is gone (mechanic, sounds, visuals, broadcast, text). No
+// source, test or data line mentions it except the W-270 compatibility markers.
+void test_w270_removal_is_complete(void) {
+    const char *dirs[] = { "src/model", "src/view", "src/controller", "src/net", "src/shared",
+                           "include/model", "include/view", "include/controller", "include/net",
+                           "include/shared", "tools", "tests" };
+    const char *words[] = { "laststand", "last stand", "last_stand", "heartbeat" };  // W-270
+    int hits = 0;
+    for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++) {
+        for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++)
+            hits += scanDirForWord(dirs[i], words[w], "W-270");
+        hits += countWordLines("data/spells.txt", words[w], "W-270");
+        hits += countWordLines("data/characters.txt", words[w], "W-270");
+        hits += countWordLines("data/spells.md", words[w], "W-270");
+    }
+    CHECK(hits == 0);
 }

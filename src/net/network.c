@@ -189,6 +189,14 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     state->tick = tick;
     state->round = gameState->networkState->series.round;
     state->linesSent = (uint32_t)gameState->linesSent;
+    int incoming = gameState->linesToRecieve;
+    state->incoming = (uint8_t)(incoming < 0 ? 0 : (incoming > 255 ? 255 : incoming));
+    float gf = incoming > 0 ? garbageBarFraction(gameState) : 0.0f;
+    state->garbageQ = (uint8_t)lroundf(gf * 255.0f);
+    float st = gameState->staminaMax > 0 ? gameState->stamina / gameState->staminaMax : 0.0f;
+    st = st < 0 ? 0 : (st > 1 ? 1 : st);
+    state->staminaQ = (uint8_t)lroundf(st * 255.0f);
+    state->meterFlags = gameState->garbageEdgeGlow ? 1 : 0;
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -240,8 +248,15 @@ void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
     if (delta > 0) gameState->linesToRecieve += (int)delta;
     network->lastRemoteLinesSent = remoteLinesSent;
 }
-static void applyStateUpdate(GameState *gameState, const StateUpdate *state) {
+static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters) {
     applyRemoteLinesSent(gameState, state->linesSent);
+    gameState->remoteMeterKnown = hasMeters;
+    if (hasMeters) {
+        gameState->remoteIncoming = state->incoming;
+        gameState->remoteGarbageFrac = state->garbageQ / 255.0f;
+        gameState->remoteStamina = state->staminaQ / 255.0f;
+        gameState->remoteFinalSecond = (state->meterFlags & 1) != 0;
+    }
     gameState->rightHold->hasMino = state->holdHasMino != 0;
     gameState->rightHold->minoType = (MinoType)state->holdMinoType;
     int previewCount = state->previewCount;
@@ -632,14 +647,17 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
         case MSG_INPUT:
             break;
         case MSG_STATE: {
-            if (payloadLen < sizeof(StateUpdate)) break;
+            // a v1 packet (older build) has no meter bytes; read what came
+            if (payloadLen < STATE_UPDATE_V1_MIN) break;
             StateUpdate state;
-            memcpy(&state, payload, sizeof(state));
+            memset(&state, 0, sizeof(state));
+            memcpy(&state, payload, payloadLen < sizeof(state) ? payloadLen : sizeof(state));
+            bool hasMeters = payloadLen >= sizeof(StateUpdate);
             if (inMatch && state.round != series->round) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
-            applyStateUpdate(gameState, &state);
+            applyStateUpdate(gameState, &state, hasMeters);
             break;
         }
         case MSG_SNAPSHOT: {
@@ -884,17 +902,13 @@ void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
     char name[25];
     memcpy(name, b->name, 25);
     name[24] = '\0';
+    // Only the emote is a live broadcast. Ids 1 (parry, W-180) and 2 (Last
+    // Stand, W-270) came from old builds, and any other id is unknown: ignore
+    // them all rather than misread them as an emote.
+    if (b->event != BCAST_EMOTE) return;
     char text[72];
-    if (b->event == 1) {
-        // W-180: event 1 was the parry broadcast in old builds; ignored now
-    } else if (b->event == BCAST_LASTSTAND) {
-        snprintf(text, sizeof(text), "%s - LAST STAND", name);
-        gameState->remoteLastStandFx = LASTSTAND_DURATION;
-        tickerPush(gameState, BCAST_LASTSTAND, text);
-    } else {
-        snprintf(text, sizeof(text), "%s: good duel", name);
-        tickerPush(gameState, BCAST_EMOTE, text);
-    }
+    snprintf(text, sizeof(text), "%s: good duel", name);
+    tickerPush(gameState, BCAST_EMOTE, text);
 }
 void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines) {
     NetworkState *network = gameState->networkState;

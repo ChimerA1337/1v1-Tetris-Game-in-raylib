@@ -20,6 +20,7 @@ typedef struct Settings {
     int FinesseSound;
     int PieceSymbols;  // colour-blind aid: a faint per-type mark on each mino cell
     float VoiceVolume;
+    int SpellVoices;   // W-275: play the spell voice wavs (off by default); the callouts always show
     float SfxVolume;
     int GlowEnabled;
     float BloomScale;

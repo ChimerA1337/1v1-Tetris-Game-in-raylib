@@ -304,14 +304,12 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->dasFired = false;
     gameState->slowDropTimer = 0;
     gameState->garbageEdgeGlow = false;
+    gameState->remoteIncoming = 0;
+    gameState->remoteGarbageFrac = 0;
+    gameState->remoteStamina = 1.0f;
+    gameState->remoteFinalSecond = false;
     gameState->garbageSiren = false;
     gameState->boards->leftBoard->pushAnim = 0;
-    gameState->lastStandUsed = false;
-    gameState->lastStandActive = false;
-    gameState->lastStandTimer = 0;
-    gameState->lastStandHeartbeatStage = 0;
-    gameState->timeScale = 1.0f;
-    gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
     gameState->abilityCharge = 0;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
@@ -335,6 +333,13 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->lastTSpinAnchorX = -1;
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
+    gameState->calloutPrefix[0] = gameState->calloutMain[0] = '\0';
+    gameState->calloutTier = gameState->calloutKind = gameState->calloutCombo = 0;
+    gameState->calloutAge = 99.0f;
+    gameState->maxCombo = gameState->attackTotal = gameState->bestClearRank = 0;
+    gameState->bestClearText[0] = '\0';
+    gameState->bestClearKind = 0;
+    gameState->resultsAge = 0;
     gameState->pendingSpinType = -1;
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;
@@ -527,6 +532,48 @@ int attackLines(int lineCount, int spinKind, bool perfectClear, int combo, doubl
     if (x >= 2 && log1p(1.25 * x) > attack) attack = log1p(1.25 * x);
     return (int)floor(attack * dmgMult + 1e-9);
 }
+// W-271: the callout and the effects-ladder tier for one clear. Fireworks
+// play from tier 1: a full T-spin single (1), T-spin double or tetorisu (2),
+// T-spin triple or a perfect clear (3). Minis, other spins and plain
+// singles/doubles/triples are tier 0 (callout only).
+ClearCallout clearCallout(int lineCount, int spinType, int spinTier, bool perfectClear) {
+    ClearCallout c = { "", "", 0, CALLOUT_PLAIN };
+    static const char *const names[5] = { "", "SINGLE", "DOUBLE", "TRIPLE", "TETORISU" };
+    int n = lineCount < 0 ? 0 : (lineCount > 4 ? 4 : lineCount);
+    if (perfectClear) {
+        snprintf(c.prefix, sizeof(c.prefix), "PERFECT");
+        snprintf(c.main, sizeof(c.main), "CLEAR");
+        c.tier = 3;
+        c.kind = CALLOUT_PC;
+        return c;
+    }
+    snprintf(c.main, sizeof(c.main), "%s", names[n]);
+    if (spinType >= 0 && spinType < 7) {
+        char letter = "IOTLJSZ"[spinType];
+        bool mini = spinTier == 1;
+        snprintf(c.prefix, sizeof(c.prefix), mini ? "%c-SPIN MINI" : "%c-SPIN", letter);
+        if (spinType == MinoT && !mini) {
+            c.kind = CALLOUT_TSPIN;
+            c.tier = n >= 3 ? 3 : n;
+        }
+        return c;
+    }
+    if (n == 4) {
+        c.tier = 2;
+        c.kind = CALLOUT_TETORISU;
+    }
+    return c;
+}
+// W-273: "T-SPIN DOUBLE", "PERFECT CLEAR", "TETORISU".
+void clearCalloutName(ClearCallout c, char *out, size_t outSize) {
+    if (c.prefix[0]) snprintf(out, outSize, "%s %s", c.prefix, c.main);
+    else snprintf(out, outSize, "%s", c.main);
+}
+// Orders clears for "best clear": attack first, then the ladder tier, then lines.
+int clearRank(ClearCallout c, int lineCount, int attack) {
+    if (attack < 0) attack = 0;
+    return 1 + attack * 100 + c.tier * 10 + (lineCount < 0 ? 0 : (lineCount > 9 ? 9 : lineCount));
+}
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
@@ -566,12 +613,14 @@ int clearLines(GameState *gameState) {
         else playSfx(SFX_LINE);
         if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
         gameState->combo++;
+        if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
         if (gameState->combo >= 2) playComboSfx(gameState->combo);
         gameState->linesCleared += lineCount;
         // 1:1 cancel: the attack first offsets pending garbage, only the rest is
         // sent. In a Zen zone the stored raw lines do the cancelling instead
         // (and leave the store), since the zone sends them later.
         int cancel;
+        int clearAttack = 0;
         if (gameState->zoneActive) {
             if (gameState->zoneLines > ZONE_MAX_LINES) gameState->zoneLines = ZONE_MAX_LINES;
             cancel = lineCount < gameState->linesToRecieve ? lineCount : gameState->linesToRecieve;
@@ -591,6 +640,8 @@ int clearLines(GameState *gameState) {
             gameState->linesSent += attack - cancel;
             gameState->comboSent += attack;
             gameState->abilityCharge += attack;
+            gameState->attackTotal += attack;
+            clearAttack = attack;
         }
         bool fullCancel = cancel > 0 && cancel == gameState->linesToRecieve;
         if (fullCancel) playSfx(SFX_CANCEL);
@@ -632,8 +683,25 @@ int clearLines(GameState *gameState) {
             if (fullCancel) spellYell(gameState, "full_cancel");
         }
         spawnClearBurst(gameState, lineCount, perfectClear);
+        {
+            ClearCallout c = clearCallout(lineCount, gameState->pendingSpinType, gameState->spinTier,
+                                          perfectClear && !anyOccupied);
+            snprintf(gameState->calloutPrefix, sizeof(gameState->calloutPrefix), "%s", c.prefix);
+            snprintf(gameState->calloutMain, sizeof(gameState->calloutMain), "%s", c.main);
+            gameState->calloutTier = c.tier;
+            gameState->calloutKind = c.kind;
+            gameState->calloutCombo = gameState->combo;
+            gameState->calloutAge = 0.0f;
+            if (c.tier > 0) spawnClearFireworks(gameState, c.tier, c.kind);
+            // W-273: the best clear of the match, by what it sends
+            int rank = clearRank(c, lineCount, clearAttack);
+            if (rank > gameState->bestClearRank) {
+                gameState->bestClearRank = rank;
+                gameState->bestClearKind = c.kind;
+                clearCalloutName(c, gameState->bestClearText, sizeof(gameState->bestClearText));
+            }
+        }
         gameState->pendingSpinType = -1;
-        lastStandEnd(gameState);
     } else if (gameState->characterId == CHARACTER_LISA) {
         gameState->lastTSpinAnchorX = -1;
     }

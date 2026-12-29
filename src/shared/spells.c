@@ -102,5 +102,5 @@ void spellYell(GameState *gameState, const char *event) {
     if (!findSpell(gameState->characterId, event, &spell)) return;
     setActionText(gameState, spell.spellName);
     gameState->actionTextRarity = spellRarityIndex(spell.rarity);
-    playSpellSfx(spell.sfx);
+    if (spellVoicesOn()) playSpellSfx(spell.sfx);  // W-275: voice only; the callout above always shows
 }

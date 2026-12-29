@@ -21,13 +21,14 @@
 #define THEME_GOLD         (Color){ 0xF4, 0xB9, 0x42, 0xFF }
 #define THEME_VERMILION    (Color){ 0xE8, 0x50, 0x3A, 0xFF }
 #define THEME_JADE         (Color){ 0x3F, 0xC1, 0xB0, 0xFF }
-#define THEME_PLUM         (Color){ 0xD2, 0x6F, 0xB8, 0xFF }
 #define THEME_GARBAGE      (Color){ 0x4A, 0x4F, 0x68, 0xFF }
 #define THEME_GARBAGE_NOTCH (Color){ 0x34, 0x38, 0x50, 0xFF }
 // Guideline hues lifted for a dark well (the piece colours; not a setting).
 #define THEME_PIECE_I      (Color){ 0x4F, 0xD8, 0xF0, 0xFF }
 #define THEME_PIECE_O      (Color){ 0xF7, 0xD0, 0x46, 0xFF }
 #define THEME_PIECE_T      (Color){ 0xB3, 0x6B, 0xE6, 0xFF }
+// W-276: Lisa's identity colour is the T-piece purple (VISUAL_DIRECTION 6.5).
+#define THEME_LISA         THEME_PIECE_T
 #define THEME_PIECE_L      (Color){ 0xF5, 0x9A, 0x3C, 0xFF }
 #define THEME_PIECE_J      (Color){ 0x4C, 0x7B, 0xF0, 0xFF }
 #define THEME_PIECE_S      (Color){ 0x5E, 0xD1, 0x6A, 0xFF }
