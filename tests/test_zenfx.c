@@ -136,3 +136,40 @@ void test_zen_attack_events_for_cutins(void) {
     if (gs->lastAttackRaw != raw) printf("release raw %d, expected %d (mult %.2f)\n", gs->lastAttackRaw, raw, gs->damageMultiplier);
     freeGameState(gs);
 }
+// W-310: the Zen style setting: Classic by default, saved and loaded, a
+// Graphics-tab row; an old file without it reads as Classic.
+void test_zen_style_setting(void) {
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(s->ZenStyle == ZEN_STYLE_CLASSIC);
+    s->ZenStyle = ZEN_STYLE_INK;
+    saveSettings(s, "/tmp/tetorisu_test_zenstyle.txt");
+    Settings *t = createSettingsStruct();
+    loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
+    CHECK(t->ZenStyle == ZEN_STYLE_INK);
+    FILE *f = fopen("/tmp/tetorisu_test_zenstyle.txt", "w");
+    fprintf(f, "BlockSize=30\nZenStyle=7\n");
+    fclose(f);
+    loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
+    CHECK(t->ZenStyle == ZEN_STYLE_CLASSIC);
+    f = fopen("/tmp/tetorisu_test_zenstyle.txt", "w");
+    fprintf(f, "BlockSize=30\n");
+    fclose(f);
+    t->ZenStyle = ZEN_STYLE_INK;
+    loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
+    CHECK(t->ZenStyle == ZEN_STYLE_CLASSIC);
+    remove("/tmp/tetorisu_test_zenstyle.txt");
+    SettingsMenu *menu = createSettingsMenu(s, NULL);
+    bool found = false;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (strcmp(menu->fields[i].label, "Zen style") == 0) {
+            found = true;
+            CHECK(settingsFieldTab(&menu->fields[i]) == SETTINGS_TAB_GRAPHICS);
+            CHECK(menu->fields[i].type == SETTING_ZEN_STYLE);
+            CHECK(menu->fields[i].target == &s->ZenStyle);
+        }
+    CHECK(found);
+    freeSettingsMenu(menu);
+    freeSettings(t);
+    freeSettings(s);
+}

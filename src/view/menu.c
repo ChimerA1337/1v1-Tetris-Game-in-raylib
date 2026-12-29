@@ -218,6 +218,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Scene", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
     addField(menu, i++, "Scene", "Character cut-ins", SETTING_BOOL, &settings->CutinsEnabled, 0, 1);
     addField(menu, i++, "Scene", "Character in board", SETTING_BOOL, &settings->CharacterInBoard, 0, 1);
+    addField(menu, i++, "Scene", "Zen style", SETTING_ZEN_STYLE, &settings->ZenStyle, 0, 1);
     addField(menu, i++, "Handling", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
     addField(menu, i++, "Handling", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
     addField(menu, i++, "Handling", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1);
@@ -1407,6 +1408,10 @@ const char *keyDisplayName(int key) {
     }
 }
 static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Custom" };
+static const char *ZEN_STYLE_LABELS[2] = { "Classic", "Ink" };
+static Rectangle zenStyleButton(Rectangle row, int k) {
+    return (Rectangle){ row.x + SETTINGS_VALUE_DX + k * 138, row.y + 2, 130, row.height - 4 };
+}
 #define SETTINGS_LIST_TOP 170.0f
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
@@ -1574,6 +1579,13 @@ void handleSettingsMenu(SettingsMenu *menu) {
                 drawChoiceBox(btn, active);
                 uiDrawTextCentered(FACE_UI, PRESET_LABELS[k], btn, TYPE_CAPTION, active ? THEME_INK : THEME_CREAM);
             }
+        } else if (field->type == SETTING_ZEN_STYLE) {
+            for (int k = 0; k < 2; k++) {
+                Rectangle btn = zenStyleButton(field->rect, k);
+                bool active = *(int *)field->target == k;
+                drawChoiceBox(btn, active);
+                uiDrawTextCentered(FACE_UI, ZEN_STYLE_LABELS[k], btn, TYPE_CAPTION, active ? THEME_INK : THEME_CREAM);
+            }
         } else if (field->type == SETTING_BOOL) {
             drawCheckbox((Rectangle){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
         } else if (field->type == SETTING_KEY) {
@@ -1714,6 +1726,9 @@ void handleSettingsMenuInput(MenuState *menuState) {
                             applyResolution(menuState->settings, k);
                     }
 #endif
+                } else if (field->type == SETTING_ZEN_STYLE) {
+                    for (int k = 0; k < 2; k++)
+                        if (CheckCollisionPointRec(mouse, zenStyleButton(field->rect, k))) *(int *)field->target = k;
                 } else if (field->type == SETTING_BOOL) {
                     *(int *)field->target = !*(int *)field->target;
                     markCustomIfGraphicsField(sMenu, field);

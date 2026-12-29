@@ -33,6 +33,7 @@ typedef struct Settings {
     int BackgroundsEnabled;
     int CutinsEnabled;  // character cut-in bands in a match (VISUAL_DIRECTION 6, CUTIN_SPEC)
     int CharacterInBoard;  // each well tinted in its character's colour, with a faint watermark of them
+    int ZenStyle;  // W-310: how Jiawei's Zen looks: ZEN_STYLE_CLASSIC or ZEN_STYLE_INK
     int BotEnabled;
     int HardDrop;
     int SoftDrop;
@@ -46,6 +47,8 @@ typedef struct Settings {
     int BotDifficulty;
     int BotPreset;
 }Settings;
+#define ZEN_STYLE_CLASSIC 0
+#define ZEN_STYLE_INK 1
 Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);
 // BlockSize clamped so the board, the vs-bot layout and the settings preview fit.

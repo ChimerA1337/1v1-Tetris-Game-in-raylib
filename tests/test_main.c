@@ -216,6 +216,7 @@ void test_layout_no_overlaps_any_menu(void);
 void test_zenfx_counter_counts_up_as_rows_land(void);
 void test_zenfx_release_fragments_follow_the_particles_setting(void);
 void test_zenfx_tier_hook_reaches_eight_lines(void);
+void test_zen_style_setting(void);
 void test_zen_timer_bar_sits_above_the_board(void);
 void test_zen_attack_events_for_cutins(void);
 void test_char_menu_has_no_editor_elements(void);
@@ -555,6 +556,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_zenfx_counter_counts_up_as_rows_land);
     RUN_TEST(test_zenfx_release_fragments_follow_the_particles_setting);
     RUN_TEST(test_zenfx_tier_hook_reaches_eight_lines);
+    RUN_TEST(test_zen_style_setting);
     RUN_TEST(test_zen_timer_bar_sits_above_the_board);
     RUN_TEST(test_zen_attack_events_for_cutins);
     RUN_TEST(test_char_menu_has_no_editor_elements);

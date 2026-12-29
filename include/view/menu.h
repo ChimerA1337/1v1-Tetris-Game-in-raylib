@@ -190,7 +190,8 @@ typedef enum SettingType {
     SETTING_KEY,
     SETTING_RESOLUTION,
     SETTING_BOOL,
-    SETTING_PRESET
+    SETTING_PRESET,
+    SETTING_ZEN_STYLE   // W-310: two choice boxes, Classic / Ink
 } SettingType;
 // W-274: the settings screen is split by a left tab rail. A field's tab
 // comes from its section (settingsFieldTab); every key binding lands under
