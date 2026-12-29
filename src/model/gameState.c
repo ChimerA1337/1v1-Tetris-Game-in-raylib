@@ -19,6 +19,11 @@ GameState *createGameState() {
     gameState->characterId = 0;
     gameState->spellCasts = 0;
     gameState->perfectClears = 0;
+    gameState->zenBankSerial = gameState->zenBankCount = 0;
+    gameState->zenReleaseSerial = gameState->zenReleaseLines = gameState->zenReleaseSent = 0;
+    gameState->remoteZenKnown = gameState->remoteZenActive = false;
+    gameState->remoteZenLines = 0;
+    gameState->remoteZenFrac = 0;
     gameState->botMode = 0;
     gameState->botWeights.landingHeight = -4.500158825;
     gameState->botWeights.linesCleared = 3.418126810;

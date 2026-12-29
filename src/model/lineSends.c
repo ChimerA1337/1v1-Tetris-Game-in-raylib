@@ -36,17 +36,21 @@ void recieveLine(GameState *gameState, int ignoredColumn) {
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;
     int w = board->xBlocks, h = board->yBlocks;
+    // W-300: during Zen the garbage rises from above the zen lines, which stay
+    // at the bottom
+    int row = h - 1 - (gameState->zoneActive ? gameState->zoneLines : 0);
+    if (row < 0) row = 0;
     for(int j = 0; j < w; j++) {
-        for(int i = 0; i < h-1; i++) {
+        for(int i = 0; i < row; i++) {
             replaceBlockUp(board, j, i);
         }
         if(j == ignoredColumn) {
-            getBlock(board, j, h-1)->color = THEME_WELL;
-            getBlock(board, j, h-1)->occupied = false;
+            getBlock(board, j, row)->color = THEME_WELL;
+            getBlock(board, j, row)->occupied = false;
         }
         else {
-            getBlock(board, j, h-1)->color = THEME_GARBAGE;
-            getBlock(board, j, h-1)->occupied = true;
+            getBlock(board, j, row)->color = THEME_GARBAGE;
+            getBlock(board, j, row)->occupied = true;
         }
     }
     applyBufferTint(board, settings);

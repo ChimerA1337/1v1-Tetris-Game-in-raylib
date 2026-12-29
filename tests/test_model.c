@@ -117,7 +117,13 @@ static GameState *makeGame(void) {
     gs->zoneActive = false;
     gs->zoneTimer = 0;
     gs->zoneLines = 0;
-    gs->zoneRestRowCount = 0;
+    gs->zenBankSerial = gs->zenBankCount = 0;
+    gs->zenReleaseSerial = gs->zenReleaseLines = gs->zenReleaseSent = 0;
+    gs->remoteZenKnown = gs->remoteZenActive = false;
+    gs->remoteZenLines = 0;
+    gs->remoteZenFrac = 0;
+    gs->attackTotal = 0;
+    gs->bestClearRank = 0;
     gs->zenFlashTimer = 0;
     gs->zenTimer = 0;
     gs->theoryFxActive = false;
@@ -807,14 +813,17 @@ void test_zen_zone_stores_then_detonates(void) {
     CHECK(gs->zenFlashTimer == ZEN_FLASH_DURATION);
     CHECK(clearLines(gs) == 1);
     CHECK(gs->zoneLines == 1);
-    CHECK(gs->zoneRestRowCount == 1 && gs->zoneRestRows[0] == 23);
+    for (int x = 0; x < width; x++) {  // the row sank to the bottom as a zen line
+        Color c = getBlock(board, x, 23)->color;
+        CHECK(getBlock(board, x, 23)->occupied && c.r == THEME_ZEN_ROW.r && c.g == THEME_ZEN_ROW.g && c.b == THEME_ZEN_ROW.b);
+    }
     CHECK(countOccupied(board) == width);
     CHECK(gs->linesSent == sentBefore);
     CHECK(gs->abilityCharge == 0.0f);
     CHECK(clearLines(gs) == 0);
     CHECK(gs->zoneLines == 1);
     CHECK(tryZen(gs));
-    CHECK(!gs->zoneActive && gs->zoneLines == 0 && gs->zoneRestRowCount == 0);
+    CHECK(!gs->zoneActive && gs->zoneLines == 0);
     CHECK(countOccupied(board) == 0);
     CHECK(gs->linesSent == sentBefore + (int)lround(1 * 0.8));
     CHECK(gs->abilityCharge == (float)lround(1 * 0.8));
@@ -854,16 +863,28 @@ void test_zen_zone_caps_at_max_lines(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
     gs->zoneActive = true;
-    gs->zoneLines = ZONE_MAX_LINES - 2;
+    gs->zoneTimer = ZONE_DURATION;
     Board *board = gs->boards->leftBoard;
-    int width = gs->settings->GridWidth;
-    for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
+    int width = gs->settings->GridWidth, h = board->yBlocks;
+    // 17 zen lines already banked: the field is the 3 visible rows above them
+    gs->zoneLines = ZONE_MAX_LINES - 3;
+    for (int y = h - gs->zoneLines; y < h; y++)
+        for (int x = 0; x < width; x++) { getBlock(board, x, y)->occupied = true; getBlock(board, x, y)->color = THEME_ZEN_ROW; }
+    int top = h - gs->zoneLines - 1;
+    for (int x = 0; x < width; x++) getBlock(board, x, top)->occupied = true;
     clearLines(gs);
-    CHECK(gs->zoneLines == ZONE_MAX_LINES - 1);
-    for (int y = 20; y < 24; y++)
+    CHECK(gs->zoneLines == ZONE_MAX_LINES - 2);
+    CHECK(gs->zoneActive);
+    top = h - gs->zoneLines - 1;
+    for (int y = top - 1; y <= top; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
+    int sentBefore = gs->linesSent;
     clearLines(gs);
-    CHECK(gs->zoneLines == ZONE_MAX_LINES);
+    // the 20th line fills the field: Zen releases at once with the cap
+    CHECK(!gs->zoneActive);
+    CHECK(gs->zenReleaseLines == ZONE_MAX_LINES);
+    CHECK(gs->linesSent == sentBefore + ZONE_MAX_LINES);
+    CHECK(countOccupied(board) == 0);
     freeGame(gs);
 }
 void test_zen_zone_timer_detonates(void) {
@@ -2096,5 +2117,220 @@ void test_msg_ready_duplicate_does_not_resend_start(void) {
     CHECK(mcm->peerReady == true);
     CHECK(gs->countdown == 0.5f);
     freeMenuState(gs->menuState);
+    freeGame(gs);
+}
+// W-300 regression: a full row must never be left on the board after Zen
+// starts, ends or resolves its lines. The old zone remembered resting rows by
+// index; an earlier-banked lower row shifted the later ones at detonation, and
+// garbage moved them, so full rows stayed until the next piece dropped.
+static bool zenFullRowLeft(GameState *gs) {
+    Board *b = gs->boards->leftBoard;
+    int bottom = b->yBlocks - (gs->zoneActive ? gs->zoneLines : 0);
+    for (int y = 0; y < bottom; y++)
+        if (isLineFull(b, b->xBlocks, y)) return true;
+    return false;
+}
+static void zenFillRow(Board *b, int y, int hole) {
+    for (int x = 0; x < b->xBlocks; x++) {
+        getBlock(b, x, y)->occupied = x != hole;
+        getBlock(b, x, y)->color = THEME_PIECE_J;
+    }
+}
+void test_zen_end_leaves_no_full_row_after_banking_bottom_first(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    CHECK(tryZen(gs));
+    zenFillRow(b, 23, -1);
+    zenFillRow(b, 22, 4);
+    clearLines(gs);
+    zenFillRow(b, 21, -1);
+    zenFillRow(b, 20, 6);
+    clearLines(gs);
+    CHECK(gs->zoneLines == 2);
+    CHECK(tryZen(gs));  // release
+    CHECK(!gs->zoneActive);
+    CHECK(!zenFullRowLeft(gs));
+    freeGame(gs);
+}
+void test_zen_end_leaves_no_full_row_after_garbage(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    CHECK(tryZen(gs));
+    zenFillRow(b, 23, -1);
+    zenFillRow(b, 22, 3);
+    clearLines(gs);
+    CHECK(gs->zoneLines == 1);
+    gs->linesToRecieve = 2;
+    recieveLines(gs);
+    CHECK(tryZen(gs));  // release
+    CHECK(!zenFullRowLeft(gs));
+    int garbage = 0;
+    for (int y = 0; y < b->yBlocks; y++)
+        if (getBlock(b, 0, y)->occupied && isGarbageColor(getBlock(b, 0, y)->color)) garbage++;
+    CHECK(garbage == 2 || garbage == 1);  // two garbage rows survive (column 0 may be the hole)
+    freeGame(gs);
+}
+void test_zen_start_resolves_a_full_row_at_once(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = 2 * ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    zenFillRow(b, 23, -1);  // e.g. left by Forget the Theory, which commits without a clear
+    zenFillRow(b, 22, 5);
+    CHECK(tryZen(gs));
+    CHECK(!zenFullRowLeft(gs));
+    CHECK(tryZen(gs));      // release
+    CHECK(!zenFullRowLeft(gs));
+    zenFillRow(b, 23, -1);
+    CHECK(tryZen(gs));      // reactivate with a full row waiting
+    CHECK(!zenFullRowLeft(gs));
+    freeGame(gs);
+}
+// W-300: a full row sinks to the bottom as a zen line; the rows above it stay
+// put, the rows below it move up, so the field shrinks from below.
+void test_zen_lines_go_to_the_bottom(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    CHECK(tryZen(gs));
+    zenFillRow(b, 23, 2);           // a hole in column 2
+    zenFillRow(b, 22, -1);          // full
+    zenFillRow(b, 21, 7);           // a hole in column 7
+    getBlock(b, 5, 20)->occupied = true;
+    CHECK(clearLines(gs) == 1);
+    CHECK(gs->zoneLines == 1);
+    for (int x = 0; x < b->xBlocks; x++) {
+        Color c = getBlock(b, x, 23)->color;
+        CHECK(getBlock(b, x, 23)->occupied && c.r == THEME_ZEN_ROW.r && c.g == THEME_ZEN_ROW.g);
+    }
+    CHECK(!getBlock(b, 2, 22)->occupied && getBlock(b, 3, 22)->occupied);   // old row 23, moved up
+    CHECK(!getBlock(b, 7, 21)->occupied && getBlock(b, 6, 21)->occupied);   // row 21 stays
+    CHECK(getBlock(b, 5, 20)->occupied);                                     // and so does row 20
+    CHECK(gs->zenBankSerial == 1 && gs->zenBankCount == 1 && gs->zenBankRows[0] == 22);
+    // a second clear stacks on top of the first zen line
+    zenFillRow(b, 22, -1);
+    CHECK(clearLines(gs) == 1);
+    CHECK(gs->zoneLines == 2);
+    CHECK(getBlock(b, 0, 22)->color.r == THEME_ZEN_ROW.r && !getBlock(b, 7, 21)->occupied);
+    CHECK(gs->linesSent == 0);       // nothing goes out until the release
+    freeGame(gs);
+}
+// W-300: garbage that lands during Zen rises from above the zen lines.
+void test_zen_garbage_rises_above_the_zen_lines(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    CHECK(tryZen(gs));
+    zenFillRow(b, 23, -1);
+    zenFillRow(b, 22, -1);
+    clearLines(gs);
+    CHECK(gs->zoneLines == 2);
+    gs->linesToRecieve = 3;
+    recieveLines(gs);
+    for (int y = 22; y < 24; y++) CHECK(getBlock(b, 0, y)->color.r == THEME_ZEN_ROW.r);
+    for (int y = 19; y < 22; y++) {
+        int filled = 0;
+        for (int x = 0; x < b->xBlocks; x++) filled += getBlock(b, x, y)->occupied;
+        CHECK(filled == b->xBlocks - 1);
+    }
+    freeGame(gs);
+}
+// W-300: the release clears every zen line at once and sends one line per zen
+// line x the damage multiplier, cancelling pending garbage first.
+void test_zen_release_clears_all_and_attacks(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->damageMultiplier = 0.8f;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    Board *b = gs->boards->leftBoard;
+    CHECK(tryZen(gs));
+    for (int round = 0; round < 3; round++) {
+        zenFillRow(b, 23 - gs->zoneLines, -1);
+        zenFillRow(b, 22 - gs->zoneLines, -1);
+        getBlock(b, 4, 21 - gs->zoneLines)->occupied = true;
+        clearLines(gs);
+    }
+    CHECK(gs->zoneLines == 6);
+    int cells = countOccupied(b);
+    gs->linesToRecieve = 1;
+    int sent = gs->linesSent, release = gs->zenReleaseSerial;
+    CHECK(tryZen(gs));
+    CHECK(!gs->zoneActive && gs->zoneLines == 0);
+    CHECK(gs->zenReleaseSerial == release + 1 && gs->zenReleaseLines == 6);
+    CHECK(gs->zenReleaseSent == (int)lround(6 * 0.8));
+    CHECK(gs->linesToRecieve == 0);                             // 1 cancelled
+    CHECK(gs->linesSent == sent + (int)lround(6 * 0.8) - 1);
+    CHECK(gs->abilityCharge == (float)lround(6 * 0.8));       // charge counts before cancelling
+    CHECK(countOccupied(b) == cells - 6 * b->xBlocks);
+    CHECK(getBlock(b, 4, 23)->occupied);                        // the stack dropped to the floor
+    CHECK(strcmp(gs->calloutPrefix, "ZEN") == 0 && strcmp(gs->calloutMain, "6 LINES") == 0);
+    CHECK(strcmp(gs->bestClearText, "ZEN 6 LINES") == 0);
+    freeGame(gs);
+}
+// W-300: the 8-line tier and the time bar's fraction.
+void test_zen_tier_and_time_fraction(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    CHECK(!zenIntensified(gs));
+    CHECK(zenTimeFraction(gs) == 0.0f);
+    CHECK(tryZen(gs));
+    CHECK(zenTimeFraction(gs) == 1.0f);
+    gs->zoneLines = ZEN_TIER_LINES - 1;
+    CHECK(!zenIntensified(gs));
+    gs->zoneLines = ZEN_TIER_LINES;
+    CHECK(zenIntensified(gs));
+    tickCharacterAbilities(gs, ZONE_DURATION / 2);
+    CHECK(fabsf(zenTimeFraction(gs) - 0.5f) < 0.001f);
+    tickCharacterAbilities(gs, ZONE_DURATION / 4);
+    CHECK(fabsf(zenTimeFraction(gs) - 0.25f) < 0.001f);
+    gs->zoneLines = 0;   // (no rows on the board in this test)
+    tickCharacterAbilities(gs, ZONE_DURATION);
+    CHECK(!gs->zoneActive);
+    CHECK(zenTimeFraction(gs) == 0.0f);
+    CHECK(!zenIntensified(gs));
+    freeGame(gs);
+}
+// W-300: each zen line plays the next note up the zither's pentatonic scale,
+// held at the top from the 8th line; several lines play one chord.
+void test_zen_note_steps_and_cap(void) {
+    static const int semis[9] = { 0, 2, 5, 7, 9, 12, 14, 17, 17 };
+    for (int n = 1; n <= 9; n++) CHECK(zenNoteSemitone(zenNoteStep(n)) == semis[n - 1]);
+    for (int n = 9; n <= 40; n++) CHECK(zenNoteStep(n) == ZEN_NOTE_STEPS - 1);
+    CHECK(zenNoteSemitone(zenNoteStep(40)) <= 18);              // capped at 1.5 octaves
+    for (int s = 1; s < ZEN_NOTE_STEPS; s++) CHECK(zenNoteVolume(s) < zenNoteVolume(s - 1));
+    CHECK(zenNoteVolume(ZEN_NOTE_STEPS - 1) > 0.5f);
+    int steps[3];
+    CHECK(zenBankChord(0, 1, steps) == 1 && steps[0] == 0);
+    CHECK(zenBankChord(2, 4, steps) == 2 && steps[0] == 3 && steps[1] == 2);
+    CHECK(zenBankChord(4, 8, steps) == 3 && steps[0] == 7 && steps[2] == 4);
+    CHECK(zenBankChord(10, 12, steps) == 1 && steps[0] == ZEN_NOTE_STEPS - 1);   // at the cap: one note
+    CHECK(zenBankChord(5, 5, steps) == 0);
+    // a Zen clear plays the chord instead of the plain clear sound and combo step
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    gs->abilityCharge = ZEN_COST;
+    gs->piecesPlaced = 1;
+    gs->combo = 3;
+    CHECK(tryZen(gs));
+    int notes = zenNoteRequestCount(), line = sfxRequestCount(SFX_LINE), combo = sfxRequestCount(SFX_COMBO0 + 2);
+    zenFillRow(gs->boards->leftBoard, 23, -1);
+    zenFillRow(gs->boards->leftBoard, 22, -1);
+    clearLines(gs);
+    CHECK(zenNoteRequestCount() == notes + 2);
+    CHECK(sfxRequestCount(SFX_LINE) == line);
+    CHECK(sfxRequestCount(SFX_COMBO0 + 2) == combo);
     freeGame(gs);
 }

@@ -1023,6 +1023,7 @@ static bool stepDone(GameState *gs, BotPlan *p, const bool occ[PW][PH]) {
 }
 bool botPlanTick(GameState *gs) {
     if (gs->mino == NULL || gs->dead || !scripted(gs->botWeights.strategy)) return false;
+    if (gs->zoneActive) return false;   // W-300: the plain search plays Zen's raised floor
     BotPlan *p = getPlan(gs);
     if (p == NULL) return false;
     openerBookLoad();

@@ -16,6 +16,7 @@
 #include "shared/settings.h"
 #include "view/hold.h"
 #include "view/menu.h"
+#include "view/theme.h"
 static int countOccupied(Board *board) {
     int n = 0;
     for (int x = 0; x < board->xBlocks; x++)
@@ -220,7 +221,7 @@ void test_bot_difficulty_and_preset_settings_round_trip(void) {
     freeSettings(s);
     freeSettings(d);
 }
-void test_bot_policy_jiawei_undo_and_zen_on_danger(void) {
+void test_bot_policy_jiawei_undo_on_danger(void) {
     GameState *gs = createGameState();
     CharacterDef jw;
     getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
@@ -238,9 +239,84 @@ void test_bot_policy_jiawei_undo_and_zen_on_danger(void) {
     CHECK(gs->undoCooldown == UNDO_COOLDOWN);
     CHECK(!gs->hasLastPlaced);
     CHECK(countOccupied(gs->boards->leftBoard) == before - 4);
+    // W-300: zen lines raise the floor, so the bot never starts Zen in danger
+    CHECK(!gs->zoneActive);
+    CHECK(gs->abilityCharge == 100.0f);
+    freeGameState(gs);
+}
+// W-300: the bot starts Zen while it is safe and releases it in danger.
+void test_bot_policy_jiawei_zen_when_calm_release_in_danger(void) {
+    GameState *gs = createGameState();
+    CharacterDef jw;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+    applyCharacter(gs, &jw);
+    resetGame(gs);
+    gs->abilityCharge = 100;
+    gs->undoCooldown = UNDO_COOLDOWN;
+    botUseAbilities(gs);
+    CHECK(!gs->zoneActive);   // nothing to bank yet
+    for (int x = 0; x < gs->boards->leftBoard->xBlocks - 1; x++) fillColumn(gs, x, 7);
+    botUseAbilities(gs);
     CHECK(gs->zoneActive);
     CHECK(gs->abilityCharge == 100.0f - ZEN_COST);
+    botUseAbilities(gs);   // calm, nothing banked: Zen keeps running
+    CHECK(gs->zoneActive);
+    // three zen lines banked, then the stack climbs into the danger rows
+    Board *b = gs->boards->leftBoard;
+    for (int y = 0; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+    for (int y = b->yBlocks - 3; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++) { getBlock(b, x, y)->occupied = true; getBlock(b, x, y)->color = THEME_ZEN_ROW; }
+    gs->zoneLines = 3;
+    for (int x = 0; x < b->xBlocks - 1; x++) fillColumn(gs, x, 18);
+    int sent = gs->linesSent;
+    botUseAbilities(gs);
+    CHECK(!gs->zoneActive);
+    CHECK(gs->linesSent > sent);
     freeGameState(gs);
+}
+// W-300: during Zen the bot's search stands on the zen lines: it never
+// places into them, and every clear it makes sinks to the bottom.
+void test_bot_plays_on_the_zen_floor(void) {
+    int bankedBy[2] = { 0, 0 };
+    const int presets[2] = { 0, 2 };   // All-rounder, 4-Wide (Jiawei's bot)
+    for (int p = 0; p < 2; p++) {
+        srand(1234 + p);
+        GameState *gs = createGameState();
+        applyBotPreset(gs, presets[p]);
+        gs->botWeights.mistakeRate = 0;
+        CharacterDef jw;
+        getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+        applyCharacter(gs, &jw);
+        resetGame(gs);
+        gs->botMode = 2;
+        gs->abilityCharge = ZEN_COST;
+        CHECK(tryZen(gs));
+        gs->zoneTimer = 1000.0f;
+        Board *b = gs->boards->leftBoard;
+        int h = b->yBlocks;
+        for (int y = h - 4; y < h; y++)
+            for (int x = 0; x < b->xBlocks; x++) { getBlock(b, x, y)->occupied = true; getBlock(b, x, y)->color = THEME_ZEN_ROW; }
+        gs->zoneLines = 4;
+        CHECK(botZenFieldHeight(gs, h) == h - 4);
+        for (int i = 0; i < 80 && !gs->dead && gs->zoneActive; i++) {
+            heuristicBotTick(gs);
+            if (!gs->zoneActive) break;   // released in danger
+            // the zen lines stay one solid block at the bottom
+            for (int y = h - gs->zoneLines; y < h; y++)
+                for (int x = 0; x < b->xBlocks; x++) {
+                    Color c = getBlock(b, x, y)->color;
+                    CHECK(getBlock(b, x, y)->occupied && c.r == THEME_ZEN_ROW.r && c.b == THEME_ZEN_ROW.b);
+                }
+            for (int y = 0; y < h - gs->zoneLines; y++) CHECK(!isLineFull(b, b->xBlocks, y));
+        }
+        CHECK(!gs->dead);
+        bankedBy[p] = (gs->zoneActive ? gs->zoneLines : gs->zenReleaseLines) - 4;
+        printf("zen floor bot %d: banked %d, active %d\n", presets[p], bankedBy[p], gs->zoneActive);
+        freeGameState(gs);
+    }
+    CHECK(bankedBy[0] > 0);
+    CHECK(bankedBy[1] > 0);
 }
 void test_bot_policy_lisa_spike_cleanstack(void) {
     GameState *gs = createGameState();

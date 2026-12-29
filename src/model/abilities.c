@@ -9,6 +9,7 @@
 #include "shared/definitions.h"
 #include "shared/audio.h"
 #include "shared/spells.h"
+#include "view/particles.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -115,7 +116,8 @@ bool tryUndo(GameState *gameState) {
     for (int i = 0; i < 4; i++) {
         int x = gameState->lastPlacedCells[i][0];
         int y = gameState->lastPlacedCells[i][1];
-        if (x >= 0 && x < board->xBlocks && y >= 0 && y < board->yBlocks) {
+        int zenTop = board->yBlocks - (gameState->zoneActive ? gameState->zoneLines : 0);
+        if (x >= 0 && x < board->xBlocks && y >= 0 && y < zenTop) {
             Block *b = getBlock(board, x, y);
             b->occupied = false;
             b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE
@@ -142,31 +144,94 @@ bool tryUndo(GameState *gameState) {
     playSfx(SFX_UNDO);
     return true;
 }
+// W-300: true while Zen runs with ZEN_TIER_LINES or more zen lines banked
+// (the effects step up a tier).
+bool zenIntensified(const GameState *gameState) {
+    return gameState->zoneActive && gameState->zoneLines >= ZEN_TIER_LINES;
+}
+// What is left of the Zen time, 1 at the start and 0 when it ends (or is off).
+float zenTimeFraction(const GameState *gameState) {
+    if (!gameState->zoneActive) return 0.0f;
+    float f = gameState->zoneTimer / ZONE_DURATION;
+    return f < 0 ? 0.0f : (f > 1 ? 1.0f : f);
+}
+// Runs the line check now, so no full row waits for the next piece: at Zen's
+// start (the rows become zen lines), its end and after the release. The
+// active piece's pending spin is kept for its own lock.
+void zenSettleFullRows(GameState *gameState) {
+    Board *board = gameState->boards->leftBoard;
+    int bottom = board->yBlocks - (gameState->zoneActive ? gameState->zoneLines : 0);
+    bool any = false;
+    for (int y = BUFFER_ROWS; y < bottom && !any; y++)
+        if (isLineFull(board, board->xBlocks, y)) any = true;
+    if (!any) return;
+    int spin = gameState->pendingSpinType, tier = gameState->spinTier;
+    gameState->pendingSpinType = -1;
+    clearLines(gameState);
+    gameState->pendingSpinType = spin;
+    gameState->spinTier = tier;
+}
+// The release: every zen line clears at once and goes out as one attack,
+// one line per zen line x the damage multiplier (the pre-W-300 Zen rate). It
+// cancels pending garbage first, like any other attack (SPEC section 5).
 void detonateZone(GameState *gameState) {
     if (!gameState->zoneActive) return;
-    gameState->zoneActive = false;
     int lines = gameState->zoneLines;
+    gameState->zoneActive = false;
     gameState->zoneLines = 0;
     gameState->zoneTimer = 0;
     Board *board = gameState->boards->leftBoard;
-    int width = board->xBlocks;
-    Color boardColor = THEME_WELL;
-    for (int r = 0; r < gameState->zoneRestRowCount; r++)
-        clearLine(board, width, gameState->zoneRestRows[r], boardColor);
-    gameState->zoneRestRowCount = 0;
-    if (lines <= 0) return;
-    int sent = (int)lround(lines * gameState->damageMultiplier);
-    gameState->linesSent += sent;
-    gameState->abilityCharge += sent;
-    const char *clearName = lines == 1 ? "single" : lines == 2 ? "double" :
-                            lines == 3 ? "triple" : lines == 4 ? "tetorisu" : "zen burst";
-    char text[48];
-    if (lines > 4) snprintf(text, sizeof(text), "%s x%d", clearName, lines);
-    else snprintf(text, sizeof(text), "zen %s", clearName);
-    setActionText(gameState, text);
-    playSfx(SFX_ZEN_SHATTER);
-    spellYell(gameState, "ult");
-    gameState->spellCasts++;
+    int w = board->xBlocks, h = board->yBlocks;
+    if (lines > h) lines = h;
+    // drop everything above the zen lines by their height
+    for (int y = h - 1; y >= 0; y--)
+        for (int x = 0; x < w; x++) {
+            Block *to = getBlock(board, x, y);
+            int sy = y - lines;
+            if (sy >= 0) {
+                Block *from = getBlock(board, x, sy);
+                to->occupied = from->occupied;
+                to->color = from->color;
+            } else {
+                to->occupied = false;
+            }
+        }
+    applyBufferTint(board, gameState->settings);
+    int sent = lines > 0 ? (int)lround(lines * gameState->damageMultiplier) : 0;
+    gameState->zenReleaseLines = lines;
+    gameState->zenReleaseSent = sent;
+    gameState->zenReleaseSerial++;
+    if (lines > 0) {
+        int cancel = sent < gameState->linesToRecieve ? sent : gameState->linesToRecieve;
+        if (cancel > 0 && cancel == gameState->linesToRecieve) playSfx(SFX_CANCEL);
+        gameState->linesToRecieve -= cancel;
+        gameState->linesSent += sent - cancel;
+        gameState->abilityCharge += sent;
+        gameState->attackTotal += sent;
+        char text[48];
+        snprintf(text, sizeof(text), "zen %d line%s", lines, lines == 1 ? "" : "s");
+        setActionText(gameState, text);
+        // the callout and the results card's best clear
+        ClearCallout c = { "ZEN", "", lines >= ZEN_TIER_LINES ? 3 : 2, CALLOUT_PLAIN };
+        snprintf(c.main, sizeof(c.main), "%d LINE%s", lines % 100, lines == 1 ? "" : "S");
+        snprintf(gameState->calloutPrefix, sizeof(gameState->calloutPrefix), "%s", c.prefix);
+        snprintf(gameState->calloutMain, sizeof(gameState->calloutMain), "%s", c.main);
+        gameState->calloutTier = c.tier;
+        gameState->calloutKind = c.kind;
+        gameState->calloutCombo = 0;
+        gameState->calloutAge = 0.0f;
+        int rank = clearRank(c, lines, sent);
+        if (rank > gameState->bestClearRank) {
+            gameState->bestClearRank = rank;
+            gameState->bestClearKind = c.kind;
+            clearCalloutName(c, gameState->bestClearText, sizeof(gameState->bestClearText));
+        }
+        playSfx(SFX_ZEN_SHATTER);
+        shakeScreen(lines >= ZEN_TIER_LINES ? 14.0f : 9.0f);
+        spellYell(gameState, "ult");
+        gameState->spellCasts++;
+    }
+    zenSettleFullRows(gameState);
 }
 bool tryZen(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
@@ -179,10 +244,10 @@ bool tryZen(GameState *gameState) {
     gameState->zoneActive = true;
     gameState->zoneTimer = ZONE_DURATION;
     gameState->zoneLines = 0;
-    gameState->zoneRestRowCount = 0;
     gameState->zenFlashTimer = ZEN_FLASH_DURATION;
     setActionText(gameState, "zen");
     playSfx(SFX_ZEN_START);
+    zenSettleFullRows(gameState);
     return true;
 }
 static void computeRandomPiece(Board *board, int *typeOut, int *anchorXOut,

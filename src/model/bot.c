@@ -177,6 +177,7 @@ static bool hasTSpinSlot(const int heights[10], int width) {
     }
     return false;
 }
+#define BOT_ZEN_MIN_STACK 6   // rows of stack before the bot starts Zen
 void botUseAbilities(GameState *gameState) {
     if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0)
         return;
@@ -209,17 +210,24 @@ void botUseAbilities(GameState *gameState) {
             if (tSoon && gameState->cooldownS <= 0) tryAbility(gameState, 1);
         }
     }
+    // W-300 Zen: zen lines raise the floor and the stack does not come down
+    // while it runs, so the bot banks lines while it is safe and releases when
+    // it gets into trouble (or the zen lines take half the field).
+    if (gameState->characterId == CHARACTER_JIAWEI && pol.useD) {
+        if (gameState->zoneActive) {
+            int fieldRows = board->yBlocks - BUFFER_ROWS;
+            bool half = gameState->zoneLines * 2 >= fieldRows;
+            if ((panic && gameState->zoneLines >= 2) || (danger && gameState->zoneLines >= 1) || half)
+                tryAbility(gameState, 2);
+        } else if (!panic && gameState->abilityCharge >= ZEN_COST + pol.chargeD &&
+                   board->yBlocks - topRow >= BOT_ZEN_MIN_STACK) {
+            tryAbility(gameState, 2);   // something to bank, still safe
+        }
+        return;
+    }
     if (pol.useD && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 2) + pol.chargeD) {
         if (!panic) return;
-        if (gameState->characterId == CHARACTER_JIAWEI) {
-            if (gameState->zoneActive) {
-                if (gameState->zoneLines >= 2) tryAbility(gameState, 2);
-            } else if (gameState->abilityCharge >= ZEN_COST + pol.chargeD) {
-                tryAbility(gameState, 2);
-            }
-        } else if (gameState->characterId == CHARACTER_LISA) {
-            tryAbility(gameState, 2);
-        }
+        if (gameState->characterId == CHARACTER_LISA) tryAbility(gameState, 2);
     }
 }
 static void computePieceCells(GameState *gameState, MinoType type, int rotation, int cells[4][2]) {
@@ -951,7 +959,9 @@ static void setStrategyContext(GameState *gameState, bool occ[10][24], int width
         if (!(x >= wellLeft && x < wellLeft + 4) && h > towerH) towerH = h;
     }
     int pending = gameState->linesToRecieve > 0 ? gameState->linesToRecieve : 0;
-    g_ctx.fwCombo = fw && (gameState->combo > 0 || towerH + pending >= FW_DANGER);
+    // W-300: in Zen the 4-wide runs its combo at once, so the towers sink
+    // into zen lines instead of waiting for danger
+    g_ctx.fwCombo = fw && (gameState->combo > 0 || towerH + pending >= FW_DANGER || gameState->zoneActive);
     g_ctx.calm = maxH + pending < (height - BUFFER_ROWS) - 6;
     g_ctx.lstForced = false;
     Color colors[7];
@@ -1117,11 +1127,18 @@ static void learnedBotTick(GameState *gameState, bool occ[10][24], int width, in
     }
     applyMove(gameState, pick.move);
 }
+// Rows the bot's search sees during Zen: the board down to the zen lines,
+// never fewer than the buffer plus one visible row.
+int botZenFieldHeight(const GameState *gameState, int height) {
+    if (!gameState->zoneActive) return height;
+    int h = height - gameState->zoneLines;
+    return h < BUFFER_ROWS + 1 ? BUFFER_ROWS + 1 : h;
+}
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
     // The feature set assumes the standard 10x24 board; on any other size the
     // learned bot plays the plain beam search below.
-    if (gameState->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED &&
+    if (gameState->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED && !gameState->zoneActive &&
         gameState->settings->GridWidth == F63_W && gameState->settings->GridHeight == F63_H) {
         for (int t = MinoI; t <= MinoZ; t++) {
             int cells[4][2];
@@ -1149,6 +1166,10 @@ void heuristicBotTick(GameState *gameState) {
     int height = gameState->settings->GridHeight;
     if (width > 10) width = 10;
     if (height > 24) height = 24;
+    // W-300: during Zen the zen lines are the floor. The search sees only the
+    // field above them, so a clear there simply drops the rows above it, which
+    // matches the real move relative to the stack (the row sinks below).
+    if (gameState->zoneActive) height = botZenFieldHeight(gameState, height);
     bool occ[10][24] = {{false}};
     for (int x = 0; x < width; x++)
         for (int y = 0; y < height; y++)

@@ -23,6 +23,12 @@
 #define THEME_JADE         (Color){ 0x3F, 0xC1, 0xB0, 0xFF }
 #define THEME_GARBAGE      (Color){ 0x4A, 0x4F, 0x68, 0xFF }
 #define THEME_GARBAGE_NOTCH (Color){ 0x34, 0x38, 0x50, 0xFF }
+// W-300: a banked zen line at the bottom of Jiawei's board (sumi ink with an
+// indigo cast; not grey, so it never reads as garbage).
+#define THEME_ZEN_ROW      (Color){ 0x1B, 0x17, 0x33, 0xFF }
+// Washi paper, the Zen world's ground, and the ink drawn on it.
+#define THEME_PAPER        (Color){ 0xF3, 0xEE, 0xE2, 0xFF }
+#define THEME_SUMI         (Color){ 0x16, 0x13, 0x1D, 0xFF }
 // Guideline hues lifted for a dark well (the piece colours; not a setting).
 #define THEME_PIECE_I      (Color){ 0x4F, 0xD8, 0xF0, 0xFF }
 #define THEME_PIECE_O      (Color){ 0xF7, 0xD0, 0x46, 0xFF }

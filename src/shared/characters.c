@@ -210,7 +210,6 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->zoneActive = false;
     gameState->zoneTimer = 0;
     gameState->zoneLines = 0;
-    gameState->zoneRestRowCount = 0;
     gameState->zenFlashTimer = 0;
     gameState->zenTimer = 0;
     gameState->theoryFxActive = false;
@@ -237,7 +236,7 @@ static const char *JIAWEI_LORE =
 static const char *JIAWEI_ABILITY[4] = {
     "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.",
     "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.",
-    "D - Zen (42 charge): 20s meditation zone - cleared lines rest, then all detonate at once.",
+    "D - Zen (42 charge): 20s of stillness - cleared lines sink to the bottom, then all release at once.",
     "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
 };
 static const char *LISA_LORE =

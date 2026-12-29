@@ -19,6 +19,13 @@ evaluator).
 - The bot plays by the player's rules: its own board, the same stamina, the
   same garbage timer, and its character's abilities, cast by a per-character
   policy in `data/characters.txt`.
+- **Jiawei's Zen** (SPEC §6): zen lines raise the floor and the stack does
+  not come down while Zen runs. The bot starts Zen only when it is safe and
+  has at least 6 rows of stack to bank, and releases it in danger (one zen
+  line is enough), when garbage threatens with 2+ banked, or once the zen
+  lines take half the field. While Zen runs, every search (the beam, the
+  4-wide combo, the scripted plans hand over to the beam) treats the top of
+  the zen lines as the floor, and the 4-Wide runs its combo at once.
 
 ## Playstyles (the Bot screen's six buttons)
 

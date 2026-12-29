@@ -49,5 +49,13 @@ void setSpellVoices(bool on);
 bool spellVoicesOn(void);
 int spellVoiceRequestCount(void);  // playSpellSfx calls so far (tests)
 float getSfxVolume(void);
+// W-300 Zen: one note per zen line banked, up the zither's pentatonic scale.
+#define ZEN_NOTE_STEPS 8
+int zenNoteStep(int bankedCount);     // step for the bankedCount-th line (held at the top)
+int zenNoteSemitone(int step);        // semitones above the first note
+float zenNoteVolume(int step);        // 1 for the first note, softer going up
+int zenBankChord(int before, int after, int steps[3]);
+void playZenBankSfx(int before, int after);
+int zenNoteRequestCount(void);        // notes played so far (tests)
 float getVoiceVolume(void);
 #endif

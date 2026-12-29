@@ -115,11 +115,11 @@ typedef struct GameState {
     bool undoFxActive;
     float undoFxTimer;
     int undoFxCells[4][2];
+    // Zen (W-300): while zoneActive, every full row moves to the bottom of the
+    // board as a "zen line"; zoneLines of them stack there (the bottom rows).
     bool zoneActive;
     float zoneTimer;
     int zoneLines;
-    int zoneRestRows[64];
-    int zoneRestRowCount;
     float zenFlashTimer;
     bool doubleTBag;
     float cooldownA, cooldownS, cooldownD;
@@ -189,6 +189,22 @@ typedef struct GameState {
     // react to their changes): spells cast and perfect clears.
     int spellCasts;
     int perfectClears;
+    // W-300 Zen presentation events (never reset; view/zenFx.c reacts to the
+    // serials): the rows the last bank threw down, with their colours from
+    // before the move, and the last release (lines banked, attack sent).
+    int zenBankSerial;
+    int zenBankCount;
+    int zenBankRows[ZEN_FX_ROWS];
+    Color zenBankColors[ZEN_FX_ROWS][ZEN_FX_COLS];
+    int zenReleaseSerial;
+    int zenReleaseLines;
+    int zenReleaseSent;
+    // W-300: the online opponent's Zen, from its state packets (absent from
+    // older builds: remoteZenKnown stays false)
+    bool remoteZenKnown;
+    bool remoteZenActive;
+    int remoteZenLines;
+    float remoteZenFrac;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

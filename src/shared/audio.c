@@ -46,6 +46,9 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/holdtick3.wav",
     "data/sounds/holdconfirm.wav",
 };
+// W-300: the zen-line notes, one zither pluck per step of the zither's own
+// pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).
+static Sound zenNotes[ZEN_NOTE_STEPS];
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
@@ -54,6 +57,11 @@ void initAudio(void) {
         sounds[i] = LoadSound(soundFiles[i]);
         if (!IsSoundValid(sounds[i])) {
         }
+    }
+    for (int i = 0; i < ZEN_NOTE_STEPS; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/zenbank%d.wav", i);
+        zenNotes[i] = LoadSound(path);
     }
     audioReady = true;
 }
@@ -116,6 +124,8 @@ void freeAudio(void) {
     freeSpellSfx();
     for (int i = 0; i < SFX_NUM; i++)
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
+    for (int i = 0; i < ZEN_NOTE_STEPS; i++)
+        if (IsSoundValid(zenNotes[i])) UnloadSound(zenNotes[i]);
     CloseAudioDevice();
     audioReady = false;
 }
@@ -134,4 +144,50 @@ void playComboSfx(int combo) {
     if (idx < 0) idx = 0;
     if (idx > SFX_COMBO15 - SFX_COMBO0) idx = SFX_COMBO15 - SFX_COMBO0;
     playSfx(SFX_COMBO0 + idx);
+}
+// W-300: each zen line banked plays the next note up the zither's pentatonic
+// scale; from the 8th line on the top note holds (17 semitones, about 1.4
+// octaves up). Higher notes play a little softer so they never pierce.
+static const int ZEN_SCALE[5] = { 0, 2, 5, 7, 9 };
+int zenNoteStep(int bankedCount) {
+    int i = bankedCount - 1;
+    if (i < 0) i = 0;
+    if (i > ZEN_NOTE_STEPS - 1) i = ZEN_NOTE_STEPS - 1;
+    return i;
+}
+int zenNoteSemitone(int step) {
+    if (step < 0) step = 0;
+    if (step > ZEN_NOTE_STEPS - 1) step = ZEN_NOTE_STEPS - 1;
+    return ZEN_SCALE[step % 5] + 12 * (step / 5);
+}
+float zenNoteVolume(int step) {
+    return 1.0f - 0.022f * (float)zenNoteSemitone(step);
+}
+// A clear that banks several lines plays one chord: the note of the top new
+// line, with the lowest new one under it (and the middle for 3+), each
+// distinct, never stacked copies. Returns the voice count, steps high to low.
+int zenBankChord(int before, int after, int steps[3]) {
+    if (after <= before) return 0;
+    int n = 0;
+    int top = zenNoteStep(after), low = zenNoteStep(before + 1);
+    steps[n++] = top;
+    if (after - before >= 3) {
+        int mid = zenNoteStep((before + 1 + after) / 2);
+        if (mid != top && mid != low) steps[n++] = mid;
+    }
+    if (low != top) steps[n++] = low;
+    return n;
+}
+static int zenNoteRequests = 0;
+int zenNoteRequestCount(void) { return zenNoteRequests; }
+void playZenBankSfx(int before, int after) {
+    int steps[3];
+    int n = zenBankChord(before, after, steps);
+    for (int i = 0; i < n; i++) {
+        zenNoteRequests++;
+        if (!audioReady || !IsSoundValid(zenNotes[steps[i]])) continue;
+        float under = i == 0 ? 1.0f : 0.6f;   // the lower voices sit under the top note
+        SetSoundVolume(zenNotes[steps[i]], sfxVolume * zenNoteVolume(steps[i]) * under);
+        PlaySound(zenNotes[steps[i]]);
+    }
 }

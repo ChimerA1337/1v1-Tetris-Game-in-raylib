@@ -34,6 +34,11 @@
 #define ZEN_COST 42.0f
 #define ZONE_DURATION 20.0f
 #define ZONE_MAX_LINES 20
+// W-300: from this many banked zen lines the Zen effects step up a tier.
+#define ZEN_TIER_LINES 8
+// Rows (and columns) of a bank the view animates.
+#define ZEN_FX_ROWS 8
+#define ZEN_FX_COLS 16
 #define ZEN_PASSIVE_INTERVAL 30.0f
 #define ZEN_PASSIVE_BONUS 0.05f
 #define FORGET_THEORY_PIECES 3

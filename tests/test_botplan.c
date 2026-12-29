@@ -201,6 +201,7 @@ void test_botplan_opener_kid_state_transitions(void) {
 // W-185: the 4-wide bot never clears a line while it upstacks; it downstacks
 // only once the tower plus the pending garbage reaches FW_DANGER (14) rows,
 // or while a combo it started is still running, and then it combos.
+// W-300: or while Jiawei's Zen runs (its towers sink into zen lines).
 void test_four_wide_bot_upstacks_until_danger(void) {
     int clears = 0, longest = 0;
     for (unsigned seed = 1; seed <= 3; seed++) {
@@ -217,13 +218,14 @@ void test_four_wide_bot_upstacks_until_danger(void) {
                 if (b->yBlocks - t > tower) tower = b->yBlocks - t;
             }
             int combo = gs->combo, pending = gs->linesToRecieve, lines = gs->linesCleared;
-            bool theory = gs->theoryFxActive;
+            bool theory = gs->theoryFxActive, zen = gs->zoneActive;
             botTickAuto(gs);
+            zen = zen || gs->zoneActive;
             if (gs->linesCleared > lines && !theory) {
                 clears++;
-                if (!(combo > 0 || tower + pending >= 14))
+                if (!(combo > 0 || tower + pending >= 14 || zen))
                     printf("4-wide seed %u piece %d: cleared at tower %d pending %d\n", seed, i, tower, pending);
-                CHECK(combo > 0 || tower + pending >= 14);
+                CHECK(combo > 0 || tower + pending >= 14 || zen);
             }
             if (gs->combo > longest) longest = gs->combo;
         }

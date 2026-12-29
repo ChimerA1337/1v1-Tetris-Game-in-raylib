@@ -320,7 +320,9 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->zoneActive = false;
     gameState->zoneTimer = 0;
     gameState->zoneLines = 0;
-    gameState->zoneRestRowCount = 0;
+    gameState->remoteZenKnown = gameState->remoteZenActive = false;
+    gameState->remoteZenLines = 0;
+    gameState->remoteZenFrac = 0;
     gameState->zenFlashTimer = 0;
     gameState->zenTimer = 0;
     gameState->theoryFxActive = false;
@@ -574,23 +576,82 @@ int clearRank(ClearCallout c, int lineCount, int attack) {
     if (attack < 0) attack = 0;
     return 1 + attack * 100 + c.tier * 10 + (lineCount < 0 ? 0 : (lineCount > 9 ? 9 : lineCount));
 }
+// W-300 Zen: every full row of the field above the zen lines leaves the
+// stack. The first `cancel` of them (one per pending garbage line) vanish like
+// a normal clear; the rest sink to the bottom and join the zen lines. Rows
+// above a cleared row stay where they are (minus the cancelled ones), rows
+// below it move up, so the field shrinks from below. Returns the rows taken
+// and sets *cancelOut. The banked rows and their colours go to the zenBank*
+// fields for the view.
+static int zenBankFullRows(GameState *gs, int *cancelOut) {
+    Board *board = gs->boards->leftBoard;
+    int w = board->xBlocks, h = board->yBlocks;
+    int fieldBottom = h - gs->zoneLines;   // first zen row
+    bool full[64] = { false };
+    int n = 0;
+    for (int y = BUFFER_ROWS; y < fieldBottom && y < 64; y++)
+        if (isLineFull(board, w, y)) { full[y] = true; n++; }
+    *cancelOut = 0;
+    if (n == 0) return 0;
+    int cancel = n < gs->linesToRecieve ? n : gs->linesToRecieve;
+    if (cancel < 0) cancel = 0;
+    int bank = n - cancel;
+    // past the cap a row just clears (it neither cancels nor banks)
+    if (gs->zoneLines + bank > ZONE_MAX_LINES) bank = ZONE_MAX_LINES - gs->zoneLines;
+    if (bank < 0) bank = 0;
+    // the throw: the lowest `bank` full rows, as they looked before the move
+    gs->zenBankCount = 0;
+    for (int y = fieldBottom - 1; y >= 0 && gs->zenBankCount < bank; y--) {
+        if (y >= 64 || !full[y]) continue;
+        int i = gs->zenBankCount;
+        if (i < ZEN_FX_ROWS) {
+            gs->zenBankRows[i] = y;
+            for (int x = 0; x < w && x < ZEN_FX_COLS; x++) gs->zenBankColors[i][x] = getBlock(board, x, y)->color;
+        }
+        gs->zenBankCount++;
+    }
+    if (gs->zenBankCount > ZEN_FX_ROWS) gs->zenBankCount = ZEN_FX_ROWS;
+    if (bank > 0) gs->zenBankSerial++;
+    // compact the field: keep the non-full rows, bottom-aligned on the new zen top
+    int newBottom = fieldBottom - bank;
+    int dst = newBottom - 1;
+    for (int y = fieldBottom - 1; y >= 0; y--) {
+        if (y < 64 && full[y]) continue;
+        if (dst != y)
+            for (int x = 0; x < w; x++) {
+                Block *to = getBlock(board, x, dst), *from = getBlock(board, x, y);
+                to->occupied = from->occupied;
+                to->color = from->color;
+            }
+        dst--;
+    }
+    for (; dst >= 0; dst--)
+        for (int x = 0; x < w; x++) {
+            getBlock(board, x, dst)->occupied = false;
+            getBlock(board, x, dst)->color = dst < BUFFER_ROWS ? THEME_WELL_FADE : THEME_WELL;
+        }
+    for (int y = newBottom; y < fieldBottom; y++)
+        for (int x = 0; x < w; x++) {
+            getBlock(board, x, y)->occupied = true;
+            getBlock(board, x, y)->color = THEME_ZEN_ROW;
+        }
+    gs->zoneLines += bank;
+    // a banked lock cannot be undone: its cells have moved
+    if (bank > 0) gs->hasLastPlaced = false;
+    *cancelOut = cancel;
+    return n;
+}
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
     int width = board->xBlocks;
     Color boardColor = THEME_WELL;
-    for(int i = BUFFER_ROWS; i < board->yBlocks; i++) {
-        if(!isLineFull(board, width, i)) continue;
-        if (gameState->zoneActive) {
-            bool resting = false;
-            for (int r = 0; r < gameState->zoneRestRowCount; r++)
-                if (gameState->zoneRestRows[r] == i) { resting = true; break; }
-            if (resting) continue;
-            if (gameState->zoneRestRowCount < 64)
-                gameState->zoneRestRows[gameState->zoneRestRowCount++] = i;
-            if (gameState->zoneLines < ZONE_MAX_LINES) gameState->zoneLines++;
-            lineCount++;
-        } else {
+    int zenCancel = 0, zenBefore = gameState->zoneLines;
+    if (gameState->zoneActive) {
+        lineCount = zenBankFullRows(gameState, &zenCancel);
+    } else {
+        for(int i = BUFFER_ROWS; i < board->yBlocks; i++) {
+            if(!isLineFull(board, width, i)) continue;
             clearLine(board, width, i, boardColor);
             if (gameState->clearFxCount >= 0 && gameState->clearFxCount < 10)
                 gameState->clearFxRows[gameState->clearFxCount++] = i;
@@ -608,7 +669,8 @@ int clearLines(GameState *gameState) {
             for (int y = 0; y < board->yBlocks; y++)
                 if (getBlock(board, x, y)->occupied) { anyOccupied = true; break; }
         bool perfectClear = !anyOccupied && gameState->piecesPlaced > 0;
-        if (gameState->pendingSpinType >= 0) playSfx(SFX_TSPIN);
+        if (gameState->zoneActive) playZenBankSfx(zenBefore, gameState->zoneLines);
+        else if (gameState->pendingSpinType >= 0) playSfx(SFX_TSPIN);
         else if (lineCount == 4) playSfx(SFX_TETORISU);
         else playSfx(SFX_LINE);
         if (perfectClear) {
@@ -617,18 +679,16 @@ int clearLines(GameState *gameState) {
         }
         gameState->combo++;
         if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
-        if (gameState->combo >= 2) playComboSfx(gameState->combo);
+        if (gameState->combo >= 2 && !gameState->zoneActive) playComboSfx(gameState->combo);
         gameState->linesCleared += lineCount;
         // 1:1 cancel: the attack first offsets pending garbage, only the rest is
-        // sent. In a Zen zone the stored raw lines do the cancelling instead
-        // (and leave the store), since the zone sends them later.
+        // sent. In Zen the cleared rows do the cancelling instead, one raw line
+        // each: those rows vanish, the rest sink to the bottom as zen lines
+        // (zenBankFullRows), sent later by the release.
         int cancel;
         int clearAttack = 0;
         if (gameState->zoneActive) {
-            if (gameState->zoneLines > ZONE_MAX_LINES) gameState->zoneLines = ZONE_MAX_LINES;
-            cancel = lineCount < gameState->linesToRecieve ? lineCount : gameState->linesToRecieve;
-            gameState->zoneLines -= cancel;
-            if (gameState->zoneLines < 0) gameState->zoneLines = 0;
+            cancel = zenCancel;
         } else {
             double dmgMult = gameState->damageMultiplier;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
@@ -705,6 +765,8 @@ int clearLines(GameState *gameState) {
             }
         }
         gameState->pendingSpinType = -1;
+        // the zen lines fill the field: Zen releases at once
+        if (gameState->zoneActive && gameState->zoneLines >= ZONE_MAX_LINES) detonateZone(gameState);
     } else if (gameState->characterId == CHARACTER_LISA) {
         gameState->lastTSpinAnchorX = -1;
     }

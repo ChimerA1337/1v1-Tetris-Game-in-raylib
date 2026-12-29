@@ -70,4 +70,6 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
 void botLearnedSetBeam(int rootBeam, int beam);
 void startVsAiGame(GameState *gameState);
 void stopVsAiGame(GameState *gameState);
+// W-300: the rows the bot's search sees while Zen's zen lines fill the bottom.
+int botZenFieldHeight(const GameState *gameState, int height);
 #endif

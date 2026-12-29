@@ -131,9 +131,26 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
   back as the current piece.
 - S **Forget the Theory** (passive): 3 random pieces drop onto his own board
   at match start.
-- D **Zen** (42 charge): for 20 s cleared rows stay on the board and their
-  lines are stored (up to 20). When the time runs out or D is pressed again,
-  the rows clear and all stored lines are sent at once, × damage multiplier.
+- D **Zen** (42 charge): 20 s in which full rows do not clear. Each one
+  sinks to the bottom of the board as a **zen line**; the zen lines stack
+  there and the rest of the stack sits on them, so the field shrinks from
+  below. Rows above a cleared row stay put, rows below it move up.
+  - A clear's rows first cancel pending garbage 1:1, as raw lines; those rows
+    vanish like a normal clear. Only the rest become zen lines.
+  - Garbage that lands during Zen rises from above the zen lines.
+  - Clears in Zen still build the combo, but send nothing and get no spin,
+    perfect-clear or combo attack.
+  - **Release:** when the 20 s run out, D is pressed again, or the zen lines
+    fill the field (20), every zen line clears at once and the stack drops.
+    The release is one attack of `round(zen lines × damage multiplier)`
+    (Jiawei: 0.8 per line, so 10 lines send 8). Like any attack it cancels
+    pending garbage first and charges abilities before cancelling. It shows
+    as a "ZEN N LINES" callout and can be the match's best clear.
+  - The line check runs at once when Zen starts and after the release, so a
+    full row never waits for the next piece.
+  - From 8 zen lines on, the effects step up a tier (§9).
+  - Undo never removes cells from the zen lines, and a lock that banked a
+    zen line cannot be undone.
 - Passive: every 30 s, +0.05 damage and defence for the rest of the match.
 
 **Lisa, Librarian of Last Chances**

@@ -7,5 +7,10 @@ bool tryUndo(GameState *gameState);
 bool tryZen(GameState *gameState);
 bool tryAbility(GameState *gameState, int slot);
 void detonateZone(GameState *gameState);
+// W-300 Zen helpers: the 8-line tier, the time left (1..0) and the line check
+// run at Zen's start and end so no full row is left waiting.
+bool zenIntensified(const GameState *gameState);
+float zenTimeFraction(const GameState *gameState);
+void zenSettleFullRows(GameState *gameState);
 void applyForgetTheTheory(GameState *gameState);
 #endif
