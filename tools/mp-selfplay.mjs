@@ -9,8 +9,8 @@
 // muted, SwiftShader GL), takes both through Online -> Play as guest; A hosts,
 // B joins with A's lobby code, they pick characters and the game's own bot
 // plays each local board (?autoplay=<pps>). Scenarios: a full Bo3 series,
-// rematch from the lobby, forfeits by holding R (W-260), then leaving
-// mid-match from each side. Every step,
+// rematch from the lobby, forfeits by holding R (W-260), Jiawei's Zen seen
+// from the other side (W-301), then leaving mid-match from each side. Every step,
 // console line and state poll is logged; screenshots go to --out.
 // Signalling goes through the public torrent trackers Trystero already uses.
 // Exit code 0 only when every check passed.
@@ -547,6 +547,65 @@ async function scenarioForfeit(A, B) {
   check('forfeit: both return to the lobby, connected', back.peerConnected && backB.peerConnected);
 }
 
+// W-301: A plays Jiawei and goes into Zen (through the test hook, so it does
+// not wait for charge); B must see it through the state packet's Zen bytes,
+// with the same zen-line count, and see it end when A releases. Boards stay
+// in sync throughout.
+async function boardsAgree(A, B, ms) {
+  const end = Date.now() + ms;
+  let sa, sb;
+  while (Date.now() < end) {
+    sa = await A.state(); sb = await B.state();
+    if (sa.leftHash === sb.rightHash && sb.leftHash === sa.rightHash) return true;
+    await sleep(60);
+  }
+  return false;
+}
+async function scenarioZen(A, B) {
+  await pickAndReady(A, B, 1, 'charJiawei', 'charLisa');
+  await A.click('ready');
+  await B.click('ready');
+  await A.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'zen: round live');
+  await B.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'zen: round live');
+  await sleep(2500);
+  const zen = what => A.eval(`Module.ccall('tetorisuTestZen', null, ['number'], [${what}])`);
+  const before = await B.state();
+  check('zen: the joiner knows the host is not in Zen', before.zen.remoteKnown && !before.zen.remoteActive, JSON.stringify(before.zen));
+  await zen(1);
+  const sa = await A.waitFor(s => s.zen.active, 5000, 'zen: host in Zen');
+  const sb = await B.waitFor(s => s.zen.remoteActive, 5000, 'zen: joiner sees the host in Zen');
+  check('zen: the joiner sees the host enter Zen', sa.zen.active && sb.zen.remoteActive);
+  await zen(3);
+  await zen(3);
+  const la = await A.waitFor(s => s.zen.lines >= 2, 5000, 'zen: host banked 2 lines');
+  const lb = await B.waitFor(s => s.zen.remoteLines === la.zen.lines, 5000, 'zen: joiner sees the zen lines');
+  check('zen: the joiner sees the same zen-line count', lb.zen.remoteLines === la.zen.lines,
+    `host ${la.zen.lines}, joiner sees ${lb.zen.remoteLines}`);
+  check('zen: boards agree during Zen', await boardsAgree(A, B, 4000));
+  await sleep(900);
+  await A.shot('zen-host');
+  await B.shot('zen-joiner');
+  const pre = await A.state();
+  await zen(2);
+  const ra = await A.waitFor(s => !s.zen.active && s.zen.releases > pre.zen.releases, 5000, 'zen: host released');
+  check('zen: the release clears every zen line', ra.zen.released === pre.zen.lines, `released ${ra.zen.released} of ${pre.zen.lines}`);
+  check('zen: the release attacks (or cancels garbage)',
+    ra.linesSent > pre.linesSent || ra.incoming < pre.incoming, `sent ${pre.linesSent}->${ra.linesSent}, incoming ${pre.incoming}->${ra.incoming}`);
+  const rb = await B.waitFor(s => !s.zen.remoteActive, 5000, 'zen: joiner sees the release');
+  check('zen: the joiner sees the host leave Zen', !rb.zen.remoteActive);
+  await sleep(250);
+  await A.shot('zen-release-host');
+  await B.shot('zen-release-joiner');
+  check('zen: boards agree after the release', await boardsAgree(A, B, 4000));
+  await B.eval(`Module.ccall('tetorisuTestTopOut', null, [], [])`);
+  await A.waitFor(s => s.phase >= PHASE.roundOver, 10000, 'zen: round over (host)');
+  await B.waitFor(s => s.phase >= PHASE.roundOver, 10000, 'zen: round over (joiner)');
+  await checkRoundEnd(A, B, 'zen', 1, 0);
+  const back = await A.waitFor(s => s.menu === MENU.lobby, 15000, 'host back in lobby after the zen round');
+  const backB = await B.waitFor(s => s.menu === MENU.lobby, 15000, 'joiner back in lobby after the zen round');
+  check('zen: both return to the lobby, connected', back.peerConnected && backB.peerConnected);
+}
+
 async function main() {
   if (opt('build', false)) {
     log('building wasm (web/build-wasm.sh)');
@@ -642,6 +701,10 @@ async function main() {
       await A.waitFor(s => !s.peerConnected, 20000, 'host sees joiner gone');
       await joinLobby(B, A.code);
       await waitConnected(A, B);
+    }
+    if (want('zen')) {
+      log('=== scenario: Zen seen from the other side ===');
+      await scenarioZen(A, B);
     }
     if (want('leave-joiner')) {
       log('=== scenario: joiner leaves mid-match ===');

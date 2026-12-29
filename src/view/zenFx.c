@@ -862,7 +862,7 @@ void zenFxDrawBackdrop(GameState *gameState) {
         MenuButton *back = m->whichMenu == multiplayerMenu ? m->multiplayerMenu->exit : m->gamingMenu->exit;
         if (back != NULL) hudTag(uiInset(back->rect, -8, -6), p);
         if (m->whichMenu == multiplayerMenu) {
-            hudTag(uiInset(combatTickerRect(), -10, -6), p);
+            if (gameState->combatTickerCount > 0) hudTag(uiInset(combatTickerRect(), -10, -6), p);
             if (gameState->networkState != NULL && gameState->networkState->series.format > 1)
                 hudTag(uiInset(duelRecordRect(), -10, -6), p);
         }
