@@ -33,6 +33,9 @@ float zenFxInk(int side);
 // board's ink (0 = untouched); wellOut / gridOut / frameOut get its colours.
 float zenFxBeginBoard(const Board *board, Color *wellOut, Color *gridOut, Color *frameOut);
 void zenFxEndBoard(void);
+// The inked well's paper colour (drawn over the well, its character tint
+// and watermark, at the board's ink).
+Color zenFxWellPaper(void);
 // One cell: true when Zen drew it (inked board, a zen line, or the pop).
 bool zenFxDrawCell(Rectangle r, Color color, bool garbage);
 // The incense-stick timer above a board: its rect, and whether the layout

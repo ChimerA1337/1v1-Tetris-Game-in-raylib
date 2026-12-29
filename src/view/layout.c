@@ -323,8 +323,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             out[count - 1].face = FACE_UI_BOLD;
         }
     }
-    // W-290: each side's portrait, which the cut-in band covers while it plays
-    static const char *DUEL_SLOT_NAMES[DUEL_SIDES] = { "player portrait / cut-in", "opponent portrait / cut-in" };
+    // W-290: each side's cut-in band
+    static const char *DUEL_SLOT_NAMES[DUEL_SIDES] = { "player cut-in band", "opponent cut-in band" };
     for (int side = 0; side < DUEL_SIDES; side++) {
         DuelGeom g;
         if (duelGeom(gameState, side, &g))

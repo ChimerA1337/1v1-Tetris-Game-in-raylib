@@ -641,6 +641,19 @@ static int zenBankFullRows(GameState *gs, int *cancelOut) {
     *cancelOut = cancel;
     return n;
 }
+// The one sound a clear plays (W-293): a tetorisu (an I-spin one too), full
+// T-spins by lines, any other spin clear (T minis, S/Z/L/J/I spins), or a
+// plain line clear.
+int clearSfx(int lineCount, int spinType, int spinTier) {
+    if (lineCount >= 4) return SFX_TETORISU;
+    if (spinType == MinoT && spinTier != 1) {
+        if (lineCount >= 3) return SFX_TSPIN_TRIPLE;
+        if (lineCount == 2) return SFX_TSPIN_DOUBLE;
+        if (lineCount == 1) return SFX_TSPIN_SINGLE;
+    }
+    if (spinType >= 0 && lineCount > 0) return SFX_TSPIN;
+    return SFX_LINE;
+}
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
@@ -669,14 +682,9 @@ int clearLines(GameState *gameState) {
             for (int y = 0; y < board->yBlocks; y++)
                 if (getBlock(board, x, y)->occupied) { anyOccupied = true; break; }
         bool perfectClear = !anyOccupied && gameState->piecesPlaced > 0;
-        if (gameState->zoneActive) playZenBankSfx(zenBefore, gameState->zoneLines);
-        else if (gameState->pendingSpinType >= 0) playSfx(SFX_TSPIN);
-        else if (lineCount == 4) playSfx(SFX_TETORISU);
-        else playSfx(SFX_LINE);
-        if (perfectClear) {
-            playSfx(SFX_PERFECT_CLEAR);
-            gameState->perfectClears++;
-        }
+        if (gameState->zoneActive) playZenBankSfx(zenBefore, gameState->zoneLines);   // W-300: the zen notes
+        else playSfx((SfxId)clearSfx(lineCount, gameState->pendingSpinType, gameState->spinTier));
+        if (perfectClear) playSfx(SFX_PERFECT_CLEAR);
         gameState->combo++;
         if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
         if (gameState->combo >= 2 && !gameState->zoneActive) playComboSfx(gameState->combo);
@@ -705,6 +713,11 @@ int clearLines(GameState *gameState) {
             gameState->abilityCharge += attack;
             gameState->attackTotal += attack;
             clearAttack = attack;
+            if (attack > 0) {
+                gameState->attackSeq++;
+                gameState->lastAttackRaw = attack;
+                gameState->lastAttackSent = attack - cancel;
+            }
         }
         bool fullCancel = cancel > 0 && cancel == gameState->linesToRecieve;
         if (fullCancel) playSfx(SFX_CANCEL);

@@ -229,7 +229,10 @@ void detonateZone(GameState *gameState) {
         playSfx(SFX_ZEN_SHATTER);
         shakeScreen(lines >= ZEN_TIER_LINES ? 14.0f : 9.0f);
         spellYell(gameState, "ult");
-        gameState->spellCasts++;
+        // the attack event the cut-ins read: one attack of `sent` raw lines
+        gameState->attackSeq++;
+        gameState->lastAttackRaw = sent;
+        gameState->lastAttackSent = sent - cancel;
     }
     zenSettleFullRows(gameState);
 }
@@ -408,7 +411,6 @@ bool tryAbility(GameState *gameState, int slot) {
         else if (slot == 1) ok = trySpike(gameState);
         else if (slot == 2) ok = tryCleanStack(gameState);
     }
-    if (ok) gameState->spellCasts++;
     if (ok && slot != 2) spellYell(gameState, "ability");
     return ok;
 }

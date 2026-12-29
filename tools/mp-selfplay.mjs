@@ -585,12 +585,23 @@ async function scenarioZen(A, B) {
   await sleep(900);
   await A.shot('zen-host');
   await B.shot('zen-joiner');
+  // A's own bot (Jiawei's Zen policy) may release first, e.g. when garbage
+  // puts it in danger; either way exactly one release must follow the bank.
   const pre = await A.state();
-  await zen(2);
-  const ra = await A.waitFor(s => !s.zen.active && s.zen.releases > pre.zen.releases, 5000, 'zen: host released');
-  check('zen: the release clears every zen line', ra.zen.released === pre.zen.lines, `released ${ra.zen.released} of ${pre.zen.lines}`);
-  check('zen: the release attacks (or cancels garbage)',
-    ra.linesSent > pre.linesSent || ra.incoming < pre.incoming, `sent ${pre.linesSent}->${ra.linesSent}, incoming ${pre.incoming}->${ra.incoming}`);
+  let ra;
+  if (pre.zen.active) {
+    await zen(2);
+    ra = await A.waitFor(s => !s.zen.active && s.zen.releases > pre.zen.releases, 5000, 'zen: host released');
+    check('zen: the release clears every zen line', ra.zen.released === pre.zen.lines, `released ${ra.zen.released} of ${pre.zen.lines}`);
+  } else {
+    log('zen: the host\'s bot released Zen itself before the harness did');
+    ra = pre;
+    check('zen: the release clears every zen line', ra.zen.releases === 1 && ra.zen.released >= la.zen.lines,
+      `releases ${ra.zen.releases}, released ${ra.zen.released}, banked ${la.zen.lines}+`);
+  }
+  check('zen: the release is one attack of round(lines x 0.8)',
+    ra.zen.releaseSent === Math.round(ra.zen.released * 0.8) && ra.zen.releaseSent > 0,
+    `${ra.zen.released} lines -> ${ra.zen.releaseSent}`);
   const rb = await B.waitFor(s => !s.zen.remoteActive, 5000, 'zen: joiner sees the release');
   check('zen: the joiner sees the host leave Zen', !rb.zen.remoteActive);
   await sleep(250);

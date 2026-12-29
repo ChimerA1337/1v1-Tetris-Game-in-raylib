@@ -2,15 +2,16 @@
 #define CHAR_ART_H
 #include "raylib.h"
 #include <stdbool.h>
-// Character art (VISUAL_DIRECTION 6, CUTIN_SPEC): expression sheets for the
-// duel card, the results card and the match portrait, plus the cut-in poses
-// and effect sprites. Data-driven: a character has art when
+#include "shared/settings.h"
+// Character art (VISUAL_DIRECTION 6, CUTIN_SPEC): the full-body expression
+// sheet for the duel card and the results card, plus the cut-in poses and
+// effect sprites. Data-driven: a character has art when
 // data/art/characters/<lower-case name>/art.txt exists (built by
 // tools/art/prep_character_art.py). Everything else keeps the crest.
 #define CHAR_ART_ROOT "data/art/characters"
 #define CHAR_ART_MAX_ID 16
 #define CHAR_ART_FILE 48
-// Faces, in the sheets' row-major frame order.
+// Faces, in the sheet's row-major frame order.
 typedef enum CharExpr {
     EXPR_NEUTRAL = 0,
     EXPR_ATTACK,
@@ -28,7 +29,6 @@ typedef struct CharArtSheet {
 typedef struct CharArtInfo {
     char dir[96];
     CharArtSheet full;
-    CharArtSheet bust;
     char cutinAttack[CHAR_ART_FILE];
     char cutinHurt[CHAR_ART_FILE];
     Vector2 launch;  // where the volley leaves the attack pose (fractions of the image)
@@ -41,10 +41,11 @@ typedef struct CharArtInfo {
     Color bandTop, bandBottom;
 } CharArtInfo;
 typedef struct CharArtTextures {
-    Texture2D full, bust, cutinAttack, cutinHurt, projectile, trail, impact, sparkle;
+    Texture2D watermark;   // the neutral frame, hat to feet, baked to a white silhouette (alpha only)
+    Texture2D full, cutinAttack, cutinHurt, projectile, trail, impact, sparkle;
 } CharArtTextures;
-// Parses a manifest's text into out (dir left empty). False when a sheet is
-// missing or malformed.
+// Parses a manifest's text into out (dir left empty). False when the sheet
+// is missing or malformed.
 bool charArtParse(const char *text, CharArtInfo *out);
 // The manifest of a character, read once; NULL when it has no art.
 const CharArtInfo *charArtInfo(int characterId);
@@ -63,6 +64,14 @@ void charArtUnloadAll(void);
 Rectangle charArtDrawFull(int characterId, int expr, Rectangle box, Color tint);
 // The frame rect charArtDrawFull would use, without drawing.
 Rectangle charArtFullDest(int characterId, Rectangle box);
-// Draws a bust frame into dest (any size; the caller squashes / lifts it).
-void charArtDrawBust(int characterId, int expr, Rectangle dest, Color tint);
+// The well behind a character's board (W-296): a faint wash of their colour,
+// and their watermark when they have art. None and Blank keep the plain well.
+#define WELL_TINT_ALPHA 0.07f
+#define WELL_MARK_ALPHA 0.09f
+// The wash for this character (alpha included), BLANK for none / Blank or
+// when Settings -> Graphics -> Character in board is off.
+Color wellTint(const Settings *s, int characterId);
+bool wellHasWatermark(const Settings *s, int characterId);
+// Draws the wash and the watermark into a well rect (headless: nothing).
+void drawWellCharacter(Rectangle well, int characterId, const Settings *s);
 #endif

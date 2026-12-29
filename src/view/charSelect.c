@@ -34,22 +34,6 @@ const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize) {
     snprintf(buf, (size_t)bufSize, "%c", c->name[0] ? (char)toupper((unsigned char)c->name[0]) : '?');
     return buf;
 }
-void drawCharCrest(const CharacterDef *c, Vector2 cc, float radius, bool selected) {
-    Color accent = uiCharacterColor(c->characterId, THEME_GOLD);
-    if (selected) DrawCircleV(cc, radius + radius * 0.17f, ColorAlpha(accent, 0.18f));
-    DrawCircleV(cc, radius, themeScale(accent, 0.42f));
-    float ring = radius * 0.075f < 2.0f ? 2.0f : radius * 0.075f;
-    DrawRing(cc, radius - ring, radius, 0, 360, 48, accent);
-    if (c->characterId == CHARACTER_BLANK) {
-        // the neutral crest: an empty ring, nothing written in it
-        DrawRing(cc, radius * 0.36f, radius * 0.36f + radius * 0.1f, 0, 360, 48, THEME_CREAM);
-        return;
-    }
-    char buf[8];
-    const char *crest = charCardCrest(c, buf, sizeof(buf));
-    uiDrawTextCentered(FACE_DISPLAY, crest, (Rectangle){ cc.x - radius, cc.y - radius, 2 * radius, 2 * radius },
-                       radius, THEME_CREAM);
-}
 // W-290: a character with art (data/art/characters/<name>/) stands full-body on
 // its card as the hero; the crest shrinks to a corner badge and the text keeps
 // to the left part of the card, over a scrim.

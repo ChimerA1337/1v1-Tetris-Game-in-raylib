@@ -45,6 +45,9 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/holdtick2.wav",
     "data/sounds/holdtick3.wav",
     "data/sounds/holdconfirm.wav",
+    "data/sounds/tspin_single.wav",
+    "data/sounds/tspin_double.wav",
+    "data/sounds/tspin_triple.wav",
 };
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).

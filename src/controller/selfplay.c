@@ -214,15 +214,17 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
          gs->elapsedTime);
     jput(&j, "\"hold\":%.3f,\"roundReason\":%d,", holdActionProgress(&gs->holdAction), (int)n->lastRoundReason);
     // W-300: Zen, own and (from the state packets) the opponent's
-    jput(&j, "\"zen\":{\"active\":%s,\"lines\":%d,\"frac\":%.3f,\"releases\":%d,\"released\":%d,"
+    jput(&j, "\"zen\":{\"active\":%s,\"lines\":%d,\"frac\":%.3f,\"releases\":%d,\"released\":%d,\"releaseSent\":%d,"
              "\"remoteKnown\":%s,\"remoteActive\":%s,\"remoteLines\":%d},",
          gs->zoneActive ? "true" : "false", gs->zoneActive ? gs->zoneLines : 0, zenTimeFraction(gs),
-         gs->zenReleaseSerial, gs->zenReleaseLines, gs->remoteZenKnown ? "true" : "false",
+         gs->zenReleaseSerial, gs->zenReleaseLines, gs->zenReleaseSent, gs->remoteZenKnown ? "true" : "false",
          gs->remoteZenActive ? "true" : "false", gs->remoteZenLines);
     // W-290: the character portraits and cut-in bands (side 0 local, 1 opponent)
-    jput(&j, "\"duel\":{\"char\":[%d,%d],\"face\":[%d,%d],\"band\":[%d,%d],\"bandT\":[%.3f,%.3f],\"volley\":%d},",
+    jput(&j, "\"duel\":{\"char\":[%d,%d],\"face\":[%d,%d],\"band\":[%d,%d],\"bandT\":[%.3f,%.3f],\"volley\":%d,"
+             "\"impacts\":%d,\"target\":[%d,%d]},",
          duelFxCharacter(0), duelFxCharacter(1), duelFxFace(0), duelFxFace(1), duelFxBandKind(0), duelFxBandKind(1),
-         duelFxBandTime(0), duelFxBandTime(1), duelFxProjectiles());
+         duelFxBandTime(0), duelFxBandTime(1), duelFxProjectiles(), duelFxImpacts(), duelFxVolleyTarget(0),
+         duelFxVolleyTarget(1));
     jput(&j, "\"leftHash\":%u,\"rightHash\":%u,\"leftCells\":%d,\"rightCells\":%d,",
          boardOccupancyHash(gs->boards->leftBoard), boardOccupancyHash(gs->boards->rightBoard),
          boardOccupiedCount(gs->boards->leftBoard), boardOccupiedCount(gs->boards->rightBoard));

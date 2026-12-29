@@ -9,7 +9,9 @@
 #include "shared/characters.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
+#include "shared/audio.h"
 #include <string.h>
+#include <math.h>
 
 static GameState *zenGame(bool particles) {
     GameState *gs = createGameState();
@@ -105,5 +107,32 @@ void test_zen_timer_bar_sits_above_the_board(void) {
         if (strcmp(els[i].name, "zen timer") == 0) found = true;
     CHECK(found);
     CHECK(checkLayoutOverlaps(gs) == 0);
+    freeGameState(gs);
+}
+// Merge with the cut-ins (W-293): a clear during Zen sends nothing, so it
+// raises no attack event (no cut-in) and plays the zen notes rather than the
+// clear sound; the release is one attack event with its raw lines.
+void test_zen_attack_events_for_cutins(void) {
+    GameState *gs = zenGame(true);
+    gs->linesToRecieve = 0;
+    zenFxTestHook(gs, 1);
+    int seq = gs->attackSeq, notes = zenNoteRequestCount();
+    zenFxTestHook(gs, 5);   // banks 4 lines in one clear
+    CHECK(gs->zoneLines == 4);
+    CHECK(gs->attackSeq == seq);
+    CHECK(zenNoteRequestCount() > notes);
+    zenFxTestHook(gs, 5);
+    CHECK(gs->zoneLines == ZEN_TIER_LINES);
+    CHECK(gs->attackSeq == seq);
+    int sent0 = gs->linesSent;
+    gs->linesToRecieve = 2;
+    zenFxTestHook(gs, 2);
+    CHECK(gs->attackSeq == seq + 1);
+    int raw = (int)lround(ZEN_TIER_LINES * gs->damageMultiplier);
+    CHECK(raw >= 4);
+    CHECK(gs->lastAttackRaw == raw);
+    CHECK(gs->lastAttackSent == raw - 2);   // 2 cancelled
+    CHECK(gs->linesSent - sent0 == raw - 2);
+    if (gs->lastAttackRaw != raw) printf("release raw %d, expected %d (mult %.2f)\n", gs->lastAttackRaw, raw, gs->damageMultiplier);
     freeGameState(gs);
 }

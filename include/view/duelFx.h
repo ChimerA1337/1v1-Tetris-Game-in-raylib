@@ -4,98 +4,113 @@
 #include <stdbool.h>
 #include "model/gameState.h"
 #include "view/charArt.h"
-// Character presentation in a match (VISUAL_DIRECTION 6.1 / 6.6, CUTIN_SPEC):
-// the bust portrait beside each board with its expression swaps, the
-// PPT-style attack and hurt cut-in bands, the projectile volley between them
-// and the full body beside the results card. Side 0 is the local player,
-// side 1 the bot (vs bot) or the online opponent. Purely visual: nothing here
-// reads input or changes the match.
+#include "model/board.h"
+#include "shared/settings.h"
+// Characters in a match (CUTIN_SPEC): they appear only in the PPT-style
+// cut-in bands, for the big clears, and full-body beside the results card.
+// Side 0 is the local player, side 1 the bot (vs bot) or the online
+// opponent. Purely visual: nothing here reads input or changes the match.
 #define DUEL_SIDES 2
-// --- expressions (6.6) ------------------------------------------------------
-#define PORTRAIT_ATTACK_HOLD 1.4f   // seconds the attack face stays
-#define PORTRAIT_HURT_HOLD 1.1f
-#define PORTRAIT_SWAP_TIME 0.12f    // the squash-and-bounce of a face swap
-#define PORTRAIT_SQUASH_PX 4.0f
-#define DANGER_ROWS 6               // a block in the top 6 rows of the field
-typedef struct Portrait {
-    int face;         // CharExpr shown
-    int timedFace;    // EXPR_ATTACK / EXPR_HURT while timedLeft > 0
-    float timedLeft;
-    bool danger;
-    int final;        // EXPR_KO / EXPR_WIN once the match is decided, else -1
-    float swapAge;    // seconds since the face last changed
-} Portrait;
-void portraitReset(Portrait *p);
-// EXPR_ATTACK / EXPR_HURT: timed; EXPR_KO / EXPR_WIN: sticky until a reset.
-void portraitTrigger(Portrait *p, int expr);
-void portraitSetDanger(Portrait *p, bool danger);
-void portraitTick(Portrait *p, float dt);
-int portraitFace(const Portrait *p);
-// The swap animation now: squash (px off the height) and lift (px up).
-void portraitBounce(const Portrait *p, float *squash, float *lift);
-// The stack reaches the top DANGER_ROWS rows of the visible field (or the buffer).
-bool boardInDanger(const Board *board);
-// --- cut-in rules (CUTIN_SPEC "What happens") ---------------------------------
+// --- cut-in rules --------------------------------------------------------------
+// ATTACK: a clear whose attack before cancelling is 4+ lines (a perfect clear
+// always is). HURT: 4+ garbage lines land on that side after cancelling.
 #define CUTIN_ATTACK_LINES 4
 #define CUTIN_HURT_LINES 4
 enum { CUTIN_NONE = 0, CUTIN_ATTACK, CUTIN_HURT };
-bool cutinAttackTriggered(int characterId, int linesSent, bool perfectClear, bool spell);
+bool cutinAttackTriggered(int characterId, int rawAttack);
 bool cutinHurtTriggered(int characterId, int linesHit);
-// Timeline (seconds from the trigger).
+// Timeline (seconds from the trigger), CUTIN_SPEC: the attack band holds to
+// 1.10 s and is gone at 1.28 s; the hurt band holds to 0.90 s, gone at 1.08 s.
 #define CUTIN_ATTACK_LEN 1.28f
+#define CUTIN_ATTACK_CLOSE 1.10f
 #define CUTIN_HURT_LEN 1.08f
+#define CUTIN_HURT_CLOSE 0.90f
+// The volley: 5 pieces leave from 350 ms, 60 ms apart; each flies 360 ms, so
+// the last lands at 950 ms.
 #define CUTIN_VOLLEY_START 0.35f
 #define CUTIN_VOLLEY_GAP 0.06f
 #define CUTIN_VOLLEY_COUNT 5
-#define CUTIN_VOLLEY_FLIGHT 0.45f   // each piece, book to band
-// --- geometry ---------------------------------------------------------------
+#define CUTIN_VOLLEY_FLIGHT 0.36f
+// --- geometry -----------------------------------------------------------------
 // Each side's HUD column (left of its meters) ends in a slot under the clear
-// callout: the portrait sits in it, the cut-in band covers it. Neither ever
-// touches a board (buffer rows included), the stats, the callout or the meters.
-#define PORTRAIT_MAX 240.0f
+// callout: the cut-in band plays there. It never touches a board (buffer rows
+// included), the stats, the callout or the meters.
 #define RESULTS_FIGURE_MAX 320.0f
 typedef struct DuelGeom {
     bool valid;
     Rectangle board;     // the whole board, buffer rows included
     Rectangle well;      // the live field
     Rectangle slot;      // band area
-    Rectangle portrait;  // square bust, bottom-right of the slot
+    Rectangle meter;     // the garbage lantern beside the board
+    float gutterX;       // the clear lane outside this side's HUD column
     bool outerLeft;      // the band opens from its left edge (slanted right edge)
 } DuelGeom;
-// False when the side has no board on this screen (solo: side 1).
+// False when the side has no board on this screen (solo: side 1), or no room.
 bool duelGeom(const GameState *gs, int side, DuelGeom *out);
 // Full body beside the results card (vs bot / solo, side 0): bottom-aligned
 // in the column, under the stats panel.
 Rectangle resultsFigureBox(const GameState *gs);
 // The band at opening fraction open (0..1): corners clockwise from top-left.
 void cutinBandShape(Rectangle band, bool outerLeft, float open, Vector2 out[4]);
-// The volley's flight path from the book to the other band: a shallow arc,
-// at most 32 points written; returns the count.
-int volleyPath(Vector2 from, Vector2 to, Vector2 *out, int maxOut);
+// The lane the volley flies over both boards: under the timer, just above the
+// holds and next queues (their tops sit 3 px above the boards). The lantern
+// bodies hang down to ~y 83 at rest (~89 at the far end of a swing), so no
+// full-size piece fits under them: a piece shrinks to VOLLEY_CRUISE_PX while
+// it cruises (thrown far off), which clears every lantern at rest.
+#define VOLLEY_CRUISE_PX 10.0f
+float volleyCruiseY(const DuelGeom *a, const DuelGeom *b);
+// The piece's draw scale at height y on a path cruising at cruiseY: the cruise
+// size on the lane, full size 48 px below it.
+float volleyPieceScale(float y, float cruiseY, float pieceSize);
+// The volley's path from the attacker's book (inside its band) to a garbage
+// lantern: out along the band to the attacker's gutter, up, over the top of
+// both boards, down the target's gutter, in along its band row and onto the
+// lantern at `land`. Corners are rounded. When the target is the attacker
+// itself (blocked: everything was cancelled) it is a short hop to its own
+// lantern. Writes up to maxOut points; returns the count.
+int volleyPath(const DuelGeom *from, const DuelGeom *to, Vector2 book, Vector2 land, float cruiseY,
+               Vector2 *out, int maxOut);
 // --- runtime ------------------------------------------------------------------
 void duelFxReset(void);
-// Per frame on the match screens: who plays each side, danger, results,
-// casts and perfect clears (from the GameState counters), timers.
+// Per frame on the match screens: who plays each side, the geometry, the
+// results faces, timers.
 void duelFxFrame(GameState *gs, float dt);
-// The attack that left `side` this move (lines after cancelling), and the hit
-// that landed on `side` (lines added to its incoming garbage).
-void duelFxSent(int side, int lines);
+// A clear on `side`: its attack before cancelling and what it sent after.
+// 4+ raw starts the attack band; the volley flies to the other side's
+// lantern, or back onto this side's own when sent is 0 (blocked). True when the
+// band started and its volley can fly (both slots on screen): the volley then
+// carries this attack and replaces its comet.
+bool duelFxAttack(int side, int rawAttack, int sent);
+// Picks up the clears made since the last call by the local player and the
+// bot (GameState.attackSeq). Call before the frame's duelFxSend / duelFxHit
+// calls. Returns a bit per side (1 << side) whose volley carries its attack.
+int duelFxPollAttacks(const GameState *gs);
+// W-295: `lines` that side `from` got through its cancelling this frame. The
+// receiver's hurt band (which waits for an incoming volley), and the W-272
+// comet unless `carried` (that side's attack cut-in volley stands in for it).
+void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const Board *toBoard, int toIncoming,
+                int character, const Settings *s);
+// Garbage that landed on `side` (lines added to its queue after cancelling).
 void duelFxHit(int side, int lines);
-void duelFxSpell(int side);
-void duelFxPerfectClear(int side);
 // Advances the animations only (the screenshot harness poses them with this).
 void duelFxAdvance(float dt);
 // Renders the open bands into their textures: call outside any texture mode,
 // before the frame's drawing starts.
 void duelFxPrerender(const GameState *gs);
-void duelFxDrawPortraits(const GameState *gs);
+// The bands, the volley and the impact sparkles on the lanterns.
 void duelFxDrawBands(const GameState *gs);
+// The player's full body beside the results card, in the win or KO pose.
+void duelFxDrawResults(const GameState *gs);
 void duelFxUnload(void);
 // For tests and the harness.
-int duelFxFace(int side);
+int duelFxFace(int side);           // EXPR_NEUTRAL until decided, then EXPR_WIN / EXPR_KO
 int duelFxBandKind(int side);
 float duelFxBandTime(int side);
 int duelFxCharacter(int side);
 int duelFxProjectiles(void);
+int duelFxImpacts(void);            // impact sparkles showing on the lanterns
 bool duelFxHurtPending(int side);
+int duelFxVolleyTarget(int side);   // where the last volley of `side` flies, or -1
+// Copies the flight path of the first piece in the air; returns its point count.
+int duelFxProjectilePath(Vector2 *out, int maxOut);
 #endif

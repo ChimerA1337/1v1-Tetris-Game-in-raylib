@@ -473,6 +473,7 @@ float zenFxBeginBoard(const Board *board, Color *wellOut, Color *gridOut, Color 
     }
     return ink;
 }
+Color zenFxWellPaper(void) { return PAPER_WELL; }
 void zenFxEndBoard(void) {
     if (g_inBoard < 0) return;
     rlDrawRenderBatchActive();

@@ -146,6 +146,15 @@ static Vector2 cometAt(const Comet *c, float t) {
 Vector2 boardCometOrigin(float boardX, float boardY, int cols, int rows, float bs) {
     return (Vector2){ boardX + cols * bs / 2, fieldTop(boardY, rows, bs) + fieldHeight(rows, bs) * 0.45f };
 }
+void spawnAttackComet(const Board *from, const Board *to, int toIncoming, int lines, int characterId,
+                      const Settings *s) {
+    if (from == NULL || to == NULL || s == NULL) return;
+    float bs = (float)s->BlockSize;
+    Vector2 a = boardCometOrigin((float)from->startX, (float)from->startY, from->xBlocks, from->yBlocks, bs);
+    Rectangle m = garbageMeterRect((float)to->startX, (float)to->startY, to->yBlocks, s);
+    spawnComet(a, garbageMeterImpact(m, toIncoming, bs), lines, uiCharacterColor(characterId, THEME_GOLD),
+               s->ParticlesEnabled != 0);
+}
 void spawnComet(Vector2 from, Vector2 to, int lines, Color color, bool trail) {
     if (lines <= 0) return;
     int slot = 0;
