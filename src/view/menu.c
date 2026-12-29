@@ -172,6 +172,7 @@ LobbyMenu *createLobbyMenu() {
     return menu;
 }
 static void addField(SettingsMenu *menu, int index, const char *section, const char *label, SettingType type, void *target, float minValue, float maxValue) {
+    if (index >= SETTINGS_FIELD_MAX) return;  // raise SETTINGS_FIELD_MAX
     SettingField *field = &menu->fields[index];
     field->label = label;
     field->section = section;
@@ -186,15 +187,25 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 33;
-    menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
+    menu->fields = malloc(sizeof(SettingField) * SETTINGS_FIELD_MAX);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
     menu->scroll = 0;
+    menu->tab = SETTINGS_TAB_DISPLAY;
+    for (int t = 0; t < SETTINGS_TAB_COUNT; t++) menu->tabScroll[t] = 0;
+    // Sections pick the tab (settingsFieldTab): Screen / Board / Sound ->
+    // Display, Graphics / Scene -> Graphics, Handling, Colours, Controls.
     int i = 0;
-    addField(menu, i++, "Display", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
-    addField(menu, i++, "Display", "Frame rate", SETTING_INT, &settings->FrameRate, 10, 240);
-    addField(menu, i++, "Display", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
+    addField(menu, i++, "Screen", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
+    addField(menu, i++, "Screen", "Frame rate", SETTING_INT, &settings->FrameRate, 10, 240);
+    addField(menu, i++, "Board", "Start X", SETTING_INT, &settings->StartX, 0, 2000);
+    addField(menu, i++, "Board", "Start Y", SETTING_INT, &settings->StartY, 0, 2000);
+    addField(menu, i++, "Board", "Opponent X", SETTING_INT, &settings->OpponentStartX, 0, 2000);
+    addField(menu, i++, "Board", "Grid width", SETTING_INT, &settings->GridWidth, 4, 40);
+    addField(menu, i++, "Board", "Grid height", SETTING_INT, &settings->GridHeight, 4, 40);
+    addField(menu, i++, "Board", "Block size", SETTING_INT, &settings->BlockSize, 5, 100);
+    addField(menu, i++, "Sound", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
+    addField(menu, i++, "Sound", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2);
@@ -203,20 +214,14 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Graphics", "Shake strength", SETTING_SLIDER, &settings->ShakeScale, 0, 2);
     addField(menu, i++, "Graphics", "Particles", SETTING_BOOL, &settings->ParticlesEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Particle amount", SETTING_SLIDER, &settings->ParticleScale, 0, 2);
-    addField(menu, i++, "Board", "Start X", SETTING_INT, &settings->StartX, 0, 2000);
-    addField(menu, i++, "Board", "Start Y", SETTING_INT, &settings->StartY, 0, 2000);
-    addField(menu, i++, "Board", "Opponent X", SETTING_INT, &settings->OpponentStartX, 0, 2000);
-    addField(menu, i++, "Board", "Grid width", SETTING_INT, &settings->GridWidth, 4, 40);
-    addField(menu, i++, "Board", "Grid height", SETTING_INT, &settings->GridHeight, 4, 40);
-    addField(menu, i++, "Board", "Block size", SETTING_INT, &settings->BlockSize, 5, 100);
-    addField(menu, i++, "Gameplay", "Ghost alpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
-    addField(menu, i++, "Gameplay", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
-    addField(menu, i++, "Gameplay", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
-    addField(menu, i++, "Gameplay", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1);
-    addField(menu, i++, "Gameplay", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1);
-    addField(menu, i++, "Gameplay", "Piece symbols", SETTING_BOOL, &settings->PieceSymbols, 0, 1);
-    addField(menu, i++, "Gameplay", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
-    addField(menu, i++, "Gameplay", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
+    addField(menu, i++, "Scene", "Backgrounds", SETTING_BOOL, &settings->BackgroundsEnabled, 0, 1);
+    addField(menu, i++, "Handling", "Das", SETTING_SLIDER, &settings->Das, 0, 1);
+    addField(menu, i++, "Handling", "Arr", SETTING_SLIDER, &settings->Arr, 0, 0.2);
+    addField(menu, i++, "Handling", "Finesse sound", SETTING_BOOL, &settings->FinesseSound, 0, 1);
+    addField(menu, i++, "Colours", "Ghost alpha", SETTING_SLIDER, &settings->GhostMinoAlpha, 0, 1);
+    addField(menu, i++, "Colours", "Piece symbols", SETTING_BOOL, &settings->PieceSymbols, 0, 1);
+    addField(menu, i++, "Colours", "Garbage blink", SETTING_BOOL, &settings->GarbageWarning, 0, 1);
+    // Key bindings: one row each; they always open under Controls.
     addField(menu, i++, "Controls", "Hard drop", SETTING_KEY, &settings->HardDrop, 0, 0);
     addField(menu, i++, "Controls", "Soft drop", SETTING_KEY, &settings->SoftDrop, 0, 0);
     addField(menu, i++, "Controls", "Move left", SETTING_KEY, &settings->MoveLeft, 0, 0);
@@ -225,6 +230,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
     addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
+    menu->fieldCount = i < SETTINGS_FIELD_MAX ? i : SETTINGS_FIELD_MAX;
     menu->handle = handleSettingsMenu;
     return menu;
 }
@@ -1333,8 +1339,9 @@ void applyResolution(Settings *settings, int k) {
     settings->BlockSize = fitBlockSize(settings);
     if (IsWindowReady()) SetWindowSize(RESOLUTIONS[k][0], RESOLUTIONS[k][1]);
 }
+#define SETTINGS_VALUE_DX 250.0f   // value column, from the row's left edge
 static Rectangle resolutionButton(Rectangle row, int k) {
-    return (Rectangle){ row.x + 430 + k * 107, row.y, 102, row.height };
+    return (Rectangle){ row.x + SETTINGS_VALUE_DX + k * 103, row.y, 98, row.height };
 }
 static const char *RESOLUTION_LABELS[4] = { "1080x720", "1600x900", "1920x1080", "2560x1440" };
 
@@ -1400,26 +1407,74 @@ static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Cus
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
 #define SETTINGS_HEADER_H 42.0f
+#define SETTINGS_PANEL_X 40.0f
+#define SETTINGS_PANEL_W 880.0f
+#define SETTINGS_LIST_X 232.0f     // right of the tab rail
+#define SETTINGS_TAB_H 50.0f
+#define SETTINGS_SLIDER_TAIL 130.0f  // room right of a slider for its value
+static const char *SETTINGS_TAB_NAMES[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Handling", "Controls", "Colours" };
+const char *settingsTabName(int tab) {
+    return (tab >= 0 && tab < SETTINGS_TAB_COUNT) ? SETTINGS_TAB_NAMES[tab] : "";
+}
+int settingsFieldTab(const SettingField *field) {
+    if (field->type == SETTING_KEY) return SETTINGS_TAB_CONTROLS;
+    static const struct { const char *section; int tab; } MAP[] = {
+        { "Screen", SETTINGS_TAB_DISPLAY }, { "Board", SETTINGS_TAB_DISPLAY }, { "Sound", SETTINGS_TAB_DISPLAY },
+        { "Graphics", SETTINGS_TAB_GRAPHICS }, { "Scene", SETTINGS_TAB_GRAPHICS },
+        { "Handling", SETTINGS_TAB_HANDLING }, { "Controls", SETTINGS_TAB_CONTROLS },
+        { "Colours", SETTINGS_TAB_COLOURS },
+    };
+    for (size_t k = 0; k < sizeof(MAP) / sizeof(MAP[0]); k++)
+        if (field->section != NULL && strcmp(field->section, MAP[k].section) == 0) return MAP[k].tab;
+    return SETTINGS_TAB_DISPLAY;  // an unknown section still shows somewhere
+}
+Rectangle settingsListRect(void) {
+    return (Rectangle){ SETTINGS_LIST_X, SETTINGS_LIST_TOP, SETTINGS_PANEL_X + SETTINGS_PANEL_W - SETTINGS_LIST_X,
+                        SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP };
+}
+Rectangle settingsTabRect(int tab) {
+    return (Rectangle){ SETTINGS_PANEL_X + 12, SETTINGS_LIST_TOP + 8 + tab * (SETTINGS_TAB_H + 6),
+                        SETTINGS_LIST_X - SETTINGS_PANEL_X - 30, SETTINGS_TAB_H };
+}
+void settingsSelectTab(SettingsMenu *menu, int tab) {
+    tab = ((tab % SETTINGS_TAB_COUNT) + SETTINGS_TAB_COUNT) % SETTINGS_TAB_COUNT;
+    if (tab == menu->tab) return;
+    menu->tabScroll[menu->tab] = menu->scroll;
+    menu->tab = tab;
+    menu->scroll = menu->tabScroll[tab];
+    menu->editingField = -1;
+}
+// A section title above the row: where a new section starts inside the open
+// tab, unless the section is named like the tab (Graphics under Graphics).
+bool settingsFieldHasHeader(const SettingsMenu *menu, int index) {
+    const SettingField *field = &menu->fields[index];
+    if (settingsFieldTab(field) != menu->tab) return false;
+    if (strcmp(field->section, settingsTabName(menu->tab)) == 0) return false;
+    for (int j = index - 1; j >= 0; j--)
+        if (settingsFieldTab(&menu->fields[j]) == menu->tab)
+            return strcmp(menu->fields[j].section, field->section) != 0;
+    return true;
+}
 int settingsPreviewX(const Settings *s) {
     int holdW = 3 * s->BlockSize + (int)(2 * OUTLINE_THICKNESS);
     return 930 + holdW > 1050 ? 930 + holdW : 1050;
 }
 float layoutFields(SettingsMenu *menu) {
-    float y = SETTINGS_LIST_TOP - menu->scroll;
-    const char *lastSection = NULL;
+    float y = SETTINGS_LIST_TOP + 8 - menu->scroll;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
-        if (field->section != lastSection) {
-            y += SETTINGS_HEADER_H;
-            lastSection = field->section;
+        if (settingsFieldTab(field) != menu->tab) {  // other tabs: no area, nothing to click
+            field->rect = (Rectangle){ SETTINGS_LIST_X + 12, -1000, 0, 0 };
+            continue;
         }
-        field->rect.x = 60;
+        if (settingsFieldHasHeader(menu, i)) y += SETTINGS_HEADER_H;
+        field->rect.x = SETTINGS_LIST_X + 12;
         field->rect.y = y;
-        field->rect.width = 860;
+        field->rect.width = SETTINGS_PANEL_X + SETTINGS_PANEL_W - SETTINGS_LIST_X - 24;
         field->rect.height = (field->type == SETTING_PRESET) ? SETTINGS_ROW_H * 2 + 6 : SETTINGS_ROW_H;
         y += field->rect.height;
     }
-    float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll;
+    float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll + 8;
     float maxScroll = contentHeight - (SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP);
     if (menu->scroll < 0) menu->scroll = 0;
     if (menu->scroll > maxScroll && maxScroll > 0) menu->scroll = maxScroll;
@@ -1450,28 +1505,42 @@ static void drawSliderTrack(Rectangle track, float frac) {
 }
 void handleSettingsMenu(SettingsMenu *menu) {
     layoutFields(menu);
-    uiPanel((Rectangle){40, SETTINGS_LIST_TOP - 6, 880, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 12.0f,
+    uiPanel((Rectangle){SETTINGS_PANEL_X, SETTINGS_LIST_TOP - 6, SETTINGS_PANEL_W, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 12.0f,
             ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
-    BeginScissorMode(40, (int)SETTINGS_LIST_TOP, 880, (int)(SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP));
+    // the tab rail: the open tab is a lit slab with a gold edge
+    Vector2 mouseNow = { (float)uiMouseX(), (float)uiMouseY() };
+    for (int t = 0; t < SETTINGS_TAB_COUNT; t++) {
+        Rectangle tr = settingsTabRect(t);
+        bool open = t == menu->tab;
+        bool hover = !open && CheckCollisionPointRec(mouseNow, tr);
+        if (open || hover)
+            uiPanel(tr, 8.0f, open ? ColorAlpha(THEME_PANEL_LINE, 0.95f) : ColorAlpha(THEME_SKY_LOW, 0.55f),
+                    open ? ColorAlpha(THEME_GOLD, 0.55f) : THEME_PANEL_LINE, 1.0f);
+        if (open) DrawRectangleRounded((Rectangle){ tr.x, tr.y + 10, 4, tr.height - 20 }, 1.0f, 4, THEME_GOLD);
+        uiDrawText(open ? FACE_UI_BOLD : FACE_UI, settingsTabName(t), (Vector2){ tr.x + 18, tr.y + (tr.height - TYPE_BODY) / 2 },
+                   TYPE_BODY, open ? THEME_CREAM : (hover ? THEME_CREAM_DIM : THEME_MUTED));
+    }
+    DrawRectangleRec((Rectangle){ SETTINGS_LIST_X - 6, SETTINGS_LIST_TOP + 8, 1, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP - 16 },
+                     ColorAlpha(THEME_PANEL_LINE, 0.9f));
+    Rectangle list = settingsListRect();
+    BeginScissorMode((int)list.x, (int)list.y, (int)list.width, (int)list.height);
     char valueText[64];
-    const char *lastSection = NULL;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
         if (field->rect.height == 0) continue;
-        if (field->section != lastSection) {
+        if (settingsFieldHasHeader(menu, i)) {
             float headerY = field->rect.y - SETTINGS_HEADER_H;
-            uiDrawText(FACE_DISPLAY, field->section, (Vector2){60, headerY + 10}, TYPE_BODY, THEME_GOLD);
-            lastSection = field->section;
+            uiDrawText(FACE_DISPLAY, field->section, (Vector2){ field->rect.x, headerY + 10 }, TYPE_BODY, THEME_GOLD);
         }
         if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
         drawFieldRow(field->rect, i == menu->editingField);
         uiDrawText(FACE_UI, field->label, (Vector2){field->rect.x + 10, field->rect.y + 8}, TYPE_BODY, THEME_CREAM_DIM);
         if (i == menu->editingField) {
-            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_GOLD);
+            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_GOLD);
         } else if (field->type == SETTING_SLIDER) {
             float value = *(float *)field->target;
-            float trackX = field->rect.x + 430;
-            float trackW = field->rect.width - 560;
+            float trackX = field->rect.x + SETTINGS_VALUE_DX;
+            float trackW = field->rect.width - SETTINGS_VALUE_DX - SETTINGS_SLIDER_TAIL;
             Rectangle track = { trackX, field->rect.y + 12, trackW, 12 };
             float frac = (value - field->minValue) / (field->maxValue - field->minValue);
             drawSliderTrack(track, frac);
@@ -1479,10 +1548,10 @@ void handleSettingsMenu(SettingsMenu *menu) {
             uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.2f", *(float *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_RESOLUTION) {
 #ifdef WEB_BUILD
-            uiDrawText(FACE_UI, "Fits the browser window", (Vector2){ field->rect.x + 430, field->rect.y + 10 }, TYPE_BODY, THEME_MUTED);
+            uiDrawText(FACE_UI, "Fits the browser window", (Vector2){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 10 }, TYPE_BODY, THEME_MUTED);
 #else
             for (int k = 0; k < 4; k++) {
                 Rectangle btn = resolutionButton(field->rect, k);
@@ -1496,23 +1565,23 @@ void handleSettingsMenu(SettingsMenu *menu) {
         } else if (field->type == SETTING_PRESET) {
             for (int k = 0; k < 5; k++) {
                 int row = k / 3, col = k % 3;
-                Rectangle btn = { field->rect.x + 430 + col * 143, field->rect.y + row * (SETTINGS_ROW_H + 3), 135, SETTINGS_ROW_H - 4 };
+                Rectangle btn = { field->rect.x + SETTINGS_VALUE_DX + col * 138, field->rect.y + row * (SETTINGS_ROW_H + 3), 130, SETTINGS_ROW_H - 4 };
                 bool active = *(int *)field->target == k;
                 drawChoiceBox(btn, active);
                 uiDrawTextCentered(FACE_UI, PRESET_LABELS[k], btn, TYPE_CAPTION, active ? THEME_INK : THEME_CREAM);
             }
         } else if (field->type == SETTING_BOOL) {
-            drawCheckbox((Rectangle){ field->rect.x + 430, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
+            drawCheckbox((Rectangle){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
         } else if (field->type == SETTING_KEY) {
-            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + 430, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         }
     }
     EndScissorMode();
     const char *title = "Settings";
-    const char *hint = "scroll to see more - click a value to edit, Enter to confirm, Esc to cancel";
+    const char *hint = "Tab / Shift+Tab or click to switch section - click a value to edit, Enter to confirm, Esc to cancel";
     uiDrawText(FACE_DISPLAY, title, (Vector2){480 - uiTextWidth(FACE_DISPLAY, title, TYPE_HEADING) / 2, 34}, TYPE_HEADING, THEME_CREAM);
     uiDrawText(FACE_UI, hint, (Vector2){480 - uiTextWidth(FACE_UI, hint, TYPE_CAPTION) / 2, 82}, TYPE_CAPTION, THEME_MUTED);
     {
@@ -1540,6 +1609,13 @@ void handleSettingsMenu(SettingsMenu *menu) {
     menu->exit->highlight(menu->exit);
     menu->save->button->draw(menu->save->button);
     menu->save->button->highlight(menu->save->button);
+}
+// Tab switches settings tabs, unless a game key is bound to it (the preview
+// board stays playable while the menu is open).
+static bool settingsKeyIsBound(const SettingsMenu *menu, int key) {
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->fields[i].type == SETTING_KEY && *(const int *)menu->fields[i].target == key) return true;
+    return false;
 }
 static void markCustomIfGraphicsField(SettingsMenu *sMenu, SettingField *field) {
     if (field->type != SETTING_PRESET && strcmp(field->section, "Graphics") == 0)
@@ -1576,19 +1652,32 @@ void handleSettingsMenuInput(MenuState *menuState) {
         }
         return;
     }
+    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
+    if (uiKeyPressed(KEY_TAB) && !settingsKeyIsBound(sMenu, KEY_TAB)) {
+        bool back = uiKeyDown(KEY_LEFT_SHIFT) || uiKeyDown(KEY_RIGHT_SHIFT);
+        settingsSelectTab(sMenu, sMenu->tab + (back ? -1 : 1));
+        playSfx(SFX_HOVER);
+    }
+    if (uiMousePressed()) {
+        for (int t = 0; t < SETTINGS_TAB_COUNT; t++)
+            if (CheckCollisionPointRec(mouse, settingsTabRect(t))) {
+                if (t != sMenu->tab) playSfx(SFX_CLICK);
+                settingsSelectTab(sMenu, t);
+                return;
+            }
+    }
     layoutFields(sMenu);
     sMenu->scroll -= GetMouseWheelMove() * 30;
     layoutFields(sMenu);
-    Vector2 mouse = { (float)uiMouseX(), (float)uiMouseY() };
-    bool inList = mouse.x >= 40 && mouse.x <= 920 && mouse.y >= SETTINGS_LIST_TOP && mouse.y <= SETTINGS_LIST_BOTTOM;
+    bool inList = CheckCollisionPointRec(mouse, settingsListRect());
     if (inList && uiMouseDown()) {
         for (int i = 0; i < sMenu->fieldCount; i++) {
             SettingField *field = &sMenu->fields[i];
             if (field->type != SETTING_SLIDER) continue;
             if (field->rect.height == 0) continue;
             if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
-            float trackX = field->rect.x + 430;
-            float trackW = field->rect.width - 560;
+            float trackX = field->rect.x + SETTINGS_VALUE_DX;
+            float trackW = field->rect.width - SETTINGS_VALUE_DX - SETTINGS_SLIDER_TAIL;
             Rectangle track = { trackX, field->rect.y, trackW, field->rect.height };
             if (CheckCollisionPointRec(mouse, track)) {
                 float frac = (mouse.x - trackX) / trackW;
@@ -1609,7 +1698,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                 if (field->type == SETTING_PRESET) {
                     for (int k = 0; k < 5; k++) {
                         int row = k / 3, col = k % 3;
-                        Rectangle btn = { field->rect.x + 430 + col * 143, field->rect.y + row * (SETTINGS_ROW_H + 3), 135, SETTINGS_ROW_H - 4 };
+                        Rectangle btn = { field->rect.x + SETTINGS_VALUE_DX + col * 138, field->rect.y + row * (SETTINGS_ROW_H + 3), 130, SETTINGS_ROW_H - 4 };
                         if (CheckCollisionPointRec(mouse, btn))
                             applyGraphicsPreset(menuState->settings, k);
                     }

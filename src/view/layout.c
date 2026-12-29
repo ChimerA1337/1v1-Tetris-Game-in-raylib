@@ -151,7 +151,13 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->settingsMenu->exit, "settings: back");
             count = addExtendButton(out, count, maxElements, menu->settingsMenu->save, "settings: save");
             layoutFields(menu->settingsMenu);
-            Rectangle visible = { 40, 170, 880, 510 };
+            static const char *TAB_ELEMENTS[SETTINGS_TAB_COUNT] = {
+                "settings: tab Display", "settings: tab Graphics", "settings: tab Handling",
+                "settings: tab Controls", "settings: tab Colours" };
+            for (int t = 0; t < SETTINGS_TAB_COUNT; t++)
+                count = addTextElement(out, count, maxElements, settingsTabRect(t), TAB_ELEMENTS[t],
+                                       settingsTabName(t), 18.0f);
+            Rectangle visible = settingsListRect();
             for (int i = 0; i < menu->settingsMenu->fieldCount; i++) {
                 Rectangle r = menu->settingsMenu->fields[i].rect;
                 float x2 = r.x + r.width < visible.x + visible.width ? r.x + r.width : visible.x + visible.width;

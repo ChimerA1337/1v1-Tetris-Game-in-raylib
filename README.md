@@ -62,11 +62,12 @@ repo root.
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
 **Characters** (predefined roster, picked from two duel cards with ← → or A / D and Enter), **Bot** (personality screen — see below),
-**Settings** (display, graphics, board size and position, gameplay including
-DAS/ARR, controls — all on one scrolling list, with a live playable preview
-board). Colours and board styling come from the Festival Night theme
-(`include/view/theme.h`) and are not settings. Settings → Gameplay → **Piece
-symbols** (off by default) adds a faint mark for each piece type to every cell,
+**Settings** (a left tab rail: Display — screen, board size and position,
+sound; Graphics; Handling — DAS/ARR; Controls — every key binding; Colours —
+ghost, piece symbols, garbage blink; switch with a click or Tab / Shift+Tab;
+a live playable preview board beside it). Piece colours and board styling come
+from the Festival Night theme (`include/view/theme.h`) and are not settings.
+Settings → Colours → **Piece symbols** (off by default) adds a faint mark for each piece type to every cell,
 as a colour-blind aid.
 
 ### Graphics presets

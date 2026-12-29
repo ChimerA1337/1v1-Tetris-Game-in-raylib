@@ -186,6 +186,7 @@ void test_missing_file_falls_back_to_defaults(void);
 void test_corrupt_file_falls_back_to_defaults(void);
 void test_bloom_keeps_gold_hue_on_desktop_and_web(void);
 void test_settings_menu_covers_all_sections(void);
+void test_settings_tab_rail(void);
 void test_end_seal_fits_the_board(void);
 void test_game_over_seals_are_safe_headless(void);
 void test_character_descriptions_exist_and_fit(void);
@@ -485,6 +486,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_corrupt_file_falls_back_to_defaults);
     RUN_TEST(test_bloom_keeps_gold_hue_on_desktop_and_web);
     RUN_TEST(test_settings_menu_covers_all_sections);
+    RUN_TEST(test_settings_tab_rail);
     RUN_TEST(test_end_seal_fits_the_board);
     RUN_TEST(test_game_over_seals_are_safe_headless);
     RUN_TEST(test_character_descriptions_exist_and_fit);

@@ -192,6 +192,19 @@ typedef enum SettingType {
     SETTING_BOOL,
     SETTING_PRESET
 } SettingType;
+// W-274: the settings screen is split by a left tab rail. A field's tab
+// comes from its section (settingsFieldTab); every key binding lands under
+// Controls whatever its section, so a new row in the bindings block of
+// createSettingsMenu appears there without touching the tab code.
+typedef enum SettingsTab {
+    SETTINGS_TAB_DISPLAY,
+    SETTINGS_TAB_GRAPHICS,
+    SETTINGS_TAB_HANDLING,
+    SETTINGS_TAB_CONTROLS,
+    SETTINGS_TAB_COLOURS,
+    SETTINGS_TAB_COUNT
+} SettingsTab;
+#define SETTINGS_FIELD_MAX 64
 typedef struct SettingField {
     const char *label;
     const char *section;
@@ -211,7 +224,9 @@ typedef struct SettingsMenu {
     int editingField;
     char editBuffer[32];
     float repeatTimer;
-    float scroll;
+    float scroll;                          // the open tab's scroll
+    int tab;                               // SettingsTab
+    float tabScroll[SETTINGS_TAB_COUNT];   // remembered per tab
     void (*handle) (struct SettingsMenu *self);
 } SettingsMenu;
 typedef struct GamingMenu {
@@ -302,6 +317,12 @@ void handleCharMenuInput(MenuState *menuState);
         void handleBotMenuInput(MenuState *menuState);
         void layoutBotFields(BotMenu *menu);
     float layoutFields(SettingsMenu *menu);
+    const char *settingsTabName(int tab);
+    int settingsFieldTab(const SettingField *field);
+    Rectangle settingsTabRect(int tab);
+    Rectangle settingsListRect(void);
+    void settingsSelectTab(SettingsMenu *menu, int tab);
+    bool settingsFieldHasHeader(const SettingsMenu *menu, int index);
     int settingsPreviewX(const Settings *s);
     OnlineMenu *createOnlineMenu();
     LoginMenu *createLoginMenu();
