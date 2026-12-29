@@ -109,6 +109,9 @@ GameState *createGameState() {
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
     gameState->actionTextRarity = 0;
+    gameState->calloutPrefix[0] = gameState->calloutMain[0] = '\0';
+    gameState->calloutTier = gameState->calloutKind = gameState->calloutCombo = 0;
+    gameState->calloutAge = 99.0f;
     gameState->pendingSpinType = -1;
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;

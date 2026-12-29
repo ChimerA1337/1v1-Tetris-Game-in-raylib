@@ -34,4 +34,9 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max);
 // Stamina fill: a lifted frame blue (not a piece or identity colour).
 #define HUD_STAMINA_COLOR (Color){ 0x8F, 0xA6, 0xF0, 0xFF }
 void drawHudBar(Rectangle r, float frac, Color fill);
+// W-271: the clear callout beside the board (under the stats column).
+Color calloutColor(int kind);
+float calloutLifetime(int tier);
+Rectangle calloutRect(float boardStartX, const Settings *s);
+void drawClearCallout(GameState *gameState, float boardStartX);
 #endif

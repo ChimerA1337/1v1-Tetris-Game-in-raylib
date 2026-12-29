@@ -140,6 +140,14 @@ typedef struct GameState {
     char actionText[48];
     float actionTextAge;
     int actionTextRarity;
+    // W-271: the clear callout beside the board (Dela, the effects ladder).
+    // Prefix "T-SPIN" / "PERFECT", main "DOUBLE" / "CLEAR", tier 0..3.
+    char calloutPrefix[16];
+    char calloutMain[16];
+    int calloutTier;
+    int calloutKind;     // CALLOUT_PLAIN / _TSPIN / _TETORISU / _PC
+    int calloutCombo;
+    float calloutAge;
     bool lockFxActive;
     float lockFxTimer;
     int lockFxCells[4][2];

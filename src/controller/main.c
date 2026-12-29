@@ -71,6 +71,44 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
     GameState *gs = g_gameState;
     if (gs->menuState->whichMenu == multiplayerMenu && gs->countdown <= 0) gs->dead = true;
 }
+// W-271: screenshot harness for the festival effects. what: 0 graphics preset
+// High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
+// clearLines path on the local board; the bot's board with +10).
+EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
+    GameState *gs = g_gameState;
+    if (what == 0) { applyGraphicsPreset(gs->settings, 3); return; }
+    if (what >= 10) { if (gs->botState == NULL) return; gs = gs->botState; what -= 10; }
+    Board *b = gs->boards->leftBoard;
+    int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
+    if (what == 3)
+        for (int y = 0; y < b->yBlocks; y++)
+            for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+    for (int y = b->yBlocks - rows; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++) {
+            getBlock(b, x, y)->occupied = true;
+            getBlock(b, x, y)->color = THEME_PIECE_T;
+        }
+    if (what != 3) {  // keep one cell so it is not a perfect clear
+        getBlock(b, 0, b->yBlocks - rows - 1)->occupied = true;
+        getBlock(b, 0, b->yBlocks - rows - 1)->color = THEME_GARBAGE;
+    }
+    gs->pendingSpinType = what == 1 ? MinoT : -1;
+    gs->spinTier = 0;
+    if (gs->piecesPlaced < 1) gs->piecesPlaced = 1;
+    clearLines(gs);
+}
+// Poses the effects `ms` after they started and holds them (the headless
+// browser draws a few frames a second); ms < 0 lets them run again.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
+    GameState *gs = g_gameState;
+    if (ms < 0) { particlesFreeze(false); return; }
+    particlesFreeze(false);
+    for (int t = 0; t < ms; t += 16) updateParticles(0.016f);
+    particlesFreeze(true);
+    float age = ms / 1000.0f;
+    gs->calloutAge = gs->actionTextAge = age;
+    if (gs->botState != NULL) gs->botState->calloutAge = gs->botState->actionTextAge = age;
+}
 #endif
 static Settings *g_settings;
 static Shader g_postShader;
@@ -102,7 +140,14 @@ static void frameBody(void) {
         if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
-        gameState->actionTextAge += GetFrameTime();
+        if (!particlesFrozen()) {
+            gameState->actionTextAge += GetFrameTime();
+            gameState->calloutAge += GetFrameTime();
+            if (gameState->botState != NULL) {
+                gameState->botState->actionTextAge += GetFrameTime();
+                gameState->botState->calloutAge += GetFrameTime();
+            }
+        }
         if ((gameState->menuState->whichMenu == gamingMenu ||
              gameState->menuState->whichMenu == multiplayerMenu) && matchLive(gameState)
             && gameState->countdown <= 0 && !mpFrozen) {
@@ -184,6 +229,8 @@ static void frameBody(void) {
                     for (int i = 0; i < nk; i++) festivalAvoid(keep[i]);
                 }
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
+                // W-271: fireworks go off behind the boards
+                if (now == gamingMenu || now == multiplayerMenu) drawFireworks();
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
@@ -278,6 +325,8 @@ static void frameBody(void) {
                     drawActionText(gameState);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
+                    drawClearCallout(gameState, settings->StartX);
+                    if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     if(bot != NULL && bot->dead)
@@ -321,6 +370,7 @@ static void frameBody(void) {
                     if (network->series.format > 1) drawSeriesRecord(gameState);
                     drawStatsPanel(gameState, settings->StartX, "YOU", true);
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
+                    drawClearCallout(gameState, settings->StartX);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
                     if (network->series.phase == MATCH_ROUND_OVER || network->series.phase == MATCH_SERIES_OVER) {

@@ -329,6 +329,9 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->lastTSpinAnchorX = -1;
     gameState->actionText[0] = '\0';
     gameState->actionTextAge = 0;
+    gameState->calloutPrefix[0] = gameState->calloutMain[0] = '\0';
+    gameState->calloutTier = gameState->calloutKind = gameState->calloutCombo = 0;
+    gameState->calloutAge = 99.0f;
     gameState->pendingSpinType = -1;
     gameState->lastActionWasRotation = false;
     gameState->lastKickTest = -1;
@@ -521,6 +524,38 @@ int attackLines(int lineCount, int spinKind, bool perfectClear, int combo, doubl
     if (x >= 2 && log1p(1.25 * x) > attack) attack = log1p(1.25 * x);
     return (int)floor(attack * dmgMult + 1e-9);
 }
+// W-271: the callout and the effects-ladder tier for one clear. Fireworks
+// play from tier 1: a full T-spin single (1), T-spin double or tetorisu (2),
+// T-spin triple or a perfect clear (3). Minis, other spins and plain
+// singles/doubles/triples are tier 0 (callout only).
+ClearCallout clearCallout(int lineCount, int spinType, int spinTier, bool perfectClear) {
+    ClearCallout c = { "", "", 0, CALLOUT_PLAIN };
+    static const char *const names[5] = { "", "SINGLE", "DOUBLE", "TRIPLE", "TETORISU" };
+    int n = lineCount < 0 ? 0 : (lineCount > 4 ? 4 : lineCount);
+    if (perfectClear) {
+        snprintf(c.prefix, sizeof(c.prefix), "PERFECT");
+        snprintf(c.main, sizeof(c.main), "CLEAR");
+        c.tier = 3;
+        c.kind = CALLOUT_PC;
+        return c;
+    }
+    snprintf(c.main, sizeof(c.main), "%s", names[n]);
+    if (spinType >= 0 && spinType < 7) {
+        char letter = "IOTLJSZ"[spinType];
+        bool mini = spinTier == 1;
+        snprintf(c.prefix, sizeof(c.prefix), mini ? "%c-SPIN MINI" : "%c-SPIN", letter);
+        if (spinType == MinoT && !mini) {
+            c.kind = CALLOUT_TSPIN;
+            c.tier = n >= 3 ? 3 : n;
+        }
+        return c;
+    }
+    if (n == 4) {
+        c.tier = 2;
+        c.kind = CALLOUT_TETORISU;
+    }
+    return c;
+}
 int clearLines(GameState *gameState) {
     int lineCount = 0;
     Board *board = gameState->boards->leftBoard;
@@ -626,6 +661,17 @@ int clearLines(GameState *gameState) {
             if (fullCancel) spellYell(gameState, "full_cancel");
         }
         spawnClearBurst(gameState, lineCount, perfectClear);
+        {
+            ClearCallout c = clearCallout(lineCount, gameState->pendingSpinType, gameState->spinTier,
+                                          perfectClear && !anyOccupied);
+            snprintf(gameState->calloutPrefix, sizeof(gameState->calloutPrefix), "%s", c.prefix);
+            snprintf(gameState->calloutMain, sizeof(gameState->calloutMain), "%s", c.main);
+            gameState->calloutTier = c.tier;
+            gameState->calloutKind = c.kind;
+            gameState->calloutCombo = gameState->combo;
+            gameState->calloutAge = 0.0f;
+            if (c.tier > 0) spawnClearFireworks(gameState, c.tier, c.kind);
+        }
         gameState->pendingSpinType = -1;
     } else if (gameState->characterId == CHARACTER_LISA) {
         gameState->lastTSpinAnchorX = -1;

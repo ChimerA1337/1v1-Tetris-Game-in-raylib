@@ -54,6 +54,67 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
         y += 40.0f;
     }
 }
+// W-271: the clear callout under the stats column, beside the board: an
+// optional prefix ("T-SPIN", "PERFECT"), the clear in Dela sized by tier, the
+// combo, and the character's spell name when it yelled one. Slides in from
+// the left over 150 ms, pops, holds longer for bigger clears, fades out.
+Color calloutColor(int kind) {
+    if (kind == CALLOUT_PC) return THEME_GOLD;
+    if (kind == CALLOUT_TSPIN) return themeLighten(THEME_PIECE_T, 0.25f);
+    if (kind == CALLOUT_TETORISU) return THEME_PIECE_I;
+    return THEME_CREAM;
+}
+float calloutLifetime(int tier) { return 1.2f + 0.3f * (float)tier; }
+Rectangle calloutRect(float boardStartX, const Settings *s) {
+    Rectangle sp = statsPanelRect(boardStartX, s);
+    return (Rectangle){ sp.x - 40, sp.y + sp.height + 24, sp.width + 40, 132 };
+}
+void drawClearCallout(GameState *gameState, float boardStartX) {
+    if (gameState->calloutMain[0] == '\0') return;
+    float age = gameState->calloutAge;
+    float life = calloutLifetime(gameState->calloutTier);
+    if (age >= life) return;
+    // a newer ability/spell text (cast after this clear) takes over the spot
+    if (gameState->actionTextAge < age - 0.001f) return;
+    float alpha = age > life - 0.3f ? (life - age) / 0.3f : 1.0f;
+    float in = fminf(1.0f, age / 0.15f);
+    float ease = 1.0f - (1.0f - in) * (1.0f - in);
+    alpha *= ease;
+    Rectangle r = calloutRect(boardStartX, gameState->settings);
+    float right = r.x + r.width - (1.0f - ease) * 24.0f;
+    static const float mainSize[4] = { 30.0f, 36.0f, 42.0f, 48.0f };
+    int tier = gameState->calloutTier < 0 ? 0 : (gameState->calloutTier > 3 ? 3 : gameState->calloutTier);
+    float pop = 1.0f + 0.3f * expf(-age * 9.0f);
+    Color col = calloutColor(gameState->calloutKind);
+    float y = r.y;
+    if (gameState->calloutPrefix[0]) {
+        float ps = uiFitSize(FACE_DISPLAY, gameState->calloutPrefix, r.width, TYPE_BODY, 10.0f);
+        float pw = uiTextWidth(FACE_DISPLAY, gameState->calloutPrefix, ps);
+        uiDrawText(FACE_DISPLAY, gameState->calloutPrefix, (Vector2){ right - pw + 2, y + 2 }, ps, ColorAlpha(THEME_INK, 0.7f * alpha));
+        uiDrawText(FACE_DISPLAY, gameState->calloutPrefix, (Vector2){ right - pw, y }, ps, ColorAlpha(col, alpha));
+        y += uiCapHeight(FACE_DISPLAY, ps) + 10;
+    }
+    float ms = uiFitSize(FACE_DISPLAY, gameState->calloutMain, r.width, mainSize[tier], 14.0f) * pop;
+    float mw = uiTextWidth(FACE_DISPLAY, gameState->calloutMain, ms);
+    uiDrawText(FACE_DISPLAY, gameState->calloutMain, (Vector2){ right - mw + 3, y + 3 }, ms, ColorAlpha(THEME_INK, 0.75f * alpha));
+    uiDrawText(FACE_DISPLAY, gameState->calloutMain, (Vector2){ right - mw, y }, ms, ColorAlpha(col, alpha));
+    y += uiCapHeight(FACE_DISPLAY, ms / pop) + 12;
+    if (gameState->calloutCombo >= 2) {
+        char combo[24];
+        snprintf(combo, sizeof(combo), "%d COMBO", gameState->calloutCombo);
+        float cw = uiTextWidth(FACE_UI_BOLD, combo, TYPE_BODY);
+        uiDrawText(FACE_UI_BOLD, combo, (Vector2){ right - cw, y }, TYPE_BODY, ColorAlpha(THEME_GOLD, alpha));
+        y += uiCapHeight(FACE_UI_BOLD, TYPE_BODY) + 10;
+    }
+    // the spell the character yelled for this clear, in its colour
+    if (characterHasAbilities(gameState->characterId) && gameState->actionText[0] &&
+        fabsf(gameState->actionTextAge - age) < 0.001f) {
+        float ss = uiFitSize(FACE_UI_BOLD, gameState->actionText, r.width, TYPE_CAPTION, 10.0f);
+        float sw = uiTextWidth(FACE_UI_BOLD, gameState->actionText, ss);
+        uiDrawText(FACE_UI_BOLD, gameState->actionText, (Vector2){ right - sw, y }, ss,
+                   ColorAlpha(uiCharacterColor(gameState->characterId, THEME_CREAM), alpha));
+    }
+}
 // The A/S/D icon for one ability, centred on c. rad = 15.6 is the size the match
 // HUD uses (a 52 px box); everything scales from it.
 void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad) {

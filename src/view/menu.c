@@ -2166,6 +2166,8 @@ void extendButton(MenuButtonExtend *extendButton) {
 }
 void drawActionText(GameState *gameState) {
     if (gameState->actionText[0] == '\0') return;
+    // W-271: a clear's text (or the spell it yelled) belongs to the clear callout
+    if (gameState->calloutMain[0] && gameState->calloutAge <= gameState->actionTextAge + 0.001f) return;
     float age = gameState->actionTextAge;
     float alpha = age < 0.15f ? age / 0.15f : (age > 0.9f ? (1.2f - age) / 0.3f : 1.0f);
     if (alpha <= 0) return;

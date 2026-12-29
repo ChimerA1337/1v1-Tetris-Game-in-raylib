@@ -9,4 +9,14 @@ void spawnGarbagePuff(GameState *gameState);
 void updateParticles(float dt);
 void drawParticles(void);
 int activeParticleCount(void);
+// W-271: fireworks behind the board for tier 1..3 clears (kind = CALLOUT_*).
+struct Settings;
+int fireworkSparkBudget(const struct Settings *s, int tier);
+void spawnClearFireworks(GameState *gameState, int tier, int kind);
+void drawFireworks(void);
+int activeFireworkSparks(void);
+int pendingFireworkBursts(void);
+void clearFireworks(void);
+void particlesFreeze(bool frozen);
+bool particlesFrozen(void);
 #endif

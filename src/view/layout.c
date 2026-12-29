@@ -237,6 +237,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         (Rectangle){ settings->StartX, settings->StartY - 22, boardW, 10 }, "garbage timer bar");
     count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
+    count = addElement(out, count, maxElements, calloutRect(settings->StartX, settings), "clear callout");
     if (characterHasAbilities(gameState->characterId)) {
         float barBox = 52, barGap = 12;
         float barW = 3 * barBox + 2 * barGap;
@@ -254,6 +255,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             (Rectangle){ botStartX, settings->StartY, boardW, boardH }, "bot board");
         count = addElement(out, count, maxElements, statsPanelRect(botStartX, settings),
             "bot stats");
+        count = addElement(out, count, maxElements, calloutRect(botStartX, settings), "bot clear callout");
         if (bot->botWeights.allowHold)
             count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
         count = addElement(out, count, maxElements,

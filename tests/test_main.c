@@ -92,6 +92,8 @@ void test_buffered_press_expires(void);
 void test_das_runs_at_fixed_step_to_wall(void);
 void test_broadcast_fires_once_per_transition(void);
 void test_no_parry_remains(void);
+void test_clear_callout_tiers_and_text(void);
+void test_clear_sets_callout_and_fireworks_follow_particles(void);
 void test_w270_removal_is_complete(void);
 void test_bot_roster_and_character_mapping(void);
 void test_opener_kid_plays_no_character(void);
@@ -613,5 +615,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_tspin_registers_on_180);
     RUN_TEST(test_tspin_registers_on_left_and_right_in_pocket);
     RUN_TEST(test_crazy_spins_hammer);
+    RUN_TEST(test_clear_callout_tiers_and_text);
+    RUN_TEST(test_clear_sets_callout_and_fireworks_follow_particles);
     TEST_SUMMARY();
 }
