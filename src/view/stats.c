@@ -289,18 +289,9 @@ void drawUndoFx(GameState *gameState) {
         DrawRectangleLinesEx(r, 2, white);
     }
 }
+// W-300: the activation flash is drawn by view/zenFx.c, in the inked cells.
 void drawZenFlash(GameState *gameState) {
-    if (gameState->zenFlashTimer <= 0) return;
-    Settings *settings = gameState->settings;
-    Board *board = gameState->boards->leftBoard;
-    float a = gameState->zenFlashTimer / ZEN_FLASH_DURATION;
-    if (a > 1) a = 1;
-    Color white = { 255, 255, 255, (unsigned char)(220 * a) };
-    for (int i = 0; i < board->xBlocks; i++)
-        for (int j = 0; j < board->yBlocks; j++) {
-            Block *b = getBlock(board, i, j);
-            if (b->occupied) DrawRectangleRec(b->rect, white);
-        }
+    (void)gameState;
 }
 void drawGameTimer(GameState *gameState) {
     Settings *settings = gameState->settings;

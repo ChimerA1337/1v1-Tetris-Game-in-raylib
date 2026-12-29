@@ -1,0 +1,928 @@
+// W-300: Jiawei's Zen on screen. See include/view/zenFx.h and SPEC section 9.
+// Festival Night turns to sumi-e: washi paper for the world, ink for his
+// board, jade and lantern gold for the light. Everything here is presentation:
+// it reads the model (and the opponent's state packets) and never changes it.
+// It keeps its own random stream so it never moves the game's rand().
+#include "view/zenFx.h"
+#include "rlgl.h"
+#include "model/gameState.h"
+#include "model/board.h"
+#include "model/abilities.h"
+#include "model/tetorisuLogic.h"
+#include "model/lineSends.h"
+#include "model/minos.h"
+#include "view/block.h"
+#include "view/theme.h"
+#include "view/ui.h"
+#include "view/fonts.h"
+#include "view/stats.h"
+#include "view/menu.h"
+#include "view/particles.h"
+#include "shared/settings.h"
+#include "shared/definitions.h"
+#include "shared/characters.h"
+#include "net/network.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define ZEN_SNAP_W 16
+#define ZEN_SNAP_H 32
+#define ZEN_MAX_FRAGS 640
+#define ZEN_MAX_DROPS 160
+#define ZEN_MAX_BLOTS 18
+#define THROW_TIME 0.17f       // a banked row's fall to the zen lines
+#define THROW_STAGGER 0.035f
+#define POP_TIME 0.55f         // the board's pop forward on activation
+#define POP_SCALE 0.085f
+#define TOTAL_TIME 2.1f        // the release total stays this long
+#define PAPER_WELL ((Color){ 0xFB, 0xF8, 0xF1, 0xFF })
+
+typedef struct {
+    float y0, y1;              // screen y of the row's top, from and to
+    float age, delay;
+    int cols;
+    Color colors[ZEN_FX_COLS];
+    bool landed;
+} ZenThrow;
+typedef struct {
+    bool present, remote, active, tier;
+    int character;
+    Rectangle rect;            // the board, screen space (unpopped)
+    float bs;
+    int cols, rows;
+    float ink;                 // eased 0..1
+    float activeAge;           // since this Zen began
+    float popAge;              // since the pop began (< 0: none)
+    float tierAge;             // since the 8-line tier was reached
+    int lines, shown;          // banked / shown on the counter (throws land first)
+    float counterPop;          // since the counter last went up
+    float frac;                // time left, 1..0
+    float timerAlpha;
+    int bankSerial, releaseSerial;
+    bool seeded;
+    ZenThrow throws[ZEN_FX_ROWS];
+    int throwCount;
+    float releaseAge;          // since the last release (large: none)
+    int releaseLines, releaseSent;
+    float flash;               // the release's white flash, 1..0
+    bool snapValid;
+    int snapW, snapH;
+    bool snapOcc[ZEN_SNAP_W * ZEN_SNAP_H];
+    Color snapCol[ZEN_SNAP_W * ZEN_SNAP_H];
+} ZenSide;
+typedef struct {
+    float x, y, vx, vy, rot, vr, flip, vflip, size, age, life;
+    Color color;
+    bool ink;                  // an ink droplet rather than a block fragment
+} ZenFrag;
+typedef struct { float x, y, r, vx, vy, phase; } ZenBlot;
+
+static ZenSide g_side[ZENFX_SIDES];
+static ZenFrag g_frags[ZEN_MAX_FRAGS];
+static int g_fragCount = 0;
+static ZenBlot g_blots[ZEN_MAX_BLOTS];
+static bool g_blotsSeeded = false;
+static float g_paper = 0.0f, g_paperTier = 0.0f;
+static float g_time = 0.0f;
+static bool g_particles = true, g_shake = true;
+static float g_particleScale = 1.0f;
+static Settings *g_settings = NULL;
+static int g_inBoard = -1;     // side whose pop matrix is pushed
+static bool g_reentry = false;
+static unsigned g_rng = 0x2F6E2B1u;
+
+static float frand(void) {
+    g_rng = g_rng * 1664525u + 1013904223u;
+    return (float)((g_rng >> 8) & 0xFFFFFF) / 16777216.0f;
+}
+static float frange(float a, float b) { return a + (b - a) * frand(); }
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static Color mixc(Color a, Color b, float t) {
+    t = clampf(t, 0.0f, 1.0f);
+    return (Color){ (unsigned char)(a.r + (b.r - a.r) * t), (unsigned char)(a.g + (b.g - a.g) * t),
+                    (unsigned char)(a.b + (b.b - a.b) * t), (unsigned char)(a.a + (b.a - a.a) * t) };
+}
+static bool sameRgb(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
+static bool isZenRowColor(Color c) { return c.a == 255 && sameRgb(c, THEME_ZEN_ROW); }
+
+void zenFxReset(void) {
+    memset(g_side, 0, sizeof(g_side));
+    for (int i = 0; i < ZENFX_SIDES; i++) { g_side[i].popAge = -1; g_side[i].releaseAge = 99; g_side[i].tierAge = 99; }
+    g_fragCount = 0;
+    g_paper = g_paperTier = 0;
+}
+
+// ---- what each side is doing --------------------------------------------
+typedef struct {
+    bool present, remote, active, tier;
+    int character, lines, bankSerial, releaseSerial, releaseLines, releaseSent;
+    float frac;
+    Board *board;
+    GameState *gs;             // NULL for the online opponent
+} ZenInput;
+static bool readSide(GameState *gs, int side, ZenInput *in) {
+    memset(in, 0, sizeof(*in));
+    if (gs == NULL || gs->boards == NULL) return false;
+    if (side == 0) {
+        in->gs = gs;
+        in->board = gs->boards->leftBoard;
+    } else {
+        int menu = gs->menuState != NULL ? (int)gs->menuState->whichMenu : -1;
+        if (menu == gamingMenu && gs->botState != NULL) {
+            in->gs = gs->botState;
+            in->board = gs->botState->boards->leftBoard;
+        } else if (menu == multiplayerMenu) {
+            in->remote = true;
+            in->board = gs->boards->rightBoard;
+            in->active = gs->remoteZenActive;
+            in->lines = gs->remoteZenLines;
+            in->frac = gs->remoteZenFrac;
+            in->tier = in->active && in->lines >= ZEN_TIER_LINES;
+            in->character = gs->menuState->mpCharMenu != NULL ? gs->menuState->mpCharMenu->peerChar : 0;
+            in->present = true;
+            return true;
+        } else {
+            return false;
+        }
+    }
+    GameState *g = in->gs;
+    in->present = true;
+    in->active = g->zoneActive;
+    in->lines = g->zoneActive ? g->zoneLines : 0;
+    in->frac = zenTimeFraction(g);
+    in->tier = zenIntensified(g);
+    in->character = g->characterId;
+    in->bankSerial = g->zenBankSerial;
+    in->releaseSerial = g->zenReleaseSerial;
+    in->releaseLines = g->zenReleaseLines;
+    in->releaseSent = g->zenReleaseSent;
+    return true;
+}
+
+static void spawnDroplets(float x, float y, float w, int n, float speed) {
+    if (!g_particles) return;
+    n = (int)(n * g_particleScale);
+    for (int i = 0; i < n && g_fragCount < ZEN_MAX_FRAGS; i++) {
+        ZenFrag *f = &g_frags[g_fragCount++];
+        f->x = x + frand() * w;
+        f->y = y;
+        float a = frange(-2.9f, -0.25f);
+        float v = frange(0.35f, 1.0f) * speed;
+        f->vx = cosf(a) * v;
+        f->vy = sinf(a) * v;
+        f->rot = 0; f->vr = 0; f->flip = 0; f->vflip = 0;
+        f->size = frange(1.5f, 4.0f);
+        f->age = 0;
+        f->life = frange(0.35f, 0.7f);
+        f->color = THEME_SUMI;
+        f->ink = true;
+    }
+}
+// The release: every cell of the board bursts outward as a tumbling fragment.
+static void spawnShatter(ZenSide *s) {
+    if (!s->snapValid || !g_particles) return;
+    float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height * 0.62f;
+    float keep = clampf(g_particleScale, 0.15f, 1.5f);
+    for (int y = 0; y < s->snapH; y++)
+        for (int x = 0; x < s->snapW; x++) {
+            int i = y * ZEN_SNAP_W + x;
+            if (!s->snapOcc[i]) continue;
+            if (frand() > keep) continue;
+            if (g_fragCount >= ZEN_MAX_FRAGS) return;
+            ZenFrag *f = &g_frags[g_fragCount++];
+            f->x = s->rect.x + (x + 0.5f) * s->bs;
+            f->y = s->rect.y + (y + 0.5f) * s->bs;
+            float dx = f->x - cx, dy = f->y - cy;
+            float d = sqrtf(dx * dx + dy * dy) + 1.0f;
+            float sp = frange(260.0f, 720.0f) * (s->tier ? 1.25f : 1.0f);
+            f->vx = dx / d * sp + frange(-80, 80);
+            f->vy = dy / d * sp - frange(120.0f, 380.0f);
+            f->rot = frange(0, 360);
+            f->vr = frange(-540, 540);
+            f->flip = frange(0, 6.28f);
+            f->vflip = frange(-9, 9);
+            f->size = s->bs * frange(0.7f, 1.05f);
+            f->age = 0;
+            f->life = frange(0.9f, 1.5f);
+            Color c = s->snapCol[i];
+            // zen lines burst as paper and jade; pieces show their true colour again
+            if (isZenRowColor(c)) c = frand() < 0.5f ? THEME_PAPER : (frand() < 0.5f ? THEME_JADE : THEME_GOLD);
+            else if (isGarbageColor(c)) c = THEME_GARBAGE;
+            f->color = c;
+            f->ink = false;
+        }
+}
+
+static void onSideFrame(int idx, const ZenInput *in) {
+    ZenSide *s = &g_side[idx];
+    if (!in->present) {
+        s->present = false;
+        s->active = false;
+        return;
+    }
+    Board *b = in->board;
+    float bs = g_settings != NULL ? (float)g_settings->BlockSize : 30.0f;
+    s->present = true;
+    s->remote = in->remote;
+    s->character = in->character;
+    s->bs = bs;
+    s->cols = b->xBlocks;
+    s->rows = b->yBlocks;
+    s->rect = (Rectangle){ (float)b->startX, (float)b->startY, b->xBlocks * bs, b->yBlocks * bs };
+    if (!s->seeded) {
+        s->seeded = true;
+        s->bankSerial = in->bankSerial;
+        s->releaseSerial = in->releaseSerial;
+        s->active = in->active;
+        s->lines = s->shown = in->lines;
+        s->ink = in->active ? 1.0f : 0.0f;
+        s->popAge = -1;
+        s->releaseAge = 99;
+        s->tierAge = 99;
+    }
+    // Zen begins
+    if (in->active && !s->active) {
+        s->activeAge = 0;
+        s->popAge = 0;
+        s->lines = s->shown = 0;
+        s->throwCount = 0;
+        s->tier = false;
+        s->tierAge = 99;
+        s->releaseAge = 99;
+        if (g_particles)   // ink flicks off the board as it turns
+            for (int k = 0; k < 6; k++)
+                spawnDroplets(s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
+    }
+    // rows banked (local and bot: the throw knows the rows)
+    if (!in->remote && in->bankSerial != s->bankSerial) {
+        s->bankSerial = in->bankSerial;
+        GameState *g = in->gs;
+        int n = g->zenBankCount < ZEN_FX_ROWS ? g->zenBankCount : ZEN_FX_ROWS;
+        int L = g->zoneLines;
+        for (int i = 0; i < n; i++) {
+            if (s->throwCount >= ZEN_FX_ROWS) {   // the oldest lands at once
+                memmove(&s->throws[0], &s->throws[1], sizeof(ZenThrow) * (ZEN_FX_ROWS - 1));
+                s->throwCount--;
+                if (s->shown < s->lines) s->shown++;
+            }
+            ZenThrow *t = &s->throws[s->throwCount++];
+            int dst = s->rows - L + n - 1 - i;
+            t->y0 = s->rect.y + g->zenBankRows[i] * bs;
+            t->y1 = s->rect.y + dst * bs;
+            t->age = 0;
+            t->delay = i * THROW_STAGGER;
+            t->cols = s->cols < ZEN_FX_COLS ? s->cols : ZEN_FX_COLS;
+            for (int x = 0; x < t->cols; x++) t->colors[x] = g->zenBankColors[i][x];
+            t->landed = false;
+        }
+    }
+    if (in->active) {
+        if (in->remote && in->lines > s->lines) { s->shown = in->lines; s->counterPop = 0; }
+        s->lines = in->lines;
+        int flying = 0;
+        for (int i = 0; i < s->throwCount; i++) if (!s->throws[i].landed) flying++;
+        if (s->shown > s->lines) s->shown = s->lines;
+        if (s->shown < s->lines - flying) s->shown = s->lines - flying;
+        if (in->tier && !s->tier) {
+            s->tierAge = 0;
+            if (g_particles) spawnDroplets(s->rect.x - 20, s->rect.y + (s->rows - in->lines) * bs, s->rect.width + 40, 40, 520.0f);
+        }
+        s->tier = in->tier;
+        s->frac = in->frac;
+        // the board as it stands, for the release's fragments
+        s->snapW = s->cols < ZEN_SNAP_W ? s->cols : ZEN_SNAP_W;
+        s->snapH = s->rows < ZEN_SNAP_H ? s->rows : ZEN_SNAP_H;
+        for (int y = 0; y < s->snapH; y++)
+            for (int x = 0; x < s->snapW; x++) {
+                Block *blk = getBlock(b, x, y);
+                s->snapOcc[y * ZEN_SNAP_W + x] = blk->occupied;
+                s->snapCol[y * ZEN_SNAP_W + x] = blk->color;
+            }
+        s->snapValid = true;
+    }
+    // the release
+    bool released = false;
+    if (!in->remote && in->releaseSerial != s->releaseSerial) {
+        s->releaseSerial = in->releaseSerial;
+        s->releaseLines = in->releaseLines;
+        s->releaseSent = in->releaseSent;
+        released = true;
+    } else if (in->remote && s->active && !in->active) {
+        s->releaseLines = s->lines;
+        s->releaseSent = -1;
+        released = true;
+    }
+    if (released) {
+        s->throwCount = 0;
+        if (s->releaseLines > 0) {
+            s->releaseAge = 0;
+            s->flash = 1.0f;
+            spawnShatter(s);
+        }
+        s->lines = s->shown = 0;
+        s->snapValid = false;
+    }
+    s->active = in->active;
+}
+static void advanceSide(ZenSide *s, float dt) {
+    if (!s->present) return;
+    float target = s->active ? 1.0f : 0.0f;
+    float rate = s->active ? 7.0f : 5.0f;
+    s->ink += (target - s->ink) * clampf(dt * rate, 0.0f, 1.0f);
+    if (fabsf(s->ink - target) < 0.002f) s->ink = target;
+    s->timerAlpha += ((s->active ? 1.0f : 0.0f) - s->timerAlpha) * clampf(dt * 8.0f, 0.0f, 1.0f);
+    s->activeAge += dt;
+    if (s->popAge >= 0) { s->popAge += dt; if (s->popAge > POP_TIME) s->popAge = -1; }
+    s->tierAge += dt;
+    s->counterPop += dt;
+    s->releaseAge += dt;
+    s->flash -= dt * 6.0f;
+    if (s->flash < 0) s->flash = 0;
+    for (int i = 0; i < s->throwCount; i++) {
+        ZenThrow *t = &s->throws[i];
+        t->age += dt;
+        if (!t->landed && t->age >= t->delay + THROW_TIME) {
+            t->landed = true;
+            if (s->shown < s->lines) s->shown++;
+            s->counterPop = 0;
+            spawnDroplets(s->rect.x, t->y1, s->rect.width, s->tier ? 16 : 9, s->tier ? 420.0f : 300.0f);
+            shakeScreen(s->tier ? 3.5f : 2.0f);
+        }
+    }
+    // drop throws whose impact has faded
+    int k = 0;
+    for (int i = 0; i < s->throwCount; i++)
+        if (s->throws[i].age < s->throws[i].delay + THROW_TIME + 0.25f) s->throws[k++] = s->throws[i];
+    s->throwCount = k;
+}
+static void advanceShared(float dt) {
+    g_time += dt;
+    float paper = 0, tier = 0;
+    for (int i = 0; i < ZENFX_SIDES; i++) {
+        if (!g_side[i].present) continue;
+        if (g_side[i].ink > paper) paper = g_side[i].ink;
+        if (g_side[i].tier && g_side[i].active) tier = 1;
+    }
+    g_paper = paper;
+    g_paperTier += (tier - g_paperTier) * clampf(dt * 4.0f, 0.0f, 1.0f);
+    if (!g_blotsSeeded) {
+        g_blotsSeeded = true;
+        for (int i = 0; i < ZEN_MAX_BLOTS; i++) {
+            g_blots[i] = (ZenBlot){ frange(0, 1600), frange(0, 900), frange(10, 38), frange(-14, 14), frange(-22, -6), frange(0, 6.28f) };
+        }
+    }
+    float speed = 1.0f + 1.6f * g_paperTier;
+    for (int i = 0; i < ZEN_MAX_BLOTS; i++) {
+        ZenBlot *b = &g_blots[i];
+        b->x += b->vx * dt * speed;
+        b->y += b->vy * dt * speed;
+        b->phase += dt * (0.6f + 0.8f * g_paperTier);
+        if (b->y < -40) { b->y = 940; b->x = frange(0, 1600); }
+        if (b->x < -40) b->x = 1640;
+        if (b->x > 1640) b->x = -40;
+    }
+    int k = 0;
+    for (int i = 0; i < g_fragCount; i++) {
+        ZenFrag *f = &g_frags[i];
+        f->age += dt;
+        if (f->age >= f->life) continue;
+        f->vy += (f->ink ? 900.0f : 1250.0f) * dt;
+        f->vx *= 1.0f - 0.6f * dt;
+        f->x += f->vx * dt;
+        f->y += f->vy * dt;
+        f->rot += f->vr * dt;
+        f->flip += f->vflip * dt;
+        g_frags[k++] = *f;
+    }
+    g_fragCount = k;
+}
+void zenFxAdvance(GameState *gameState, float dt) {
+    (void)gameState;
+    for (int i = 0; i < ZENFX_SIDES; i++) advanceSide(&g_side[i], dt);
+    advanceShared(dt);
+}
+void zenFxFrame(GameState *gameState, float dt) {
+    if (gameState == NULL) return;
+    g_settings = gameState->settings;
+    if (g_settings != NULL) {
+        g_particles = g_settings->ParticlesEnabled != 0;
+        g_particleScale = g_settings->ParticleScale > 0 ? g_settings->ParticleScale : 1.0f;
+        g_shake = g_settings->ShakeEnabled != 0;
+    }
+    int menu = gameState->menuState != NULL ? (int)gameState->menuState->whichMenu : gamingMenu;
+    bool match = menu == gamingMenu || menu == multiplayerMenu;
+    for (int i = 0; i < ZENFX_SIDES; i++) {
+        ZenInput in;
+        if (!match || !readSide(gameState, i, &in)) in.present = false;
+        onSideFrame(i, &in);
+    }
+    if (!particlesFrozen()) zenFxAdvance(gameState, dt);
+}
+float zenFxPaper(void) { return g_paper; }
+float zenFxInk(int side) { return side >= 0 && side < ZENFX_SIDES && g_side[side].present ? g_side[side].ink : 0.0f; }
+int zenFxFragmentCount(void) { return g_fragCount; }
+int zenFxShownLines(int side) { return side >= 0 && side < ZENFX_SIDES ? g_side[side].shown : 0; }
+
+// ---- the board hooks -----------------------------------------------------
+static float popScale(const ZenSide *s) {
+    if (!g_shake || s->popAge < 0) return 1.0f;
+    float t = s->popAge;
+    float up = 0.08f;
+    if (t < up) {
+        float k = t / up;
+        return 1.0f + POP_SCALE * (1.0f - (1.0f - k) * (1.0f - k));
+    }
+    float u = t - up;
+    return 1.0f + POP_SCALE * expf(-u * 7.5f) * cosf(u * 15.0f);
+}
+static int sideOfBoard(const Board *board) {
+    for (int i = 0; i < ZENFX_SIDES; i++) {
+        const ZenSide *s = &g_side[i];
+        if (!s->present) continue;
+        if ((float)board->startX == s->rect.x && (float)board->startY == s->rect.y) return i;
+    }
+    return -1;
+}
+static int sideAt(Vector2 p) {
+    for (int i = 0; i < ZENFX_SIDES; i++) {
+        const ZenSide *s = &g_side[i];
+        if (s->present && CheckCollisionPointRec(p, s->rect)) return i;
+    }
+    return -1;
+}
+float zenFxBeginBoard(const Board *board, Color *wellOut, Color *gridOut, Color *frameOut) {
+    int i = sideOfBoard(board);
+    if (i < 0) return 0.0f;
+    ZenSide *s = &g_side[i];
+    float scale = popScale(s);
+    if (scale != 1.0f && IsWindowReady()) {
+        float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height / 2;
+        rlDrawRenderBatchActive();
+        rlPushMatrix();
+        rlTranslatef(cx, cy, 0);
+        rlScalef(scale, scale, 1);
+        rlTranslatef(-cx, -cy, 0);
+        g_inBoard = i;
+    }
+    float ink = s->ink;
+    if (ink > 0.0f) {
+        if (wellOut) *wellOut = mixc(*wellOut, PAPER_WELL, ink);
+        if (gridOut) *gridOut = mixc(*gridOut, ColorAlpha(THEME_SUMI, 0.07f), ink);
+        if (frameOut) *frameOut = mixc(*frameOut, THEME_SUMI, ink * 0.8f);
+    }
+    return ink;
+}
+void zenFxEndBoard(void) {
+    if (g_inBoard < 0) return;
+    rlDrawRenderBatchActive();
+    rlPopMatrix();
+    g_inBoard = -1;
+}
+static Rectangle scaledAbout(Rectangle r, const ZenSide *s, float scale) {
+    float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height / 2;
+    return (Rectangle){ cx + (r.x - cx) * scale, cy + (r.y - cy) * scale, r.width * scale, r.height * scale };
+}
+// A banked zen line's cell: deep indigo ink with a lighter seam, warmer and
+// brighter from the 8-line tier on.
+static void drawZenRowCell(Rectangle r, const ZenSide *s) {
+    float tier = s != NULL && s->tier ? 1.0f : 0.0f;
+    DrawRectangleRec(r, THEME_ZEN_ROW);
+    Rectangle in = uiInset(r, 1.5f, 1.5f);
+    Color seam = mixc((Color){ 0x34, 0x2F, 0x5E, 0xFF }, (Color){ 0x2E, 0x6E, 0x6A, 0xFF }, tier * (0.6f + 0.4f * sinf(g_time * 3.0f)));
+    DrawRectangleRoundedLinesEx(in, uiRoundness(in, r.width * 0.15f), 4, 1.0f, seam);
+}
+// An inked piece cell: sumi with a hint of its colour on the rim.
+static void drawInkCell(Rectangle r, Color color, bool garbage, const ZenSide *s, float alpha) {
+    float gap = r.width >= 12.0f ? 1.0f : 0.0f;
+    Rectangle c = uiInset(r, gap, gap);
+    if (c.width <= 0 || c.height <= 0) return;
+    float radius = c.width * 0.18f;
+    float tier = s->tier ? 1.0f : 0.0f;
+    if (color.a < 255) {   // the ghost: an ink outline
+        float a = clampf(color.a / 255.0f * 1.5f, 0.0f, 0.85f) * alpha;
+        Rectangle g = uiInset(c, 1.0f, 1.0f);
+        DrawRectangleRounded(g, uiRoundness(g, radius), 6, ColorAlpha(THEME_SUMI, 0.07f * alpha));
+        DrawRectangleRoundedLinesEx(g, uiRoundness(g, radius), 6, c.width >= 16.0f ? 2.0f : 1.5f,
+                                    ColorAlpha(mixc(THEME_SUMI, (Color){ color.r, color.g, color.b, 255 }, 0.35f), a));
+        return;
+    }
+    if (garbage) {
+        DrawRectangleRounded(c, uiRoundness(c, radius), 6, ColorAlpha((Color){ 0x5A, 0x58, 0x66, 0xFF }, alpha));
+        float t = c.width * 0.09f > 1.5f ? c.width * 0.09f : 1.5f;
+        DrawLineEx((Vector2){ c.x + c.width * 0.2f, c.y + c.height * 0.8f }, (Vector2){ c.x + c.width * 0.8f, c.y + c.height * 0.2f },
+                   t, ColorAlpha((Color){ 0x7A, 0x78, 0x86, 0xFF }, alpha));
+        return;
+    }
+    DrawRectangleRounded(c, uiRoundness(c, radius), 6, ColorAlpha(THEME_SUMI, alpha));
+    Rectangle rim = uiInset(c, 1.5f, 1.5f);
+    float rimA = (0.55f + 0.3f * tier) * alpha;
+    DrawRectangleRoundedLinesEx(rim, uiRoundness(rim, radius - 1.5f), 6, 1.5f, ColorAlpha(color, rimA));
+    // a brush highlight on the top-left
+    DrawRectangleRec((Rectangle){ c.x + c.width * 0.22f, c.y + 2.5f, c.width * 0.45f, 1.5f },
+                     ColorAlpha(WHITE, (0.10f + 0.08f * tier) * alpha));
+}
+bool zenFxDrawCell(Rectangle r, Color color, bool garbage) {
+    if (g_reentry) return false;
+    bool zenRow = isZenRowColor(color);
+    int i = sideAt((Vector2){ r.x + r.width / 2, r.y + r.height / 2 });
+    ZenSide *s = i >= 0 ? &g_side[i] : NULL;
+    float scale = s != NULL && i != g_inBoard ? popScale(s) : 1.0f;
+    bool inked = s != NULL && s->ink > 0.0f;
+    if (!zenRow && !inked && scale == 1.0f) return false;
+    if (!IsWindowReady()) return true;
+    if (scale != 1.0f) r = scaledAbout(r, s, scale);
+    if (zenRow) {
+        drawZenRowCell(r, s);
+        return true;
+    }
+    // the colour cell under the ink as it fades in or out (the ghost swaps at half way)
+    if (!inked || (s->ink < 1.0f && (color.a == 255 || s->ink < 0.5f))) {
+        g_reentry = true;
+        drawMinoCell(r, color, g_settings, garbage);
+        g_reentry = false;
+    }
+    if (inked) drawInkCell(r, color, garbage, s, s->ink);
+    // the activation flash: cells go white, then ink in
+    if (s != NULL && s->active && s->activeAge < 0.3f && color.a == 255) {
+        float a = (1.0f - s->activeAge / 0.3f) * 0.85f;
+        DrawRectangleRounded(uiInset(r, 1, 1), 0.2f, 4, ColorAlpha(WHITE, a));
+    }
+    return true;
+}
+
+// ---- the incense-stick timer -----------------------------------------------
+Rectangle zenTimerBarRect(float boardX, float boardY, int cols, float blockSize, bool *outside) {
+    float w = cols * blockSize - 8.0f;
+    if (w < 40) w = cols * blockSize;
+    float h = 18.0f;
+    float y = boardY - h - 6.0f;
+    bool out = true;
+    if (y < 4.0f) { y = boardY + 2.0f; out = false; }
+    if (outside) *outside = out;
+    return (Rectangle){ boardX + (cols * blockSize - w) / 2.0f, y, w, h };
+}
+static void drawTimerBar(const ZenSide *s) {
+    if (s->timerAlpha < 0.02f) return;
+    float a = s->timerAlpha;
+    Rectangle r = zenTimerBarRect(s->rect.x, s->rect.y, s->cols, s->bs, NULL);
+    uiPanel(r, r.height / 2, ColorAlpha(THEME_SKY_LOW, 0.92f * a), ColorAlpha(s->tier ? THEME_GOLD : THEME_JADE, 0.9f * a), 1.5f);
+    const char *label = "ZEN";
+    float lw = uiTextWidth(FACE_UI_BOLD, label, TYPE_CAPTION);
+    uiDrawText(FACE_UI_BOLD, label, (Vector2){ r.x + 10, uiCenteredY(FACE_UI_BOLD, r, TYPE_CAPTION) }, TYPE_CAPTION,
+               ColorAlpha(THEME_CREAM, a));
+    char secs[16];
+    float left = s->frac * ZONE_DURATION;
+    snprintf(secs, sizeof(secs), "%.1f", left < 0 ? 0.0f : left);
+    float sw = uiTabularWidth(FACE_UI_BOLD, secs, TYPE_CAPTION);
+    uiDrawTabular(FACE_UI_BOLD, secs, (Vector2){ r.x + r.width - 10 - sw, uiCenteredY(FACE_UI_BOLD, r, TYPE_CAPTION) },
+                  TYPE_CAPTION, ColorAlpha(left < 4.0f ? THEME_GOLD : THEME_CREAM, a));
+    // the stick: burns from the right end toward the label
+    float x0 = r.x + 10 + lw + 8, x1 = r.x + r.width - 14 - sw;
+    if (x1 - x0 < 10) return;
+    float cy = r.y + r.height / 2;
+    DrawRectangleRounded((Rectangle){ x0, cy - 2, x1 - x0, 4 }, 1.0f, 4, ColorAlpha(THEME_PANEL_LINE, a));
+    float ember = x0 + (x1 - x0) * clampf(s->frac, 0, 1);
+    Color stick = s->tier ? THEME_GOLD : THEME_JADE;
+    if (ember - x0 > 1)
+        DrawRectangleRounded((Rectangle){ x0, cy - 2, ember - x0, 4 }, 1.0f, 4, ColorAlpha(stick, a));
+    float pulse = 0.5f + 0.5f * sinf(g_time * 9.0f);
+    DrawCircleV((Vector2){ ember, cy }, 5.5f + 1.5f * pulse, ColorAlpha(THEME_VERMILION, 0.30f * a));
+    DrawCircleV((Vector2){ ember, cy }, 3.0f, ColorAlpha(THEME_GOLD, a));
+    if (g_particles)   // a wisp of smoke above the ember
+        for (int k = 0; k < 3; k++) {
+            float t = fmodf(g_time * 0.9f + k / 3.0f, 1.0f);
+            DrawCircleV((Vector2){ ember + sinf(t * 6.0f + k) * 3.0f, cy - 4 - t * 16.0f }, 1.5f + t * 2.5f,
+                        ColorAlpha(THEME_CREAM_DIM, (1.0f - t) * 0.35f * a));
+        }
+}
+
+// ---- the overlay -------------------------------------------------------------
+static void drawCounter(const ZenSide *s, Rectangle slab) {
+    if (s->shown <= 0) return;
+    char num[12];
+    snprintf(num, sizeof(num), "%d", s->shown);
+    const char *label = s->shown == 1 ? "LINE" : "LINES";
+    float pop = 1.0f + 0.45f * expf(-s->counterPop * 11.0f);
+    Color col = s->tier ? THEME_GOLD : THEME_CREAM;
+    Color shadow = ColorAlpha(BLACK, 0.55f);
+    float cx = slab.x + slab.width / 2;
+    if (slab.height >= 2.0f * s->bs) {
+        float size = clampf(slab.height * 0.58f, 26.0f, 4.0f * s->bs);
+        size = uiFitSize(FACE_DISPLAY, num, slab.width * 0.8f, size, 18.0f) * pop;
+        float ls = clampf(size * 0.24f, 12.0f, 22.0f);
+        float nh = uiCapHeight(FACE_DISPLAY, size), lh = uiCapHeight(FACE_UI_BOLD, ls);
+        float total = nh + 8 + lh;
+        float y = slab.y + (slab.height - total) / 2;
+        float nw = uiTextWidth(FACE_DISPLAY, num, size);
+        if (s->tier) {   // the second tier glows
+            float g = 0.25f + 0.15f * sinf(g_time * 5.0f);
+            DrawCircleV((Vector2){ cx, y + nh / 2 }, nh * 0.9f, ColorAlpha(THEME_GOLD, g * 0.35f));
+        }
+        uiDrawText(FACE_DISPLAY, num, (Vector2){ cx - nw / 2 + 3, y + 3 }, size, shadow);
+        uiDrawText(FACE_DISPLAY, num, (Vector2){ cx - nw / 2, y }, size, col);
+        float lw = uiTextWidth(FACE_UI_BOLD, label, ls);
+        uiDrawText(FACE_UI_BOLD, label, (Vector2){ cx - lw / 2, y + nh + 8 }, ls, ColorAlpha(THEME_CREAM, 0.85f));
+    } else {
+        char text[24];
+        snprintf(text, sizeof(text), "%s %s", num, label);
+        float size = clampf(slab.height * 0.78f, 14.0f, 30.0f);
+        size = uiFitSize(FACE_DISPLAY, text, slab.width * 0.9f, size, 12.0f) * pop;
+        float w = uiTextWidth(FACE_DISPLAY, text, size), h = uiCapHeight(FACE_DISPLAY, size);
+        Vector2 p = { cx - w / 2, slab.y + (slab.height - h) / 2 };
+        uiDrawText(FACE_DISPLAY, text, (Vector2){ p.x + 2, p.y + 2 }, size, shadow);
+        uiDrawText(FACE_DISPLAY, text, p, size, col);
+    }
+}
+static void drawThrows(const ZenSide *s) {
+    for (int i = 0; i < s->throwCount; i++) {
+        const ZenThrow *t = &s->throws[i];
+        float k = (t->age - t->delay) / THROW_TIME;
+        if (k < 0) {   // waiting its turn: a bright row where it was cleared
+            Rectangle row = { s->rect.x, t->y0, s->rect.width, s->bs };
+            DrawRectangleRec(row, ColorAlpha(WHITE, 0.75f));
+            continue;
+        }
+        if (k < 1) {
+            float e = k * k;   // falls faster and faster: a slam
+            float y = t->y0 + (t->y1 - t->y0) * e;
+            float trail = (y - t->y0) * 0.8f;
+            if (trail > 1)
+                DrawRectangleGradientV((int)s->rect.x, (int)(y - trail), (int)s->rect.width, (int)trail,
+                                       ColorAlpha(WHITE, 0.0f), ColorAlpha(s->tier ? THEME_GOLD : WHITE, 0.55f));
+            for (int x = 0; x < t->cols; x++) {
+                Rectangle c = uiInset((Rectangle){ s->rect.x + x * s->bs, y, s->bs, s->bs }, 1, 1);
+                DrawRectangleRounded(c, 0.2f, 4, ColorAlpha(THEME_PAPER, 0.95f));
+                DrawRectangleRoundedLinesEx(uiInset(c, 1, 1), 0.2f, 4, 1.5f, ColorAlpha(t->colors[x], 0.85f));
+            }
+            continue;
+        }
+        // the impact: a flash along the top of the zen lines
+        float after = t->age - t->delay - THROW_TIME;
+        float a = clampf(1.0f - after / 0.25f, 0, 1);
+        float spread = 10.0f + after * 120.0f;
+        DrawRectangleRec((Rectangle){ s->rect.x - spread, t->y1 - 2, s->rect.width + 2 * spread, 4 },
+                         ColorAlpha(s->tier ? THEME_GOLD : WHITE, a));
+        DrawRectangleRec((Rectangle){ s->rect.x, t->y1, s->rect.width, s->bs }, ColorAlpha(WHITE, 0.6f * a));
+    }
+}
+static void drawTotal(const ZenSide *s) {
+    if (s->releaseAge >= TOTAL_TIME || s->releaseLines <= 0) return;
+    float age = s->releaseAge;
+    float alpha = age > TOTAL_TIME - 0.4f ? (TOTAL_TIME - age) / 0.4f : 1.0f;
+    float pop = 1.0f + 0.5f * expf(-age * 8.0f);
+    float cx = s->rect.x + s->rect.width / 2;
+    float cy = s->rect.y + s->rect.height * 0.46f;
+    char big[24], sent[24];
+    snprintf(big, sizeof(big), "%d LINE%s", s->releaseLines, s->releaseLines == 1 ? "" : "S");
+    float bsz = uiFitSize(FACE_DISPLAY, big, s->rect.width * 0.92f, 46.0f, 18.0f) * pop;
+    float bw = uiTextWidth(FACE_DISPLAY, big, bsz), bh = uiCapHeight(FACE_DISPLAY, bsz);
+    const char *head = "ZEN RELEASE";
+    float hw = uiTextWidth(FACE_UI_BOLD, head, TYPE_BODY);
+    float y = cy - bh / 2;
+    // an ink-wash band behind the words
+    DrawRectangleGradientH((int)(s->rect.x - 30), (int)(y - 44), (int)(s->rect.width / 2 + 30), (int)(bh + 96),
+                           ColorAlpha(THEME_SUMI, 0.0f), ColorAlpha(THEME_SUMI, 0.78f * alpha));
+    DrawRectangleGradientH((int)cx, (int)(y - 44), (int)(s->rect.width / 2 + 30), (int)(bh + 96),
+                           ColorAlpha(THEME_SUMI, 0.78f * alpha), ColorAlpha(THEME_SUMI, 0.0f));
+    uiDrawText(FACE_UI_BOLD, head, (Vector2){ cx - hw / 2, y - 30 }, TYPE_BODY, ColorAlpha(THEME_JADE, alpha));
+    uiDrawText(FACE_DISPLAY, big, (Vector2){ cx - bw / 2 + 3, y + 3 }, bsz, ColorAlpha(BLACK, 0.6f * alpha));
+    uiDrawText(FACE_DISPLAY, big, (Vector2){ cx - bw / 2, y }, bsz, ColorAlpha(THEME_CREAM, alpha));
+    if (s->releaseSent >= 0) {
+        snprintf(sent, sizeof(sent), "+%d SENT", s->releaseSent);
+        float sw = uiTextWidth(FACE_UI_BOLD, sent, TYPE_HEADING);
+        uiDrawText(FACE_UI_BOLD, sent, (Vector2){ cx - sw / 2, y + bh + 14 }, TYPE_HEADING, ColorAlpha(THEME_GOLD, alpha));
+    }
+}
+static void drawSideOverlay(const ZenSide *s) {
+    if (!s->present) return;
+    float scale = popScale(s);
+    bool push = scale != 1.0f;
+    if (push) {
+        float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height / 2;
+        rlDrawRenderBatchActive();
+        rlPushMatrix();
+        rlTranslatef(cx, cy, 0);
+        rlScalef(scale, scale, 1);
+        rlTranslatef(-cx, -cy, 0);
+    }
+    if (s->active && s->lines > 0) {
+        Rectangle slab = { s->rect.x, s->rect.y + (s->rows - s->lines) * s->bs, s->rect.width, s->lines * s->bs };
+        // the top edge of the zen lines catches the light
+        float glow = s->tier ? 0.55f + 0.25f * sinf(g_time * 5.0f) : 0.35f;
+        Color edge = s->tier ? THEME_GOLD : THEME_JADE;
+        DrawRectangleGradientV((int)slab.x, (int)(slab.y - 10), (int)slab.width, 10, ColorAlpha(edge, 0.0f), ColorAlpha(edge, glow * 0.6f));
+        DrawRectangleRec((Rectangle){ slab.x, slab.y - 1, slab.width, 2 }, ColorAlpha(edge, glow + 0.3f));
+        // a slow sheen across the block
+        float sx = fmodf(g_time * (s->tier ? 260.0f : 140.0f), slab.width + 120.0f) - 60.0f;
+        DrawRectangleGradientH((int)(slab.x + sx - 40), (int)slab.y, 40, (int)slab.height, ColorAlpha(WHITE, 0.0f), ColorAlpha(WHITE, 0.06f));
+        DrawRectangleGradientH((int)(slab.x + sx), (int)slab.y, 40, (int)slab.height, ColorAlpha(WHITE, 0.06f), ColorAlpha(WHITE, 0.0f));
+        // sparks rise off the zen lines: slow jade, then fast gold from the tier on
+        if (g_particles) {
+            int n = (int)((s->tier ? 26 : 10) * clampf(g_particleScale, 0.3f, 1.5f));
+            float speed = s->tier ? 1.4f : 0.45f, rise = s->tier ? 170.0f : 90.0f;
+            for (int k = 0; k < n; k++) {
+                unsigned h = (unsigned)k * 2654435761u;
+                float u = (float)(h >> 8 & 0xFFFF) / 65536.0f;
+                float t = fmodf(g_time * speed + (float)(h >> 4 & 0xFF) / 256.0f, 1.0f);
+                Vector2 p = { slab.x + u * slab.width + sinf(t * 6.0f + k) * 6.0f, slab.y - t * rise };
+                Color c = s->tier ? (k % 3 ? THEME_GOLD : THEME_CREAM) : THEME_JADE;
+                DrawCircleV(p, (s->tier ? 2.4f : 1.8f) * (1.0f - 0.5f * t), ColorAlpha(c, (1.0f - t) * 0.9f));
+            }
+        }
+        drawCounter(s, slab);
+    }
+    drawThrows(s);
+    // the board's frame in ink, with a jade (gold at the tier) halo
+    if (s->ink > 0.01f) {
+        Rectangle well = { s->rect.x, s->rect.y + BUFFER_ROWS * s->bs, s->rect.width, (s->rows - BUFFER_ROWS) * s->bs };
+        float tier = s->tier ? 1.0f : 0.0f;
+        float pulse = 0.5f + 0.5f * sinf(g_time * (3.0f + 3.0f * tier));
+        Color halo = s->tier ? THEME_GOLD : THEME_JADE;
+        for (int k = 1; k <= 3; k++) {
+            Rectangle h = uiInset(well, -3.0f - k * 3.0f, -3.0f - k * 3.0f);
+            DrawRectangleRoundedLinesEx(h, uiRoundness(h, 8.0f + k * 3), 6, 2.0f,
+                                        ColorAlpha(halo, s->ink * (0.20f + 0.15f * tier + 0.1f * pulse * tier) / k));
+        }
+    }
+    // the tier steps up: a ring of light from the zen lines
+    if (s->tierAge < 0.6f && s->active) {
+        float k = s->tierAge / 0.6f;
+        Vector2 c = { s->rect.x + s->rect.width / 2, s->rect.y + (s->rows - s->lines) * s->bs };
+        DrawRing(c, s->rect.width * (0.2f + 0.9f * k), s->rect.width * (0.2f + 0.9f * k) + 6.0f, 0, 360, 48,
+                 ColorAlpha(THEME_GOLD, 1.0f - k));
+        DrawRectangleRec(s->rect, ColorAlpha(WHITE, 0.35f * (1.0f - k)));
+    }
+    if (s->flash > 0) DrawRectangleRec(s->rect, ColorAlpha(WHITE, 0.85f * s->flash));
+    if (push) {
+        rlDrawRenderBatchActive();
+        rlPopMatrix();
+    }
+    if (s->character == CHARACTER_JIAWEI || s->active) drawTimerBar(s);
+    drawTotal(s);
+}
+static void drawFragments(void) {
+    for (int i = 0; i < g_fragCount; i++) {
+        const ZenFrag *f = &g_frags[i];
+        float a = clampf(1.0f - f->age / f->life, 0, 1);
+        a = a < 0.4f ? a / 0.4f : 1.0f;
+        if (f->ink) {
+            DrawCircleV((Vector2){ f->x, f->y }, f->size, ColorAlpha(THEME_SUMI, 0.8f * a));
+            continue;
+        }
+        float w = f->size * (0.25f + 0.75f * fabsf(cosf(f->flip)));
+        bool back = cosf(f->flip) < 0;
+        Color face = back ? themeScale(f->color, 0.62f) : f->color;
+        Rectangle r = { f->x, f->y, w, f->size };
+        DrawRectanglePro(r, (Vector2){ w / 2, f->size / 2 }, f->rot, ColorAlpha(themeScale(f->color, 0.45f), a));
+        Rectangle in = { f->x, f->y, w * 0.74f, f->size * 0.74f };
+        DrawRectanglePro(in, (Vector2){ in.width / 2, in.height / 2 }, f->rot, ColorAlpha(face, a));
+    }
+}
+void zenFxDrawOverlay(GameState *gameState) {
+    (void)gameState;
+    if (!IsWindowReady()) return;
+    for (int i = 0; i < ZENFX_SIDES; i++) drawSideOverlay(&g_side[i]);
+    drawFragments();
+}
+
+// ---- the paper world ---------------------------------------------------------
+static void hudTag(Rectangle r, float a) {
+    if (a <= 0.01f) return;
+    uiPanel(r, 12.0f, ColorAlpha(THEME_SKY, 0.93f * a), ColorAlpha(THEME_PANEL_LINE, a), 1.0f);
+}
+static void drawEnso(const ZenSide *s) {
+    // a brushed zen circle behind the inked board, open at the top right
+    float a = s->ink * (0.10f + 0.06f * g_paperTier);
+    if (a <= 0.005f) return;
+    Vector2 c = { s->rect.x + s->rect.width / 2, s->rect.y + s->rect.height * 0.55f };
+    float R = s->rect.height * 0.52f;
+    float rot = g_time * 4.0f;
+    for (int k = 0; k < 40; k++) {
+        float t0 = k / 40.0f;
+        float th = 6.0f + 22.0f * sinf(t0 * 3.14159f);
+        DrawRing(c, R - th / 2, R + th / 2, rot + t0 * 320.0f, rot + (k + 1) / 40.0f * 320.0f + 0.5f, 3,
+                 ColorAlpha(THEME_SUMI, a * (0.5f + 0.5f * sinf(t0 * 3.14159f))));
+    }
+}
+void zenFxDrawBackdrop(GameState *gameState) {
+    if (!IsWindowReady() || g_paper <= 0.001f || gameState == NULL) return;
+    float p = g_paper;
+    int W = GetScreenWidth(), H = GetScreenHeight();
+    float base = 0.86f + 0.14f * g_paperTier;
+    DrawRectangle(0, 0, W, H, ColorAlpha(THEME_PAPER, p * base));
+    // washi fibre and a warm shade at the edges
+    DrawRectangleGradientV(0, 0, W, H / 3, ColorAlpha((Color){ 0xD8, 0xCF, 0xBC, 0xFF }, 0.35f * p), ColorAlpha(THEME_PAPER, 0.0f));
+    DrawRectangleGradientV(0, H * 2 / 3, W, H / 3, ColorAlpha(THEME_PAPER, 0.0f), ColorAlpha((Color){ 0xD8, 0xCF, 0xBC, 0xFF }, 0.35f * p));
+    unsigned fib = 77u;
+    for (int i = 0; i < 46; i++) {
+        fib = fib * 1103515245u + 12345u;
+        float fx = (float)((fib >> 8) % (unsigned)W), fy = (float)((fib >> 4) % (unsigned)H);
+        float len = 40.0f + (float)((fib >> 12) % 160u);
+        DrawLineEx((Vector2){ fx, fy }, (Vector2){ fx + len, fy + (float)((fib >> 20) % 9u) - 4.0f }, 1.0f,
+                   ColorAlpha(THEME_SUMI, 0.035f * p));
+    }
+    for (int i = 0; i < ZENFX_SIDES; i++) if (g_side[i].present) drawEnso(&g_side[i]);
+    // ink blots drifting up through the paper, faster and darker at the tier
+    if (g_particles) {
+        int n = (int)((9 + 9 * g_paperTier) * clampf(g_particleScale, 0.3f, 1.5f));
+        if (n > ZEN_MAX_BLOTS) n = ZEN_MAX_BLOTS;
+        for (int i = 0; i < n; i++) {
+            const ZenBlot *b = &g_blots[i];
+            // a soft ink bleed: a few overlapping washes, no hard disc
+            float r = b->r * (1.0f + 0.12f * sinf(b->phase));
+            float a = (0.05f + 0.07f * g_paperTier) * p;
+            for (int k = 0; k < 3; k++) {
+                float ox = cosf(b->phase * 0.7f + k * 2.1f) * r * 0.45f;
+                float oy = sinf(b->phase * 0.5f + k * 2.1f) * r * 0.35f;
+                float rk = r * (1.5f - 0.3f * k);
+                DrawCircleGradient((Vector2){ b->x + ox, b->y + oy }, rk, ColorAlpha(THEME_SUMI, a * (1.0f + 0.5f * k)),
+                                   ColorAlpha(THEME_SUMI, 0.0f));
+            }
+        }
+    }
+    // dark tags under the HUD that sits on the background, so it stays readable
+    Settings *st = gameState->settings;
+    MenuState *m = gameState->menuState;
+    float boards[2] = { (float)st->StartX, -1 };
+    if (m != NULL && m->whichMenu == gamingMenu && gameState->botState != NULL) boards[1] = (float)gameState->botState->settings->StartX;
+    else if (m != NULL && m->whichMenu == multiplayerMenu) boards[1] = (float)gameState->boards->rightBoard->startX;
+    for (int i = 0; i < 2; i++) {
+        if (boards[i] < 0) continue;
+        Rectangle sp = statsPanelRect(boards[i], st);
+        hudTag((Rectangle){ sp.x - 18, sp.y - 64, sp.width + 36, sp.height + 78 }, p);
+        GameState *g = i == 0 ? gameState : gameState->botState;
+        if (g != NULL && g->calloutMain[0] && g->calloutAge < calloutLifetime(g->calloutTier)) {
+            Rectangle cr = calloutRect(boards[i], st);
+            hudTag(uiInset(cr, -14, -12), p);
+        }
+    }
+    hudTag((Rectangle){ st->ScreenWidth / 2.0f - 82, 6, 164, 52 }, p);
+    if (m != NULL) {
+        MenuButton *back = m->whichMenu == multiplayerMenu ? m->multiplayerMenu->exit : m->gamingMenu->exit;
+        if (back != NULL) hudTag(uiInset(back->rect, -8, -6), p);
+        if (m->whichMenu == multiplayerMenu) {
+            hudTag(uiInset(combatTickerRect(), -10, -6), p);
+            if (gameState->networkState != NULL && gameState->networkState->series.format > 1)
+                hudTag(uiInset(duelRecordRect(), -10, -6), p);
+        }
+    }
+}
+
+// ---- test and screenshot hook -------------------------------------------------
+static const Color STACK_COLORS[7] = { THEME_PIECE_I, THEME_PIECE_O, THEME_PIECE_T, THEME_PIECE_L,
+                                       THEME_PIECE_J, THEME_PIECE_S, THEME_PIECE_Z };
+static void hookFillRow(Board *b, int y, int hole, unsigned seed) {
+    for (int x = 0; x < b->xBlocks; x++) {
+        Block *blk = getBlock(b, x, y);
+        blk->occupied = x != hole;
+        blk->color = STACK_COLORS[(seed + (unsigned)x / 2u) % 7u];
+    }
+}
+void zenFxTestHook(GameState *gameState, int what) {
+    GameState *gs = gameState;
+    if (what >= 10) {
+        if (gs->botState == NULL) return;
+        gs = gs->botState;
+        what -= 10;
+    }
+    Board *b = gs->boards->leftBoard;
+    int h = b->yBlocks;
+    if (what == 1) {
+        if (gs->characterId != CHARACTER_JIAWEI) return;
+        if (!gs->zoneActive && gs->abilityCharge < ZEN_COST) gs->abilityCharge = ZEN_COST;
+        if (!gs->zoneActive) tryZen(gs);
+    } else if (what == 2) {
+        if (gs->zoneActive) detonateZone(gs);
+    } else if (what == 3 || what == 5) {
+        int target = what == 3 ? 1 : (ZEN_TIER_LINES - (gs->zoneActive ? gs->zoneLines : 0));
+        if (gs->piecesPlaced < 1) gs->piecesPlaced = 1;
+        // full rows a few rows up the stack, so they visibly fly down
+        int top = h - (gs->zoneActive ? gs->zoneLines : 0) - 1;
+        for (int k = 0; k < target && k < 4; k++) {
+            int y = top - 3 - k;
+            if (y < BUFFER_ROWS) y = top - k;
+            hookFillRow(b, y, -1, (unsigned)(k * 3 + gs->zoneLines));
+        }
+        int spin = gs->pendingSpinType;
+        gs->pendingSpinType = -1;
+        clearLines(gs);
+        gs->pendingSpinType = spin;
+    } else if (what == 4) {
+        // a ragged stack, 7 rows over the zen lines, one hole per row
+        int bottom = h - (gs->zoneActive ? gs->zoneLines : 0);
+        for (int y = 0; y < bottom; y++)
+            for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+        static const int holes[7] = { 3, 7, 1, 8, 4, 6, 2 };
+        for (int r = 0; r < 7 && bottom - 1 - r >= BUFFER_ROWS; r++) {
+            int y = bottom - 1 - r;
+            hookFillRow(b, y, holes[r], (unsigned)r * 2u);
+            if (r >= 4) for (int x = 0; x < b->xBlocks; x++) if ((x + r) % 3 == 0) getBlock(b, x, y)->occupied = false;
+        }
+        applyBufferTint(b, gs->settings);
+        if (gs->ghostMino != NULL && gs->mino != NULL) {
+            copyMinoPosition(gs->mino, gs->ghostMino);
+            softDropGhost(gs);
+        }
+    }
+}

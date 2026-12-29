@@ -284,6 +284,33 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Moving any slider switches to Custom. Minimal is a plain render at
     60 fps, good for recording.
   - The fireworks' spark count follows Particles; their rings always draw.
+- **Zen** (Jiawei's D, `src/view/zenFx.c`), vs bot and online:
+  - The world turns to washi paper for both sides while either side is in
+    Zen: the night scene fades under a paper wash, with a faint brushed ensō
+    and drifting ink washes. Dark tags stay under the HUD that sits on the
+    background (stats, callouts, timer, back button, the online ticker).
+  - The Zen player's board is inked: a paper well, sumi-black cells with a
+    thin rim in each piece's colour, garbage as grey ink, the ghost as an ink
+    outline. The other side keeps its coloured pieces and dark well. Online,
+    the opponent's client sees this through the state packet's Zen bytes (§8).
+  - On activation the board pops forward (about 8 %, 0.55 s) and its cells
+    flash white, then ink in over about half a second.
+  - Each banked row is thrown down: a bright strip slams onto the zen lines
+    (0.17 s, rows 35 ms apart), splashes ink and gives a small shake.
+  - The zen lines show as a dark indigo slab with a big "N LINES" counter.
+    It counts up as each row lands and pops when it rises. Jade sparks
+    rise off the slab.
+  - From 8 zen lines (the tier): a gold ring flash, gold edge and halo, a
+    pure white world, faster gold sparks and darker ink washes.
+  - An incense-stick timer burns above the board (jade, gold at the tier),
+    with the seconds left. It never covers the well; if the board sits too
+    near the top of the screen it moves into the top buffer row.
+  - Release: a white flash, every cell bursts into tumbling fragments (zen
+    lines as paper, jade and gold), and "ZEN RELEASE · N LINES · +S SENT"
+    holds for about 2 s (online, the opponent's total shows without SENT).
+  - Settings: Particles off drops the fragments, droplets, sparks and ink
+    washes (Particles amount scales them). Screen shake off drops the pop and
+    the landing shakes. Bloom dims under the paper so it does not wash out.
 - **Piece symbols** (Settings → Colours, off by default): a faint mark per
   piece type on every cell, as a colour-blind aid.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings

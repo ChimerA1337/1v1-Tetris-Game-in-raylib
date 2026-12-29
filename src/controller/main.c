@@ -38,6 +38,7 @@
 #include "view/particles.h"
 #include "view/meters.h"
 #include "view/duelFx.h"
+#include "view/zenFx.h"
 #include "view/results.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
@@ -142,13 +143,18 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     if (gs->piecesPlaced < 1) gs->piecesPlaced = 1;
     clearLines(gs);
 }
+// W-300: Zen poses for screenshots and the online self-play check; see zenFxTestHook.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestZen(int what) { zenFxTestHook(g_gameState, what); }
 // Poses the effects `ms` after they started and holds them (the headless
 // browser draws a few frames a second); ms < 0 lets them run again.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
     GameState *gs = g_gameState;
     if (ms < 0) { particlesFreeze(false); return; }
     particlesFreeze(false);
-    for (int t = 0; t < ms; t += 16) { updateParticles(0.016f); updateComets(0.016f); duelFxAdvance(0.016f); }
+    for (int t = 0; t < ms; t += 16) {
+        updateParticles(0.016f); updateComets(0.016f); duelFxAdvance(0.016f);
+        zenFxAdvance(gs, 0.016f);
+    }
     particlesFreeze(true);
     float age = ms / 1000.0f;
     gs->calloutAge = gs->actionTextAge = age;
@@ -250,6 +256,7 @@ static void frameBody(void) {
         updateParticles(GetFrameTime());
         updateComets(GetFrameTime());
         duelFxFrame(gameState, GetFrameTime());
+        zenFxFrame(gameState, GetFrameTime());
         if(gameState->menuState->running) {
             bool glow = settings->GlowEnabled != 0;
             if (glow && (g_target.texture.width != GetScreenWidth() || g_target.texture.height != GetScreenHeight())) {
@@ -281,7 +288,10 @@ static void frameBody(void) {
                 }
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
                 // W-271: fireworks go off behind the boards
-                if (now == gamingMenu || now == multiplayerMenu) drawFireworks();
+                if (now == gamingMenu || now == multiplayerMenu) {
+                    zenFxDrawBackdrop(gameState);  // W-300: Zen turns the world to paper
+                    drawFireworks();
+                }
             }
             gameState->menuState->handle(gameState->menuState);
                 if(gameState->menuState->whichMenu == gamingMenu) {
@@ -347,7 +357,6 @@ static void frameBody(void) {
                         }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
-                    if (gameState->zoneActive) drawZoneOverlay(gameState->boards->leftBoard, settings);
                         drawGarbageWarning(gameState);
                         drawBoardMeters(gameState);
                         drawAbilityBar(gameState);
@@ -391,6 +400,7 @@ static void frameBody(void) {
                         if (bot->botWeights.allowHold) drawHold(bot);
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
+                    zenFxDrawOverlay(gameState);
                     drawActionText(gameState);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
@@ -463,6 +473,7 @@ static void frameBody(void) {
                     drawGhostMinoPulsing(gameState);
                     if (gameState->foresightActive) drawForesightOutline(gameState);
                     if (netRoundLive(network)) drawRemoteMino(gameState, settings);
+                    zenFxDrawOverlay(gameState);
                     drawActionText(gameState);
                     drawCombatTicker(gameState);
                     if (network->series.format > 1) drawSeriesRecord(gameState);
@@ -500,19 +511,26 @@ static void frameBody(void) {
                 BeginShaderMode(g_blurShader);
                 SetShaderValue(g_blurShader, g_locTexel, (float[2]){ 1.0f / g_target.texture.width, 1.0f / g_target.texture.height }, SHADER_UNIFORM_VEC2);
                 SetShaderValue(g_blurShader, g_locThreshold, (float[1]){ 0.60f }, SHADER_UNIFORM_FLOAT);
-                DrawTextureRec(g_target.texture, srcRec, (Vector2){ 0, 0 }, WHITE);
+                // W-302: the whole frame, scaled down into the half-size bloom texture
+                // (drawn 1:1 it only ever held the top-left quarter of the screen)
+                DrawTexturePro(g_target.texture, srcRec,
+                               (Rectangle){ 0, 0, (float)g_bloomTex.texture.width, (float)g_bloomTex.texture.height },
+                               (Vector2){ 0, 0 }, 0.0f, WHITE);
                 EndShaderMode();
                 EndTextureMode();
                 BeginTextureMode(g_target);
                 /* Screen blend (dst + src*(1-dst)) instead of additive: an 8-bit
                  * channel that is already near 1 (gold's red) can't clip while
                  * the others keep rising, so warm colours keep their hue (W-144). */
-                unsigned char bloomK = (unsigned char)(fminf(fmaxf(settings->BloomScale * 0.5f, 0.0f), 1.0f) * 255.0f);
+                // on Zen's paper the bloom would only wash the white out
+                float bloomScale = settings->BloomScale * (1.0f - 0.85f * zenFxPaper());
+                unsigned char bloomK = (unsigned char)(fminf(fmaxf(bloomScale * 0.5f, 0.0f), 1.0f) * 255.0f);
                 rlSetBlendFactors(RL_ONE_MINUS_DST_COLOR, RL_ONE, RL_FUNC_ADD);
                 BeginBlendMode(BLEND_CUSTOM);
-                DrawTextureRec(g_bloomTex.texture,
+                DrawTexturePro(g_bloomTex.texture,
                                (Rectangle){ 0, 0, (float)g_bloomTex.texture.width, -(float)g_bloomTex.texture.height },
-                               (Vector2){ 0, 0 }, (Color){ bloomK, bloomK, bloomK, 255 });
+                               (Rectangle){ 0, 0, (float)g_target.texture.width, (float)g_target.texture.height },
+                               (Vector2){ 0, 0 }, 0.0f, (Color){ bloomK, bloomK, bloomK, 255 });
                 EndBlendMode();
                 EndTextureMode();
                 BeginDrawing();

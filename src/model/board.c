@@ -6,6 +6,7 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "view/ui.h"
+#include "view/zenFx.h"
 #include <math.h>
 Board *createBoard(Settings *settings) {
     Block *blocks = malloc(sizeof(Block) * settings->GridWidth * settings->GridHeight);
@@ -69,7 +70,14 @@ void applyBufferTint(Board *board, Settings *settings) {
 }
 // Quiet well: one fill, a faint grid, buffer rows faded in from the background
 // and no per-cell outlines, so the pieces are the loudest thing on the board.
+static void drawBoardFramedInner(Board *board, Settings *settings, Color frame, Color wellColor, Color grid);
 void drawBoardFramed(Board *board, Settings *settings, Color frame) {
+    Color wellColor = THEME_WELL, grid = THEME_GRID;
+    zenFxBeginBoard(board, &wellColor, &grid, &frame);   // W-300: Zen inks the board and pops it
+    drawBoardFramedInner(board, settings, frame, wellColor, grid);
+    zenFxEndBoard();
+}
+static void drawBoardFramedInner(Board *board, Settings *settings, Color frame, Color wellColor, Color grid) {
     float push = 0.0f;
     if (board->pushAnim > 0) {
         float t = board->pushAnim / GARBAGE_PUSH_DURATION;
@@ -88,8 +96,7 @@ void drawBoardFramed(Board *board, Settings *settings, Color frame) {
     if (bufH > 0)
         DrawRectangleGradientV((int)x, (int)top, (int)w, (int)bufH,
                                ColorAlpha(THEME_WELL_FADE, 0.0f), THEME_WELL_FADE);
-    DrawRectangleRec(well, THEME_WELL);
-    Color grid = THEME_GRID;
+    DrawRectangleRec(well, wellColor);
     for (int i = 1; i < board->xBlocks; i++)
         DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);
     for (int j = bufferRows + 1; j < board->yBlocks; j++)

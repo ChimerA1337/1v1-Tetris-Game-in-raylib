@@ -10,6 +10,7 @@
 #include "view/stats.h"
 #include "view/meters.h"
 #include "view/duelFx.h"
+#include "view/zenFx.h"
 #include "net/network.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
@@ -23,6 +24,15 @@ static int addElement(LayoutElement *out, int count, int max, Rectangle rect, co
     out[count].fontSize = 0.0f;
     out[count].face = FACE_UI;
     return count + 1;
+}
+// W-300: Jiawei's incense-stick Zen timer above his board (when it fits there).
+static int addZenTimer(LayoutElement *out, int count, int max, int character, int boardX,
+                       const Settings *settings, const char *name) {
+    if (character != CHARACTER_JIAWEI) return count;
+    bool outside = false;
+    Rectangle r = zenTimerBarRect((float)boardX, (float)settings->StartY, settings->GridWidth,
+                                  (float)settings->BlockSize, &outside);
+    return outside ? addElement(out, count, max, r, name) : count;
 }
 static int addTextElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name, const char *text, float fontSize) {
     count = addElement(out, count, max, rect, name);
@@ -252,6 +262,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
     count = addElement(out, count, maxElements, calloutRect(settings->StartX, settings), "clear callout");
+    count = addZenTimer(out, count, maxElements, gameState->characterId, settings->StartX, settings, "zen timer");
     if (characterHasAbilities(gameState->characterId)) {
         float barBox = 52, barGap = 12;
         float barW = 3 * barBox + 2 * barGap;
@@ -270,6 +281,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         count = addElement(out, count, maxElements, statsPanelRect(botStartX, settings),
             "bot stats");
         count = addElement(out, count, maxElements, calloutRect(botStartX, settings), "bot clear callout");
+        count = addZenTimer(out, count, maxElements, bot->characterId, botStartX, settings, "bot zen timer");
         if (bot->botWeights.allowHold)
             count = addElement(out, count, maxElements, bot->hold->rect, "bot hold");
         {
@@ -294,6 +306,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             (Rectangle){ rightX, settings->StartY, boardW, boardH }, "opponent board");
         count = addElement(out, count, maxElements, statsPanelRect(rightX, settings),
             "opponent stats");
+        count = addZenTimer(out, count, maxElements, menu->mpCharMenu->peerChar, rightX, settings, "opponent zen timer");
         {
             int rows = gameState->boards->rightBoard->yBlocks;
             count = addElement(out, count, maxElements, garbageMeterRect(rightX, settings->StartY, rows, settings),

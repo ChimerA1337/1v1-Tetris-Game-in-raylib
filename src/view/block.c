@@ -9,6 +9,7 @@
 #include "shared/definitions.h"
 #include "view/theme.h"
 #include "view/ui.h"
+#include "view/zenFx.h"
 Block createBlock(Settings *settings, int i, int j) {
     Block block;
     block.x = i;
@@ -59,18 +60,6 @@ Block *copyBlockFromBlock(Block *block) {
 }
 void freeBlock(Block *block) {
     free(block);
-}
-void drawZoneOverlay(Board *board, Settings *settings) {
-    Color zen = (Color){ 245, 242, 230, 255 };
-    for (int i = 0; i < board->xBlocks; i++)
-        for (int j = 0; j < board->yBlocks; j++) {
-            Block *b = getBlock(board, i, j);
-            if (b->occupied) {
-                DrawRectangleRec(b->rect, zen);
-                DrawRectangleLinesEx(b->rect, 2, BLACK);
-            }
-        }
-    (void)settings;
 }
 // Garbage is any cell in the theme's garbage slate, or a colourless one
 // (the old white default, e.g. from an older opponent build).
@@ -140,6 +129,7 @@ Color ghostFillColor(Color c) {
 // Soft-bevel mino: darker rim, bottom-right shade, top-left highlight, flat face.
 // Translucent colours (the ghost) get an outline with a light fill instead.
 void drawMinoCell(Rectangle r, Color color, Settings *settings, bool garbage) {
+    if (zenFxDrawCell(r, color, garbage)) return;   // W-300: ink, zen lines and the pop
     float gap = r.width >= 12.0f ? 1.0f : 0.0f;
     Rectangle c = uiInset(r, gap, gap);
     if (c.width <= 0.0f || c.height <= 0.0f) return;

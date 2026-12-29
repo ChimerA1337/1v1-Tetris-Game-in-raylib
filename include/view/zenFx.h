@@ -1,0 +1,49 @@
+#ifndef ZENFX_H
+#define ZENFX_H
+// W-300 Jiawei's Zen, as the eye sees it (SPEC section 9): the world turns to
+// washi paper for both sides, Jiawei's board is inked, cleared rows are thrown
+// down onto the zen lines under a big "N LINES" counter, the effects step up
+// at 8 lines, an incense-stick timer burns above the board, and the release
+// bursts the board into tumbling fragments with the total.
+//
+// Side 0 is the local board (gameState->boards->leftBoard); side 1 is the bot's
+// board (vs bot) or the online opponent's (rightBoard, from its state packets).
+#include "raylib.h"
+#include <stdbool.h>
+typedef struct GameState GameState;
+typedef struct Board Board;
+typedef struct Settings Settings;
+#define ZENFX_SIDES 2
+// Per frame, after the model ticked: follows both sides' Zen.
+void zenFxFrame(GameState *gameState, float dt);
+// Advances the animations by dt even while particles are frozen (screenshot posing).
+void zenFxAdvance(GameState *gameState, float dt);
+// Behind the boards, over the festival background: the paper world, its ink
+// blots and the dark tags that keep the HUD readable on it.
+void zenFxDrawBackdrop(GameState *gameState);
+// Over the boards and pieces: the zen-line counter, thrown rows, the timer
+// bars, the release's fragments and total.
+void zenFxDrawOverlay(GameState *gameState);
+// 0..1: how far the world has turned to paper (the most of both sides).
+float zenFxPaper(void);
+// 0..1: how inked a side's board is.
+float zenFxInk(int side);
+// Board drawing hooks (model/board.c, view/block.c). zenFxBeginBoard applies
+// the activation pop to everything drawn until zenFxEndBoard and returns the
+// board's ink (0 = untouched); wellOut / gridOut / frameOut get its colours.
+float zenFxBeginBoard(const Board *board, Color *wellOut, Color *gridOut, Color *frameOut);
+void zenFxEndBoard(void);
+// One cell: true when Zen drew it (inked board, a zen line, or the pop).
+bool zenFxDrawCell(Rectangle r, Color color, bool garbage);
+// The incense-stick timer above a board: its rect, and whether the layout
+// registers it (false when it had to fall back inside the board's buffer row).
+Rectangle zenTimerBarRect(float boardX, float boardY, int cols, float blockSize, bool *outside);
+// Test and screenshot hook (web build): 1 start Zen (with charge), 2 release,
+// 3 bank one more line, 4 a ragged stack, 5 bank lines up to the tier;
+// +10 for the bot's board.
+void zenFxTestHook(GameState *gameState, int what);
+// Tests: live fragment count, and the counter's shown value for a side.
+int zenFxFragmentCount(void);
+int zenFxShownLines(int side);
+void zenFxReset(void);
+#endif
