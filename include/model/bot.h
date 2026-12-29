@@ -16,6 +16,7 @@ bool botHasStamina(GameState *gameState);
 #define BOT_STRATEGY_SIX_THREE 4
 #define BOT_STRATEGY_PC 5
 #define BOT_STRATEGY_OPENER_KID 6
+#define BOT_STRATEGY_SIX_THREE_LEARNED 7   // W-251: feature evaluator (model/feat63.c)
 // W-181 roster: exactly six playstyles, each with a fixed character.
 #define BOT_PRESET_ALLROUNDER 0
 #define BOT_PRESET_LST 1
@@ -23,6 +24,11 @@ bool botHasStamina(GameState *gameState);
 #define BOT_PRESET_PERFECTIONIST 3
 #define BOT_PRESET_SIX_THREE 4
 #define BOT_PRESET_OPENER_KID 5
+// W-251: an extra playstyle outside the six-button menu roster (botPresetCount()
+// stays 6): tetris-only 6-3 stacking scored by learned feature weights
+// (data/weights/sixthree.txt, trained by tools/tune63). No character.
+#define BOT_PRESET_SIX_THREE_LEARNED 6
+#define BOT_PRESET_COUNT_ALL 7
 typedef struct BotDifficulty {
     const char *name;
     float pps;
@@ -61,6 +67,9 @@ bool botSimulatePlacement(bool occ[10][24], int width, int height,
 double botEvaluateGrid(bool occ[10][24], int width, int height,
                        int linesCleared, int landingHeight, bool tSpin,
                        int combo, const BotWeights *wt);
+// W-251: search breadth of the 6-3 Learned bot (root placements expanded,
+// placements kept per deeper node). Defaults 6 and 2.
+void botLearnedSetBeam(int rootBeam, int beam);
 void startVsAiGame(GameState *gameState);
 void stopVsAiGame(GameState *gameState);
 #endif

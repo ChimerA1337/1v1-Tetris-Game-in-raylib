@@ -294,3 +294,43 @@ void test_feat63_weight_files(void) {
     CHECK(feat63LoadWeights(F63_WEIGHTS_PATH, shipped) == F63_COUNT);
     for (int i = 0; i < F63_COUNT; i++) CHECK(strcmp(feat63Name(i), "?") != 0);
 }
+// The learned bot plays a seeded game: no non-I piece ever touches the well,
+// it never tops out in 150 pieces, and it scores Tetrises.
+void test_feat63_learned_bot_plays_by_the_well_rule(void) {
+    GameState *gs = makeTestGame();
+    gs->botMode = 2;
+    applyBotPreset(gs, BOT_PRESET_SIX_THREE_LEARNED);
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED);
+    CHECK(gs->botCharacterId == 0);
+    CHECK(strcmp(botPresetName(BOT_PRESET_SIX_THREE_LEARNED), "6-3 Learned") == 0);
+    CHECK(botPresetCount() == 6);   // not in the menu roster
+    applyBotDifficulty(gs, 4);
+    gs->botWeights.mistakeRate = 0;
+    double w[F63_COUNT];
+    feat63DefaultWeights(w);
+    feat63SetActiveWeights(w);
+    resetGame(gs);
+    replaySeedBags(gs, 4242);
+    freeMino(gs->mino);
+    freeMino(gs->ghostMino);
+    gs->mino = NULL;
+    gs->ghostMino = NULL;
+    spawnMinoNoDelete(gs);
+    spawnGhostMinoNoDelete(gs);
+    updatePreviewCol(gs->previewCol, gs->bags);
+    gs->countdown = 0;
+    int violations = 0, tetrises = 0;
+    for (int i = 0; i < 150 && !gs->dead; i++) {
+        int placed = gs->piecesPlaced, lines = gs->linesCleared;
+        heuristicBotTick(gs);
+        if (gs->piecesPlaced == placed) continue;
+        if (gs->linesCleared - lines == 4) tetrises++;
+        bool inWell = false;
+        for (int c = 0; c < 4; c++) inWell |= gs->lastPlacedCells[c][0] == 6;
+        if (inWell && gs->lastPlacedType != MinoI) violations++;
+    }
+    CHECK(!gs->dead);
+    CHECK(violations == 0);
+    CHECK(tetrises >= 5);
+    freeTestGame(gs);
+}

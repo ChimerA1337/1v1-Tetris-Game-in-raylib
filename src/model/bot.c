@@ -13,6 +13,7 @@
 #include "model/abilities.h"
 #include "model/combat.h"
 #include "model/botplan.h"
+#include "model/feat63.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,20 +21,20 @@
 // Presets are playstyles: they set only the evaluation weights and the strategy.
 // Speed, search depth, mistakes and garbage reaction come from the difficulty
 // step (DIFFICULTIES below), and the multipliers stay at 1.0.
-static const char *const PRESET_NAMES[BOT_PRESET_COUNT] = {
-    "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid"
+static const char *const PRESET_NAMES[BOT_PRESET_COUNT_ALL] = {
+    "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid", "6-3 Learned"
 };
 // W-181/W-230: every playstyle but the All-rounder and the Opener Kid always
 // plays one character; those two play none (the bot menu's own stamina values).
-static const int PRESET_CHARACTERS[BOT_PRESET_COUNT] = {
-    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, 0
+static const int PRESET_CHARACTERS[BOT_PRESET_COUNT_ALL] = {
+    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, 0, 0
 };
 #define ALLROUNDER_WEIGHTS \
     .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2, \
     .colTransitions = -9.0, .holes = -8.0, .wellSums = -3.0, \
     .bumpiness = -0.5, .tSpin = 4.0, .tetorisu = 3.0, .perfectClear = 5.0, .combo = 1.0, \
     .attack = 3.0, .tSlot = 2.0
-static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
+static const BotWeights PRESETS[BOT_PRESET_COUNT_ALL] = {
     // All-rounder: flat stacking with a right well, Tetrises, TSDs when offered.
     { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_STANDARD },
     // LST Stacker: TKI opener, then L/S/T on the left, J/Z on the right (botplan.c).
@@ -55,6 +56,9 @@ static const BotWeights PRESETS[BOT_PRESET_COUNT] = {
       .attack = 3.0, .tSlot = 3.0, .strategy = BOT_STRATEGY_SIX_THREE },
     // Opener Kid: SDPC or MS2, then DPC; All-rounder once garbage lands.
     { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_OPENER_KID },
+    // 6-3 Learned (W-251): its own search and feature weights (feat63.c); the
+    // fields here only keep the generic code paths sane.
+    { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_SIX_THREE_LEARNED },
 };
 // Difficulty is skill (FOUR_LOL_GUIDE.md section A, PPT pace). Every step but
 // Godmode obeys the bot's stamina. Steps 1-6 sit below every character's cap;
@@ -75,11 +79,11 @@ static const BotDifficulty DIFFICULTIES[BOT_DIFFICULTY_COUNT] = {
 };
 int botPresetCount(void) { return BOT_PRESET_COUNT; }
 const char *botPresetName(int preset) {
-    if (preset < 0 || preset >= BOT_PRESET_COUNT) return "?";
+    if (preset < 0 || preset >= BOT_PRESET_COUNT_ALL) return "?";
     return PRESET_NAMES[preset];
 }
 int botPresetCharacter(int preset) {
-    if (preset < 0 || preset >= BOT_PRESET_COUNT) return 0;
+    if (preset < 0 || preset >= BOT_PRESET_COUNT_ALL) return 0;
     return PRESET_CHARACTERS[preset];
 }
 int botPresetFromLegacy(int oldPreset) {
@@ -91,7 +95,7 @@ int botPresetFromLegacy(int oldPreset) {
     return MAP[oldPreset];
 }
 void applyBotPreset(GameState *gameState, int preset) {
-    if (preset < 0 || preset >= BOT_PRESET_COUNT) return;
+    if (preset < 0 || preset >= BOT_PRESET_COUNT_ALL) return;
     const BotWeights *p = &PRESETS[preset];
     BotWeights *w = &gameState->botWeights;
     w->landingHeight = p->landingHeight;
@@ -1003,8 +1007,176 @@ static void setStrategyContext(GameState *gameState, bool occ[10][24], int width
                 if (c.r == colors[t].r && c.g == colors[t].g && c.b == colors[t].b) { g_ctx.types[x][y] = (signed char)t; break; }
         }
 }
+// ---------------------------------------------------------------------------
+// 6-3 Learned (W-251): a beam search over the visible queue and the hold,
+// scoring each board with the feature evaluator (feat63.c) and the learned
+// weight vector. A node's value is the clear/box rewards collected along its
+// path plus the weighted features of the board it leaves; a path's value is
+// its best leaf. Hard rule: only a vertical I may touch the well column; other
+// placements are used only when nothing legal exists (never a deadlock).
+#define LEARN_MAX_QUEUE (BOT_MAX_DEPTH + 2)
+#define LEARN_ILLEGAL (-1e6)
+#define LEARN_DEATH (-1e7)
+static int g_learnRootBeam = 6, g_learnBeam = 2;
+void botLearnedSetBeam(int rootBeam, int beam) {
+    g_learnRootBeam = rootBeam < 1 ? 1 : rootBeam > 64 ? 64 : rootBeam;
+    g_learnBeam = beam < 1 ? 1 : beam > 16 ? 16 : beam;
+}
+typedef struct {
+    int queue[LEARN_MAX_QUEUE];   // queue[0] = the current piece, then the preview
+    int qlen;
+    bool canHold;
+    int width, height;
+    const double *w;
+} LearnSearch;
+typedef struct {
+    BotMove move;
+    int holdMode;      // as BotCandidate
+    int type, nqi, nhold;
+    double score;      // rewards so far + this board's features
+    double reward;     // rewards (and rule penalties) so far
+} LearnNode;
+static int learnChildren(const LearnSearch *s, bool occ[10][24], int qi, int holdT, double acc,
+                         LearnNode *out, int max) {
+    struct { int type, nqi, nhold, mode; } opt[2];
+    int no = 0;
+    opt[no].type = s->queue[qi]; opt[no].nqi = qi + 1; opt[no].nhold = holdT; opt[no].mode = 0; no++;
+    if (s->canHold) {
+        if (holdT >= 0 && holdT != s->queue[qi]) {
+            opt[no].type = holdT; opt[no].nqi = qi + 1; opt[no].nhold = s->queue[qi]; opt[no].mode = 1; no++;
+        } else if (holdT < 0 && qi + 1 < s->qlen && s->queue[qi + 1] != s->queue[qi]) {
+            opt[no].type = s->queue[qi + 1]; opt[no].nqi = qi + 2; opt[no].nhold = s->queue[qi]; opt[no].mode = 2; no++;
+        }
+    }
+    int tops[10];
+    columnTops(occ, s->width, s->height, tops);
+    int n = 0;
+    for (int pass = 0; pass < 2 && n == 0; pass++) {   // pass 1 only when nothing legal exists
+        for (int o = 0; o < no; o++) {
+            BotMove moves[BOT_MAX_MOVES];
+            int nm = generateMoves(opt[o].type, s->width, moves);
+            for (int i = 0; i < nm && n < max; i++) {
+                if (moves[i].spin == 0) {   // cheap legality test before simulating a plain drop
+                    const int (*c)[2] = g_pieceCells[opt[o].type][moves[i].rot];
+                    int cells[4][2], ry;
+                    if (!dropRow(tops, s->width, c, moves[i].col, &ry)) continue;
+                    for (int k = 0; k < 4; k++) { cells[k][0] = moves[i].col + c[k][0]; cells[k][1] = ry + c[k][1]; }
+                    if (feat63PlacementLegal(cells, opt[o].type) == (pass == 1)) continue;
+                }
+                bool sim[10][24];
+                memcpy(sim, occ, sizeof(sim));
+                int lines = 0, landing = 0, spin = SPIN_NONE;
+                if (!simulateMove(sim, tops, s->width, s->height, opt[o].type, moves[i], &lines, &landing, &spin))
+                    continue;
+                int placed[4][2];
+                memcpy(placed, g_placed, sizeof(placed));
+                bool legal = feat63PlacementLegal(placed, opt[o].type);
+                if (legal == (pass == 1)) continue;
+                double penalty = legal ? 0.0 : LEARN_ILLEGAL;
+                for (int k = 0; k < 4; k++) if (placed[k][1] < BUFFER_ROWS) { penalty += LEARN_DEATH; break; }
+                Feat63Ctx ctx = { .before = (const bool (*)[F63_H])occ, .placedType = opt[o].type,
+                                  .linesCleared = lines, .queue = s->queue + opt[o].nqi,
+                                  .queueLen = s->qlen - opt[o].nqi, .holdType = opt[o].nhold };
+                if (ctx.queueLen < 0) ctx.queueLen = 0;
+                memcpy(ctx.placed, placed, sizeof(placed));
+                double f[F63_COUNT];
+                feat63Compute((const bool (*)[F63_H])sim, &ctx, f);
+                double reward = acc + feat63RewardDot(s->w, f) + penalty;
+                out[n].move = moves[i];
+                out[n].holdMode = opt[o].mode;
+                out[n].type = opt[o].type;
+                out[n].nqi = opt[o].nqi;
+                out[n].nhold = opt[o].nhold;
+                out[n].reward = reward;
+                out[n].score = reward + feat63Dot(s->w, f) - feat63RewardDot(s->w, f);
+                n++;
+            }
+        }
+    }
+    return n;
+}
+static int compareLearnNodes(const void *a, const void *b) {
+    double sa = ((const LearnNode *)a)->score, sb = ((const LearnNode *)b)->score;
+    return sa < sb ? 1 : sa > sb ? -1 : 0;
+}
+static void learnApply(const LearnSearch *s, bool occ[10][24], const LearnNode *nd) {
+    int tops[10], lines, landing, spin;
+    columnTops(occ, s->width, s->height, tops);
+    simulateMove(occ, tops, s->width, s->height, nd->type, nd->move, &lines, &landing, &spin);
+}
+static double learnValue(const LearnSearch *s, bool occ[10][24], int qi, int holdT, int depthLeft, double acc,
+                         double nodeScore) {
+    if (depthLeft <= 0 || qi >= s->qlen) return nodeScore;
+    LearnNode kids[2 * BOT_MAX_MOVES];
+    int n = learnChildren(s, occ, qi, holdT, acc, kids, 2 * BOT_MAX_MOVES);
+    if (n == 0) return nodeScore + LEARN_DEATH;
+    qsort(kids, n, sizeof(LearnNode), compareLearnNodes);
+    int keep = n < g_learnBeam ? n : g_learnBeam;
+    double best = -1e18;
+    for (int k = 0; k < keep; k++) {
+        bool sim[10][24];
+        memcpy(sim, occ, sizeof(sim));
+        learnApply(s, sim, &kids[k]);
+        double v = learnValue(s, sim, kids[k].nqi, kids[k].nhold, depthLeft - 1, kids[k].reward, kids[k].score);
+        if (v > best) best = v;
+    }
+    return best;
+}
+static void learnedBotTick(GameState *gameState, bool occ[10][24], int width, int height) {
+    const BotWeights *wt = &gameState->botWeights;
+    LearnSearch s = { .width = width, .height = height, .w = feat63ActiveWeights() };
+    int depth = wt->lookahead < 1 ? 1 : (wt->lookahead > BOT_MAX_DEPTH ? BOT_MAX_DEPTH : wt->lookahead);
+    s.queue[0] = (int)gameState->mino->minoType;
+    s.qlen = 1 + depth;   // the current piece and the `lookahead` previews the bot is shown
+    for (int d = 1; d < s.qlen; d++) s.queue[d] = peekType(gameState, d - 1);
+    s.canHold = wt->allowHold && gameState->allowHold;
+    int holdT = gameState->hold->hasMino ? (int)gameState->hold->minoType : -1;
+    static LearnNode kids[2 * BOT_MAX_MOVES];
+    int n = learnChildren(&s, occ, 0, holdT, 0.0, kids, 2 * BOT_MAX_MOVES);
+    if (n == 0) { spawnMino(gameState); return; }
+    qsort(kids, n, sizeof(LearnNode), compareLearnNodes);
+    static BotCandidate cands[2 * BOT_MAX_MOVES];
+    int expand = n < g_learnRootBeam ? n : g_learnRootBeam;
+    for (int i = 0; i < n; i++) {
+        double v = kids[i].score;
+        if (i < expand && depth > 1) {
+            bool sim[10][24];
+            memcpy(sim, occ, sizeof(sim));
+            learnApply(&s, sim, &kids[i]);
+            v = learnValue(&s, sim, kids[i].nqi, kids[i].nhold, depth - 1, kids[i].reward, kids[i].score);
+        } else if (depth > 1) {
+            v -= 1e8;   // not expanded: only a mistake can pick it
+        }
+        cands[i] = (BotCandidate){ kids[i].move, kids[i].holdMode, v };
+    }
+    BotCandidate pick = cands[pickCandidate(cands, n, wt->mistakeRate)];
+    if (pick.holdMode != 0) {
+        int expected = pick.holdMode == 1 ? holdT : s.queue[1];
+        hold(gameState);
+        if (gameState->mino == NULL) return;
+        if ((int)gameState->mino->minoType != expected) { spawnMino(gameState); return; }
+    }
+    applyMove(gameState, pick.move);
+}
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
+    // The feature set assumes the standard 10x24 board; on any other size the
+    // learned bot plays the plain beam search below.
+    if (gameState->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED &&
+        gameState->settings->GridWidth == F63_W && gameState->settings->GridHeight == F63_H) {
+        for (int t = MinoI; t <= MinoZ; t++) {
+            int cells[4][2];
+            botPieceCells(gameState, (MinoType)t, 0, cells);
+        }
+        Board *board = gameState->boards->leftBoard;
+        bool occ[10][24] = {{false}};
+        for (int x = 0; x < F63_W; x++)
+            for (int y = 0; y < F63_H; y++)
+                occ[x][y] = getBlock(board, x, y)->occupied;
+        learnedBotTick(gameState, occ, F63_W, F63_H);
+        botUseAbilities(gameState);
+        return;
+    }
     if (botPlanTick(gameState)) {
         if (botPlanAbilitiesAllowed(gameState)) botUseAbilities(gameState);
         return;

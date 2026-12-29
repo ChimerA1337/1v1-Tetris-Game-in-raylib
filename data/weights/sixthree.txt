@@ -1,0 +1,22 @@
+# 6-3 Learned bot weights (W-251). One "name value" per line; '#' starts a comment.
+# score(board) = sum of weight * feature (see include/model/feat63.h, tools/TUNE63.md).
+# Positive = the bot likes more of it, negative = it avoids it.
+# These are the hand-set starting values; tools/tune63 learns better ones.
+holes            -8      # enclosed empty cells
+overhangs        -3      # covered empty cells still open to the sky
+bump_left        -0.6    # surface roughness, columns 1-6
+bump_right       -1      # surface roughness, columns 8-10
+i_deps           -6      # wells of 3+ that only an I can fill
+jli_deps         -2      # 2-deep dents (J/L/I only)
+stairs           0.3     # height steps of exactly 1 (S/Z/T friendly)
+fillable         1       # piece types that fit flat somewhere (0-7)
+max_height       -0.3
+danger           -1.5    # (max_height - 12)^2 above 12
+row_trans        -0.8
+col_trans        -1.5
+tetris_ready     1       # rows complete except the well
+well_blocked     -20
+i_visible        0.5     # I pieces still in hold + preview
+box_bonus        2       # starts a listed 3-piece 3x4 box on the right
+clear_tetris     15
+clear_nontetris  -4      # per line of a 1-3 line clear

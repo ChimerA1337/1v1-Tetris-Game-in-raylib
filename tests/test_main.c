@@ -318,6 +318,7 @@ void test_feat63_well_rule(void);
 void test_feat63_box_bonus(void);
 void test_feat63_box_list_verification(void);
 void test_feat63_weight_files(void);
+void test_feat63_learned_bot_plays_by_the_well_rule(void);
 int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--replay-record") == 0) {
         GameState *gs = makeTestGame();
@@ -645,5 +646,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_feat63_box_bonus);
     RUN_TEST(test_feat63_box_list_verification);
     RUN_TEST(test_feat63_weight_files);
+    RUN_TEST(test_feat63_learned_bot_plays_by_the_well_rule);
     TEST_SUMMARY();
 }
