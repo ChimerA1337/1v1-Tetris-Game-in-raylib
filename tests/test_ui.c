@@ -519,7 +519,9 @@ void test_festival_background_stays_above_the_boards(void) {
     }
     drawBackgroundIfEnabled(s, 1600, 900, true);  // headless: no window, must be a safe no-op
     CHECK(uiCharacterColor(CHARACTER_JIAWEI, BLACK).r == 0x3F);
-    CHECK(uiCharacterColor(CHARACTER_LISA, BLACK).r == 0xD2);
+    Color lisa = uiCharacterColor(CHARACTER_LISA, BLACK);  // W-276: T-piece purple #B36BE6
+    CHECK(lisa.r == 0xB3 && lisa.g == 0x6B && lisa.b == 0xE6);
+    CHECK(lisa.r == THEME_PIECE_T.r && lisa.g == THEME_PIECE_T.g && lisa.b == THEME_PIECE_T.b);
     CHECK(uiCharacterColor(0, THEME_FRAME).b == THEME_FRAME.b);
     CHECK(uiCharacterColor(CHARACTER_BLANK, BLACK).r == THEME_MUTED.r);  // slate
     freeSettings(s);

@@ -98,6 +98,17 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     if (what == 15 && gs->botState != NULL) { gs->botState->dead = true; return; }
     if (what >= 10) { if (gs->botState == NULL) return; gs = gs->botState; what -= 10; }
     Board *b = gs->boards->leftBoard;
+    if (what == 6) {  // W-276: T-purple cells against both walls (frame readability)
+        int w = b->xBlocks, h = b->yBlocks;
+        for (int y = h - 8; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                bool wall = x == 0 || x == w - 1 || (y >= h - 2 && x < 3) || (y == h - 3 && x == 1);
+                if (!wall) continue;
+                getBlock(b, x, y)->occupied = true;
+                getBlock(b, x, y)->color = THEME_PIECE_T;
+            }
+        return;
+    }
     int rows = what == 1 ? 2 : what == 2 ? 4 : 1;
     if (what == 3)
         for (int y = 0; y < b->yBlocks; y++)
