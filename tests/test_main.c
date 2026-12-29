@@ -20,6 +20,13 @@ void test_surge_sounds_follow_the_streak(void);
 void test_garbage_packets_land_with_their_own_holes(void);
 void test_deliver_attack_carves_the_surge(void);
 void test_state_packet_carries_b2b_and_surge(void);
+void test_garbage_rows_are_identified(void);
+void test_garbage_clears_send_half(void);
+void test_garbage_penalty_stacks_with_character_multipliers(void);
+void test_garbage_penalty_spares_surge_and_streaks(void);
+void test_zen_release_is_not_halved(void);
+void test_garbage_penalty_online(void);
+
 void test_runtime_volley_path(void);
 void test_cutin_volley_replaces_comet(void);
 void test_volley_lane_under_lanterns(void);
@@ -759,5 +766,12 @@ int main(int argc, char **argv) {
     RUN_TEST(test_garbage_packets_land_with_their_own_holes);
     RUN_TEST(test_deliver_attack_carves_the_surge);
     RUN_TEST(test_state_packet_carries_b2b_and_surge);
+    RUN_TEST(test_garbage_rows_are_identified);
+    RUN_TEST(test_garbage_clears_send_half);
+    RUN_TEST(test_garbage_penalty_stacks_with_character_multipliers);
+    RUN_TEST(test_garbage_penalty_spares_surge_and_streaks);
+    RUN_TEST(test_zen_release_is_not_halved);
+    RUN_TEST(test_garbage_penalty_online);
+
     TEST_SUMMARY();
 }

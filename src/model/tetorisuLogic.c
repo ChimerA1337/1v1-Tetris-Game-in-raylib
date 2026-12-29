@@ -14,6 +14,7 @@
 #include "model/abilities.h"
 #include "model/combat.h"
 #include "model/surge.h"
+#include "model/garbageClear.h"
 #include "model/replay.h"
 #include "net/network.h"
 #include "shared/characters.h"
@@ -340,6 +341,7 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->calloutTier = gameState->calloutKind = gameState->calloutCombo = 0;
     gameState->calloutAge = 99.0f;
     gameState->maxCombo = gameState->attackTotal = gameState->bestClearRank = 0;
+    gameState->lastClearGarbageRows = gameState->garbageClears = gameState->garbageClearAttack = 0;
     gameState->bestClearText[0] = '\0';
     gameState->bestClearKind = 0;
     gameState->resultsAge = 0;
@@ -665,11 +667,14 @@ int clearLines(GameState *gameState) {
     int width = board->xBlocks;
     Color boardColor = THEME_WELL;
     int zenCancel = 0, zenBefore = gameState->zoneLines;
+    int garbageRows = 0;   // W-331: the garbage rows among the cleared ones
     if (gameState->zoneActive) {
+        garbageRows = fullGarbageRows(board, BUFFER_ROWS, board->yBlocks - gameState->zoneLines);
         lineCount = zenBankFullRows(gameState, &zenCancel);
     } else {
         for(int i = BUFFER_ROWS; i < board->yBlocks; i++) {
             if(!isLineFull(board, width, i)) continue;
+            if (rowIsGarbage(board, i)) garbageRows++;
             clearLine(board, width, i, boardColor);
             if (gameState->clearFxCount >= 0 && gameState->clearFxCount < 10)
                 gameState->clearFxRows[gameState->clearFxCount++] = i;
@@ -701,6 +706,7 @@ int clearLines(GameState *gameState) {
         if (gameState->combo > gameState->maxCombo) gameState->maxCombo = gameState->combo;
         if (gameState->combo >= 2 && !gameState->zoneActive) playComboSfx(gameState->combo);
         gameState->linesCleared += lineCount;
+        gameState->lastClearGarbageRows = garbageRows;
         // 1:1 cancel: the attack first offsets pending garbage, only the rest is
         // sent. In Zen the cleared rows do the cancelling instead, one raw line
         // each: those rows vanish, the rest sink to the bottom as zen lines
@@ -718,7 +724,11 @@ int clearLines(GameState *gameState) {
             int spinKind = gameState->pendingSpinType < 0 ? SPIN_NONE
                          : gameState->pendingSpinType == MinoT && gameState->spinTier != 1 ? SPIN_FULL
                          : SPIN_MINI;
-            int attack = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult);
+            // W-331 garbage-clear penalty: a clear that takes a garbage row
+            // sends half, one more factor in the same product (base x combo or
+            // the PC value, x character, x spike, x 0.5), rounded down once
+            double garbageMult = garbageClearMult(garbageRows);
+            int attack = attackLines(lineCount, spinKind, perfectClear, gameState->combo, dmgMult * garbageMult);
             // W-330 Surge: a broken streak of 4+ sends its surge with this clear,
             // in three segments, through the character's damage multiplier and
             // the same 1:1 cancelling (the clear's own attack cancels first)
@@ -741,14 +751,19 @@ int clearLines(GameState *gameState) {
             gameState->abilityCharge += raw;
             gameState->attackTotal += raw;
             clearAttack = raw;
+            if (garbageRows > 0) {
+                gameState->garbageClears++;
+                gameState->garbageClearAttack += attack;
+            }
             if (raw > 0) {
                 gameState->attackSeq++;
                 gameState->lastAttackRaw = raw;
                 gameState->lastAttackSent = sent;
             }
             // the "big attack" accent: 4+ lines before cancelling and before the
-            // character's multiplier, on top of the clear's own sound
-            int rawBase = attackLines(lineCount, spinKind, perfectClear, gameState->combo, 1.0) + surgeBase;
+            // character's multiplier (after the garbage-clear penalty, which is
+            // part of what the clear is worth), on top of the clear's own sound
+            int rawBase = attackLines(lineCount, spinKind, perfectClear, gameState->combo, garbageMult) + surgeBase;
             if (bigAttackAccent(rawBase, false)) playSfx(SFX_BIG_ATTACK);
             if (b2bBroke && surgeBase == 0 && b2bBefore >= 1) playSfx(SFX_SURGE_FIZZLE);
             else if (!b2bBroke) playSurgeChargeSfx(b2bBefore, gameState->b2b);

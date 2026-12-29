@@ -228,6 +228,12 @@ typedef struct GameState {
     int remoteB2b;
     int remoteSurgeSerial;
     int remoteSurgeSeg[3];
+    // W-331 garbage-clear penalty (model/garbageClear.h): the garbage rows the
+    // last clear took, and per round the clears that took any and the raw
+    // attack they sent (before cancelling, without surge)
+    int lastClearGarbageRows;
+    int garbageClears;
+    int garbageClearAttack;
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

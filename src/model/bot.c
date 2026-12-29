@@ -14,6 +14,7 @@
 #include "model/combat.h"
 #include "model/botplan.h"
 #include "model/feat63.h"
+#include "model/garbageClear.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -280,7 +281,8 @@ static struct {
     bool calm;            // stack below the danger line: playstyle rules are strict
     bool lstForced;       // LST: the current L/S has a left-side spot, so no hold
     signed char types[10][24]; // piece type of each cell on the live board, -1 none
-} g_ctx = { 0, true, false, {{0}} };
+    bool garbageRow[24];  // W-331: the live board's garbage rows
+} g_ctx = { 0, true, false, {{0}}, {0} };
 // The cells of the last simulated placement, before any line clear.
 static int g_placed[4][2];
 // Strategy hook for 4-wide (W-185): upstack with the 4-column well open until
@@ -738,7 +740,7 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
 // W-134) and fear the rows that would push the stack into the buffer once the
 // rest lands.
 static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool sim[10][24],
-                          int width, int height, int lines, int spinKind, int combo) {
+                          int width, int height, int lines, int spinKind, int combo, double sendMult) {
     int pending = gameState->linesToRecieve;
     if (pending <= 0 || wt->garbageReaction <= 0) return 0.0;
     bool pc = false;
@@ -746,7 +748,7 @@ static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool
         pc = true;
         for (int x = 0; x < width && pc; x++) pc = !sim[x][height - 1];
     }
-    int cancel = attackLines(lines, spinKind, pc, combo, gameState->damageMultiplier);
+    int cancel = attackLines(lines, spinKind, pc, combo, gameState->damageMultiplier * sendMult);
     if (cancel > pending) cancel = pending;
     int top = 0;
     for (int x = 0; x < width; x++)
@@ -755,6 +757,33 @@ static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool
     int danger = (pending - cancel) + 2 - ((height - BUFFER_ROWS) - top);
     if (danger < 0) danger = 0;
     return wt->garbageReaction * (2.0 * cancel - 8.0 * danger);
+}
+// W-331 garbage-clear penalty, at the root only (the lookahead keeps no row
+// history): does the placement just simulated from `occ` (g_placed) clear a
+// garbage row of the live board?
+static bool rootClearsGarbage(bool occ[10][24], int width, int height) {
+    for (int i = 0; i < 4; i++) {
+        int y = g_placed[i][1];
+        if (y < 0 || y >= height || y >= 24 || !g_ctx.garbageRow[y]) continue;
+        bool full = true;
+        for (int x = 0; x < width && full; x++) {
+            bool placed = false;
+            for (int j = 0; j < 4; j++) placed |= g_placed[j][0] == x && g_placed[j][1] == y;
+            full = occ[x][y] || placed;
+        }
+        if (full) return true;
+    }
+    return false;
+}
+// What the penalty takes off the attack term botEvaluateGrid gave the clear.
+static double garbageClearLoss(const BotWeights *wt, bool sim[10][24], int width, int height,
+                               int lines, int spinKind, int combo) {
+    if (lines <= 0 || GARBAGE_CLEAR_MULT >= 1.0) return 0.0;
+    bool pc = true;
+    for (int x = 0; x < width && pc; x++) pc = !sim[x][height - 1];
+    int full = attackLines(lines, spinKind == SPIN_FULL ? SPIN_FULL : SPIN_NONE, pc, combo, 1.0);
+    int half = attackLines(lines, spinKind == SPIN_FULL ? SPIN_FULL : SPIN_NONE, pc, combo, GARBAGE_CLEAR_MULT);
+    return wt->attack * (full - half);
 }
 typedef struct {
     BotMove move;
@@ -800,9 +829,12 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
         int spin = SPIN_NONE;
         if (!simulateMove(sim, tops, width, height, s.queue[0], moves[i], &lines, &landing, &spin)) continue;
         int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
+        bool dig = lines > 0 && !gameState->zoneActive && rootClearsGarbage(occ, width, height);   // Zen banks at full value
+        double sendMult = dig ? GARBAGE_CLEAR_MULT : 1.0;
         double score = botEvaluateGrid(sim, width, height, lines, landing, spin == SPIN_FULL, comboAfter, wt)
-                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter)
+                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter, sendMult)
                      + placementTerm(wt->strategy, s.queue[0], true);
+        if (dig) score -= garbageClearLoss(wt, sim, width, height, lines, spin, comboAfter);
         lstOk[count] = false;
         if (lstRule) {
             bool left = true;
@@ -967,6 +999,7 @@ static void setStrategyContext(GameState *gameState, bool occ[10][24], int width
     Color colors[7];
     for (int t = 0; t < 7; t++) colors[t] = getMinoColor((MinoType)t);
     Board *board = gameState->boards->leftBoard;
+    for (int y = 0; y < height && y < 24; y++) g_ctx.garbageRow[y] = rowIsGarbage(board, y);
     for (int x = 0; x < width; x++)
         for (int y = 0; y < height; y++) {
             g_ctx.types[x][y] = -1;

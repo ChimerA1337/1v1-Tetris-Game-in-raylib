@@ -90,7 +90,7 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
   `attack = base × (1 + 0.25x)`. From x = 2 on, a clear sends at least
   `ln(1 + 1.25x)`, so long runs of singles send about 1-2 lines each. The
   result is multiplied by the character's damage multiplier (and Lisa's
-  Spike), then floored.
+  Spike) and by the garbage-clear penalty (§5), then floored once.
 - **Perfect clear:** 8 flat while the displayed combo is below 6. From combo 6
   on it blows up: `8 × (1 + 0.5 × (N − 1))`, so 28 at combo 6 and 36 at 8.
   A PC needs at least one piece placed, so the empty starting board never counts.
@@ -119,6 +119,28 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
 
 ## 5. Garbage
 
+- **Garbage-clear penalty:** a clear that takes at least one garbage row
+  sends half. A row is a garbage row if any cell in it is garbage, so one
+  garbage row under three of your own still halves a tetorisu. The order is
+  one product, floored once: `floor(base × combo × character × Spike × 0.5)`.
+  A perfect clear's value is halved too (8 → 4). So a garbage double sends 0,
+  a garbage tetorisu 2, a garbage T-spin double 2, and with Jiawei's 0.8 a
+  garbage tetorisu 1. The clear is then cancelled 1:1 as usual. It still
+  counts in full for back-to-back and combo. A Surge release is never halved,
+  because it is stored charge and not the breaking clear's own attack. The
+  big-attack accent (§9) hears the halved value.
+  - Why: in guideline games digging through garbage is almost always the
+    right play, because a dig clear both removes the threat and attacks. With
+    the penalty, building on top of the garbage and attacking from your own
+    clean stack is a real alternative.
+  - Zen: full rows bank as zen lines whatever they were, and the release
+    sends every zen line at full value. Once banked they are Jiawei's own
+    rows, and while Zen is on a clear sends nothing by itself.
+  - Garbage cells are marked by the garbage slate colour (`THEME_GARBAGE`).
+    It moves with the cell through every row shift, undo, Zen move and
+    replay, and no piece shares it (`model/garbageClear.c`). Online, the
+    clearing side applies the penalty, and the opponent receives what was
+    actually sent.
 - **Cancel 1:1:** a clear's attack first cancels up to that many of your own
   pending incoming lines. Only the rest is sent.
 - **Timer:** sent lines wait in the receiver's queue. While anything is queued
@@ -364,8 +386,9 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   (`tools/audio/loudness.py`). All follow SFX volume. In Zen a clear plays
   the zen-line notes instead, and the release its own big sound.
 - **Big-attack accent:** any clear worth 4+ lines before cancelling and
-  before the character's multiplier (a tetorisu, T-spin double and triple, a
-  perfect clear, a surge release, a long combo) also plays the gong
+  before the character's multiplier, after the garbage-clear penalty (a
+  tetorisu, T-spin double and triple, a perfect clear, a surge release, a
+  long combo) also plays the gong
   (`bigattack.wav`) over its own sound. Zen clears never do.
 - **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
   appears in a match only in its cut-in bands, and as a watermark in its well.

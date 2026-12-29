@@ -42,6 +42,7 @@ typedef struct { int preset, difficulty, character; } BotSpec;
 typedef struct {
     int pieces, sent, attack, openers, tspins, pcs, pcsBlowup, maxCombo, casts;
     float charge;
+    int clears, digClears, digAttack, attackTotal;   // W-331: clears that took garbage rows
 } SideStats;
 typedef struct {
     int task;       // index of the pairing
@@ -155,6 +156,7 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
             st->attack += (s->linesSent - sentBefore) + (cancelled > 0 ? cancelled : 0);
         }
         if (st != NULL && s->linesCleared > cleared) {
+            st->clears++;
             if (isFullTSpinText(s)) st->tspins++;
             if (boardEmpty(s)) {
                 st->pcs++;
@@ -217,6 +219,9 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         r.side[spec] = st[i];
         r.side[spec].pieces = g[i]->piecesPlaced;
         r.side[spec].sent = g[i]->linesSent;
+        r.side[spec].digClears = g[i]->garbageClears;
+        r.side[spec].digAttack = g[i]->garbageClearAttack;
+        r.side[spec].attackTotal = g[i]->attackTotal;
         BotPlanStats ps = botPlanStats(g[i]);
         r.side[spec].openers = ps.openersDone + ps.dpcDone;   // book openers + DPC loops completed
         if (getenv("BOTDUEL_PLANDEBUG")) fprintf(stderr, "seat %d: started %d done %d dpc %d planned %d pcs %d fallbacks %d\n", i, ps.openersStarted, ps.openersDone, ps.dpcDone, ps.plannedPieces, ps.pcSolved, ps.fallbacks);
@@ -236,6 +241,7 @@ typedef struct {
     long pieces, sent, attack, openers, tspins, pcs, pcsBlowup, casts;
     int maxCombo;
     double charge;
+    long clears, digClears, digAttack, attackTotal;
 } SideTally;
 typedef struct {
     double winsA, winsB;
@@ -248,6 +254,8 @@ static void addSide(SideTally *t, const SideStats *s) {
     t->attack += s->attack; t->openers += s->openers;
     t->pcs += s->pcs; t->pcsBlowup += s->pcsBlowup; t->casts += s->casts;
     t->charge += s->charge;
+    t->clears += s->clears; t->digClears += s->digClears;
+    t->digAttack += s->digAttack; t->attackTotal += s->attackTotal;
     if (s->maxCombo > t->maxCombo) t->maxCombo = s->maxCombo;
 }
 
@@ -295,20 +303,24 @@ static void runPairings(const Pairing *pairs, int nPairs, int gamesPerPair, int 
 // Per-bot totals over every game it played; seconds = summed game length.
 static void printStats(const char *name, const SideTally *t, double seconds, int games) {
     double minutes = seconds / 60.0;
-    fprintf(g_out, "| %s | %.2f | %.3f | %.3f | %.1f | %.1f | %.2f | %.2f | %ld | %ld | %ld | %d |\n", name,
+    fprintf(g_out, "| %s | %.2f | %.3f | %.3f | %.1f | %.1f | %.2f | %.2f | %ld | %ld | %ld | %d | %.1f | %.1f |\n", name,
             t->pieces / seconds, t->pieces ? (double)t->attack / t->pieces : 0.0,
             t->pieces ? (double)t->sent / t->pieces : 0.0, t->attack / minutes, t->charge / minutes,
-            (double)t->tspins / games, (double)t->openers / games, t->pcs, t->pcsBlowup, t->casts, t->maxCombo);
+            (double)t->tspins / games, (double)t->openers / games, t->pcs, t->pcsBlowup, t->casts, t->maxCombo,
+            t->clears ? 100.0 * t->digClears / t->clears : 0.0,
+            t->attackTotal ? 100.0 * t->digAttack / t->attackTotal : 0.0);
 }
 static void printStatsHeader(void) {
-    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | openers done/game | PCs | PCs at combo %d+ | casts | max combo |\n"
-                   "|---|---|---|---|---|---|---|---|---|---|---|---|\n", PC_BLOWUP_COMBO);
+    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | openers done/game | PCs | PCs at combo %d+ | casts | max combo | dig clears %% | attack from dig %% |\n"
+                   "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n", PC_BLOWUP_COMBO);
 }
 static void mergeSide(SideTally *into, const SideTally *t) {
     into->pieces += t->pieces; into->sent += t->sent; into->tspins += t->tspins;
     into->attack += t->attack; into->openers += t->openers;
     into->pcs += t->pcs; into->pcsBlowup += t->pcsBlowup; into->casts += t->casts;
     into->charge += t->charge;
+    into->clears += t->clears; into->digClears += t->digClears;
+    into->digAttack += t->digAttack; into->attackTotal += t->attackTotal;
     if (t->maxCombo > into->maxCombo) into->maxCombo = t->maxCombo;
 }
 static void roundRobin(int difficulty, int games, int jobs) {

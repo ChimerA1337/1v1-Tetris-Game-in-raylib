@@ -78,6 +78,13 @@ Difficulty is skill and speed. It comes from `design-refs/FOUR_LOL_GUIDE.md`
 - **Misdrop:** the chance per piece of taking a good but not best placement.
 - **Garbage reaction:** how much the bot weighs cancelling and the danger of
   queued garbage.
+- **Garbage-clear penalty** (SPEC §5): for each placement it plays now, the
+  bot checks whether the clear takes a garbage row of the live board. If it
+  does, the bot counts the clear's attack (and what it cancels) at half. The
+  lookahead keeps no row history, so deeper placements use the full value.
+  In Zen the check is off, because banked rows keep their full value.
+  `botduel` reports "dig clears %" (clears that took a garbage row) and
+  "attack from dig %" (their share of all attack, before cancelling).
 - **LST Master** plays at its character's stamina cap (2.0 PPS, 3.0 for
   Jiawei): it banks stamina and bursts during combos or just before garbage
   lands.
