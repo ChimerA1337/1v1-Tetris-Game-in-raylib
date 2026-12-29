@@ -4,8 +4,13 @@ The `playtester` agent (`~/.vibe/agents/playtester.toml`) plays the real game
 via `bash tools/playtest.sh tools/scenarios/<name>.txt <seconds>`, which runs
 the binary on the live display with scripted input, screenshots every 30
 frames into `runs/<name>_<ts>/shots/`, and appends per-frame state to
-`state.jsonl`. Findings from each cycle are appended below, newest last.
+`state.jsonl`. Scenario syntax and the environment variables behind it are in
+`docs/DEBUGGING.md`. Findings from each cycle are appended below, newest last.
 A cron loop runs a cycle every 15 minutes while the session is idle.
+
+Scenarios in `tools/scenarios/`: smoke, menu_sweep, solo_play, settings_save,
+rapid_clicks, crazy_spins, login_screen. The binary is `./tetorisu-linux`, so
+run `./build.bash` first.
 
 ## Report format (per cycle)
 

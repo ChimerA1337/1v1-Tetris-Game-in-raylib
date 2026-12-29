@@ -1,20 +1,25 @@
 # SKILLS.md — agent skills & conventions for this project
 
 LLMTetris is a C + raylib 1v1 Tetorisu game. This file is the index any agent
-(or human) working on the repo should read alongside `SPEC.md` (the source of
-truth for requirements, W-xx IDs) and `README.md`.
+(or human) working on the repo should read alongside `SPEC.md` (the current
+rules, the source of truth for behaviour) and `README.md`. Bots are in
+`docs/BOTS.md`, debugging and scripted play in `docs/DEBUGGING.md`.
 
 ## Standing rules (read before changing anything)
 
-1. `SPEC.md` is authoritative. Every feature gets a W-xx entry and a session
-   row when it lands. Never reuse or delete an ID.
+1. `SPEC.md` is authoritative and describes the game as it is now. A change to
+   rules, modes or settings updates the matching SPEC section in the same
+   commit. SPEC keeps no changelog: each change gets a new `W-xxx` id at the
+   start of its commit subject (never reuse one), so `git log --grep W-xxx`
+   is the history.
 2. Verify with `bash test.bash` (must print "0 failed" + "sanitizer pass clean")
    and `bash build.bash`. CMake path: `cmake --preset linux && cmake --build --preset linux && ctest --test-dir build`.
 3. UI rule: every new visual element must be registered in
    `src/view/layout.c` so the permanent layout sweep test
    (`test_layout_no_overlaps_any_menu`) covers overlaps and on-screen bounds.
-4. Commits: `git commit` with the Mistral Vibe co-author trailer (see git log).
-   Work happens on the vibe branch unless the user says otherwise.
+4. Commits: subject starts with the W-xxx id; end the message with your own
+   agent's co-author trailer. Branch from `lead/integration` (the deployed
+   code) unless the user says otherwise.
 5. Sounds are generated: edit and run `tools/audio/gen_festival.py`
    (see `tools/audio/SFX_DESIGN.md`). `place.wav` comes from `tools/gen_sounds.py`.
 6. **Corrections become skills.** Any time the user corrects me — a preference,
@@ -49,7 +54,7 @@ skills). Most relevant here:
 | `show-me-your-work` | long unattended runs — keep a decision log |
 | `learn-from-corrections` | user corrections get saved as skills (standing rule 6) |
 | `unslop` | any writing: docs, commit messages, PR text |
-| `sfx-style` (project, `.vibe/skills/sfx-style/`) | generating/reviewing SFX: voice callouts must sound human (glottal pulse + resonator formants + jitter), other SFX crispy Puyo Puyo Tetorisu-style, never 8-bit retro |
+| `sfx-style` (project, `.vibe/skills/sfx-style/`) | generating/reviewing SFX: festival palette from CC0 recordings, keep the old hard drop, no music, never chiptune or 8-bit retro |
 
 C project, so `typescript-best-practices` and other TS-specific skills don't
 apply.

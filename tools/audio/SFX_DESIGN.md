@@ -26,6 +26,7 @@ many "royalty-free" licences forbid redistributing the files.
 - Tuned sounds use the zither's pentatonic scale, so overlapping combo, clear
   and spell notes do not clash.
 - Spell sounds layer over the clear sound, so they are quieter. Jiawei is low
-  with a hand drum; Lisa is an octave higher with a bell.
+  with a hand drum; Lisa is an octave higher with a bell. They play only when
+  Settings → Display → Spell voices is on (off by default).
 - Filenames must match `soundFiles[]` in `src/shared/audio.c` and the `sfx=`
   rows in `data/spells.txt`. Lisa's `tspin` and `ability` share one file.
