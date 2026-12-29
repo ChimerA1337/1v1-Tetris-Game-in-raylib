@@ -27,14 +27,21 @@ void scoreCardTitle(const NetworkState *network, char *out, size_t outSize) {
     if (s->format <= 1) snprintf(out, outSize, "ROUND %d", (int)s->round);
     else snprintf(out, outSize, "ROUND %d \u00B7 BEST OF %d", (int)s->round, (int)s->format);
 }
+const char *scoreCardForfeitNote(const NetworkState *network) {
+    if (network->lastRoundReason != ROUND_REASON_FORFEIT || network->series.lastWinner < 0) return NULL;
+    return network->series.lastWinner == netSelfSide(network) ? "opponent forfeited" : "you forfeited";
+}
 void scoreCardFooter(const NetworkState *network, char *out, size_t outSize) {
     const Series *s = &network->series;
+    const char *note = scoreCardForfeitNote(network);
+    char sep[32];
+    snprintf(sep, sizeof(sep), "%s%s", note ? note : "", note ? "  \u00B7  " : "");
     if (s->phase == MATCH_SERIES_OVER) {
         int left = (int)ceilf(SERIES_FINAL_HOLD - s->phaseTime);
-        snprintf(out, outSize, "back to the lobby in %d", left < 1 ? 1 : left);
+        snprintf(out, outSize, "%sback to the lobby in %d", sep, left < 1 ? 1 : left);
     } else {
         int left = (int)ceilf(SERIES_SCORE_HOLD - s->phaseTime);
-        snprintf(out, outSize, "next round in %d", left < 1 ? 1 : left);
+        snprintf(out, outSize, "%snext round in %d", sep, left < 1 ? 1 : left);
     }
 }
 Color scoreCardDigitColor(const NetworkState *network, bool self) {
@@ -71,7 +78,7 @@ void drawSeriesScoreCard(GameState *gameState) {
     bool won = netWinsSelf(n) > netWinsPeer(n);
     Color edge = final ? (won ? THEME_GOLD : THEME_VERMILION) : THEME_PANEL_LINE;
     uiPanel(r, 22, ColorAlpha(THEME_PANEL, 0.97f * ease), ColorAlpha(edge, ease), final ? 3.0f : 2.0f);
-    char title[48], footer[48];
+    char title[48], footer[64];
     scoreCardTitle(n, title, sizeof(title));
     scoreCardFooter(n, footer, sizeof(footer));
     Color titleCol = final ? (won ? THEME_GOLD : THEME_VERMILION) : THEME_MUTED;
