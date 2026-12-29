@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include "model/gameState.h"
 #include "view/charArt.h"
+#include "model/board.h"
+#include "shared/settings.h"
 // Characters in a match (CUTIN_SPEC): they appear only in the PPT-style
 // cut-in bands, for the big clears, and full-body beside the results card.
 // Side 0 is the local player, side 1 the bot (vs bot) or the online
@@ -75,11 +77,19 @@ void duelFxReset(void);
 void duelFxFrame(GameState *gs, float dt);
 // A clear on `side`: its attack before cancelling and what it sent after.
 // 4+ raw starts the attack band; the volley flies to the other side's
-// lantern, or back onto this side's own when sent is 0 (blocked).
-void duelFxAttack(int side, int rawAttack, int sent);
+// lantern, or back onto this side's own when sent is 0 (blocked). True when the
+// band started and its volley can fly (both slots on screen): the volley then
+// carries this attack and replaces its comet.
+bool duelFxAttack(int side, int rawAttack, int sent);
 // Picks up the clears made since the last call by the local player and the
-// bot (GameState.attackSeq). Call before the frame's duelFxHit calls.
-void duelFxPollAttacks(const GameState *gs);
+// bot (GameState.attackSeq). Call before the frame's duelFxSend / duelFxHit
+// calls. Returns a bit per side (1 << side) whose volley carries its attack.
+int duelFxPollAttacks(const GameState *gs);
+// W-295: `lines` that side `from` got through its cancelling this frame. The
+// receiver's hurt band (which waits for an incoming volley), and the W-272
+// comet unless `carried` (that side's attack cut-in volley stands in for it).
+void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const Board *toBoard, int toIncoming,
+                int character, const Settings *s);
 // Garbage that landed on `side` (lines added to its queue after cancelling).
 void duelFxHit(int side, int lines);
 // Advances the animations only (the screenshot harness poses them with this).

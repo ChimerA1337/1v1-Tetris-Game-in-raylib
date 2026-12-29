@@ -40,4 +40,8 @@ int activeCometCount(void);
 void clearComets(void);
 // The sender end of a comet: the middle of a board's field.
 Vector2 boardCometOrigin(float boardX, float boardY, int cols, int rows, float blockSize);
+// The comet for `lines` sent from one board to the other side's lantern, in the
+// sender's colour, landing on top of the receiver's `toIncoming` lines.
+void spawnAttackComet(const Board *from, const Board *to, int toIncoming, int lines, int characterId,
+                      const Settings *s);
 #endif

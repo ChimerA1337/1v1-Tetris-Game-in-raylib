@@ -9,6 +9,7 @@ void test_cutin_triggers(void);
 void test_clear_records_raw_and_sent_attack(void);
 void test_clear_sfx_per_clear_type(void);
 void test_runtime_volley_path(void);
+void test_cutin_volley_replaces_comet(void);
 void test_volley_lane_under_lanterns(void);
 void test_well_tint_and_watermark(void);
 void test_cutin_band_and_volley_never_cover_a_well(void);
@@ -696,6 +697,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_clear_records_raw_and_sent_attack);
     RUN_TEST(test_clear_sfx_per_clear_type);
     RUN_TEST(test_runtime_volley_path);
+    RUN_TEST(test_cutin_volley_replaces_comet);
     RUN_TEST(test_volley_lane_under_lanterns);
     RUN_TEST(test_well_tint_and_watermark);
     RUN_TEST(test_cutin_band_and_volley_never_cover_a_well);

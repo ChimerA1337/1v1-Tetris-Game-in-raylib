@@ -286,6 +286,103 @@ void test_clear_records_raw_and_sent_attack(void) {
     CHECK(sfxRequestCount(SFX_LINE) == lineBefore);
     freeGameState(gs);
 }
+// A real clear of `rows` full rows (one stray cell above, so never a PC).
+static int clearRows(GameState *gs, int rows) {
+    Board *b = gs->boards->leftBoard;
+    int h = b->yBlocks;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+    for (int y = h - rows; y < h; y++)
+        for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = true;
+    getBlock(b, 0, h - rows - 1)->occupied = true;
+    gs->piecesPlaced = 1;
+    gs->pendingSpinType = -1;
+    gs->linesToRecieve = 0;
+    int before = gs->linesSent;
+    clearLines(gs);
+    return gs->linesSent - before;
+}
+// W-295: an attack cut-in's volley replaces that clear's comet; smaller clears
+// keep the comet and get no band. Both sides, vs bot; online's remote side
+// goes through duelFxAttack's result the same way.
+void test_cutin_volley_replaces_comet(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    startVsAiGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->countdown = 0;
+    gs->characterId = CHARACTER_LISA;
+    gs->botState->characterId = CHARACTER_LISA;
+    gs->settings->CutinsEnabled = 1;
+    GameState *bot = gs->botState;
+    Board *pb = gs->boards->leftBoard, *bb = bot->boards->leftBoard;
+    duelFxReset();
+    clearComets();
+    duelFxFrame(gs, 0.0f);
+    duelFxPollAttacks(gs);
+    // the player's tetorisu: a volley, no comet; the bot's hurt band waits for it
+    int d = clearRows(gs, 4);
+    int carried = duelFxPollAttacks(gs);
+    CHECK(d >= CUTIN_ATTACK_LINES);
+    CHECK(carried == 1);
+    duelFxSend(0, d, carried & 1, pb, bb, d, gs->characterId, gs->settings);
+    CHECK(activeCometCount() == 0);
+    CHECK(duelFxBandKind(0) == CUTIN_ATTACK && duelFxVolleyTarget(0) == 1);
+    CHECK(duelFxBandKind(1) == CUTIN_NONE && duelFxHurtPending(1));
+    int maxVolley = 0;
+    float hurtAt = -1.0f;
+    for (float t = 0.0f; t < 1.4f; t += 1.0f / 120.0f) {
+        duelFxFrame(gs, 1.0f / 120.0f);
+        if (duelFxProjectiles() > maxVolley) maxVolley = duelFxProjectiles();
+        if (hurtAt < 0 && duelFxBandKind(1) == CUTIN_HURT) hurtAt = t;
+    }
+    CHECK(maxVolley > 0);
+    CHECK(activeCometCount() == 0);
+    // the hurt band on the volley's first landing, not a comet's
+    CHECK(fabsf(hurtAt - (CUTIN_VOLLEY_START + CUTIN_VOLLEY_FLIGHT)) < 0.03f);
+    runFrames(gs, 2.0f);
+    // the player's double: a comet, no band, no volley
+    d = clearRows(gs, 2);
+    carried = duelFxPollAttacks(gs);
+    CHECK(d > 0 && d < CUTIN_ATTACK_LINES);
+    CHECK(carried == 0);
+    duelFxSend(0, d, carried & 1, pb, bb, d, gs->characterId, gs->settings);
+    CHECK(activeCometCount() == 1);
+    runFrames(gs, 0.6f);
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxBandKind(1) == CUTIN_NONE);
+    CHECK(duelFxProjectiles() == 0 && !duelFxHurtPending(1));
+    runFrames(gs, 2.0f);
+    clearComets();
+    // the bot's side the same way
+    d = clearRows(bot, 4);
+    carried = duelFxPollAttacks(gs);
+    CHECK(carried == 2);
+    duelFxSend(1, d, carried & 2, bb, pb, d, bot->characterId, gs->settings);
+    CHECK(activeCometCount() == 0 && duelFxBandKind(1) == CUTIN_ATTACK && duelFxHurtPending(0));
+    runFrames(gs, 2.0f);
+    d = clearRows(bot, 2);
+    carried = duelFxPollAttacks(gs);
+    CHECK(carried == 0);
+    duelFxSend(1, d, carried & 2, bb, pb, d, bot->characterId, gs->settings);
+    CHECK(activeCometCount() == 1 && duelFxBandKind(1) == CUTIN_NONE);
+    runFrames(gs, 2.0f);
+    clearComets();
+    // online's remote side: its sent-lines delta decides through duelFxAttack
+    CHECK(duelFxAttack(1, 4, 4));
+    CHECK(!duelFxAttack(1, 2, 2));
+    runFrames(gs, 2.0f);
+    // cut-ins off: no band carries anything, every send keeps its comet
+    gs->settings->CutinsEnabled = 0;
+    duelFxFrame(gs, 0.0f);
+    d = clearRows(gs, 4);
+    carried = duelFxPollAttacks(gs);
+    CHECK(carried == 0 && !duelFxAttack(1, 4, 4));
+    duelFxSend(0, d, carried & 1, pb, bb, d, gs->characterId, gs->settings);
+    CHECK(activeCometCount() == 1 && duelFxBandKind(0) == CUTIN_NONE);
+    clearComets();
+    duelFxReset();
+    freeGameState(gs);
+}
 void test_clear_sfx_per_clear_type(void) {
     CHECK(clearSfx(1, -1, 0) == SFX_LINE);
     CHECK(clearSfx(2, -1, 0) == SFX_LINE);

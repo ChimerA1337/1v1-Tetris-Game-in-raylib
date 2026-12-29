@@ -47,14 +47,6 @@
 #include <signal.h>
 #include <string.h>
 #endif
-// W-272: an attack comet from one board to the other side's lantern.
-static void attackComet(Board *from, Board *to, int toIncoming, int lines, int characterId, const Settings *s) {
-    float bs = (float)s->BlockSize;
-    Vector2 a = boardCometOrigin((float)from->startX, (float)from->startY, from->xBlocks, from->yBlocks, bs);
-    Rectangle m = garbageMeterRect((float)to->startX, (float)to->startY, to->yBlocks, s);
-    spawnComet(a, garbageMeterImpact(m, toIncoming, bs), lines, uiCharacterColor(characterId, THEME_GOLD),
-               s->ParticlesEnabled != 0);
-}
 static float inputAcc = 0.0f;
 static void stepPlayerInputs(GameState *gameState, float frameDt) {
     pollInputEvents(gameState);
@@ -365,18 +357,17 @@ static void frameBody(void) {
                         int dBot = bot->linesSent - lastBotSent;
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
-                        duelFxPollAttacks(gameState);  // the attack bands first: a hit may wait for their volley
+                        // the attack bands first: a hit may wait for their volley, which replaces the comet
+                        int carried = duelFxPollAttacks(gameState);
                         if(dPlayer > 0) {
-                            duelFxHit(1, dPlayer);
                             bot->linesToRecieve += dPlayer;
-                            attackComet(gameState->boards->leftBoard, bot->boards->leftBoard, bot->linesToRecieve,
-                                        dPlayer, gameState->characterId, settings);
+                            duelFxSend(0, dPlayer, carried & 1, gameState->boards->leftBoard, bot->boards->leftBoard,
+                                       bot->linesToRecieve, gameState->characterId, settings);
                         }
                         if(dBot > 0) {
-                            duelFxHit(0, dBot);
                             gameState->linesToRecieve += dBot;
-                            attackComet(bot->boards->leftBoard, gameState->boards->leftBoard, gameState->linesToRecieve,
-                                        dBot, bot->characterId, settings);
+                            duelFxSend(1, dBot, carried & 2, bot->boards->leftBoard, gameState->boards->leftBoard,
+                                       gameState->linesToRecieve, bot->characterId, settings);
                         }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
@@ -459,21 +450,18 @@ static void frameBody(void) {
                         int dl = gameState->linesSent - lastLocalSent;
                         uint32_t rs = network->lastRemoteLinesSent;
                         bool live = netRoundLive(network);
-                        duelFxPollAttacks(gameState);
-                        if (dl > 0 && live) duelFxHit(1, dl);
+                        // a side's cut-in volley replaces its comet (W-295)
+                        int carried = duelFxPollAttacks(gameState);
+                        if (dl > 0 && live)
+                            duelFxSend(0, dl, carried & 1, gameState->boards->leftBoard, gameState->boards->rightBoard,
+                                       gameState->remoteIncoming + dl, gameState->characterId, settings);
                         if (rs > lastRemoteSeen && live) {
                             // the peer sends only what got through its cancelling: that stands in for its raw attack
                             int d = (int)(rs - lastRemoteSeen);
-                            duelFxAttack(1, d, d);
-                            duelFxHit(0, d);
+                            bool remoteCarried = duelFxAttack(1, d, d);
+                            duelFxSend(1, d, remoteCarried, gameState->boards->rightBoard, gameState->boards->leftBoard,
+                                       gameState->linesToRecieve, gameState->menuState->mpCharMenu->peerChar, settings);
                         }
-                        if (dl > 0 && live)
-                            attackComet(gameState->boards->leftBoard, gameState->boards->rightBoard,
-                                        gameState->remoteIncoming + dl, dl, gameState->characterId, settings);
-                        if (rs > lastRemoteSeen && live)
-                            attackComet(gameState->boards->rightBoard, gameState->boards->leftBoard,
-                                        gameState->linesToRecieve, (int)(rs - lastRemoteSeen),
-                                        gameState->menuState->mpCharMenu->peerChar, settings);
                         lastLocalSent = gameState->linesSent;
                         lastRemoteSeen = rs;
                     }

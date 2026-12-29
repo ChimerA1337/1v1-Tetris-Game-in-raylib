@@ -299,24 +299,34 @@ static void bandStart(int side, int kind) {
 static bool canCutin(int side) {
     return g_cutins && g_side[side].present && g_side[1 - side].present;
 }
-void duelFxAttack(int side, int rawAttack, int sent) {
-    if (side < 0 || side >= DUEL_SIDES) return;
+bool duelFxAttack(int side, int rawAttack, int sent) {
+    if (side < 0 || side >= DUEL_SIDES) return false;
     Side *s = &g_side[side];
-    if (!canCutin(side) || !cutinAttackTriggered(s->character, rawAttack)) return;
+    if (!canCutin(side) || !cutinAttackTriggered(s->character, rawAttack)) return false;
     s->volleyTarget = sent > 0 ? 1 - side : side;
     bandStart(side, CUTIN_ATTACK);
+    return s->geom.valid && g_side[s->volleyTarget].geom.valid;
 }
-void duelFxPollAttacks(const GameState *gs) {
-    if (gs == NULL || gs->menuState == NULL) return;
+int duelFxPollAttacks(const GameState *gs) {
+    int carried = 0;
+    if (gs == NULL || gs->menuState == NULL) return 0;
     const GameState *src[DUEL_SIDES] = {
         gs, gs->menuState->whichMenu == gamingMenu ? gs->botState : NULL };
     for (int i = 0; i < DUEL_SIDES; i++) {
         if (src[i] == NULL) continue;
-        if (g_synced && src[i]->attackSeq != g_side[i].lastSeq)
-            duelFxAttack(i, src[i]->lastAttackRaw, src[i]->lastAttackSent);
+        if (g_synced && src[i]->attackSeq != g_side[i].lastSeq &&
+            duelFxAttack(i, src[i]->lastAttackRaw, src[i]->lastAttackSent))
+            carried |= 1 << i;
         g_side[i].lastSeq = src[i]->attackSeq;
     }
     g_synced = true;
+    return carried;
+}
+void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const Board *toBoard, int toIncoming,
+                int character, const Settings *s) {
+    if (from < 0 || from >= DUEL_SIDES || lines <= 0) return;
+    duelFxHit(1 - from, lines);
+    if (!carried) spawnAttackComet(fromBoard, toBoard, toIncoming, lines, character, s);
 }
 void duelFxHit(int side, int lines) {
     if (side < 0 || side >= DUEL_SIDES) return;

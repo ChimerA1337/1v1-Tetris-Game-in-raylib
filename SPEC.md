@@ -257,7 +257,8 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Fireworks burst behind the board, never over the stack: tier 1 for a full
     TSS, tier 2 for a TSD or tetorisu, tier 3 for a TST or PC. A PC also
     flares the sky.
-  - Sent attacks fly as comets in the sender's colour to the receiver's lantern.
+  - Sent attacks fly as comets in the sender's colour to the receiver's lantern,
+    except when the clear starts an attack cut-in: its volley replaces the comet.
 - **Graphics presets** (Minimal / Low / Medium / High / Custom; default High):
   - Presets set bloom, vignette, screen shake, particles and frame rate.
   - Moving any slider switches to Custom. Minimal is a plain render at
