@@ -59,6 +59,7 @@ for _n in ZITHER_HZ:
 # The zither's own pentatonic scale, as semitones above F#3.
 PENTATONIC = [0, 2, 5, 7, 9]
 F_SHARP_3 = 184.997
+C_SHARP_4 = 277.183
 
 _loaded = {}
 
@@ -96,9 +97,10 @@ def hit(name, gain=1.0, cut=0.5, semi=0.0, ratio=None):
     return out / np.abs(out).max() * gain
 
 
-def note(step, gain=1.0, cut=0.6):
-    """Zither note `step` degrees up the pentatonic scale from F#3."""
-    hz = F_SHARP_3 * 2 ** ((PENTATONIC[step % 5] + 12 * (step // 5)) / 12)
+def note(step, gain=1.0, cut=0.6, base=None):
+    """Zither note `step` degrees up the pentatonic scale from F#3 (or from
+    `base` Hz with the same 0-2-5-7-9 shape)."""
+    hz = (base or F_SHARP_3) * 2 ** ((PENTATONIC[step % 5] + 12 * (step // 5)) / 12)
     name = min(ZITHER_HZ, key=lambda k: abs(np.log2(ZITHER_HZ[k] / hz)))
     return hit("z_" + name, gain, cut, ratio=hz / ZITHER_HZ[name])
 
@@ -146,9 +148,13 @@ def game_sounds():
         "count": (-5, mix((0, hit("wood", 0.7, 0.2, -4)), (0, hit("hand_drum_muted", 0.5, 0.25)))),
         "go": (0, mix((0, hit("taiko", 0.8, 0.7)), (0, hit("clap", 0.4, 0.2)), (0.02, hit("bell", 0.5, 0.9)))),
         "finesse": (-10, mix((0, hit("log", 0.5, 0.12, 8)), (0.08, hit("log", 0.5, 0.14, 4)))),
-        "zenstart": (-2, mix((0, hit("bell_low", 0.6, 1.6, -5)), (0.1, hit("chimes_up", 0.25, 1.3)))),
-        "zenshatter": (1, mix((0, hit("clap", 0.5, 0.3)), (0, hit("cymbal", 0.5, 1.0)),
-                              (0, hit("taiko", 0.7, 0.7)))),
+        # W-303 Zen: a soft whoosh in (wind chimes falling over a low zither
+        # slide), and a big release (taiko, gong and cymbal under a run up).
+        "zenstart": (-8, mix((0, hit("chimes_down", 0.35, 1.4, -3)), (0, hit("gliss_down", 0.45, 0.7, -7)),
+                             (0.18, hit("bell_low", 0.3, 1.4, -5)))),
+        "zenshatter": (2, mix((0, hit("taiko_big", 0.9, 1.2)), (0, hit("clap", 0.45, 0.3)),
+                              (0, hit("cymbal", 0.45, 1.3)), (0.03, hit("gong", 0.45, 1.8, 2)),
+                              (0.04, hit("chimes_up", 0.3, 1.2)), *run([5, 7, 9, 10, 12], 0.05, 0.45, 0.9, 0.06))),
         "undo": (-4, mix((0, hit("gliss_down", 0.7, 0.6, 3)), (0.02, hit("chimes_down", 0.25, 0.7)))),
         "thunder": (2, mix((0, hit("taiko_big", 1, 1.4, -4)), (0.14, hit("taiko", 0.6, 0.8, -2)),
                            (0.02, hit("gong", 0.4, 1.5, -5)))),
@@ -160,6 +166,12 @@ def game_sounds():
         "holdtick3": (-14, hit("tick", cut=0.06, semi=5)),
         "holdconfirm": (-9, mix((0, hit("wood", 0.8, 0.12, 5)), (0.05, hit("claves", 0.6, 0.14, 7)))),
     }
+    # W-303: one zither note per banked zen line, 0-2-5-7-9 semitones up from
+    # C#4 (C#, D#, F#, G#, A#: all in the zither's F# pentatonic) to F#5,
+    # 17 semitones up. src/shared/audio.c (zenNoteSemitone) picks the step
+    # and lowers the volume as the pitch rises.
+    for i in range(8):
+        s[f"zenbank{i}"] = (-5, mix((0, note(i, 0.8, 0.9, C_SHARP_4)), (0, hit("tick", 0.15, 0.05, i))))
     for i in range(16):
         s[f"combo{i}"] = (-3 + i * 0.15, mix((0, note(i, 0.7, 0.75)), (0, hit("crack", 0.25, 0.08, i / 3))))
     return s

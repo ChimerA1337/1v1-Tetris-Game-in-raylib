@@ -315,7 +315,9 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   piece type on every cell, as a colour-blind aid.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings
   (`tools/audio/SFX_DESIGN.md`). There is no music. Combo steps climb a
-  pentatonic zither scale.
+  pentatonic zither scale. Each banked zen line plays the next note of a
+  pentatonic zither scale, capped 17 semitones up and a little quieter as it
+  rises; a multi-line bank plays one chord.
 - **Portraits** (characters with art, `src/view/duelFx.c`):
   - A bust sits in each side's HUD column, under the clear callout, left of
     the meters. It never touches a board, the stats, the callout or the meters.

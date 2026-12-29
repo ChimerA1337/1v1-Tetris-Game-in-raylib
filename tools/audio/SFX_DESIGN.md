@@ -30,3 +30,14 @@ many "royalty-free" licences forbid redistributing the files.
   Settings → Display → Spell voices is on (off by default).
 - Filenames must match `soundFiles[]` in `src/shared/audio.c` and the `sfx=`
   rows in `data/spells.txt`. Lisa's `tspin` and `ability` share one file.
+- Zen (Jiawei's D) keeps quiet until it ends: `zenstart` is a soft whoosh
+  (falling wind chimes over a low zither slide), 8 dB under the hard drop.
+  Each zen line banked plays `zenbank0`–`zenbank7`: one zither note per step,
+  0-2-5-7-9 semitones up from C#4 (inside the zither's F# pentatonic), capped
+  at F#5, 17 semitones up. `src/shared/audio.c` picks the step from the
+  banked count, holds it at the cap and turns it down about 0.2 dB per
+  semitone. A clear that banks several lines plays one chord (lowest, middle
+  and top new step, the lower voices quieter), not stacked copies. The
+  release, `zenshatter`, is the big one: big drum, gong, cymbal and a run up
+  the scale. All of them follow the SFX volume. These files load outside
+  `soundFiles[]`: `zenbank%d.wav` in `initAudio`.
