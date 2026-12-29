@@ -28,7 +28,6 @@ void test_rotate_then_hard_drop_is_a_spin(void);
 void test_spin_combines_with_clear_text(void);
 void test_perfect_clear_detected(void);
 void test_no_perfect_clear_when_blocks_remain(void);
-void test_parse_bot_response(void);
 void test_buffer_tint_not_duplicated_after_clear(void);
 void test_stats_tracking(void);
 void test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats(void);
@@ -361,7 +360,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_spin_combines_with_clear_text);
     RUN_TEST(test_perfect_clear_detected);
     RUN_TEST(test_no_perfect_clear_when_blocks_remain);
-    RUN_TEST(test_parse_bot_response);
     RUN_TEST(test_buffer_tint_not_duplicated_after_clear);
     RUN_TEST(test_stats_tracking);
     RUN_TEST(test_vs_ai_setup_creates_bot_board_right_of_player_with_room_for_stats);

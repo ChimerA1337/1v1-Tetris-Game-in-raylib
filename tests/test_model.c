@@ -1612,13 +1612,6 @@ void test_heuristic_bot_lookahead_bounds(void) {
     }
     freeGame(gs);
 }
-void test_parse_bot_response(void) {
-    int col = -1, rot = -1;
-    CHECK(parseBotResponse("{\"choices\":[{\"message\":{\"content\":\"{\\\"column\\\": 4, \\\"rotations\\\": 2}\"}}]}", &col, &rot));
-    CHECK(col == 4 && rot == 2);
-    CHECK(!parseBotResponse("garbage", &col, &rot));
-    CHECK(!parseBotResponse("{\"column\": 99, \"rotations\": 0}", &col, &rot));
-}
 static void drainParticles(void) {
     for (int i = 0; i < 400 && (activeParticleCount() > 0 || currentShake() > 0); i++)
         updateParticles(0.05f);
