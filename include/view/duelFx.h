@@ -92,6 +92,12 @@ void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const
                 int character, const Settings *s);
 // Garbage that landed on `side` (lines added to its queue after cancelling).
 void duelFxHit(int side, int lines);
+// W-332: a surge release on `side` (view/surgeFx.c). Its three comets are the
+// projectiles: an attack band that plays for this clear flies no volley, and
+// the other side's hurt band waits for the first comet (duelFxSurgeLanded),
+// at most ~1.2 s.
+void duelFxSurgeRelease(int side);
+void duelFxSurgeLanded(int side);
 // Advances the animations only (the screenshot harness poses them with this).
 void duelFxAdvance(float dt);
 // Renders the open bands into their textures: call outside any texture mode,

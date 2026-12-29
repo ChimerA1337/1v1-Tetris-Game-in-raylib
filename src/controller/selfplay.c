@@ -9,6 +9,7 @@
 #include "view/scoreCard.h"
 #include "view/charSelect.h"
 #include "view/duelFx.h"
+#include "view/surgeFx.h"
 #include "shared/characters.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -219,6 +220,11 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
          gs->zoneActive ? "true" : "false", gs->zoneActive ? gs->zoneLines : 0, zenTimeFraction(gs),
          gs->zenReleaseSerial, gs->zenReleaseLines, gs->zenReleaseSent, gs->remoteZenKnown ? "true" : "false",
          gs->remoteZenActive ? "true" : "false", gs->remoteZenLines);
+    // W-330 / W-332: the streak, own and the opponent's, and the lanterns
+    jput(&j, "\"surge\":{\"b2b\":%d,\"serial\":%d,\"remoteKnown\":%s,\"remoteB2b\":%d,\"remoteSerial\":%d,"
+             "\"shown\":[%d,%d],\"comets\":%d},",
+         gs->b2b, gs->surgeSerial, gs->remoteB2bKnown ? "true" : "false", gs->remoteB2b, gs->remoteSurgeSerial,
+         surgeFxShown(0), surgeFxShown(1), surgeFxComets());
     // W-290: the character portraits and cut-in bands (side 0 local, 1 opponent)
     jput(&j, "\"duel\":{\"char\":[%d,%d],\"face\":[%d,%d],\"band\":[%d,%d],\"bandT\":[%.3f,%.3f],\"volley\":%d,"
              "\"impacts\":%d,\"target\":[%d,%d]},",

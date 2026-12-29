@@ -63,6 +63,10 @@ static const char *soundFiles[SFX_NUM] = {
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).
 static Sound zenNotes[ZEN_NOTE_STEPS];
 static Sound surgeTicks[SURGE_TICK_STEPS];
+// W-332: the three release comets launch and land 100 ms apart; each plays on
+// its own alias so the next one does not cut the last off.
+#define SURGE_VOICES 3
+static Sound surgeLaunchVoices[SURGE_VOICES], surgeBurstVoices[SURGE_VOICES];
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
@@ -71,6 +75,10 @@ void initAudio(void) {
         sounds[i] = LoadSound(soundFiles[i]);
         if (!IsSoundValid(sounds[i])) {
         }
+    }
+    for (int i = 0; i < SURGE_VOICES; i++) {
+        if (IsSoundValid(sounds[SFX_SURGE_LAUNCH])) surgeLaunchVoices[i] = LoadSoundAlias(sounds[SFX_SURGE_LAUNCH]);
+        if (IsSoundValid(sounds[SFX_SURGE_BURST])) surgeBurstVoices[i] = LoadSoundAlias(sounds[SFX_SURGE_BURST]);
     }
     for (int i = 0; i < ZEN_NOTE_STEPS; i++) {
         char path[64];
@@ -141,6 +149,10 @@ float getVoiceVolume(void) { return voiceVolume; }
 void freeAudio(void) {
     if (!audioReady) return;
     freeSpellSfx();
+    for (int i = 0; i < SURGE_VOICES; i++) {
+        if (IsSoundValid(surgeLaunchVoices[i])) UnloadSoundAlias(surgeLaunchVoices[i]);
+        if (IsSoundValid(surgeBurstVoices[i])) UnloadSoundAlias(surgeBurstVoices[i]);
+    }
     for (int i = 0; i < SFX_NUM; i++)
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
     for (int i = 0; i < ZEN_NOTE_STEPS; i++)
@@ -234,4 +246,15 @@ void playSfxAt(SfxId id, float gain, float pitch) {
     SetSoundVolume(sounds[id], sfxVolume * gain);
     SetSoundPitch(sounds[id], pitch);
     PlaySound(sounds[id]);
+}
+// W-332: one release comet's launch (voice 0-2, pitched up per comet) or landing.
+void playSurgeVoice(SfxId id, int voice, float pitch) {
+    if (id >= 0 && id < SFX_NUM) sfxRequests[id]++;
+    if (!audioReady || (id != SFX_SURGE_LAUNCH && id != SFX_SURGE_BURST)) return;
+    Sound *v = id == SFX_SURGE_LAUNCH ? surgeLaunchVoices : surgeBurstVoices;
+    Sound snd = v[(voice % SURGE_VOICES + SURGE_VOICES) % SURGE_VOICES];
+    if (!IsSoundValid(snd)) return;
+    SetSoundVolume(snd, sfxVolume);
+    SetSoundPitch(snd, pitch);
+    PlaySound(snd);
 }

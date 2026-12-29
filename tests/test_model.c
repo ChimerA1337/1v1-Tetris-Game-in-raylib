@@ -2173,10 +2173,16 @@ void test_zen_end_leaves_no_full_row_after_garbage(void) {
     recieveLines(gs);
     CHECK(tryZen(gs));  // release
     CHECK(!zenFullRowLeft(gs));
+    // two garbage rows survive (counted by row: one batch shares its hole, which
+    // may be any column, column 0 included)
     int garbage = 0;
-    for (int y = 0; y < b->yBlocks; y++)
-        if (getBlock(b, 0, y)->occupied && isGarbageColor(getBlock(b, 0, y)->color)) garbage++;
-    CHECK(garbage == 2 || garbage == 1);  // two garbage rows survive (column 0 may be the hole)
+    for (int y = 0; y < b->yBlocks; y++) {
+        bool any = false;
+        for (int x = 0; x < b->xBlocks; x++)
+            any |= getBlock(b, x, y)->occupied && isGarbageColor(getBlock(b, x, y)->color);
+        garbage += any;
+    }
+    CHECK(garbage == 2);
     freeGame(gs);
 }
 void test_zen_start_resolves_a_full_row_at_once(void) {

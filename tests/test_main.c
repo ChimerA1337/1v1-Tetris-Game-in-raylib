@@ -26,6 +26,9 @@ void test_garbage_penalty_stacks_with_character_multipliers(void);
 void test_garbage_penalty_spares_surge_and_streaks(void);
 void test_zen_release_is_not_halved(void);
 void test_garbage_penalty_online(void);
+void test_surge_lantern_layout_every_resolution(void);
+void test_surge_lantern_follows_the_streak(void);
+
 
 void test_runtime_volley_path(void);
 void test_cutin_volley_replaces_comet(void);
@@ -772,6 +775,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_garbage_penalty_spares_surge_and_streaks);
     RUN_TEST(test_zen_release_is_not_halved);
     RUN_TEST(test_garbage_penalty_online);
+    RUN_TEST(test_surge_lantern_layout_every_resolution);
+    RUN_TEST(test_surge_lantern_follows_the_streak);
+
 
     TEST_SUMMARY();
 }

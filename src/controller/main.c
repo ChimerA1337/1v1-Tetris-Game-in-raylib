@@ -40,6 +40,7 @@
 #include "view/meters.h"
 #include "view/duelFx.h"
 #include "view/zenFx.h"
+#include "view/surgeFx.h"
 #include "view/results.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
@@ -162,6 +163,27 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
 }
 // W-300: Zen poses for screenshots and the online self-play check; see zenFxTestHook.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestZen(int what) { zenFxTestHook(g_gameState, what); }
+// W-332: the B2B lantern for screenshots and the online self-play check.
+// what >= 0 sets the local streak to B2B x what; -1 breaks it and releases its
+// surge (at least 4) as a clear would, garbage included. +1000: the bot's side.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestSurge(int what) {
+    GameState *gs = g_gameState;
+    if (what >= 1000 || what <= -1000) {
+        if (gs->botState == NULL) return;
+        gs = gs->botState;
+        what = what >= 1000 ? what - 1000 : what + 1000;
+    }
+    if (what >= 0) { gs->b2b = what; return; }
+    int power = surgePower(gs->b2b);
+    if (power < SURGE_START) power = SURGE_START;
+    int seg[SURGE_SEGMENTS];
+    surgeSplit(power, seg);
+    for (int i = 0; i < SURGE_SEGMENTS; i++) gs->surgeRawSeg[i] = gs->surgeSentSeg[i] = seg[i];
+    gs->surgeClearSent = 0;
+    gs->surgeSerial++;
+    gs->b2b = B2B_NONE;
+    fakeAttack(gs, power, power);
+}
 // Poses the effects `ms` after they started and holds them (the headless
 // browser draws a few frames a second); ms < 0 lets them run again.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
@@ -174,6 +196,7 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
         updateComets(step);
         duelFxAdvance(step);
         zenFxAdvance(gs, step);
+        surgeFxAdvance(step);
     }
     particlesFreeze(true);
     float age = ms / 1000.0f;
@@ -277,6 +300,7 @@ static void frameBody(void) {
         updateComets(GetFrameTime());
         duelFxFrame(gameState, GetFrameTime());
         zenFxFrame(gameState, GetFrameTime());
+        surgeFxFrame(gameState, GetFrameTime());   // W-332: the B2B lanterns
         // each well knows whose it is: its tint and watermark (W-296)
         gameState->boards->leftBoard->character = gameState->characterId;
         if (gameState->botState != NULL)
@@ -368,18 +392,20 @@ static void frameBody(void) {
                         int dBot = bot->linesSent - lastBotSent;
                         lastPlayerSent = gameState->linesSent;
                         lastBotSent = bot->linesSent;
-                        // the attack bands first: a hit may wait for their volley, which replaces the comet
+                        // W-332: a surge release first (its comets replace the band's
+                        // volley), then the attack bands: a hit may wait for their volley
+                        int released = surgeFxPoll(gameState);
                         int carried = duelFxPollAttacks(gameState);
                         // W-330: a surge release arrives as its segment packets; its
                         // firework rockets (surgeFx) stand in for the comet
                         int surgePlayer = deliverAttack(gameState, bot, dPlayer, &lastPlayerSurge);
                         int surgeBot = deliverAttack(bot, gameState, dBot, &lastBotSurge);
                         if(dPlayer > 0) {
-                            duelFxSend(0, dPlayer, (carried & 1) || surgePlayer > 0, gameState->boards->leftBoard,
+                            duelFxSend(0, dPlayer, (carried & 1) || (released & 1) || surgePlayer > 0, gameState->boards->leftBoard,
                                        bot->boards->leftBoard, bot->linesToRecieve, gameState->characterId, settings);
                         }
                         if(dBot > 0) {
-                            duelFxSend(1, dBot, (carried & 2) || surgeBot > 0, bot->boards->leftBoard,
+                            duelFxSend(1, dBot, (carried & 2) || (released & 2) || surgeBot > 0, bot->boards->leftBoard,
                                        gameState->boards->leftBoard, gameState->linesToRecieve, bot->characterId, settings);
                         }
                         if(matchLive(gameState) && gameState->countdown <= 0) bot->elapsedTime += botDt;
@@ -424,6 +450,7 @@ static void frameBody(void) {
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
                     zenFxDrawOverlay(gameState);
+                    surgeFxDrawLanterns(gameState);
                     drawActionText(gameState);
                     drawStatsPanel(gameState, settings->StartX, bot != NULL ? "YOU" : "STATS", true);
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
@@ -463,15 +490,17 @@ static void frameBody(void) {
                         int dl = gameState->linesSent - lastLocalSent;
                         uint32_t rs = network->lastRemoteLinesSent;
                         bool live = netRoundLive(network);
-                        // a side's cut-in volley replaces its comet (W-295)
+                        // a side's cut-in volley replaces its comet (W-295), and a
+                        // surge release's firework comets replace both (W-332)
+                        int released = live ? surgeFxPoll(gameState) : 0;
                         int carried = duelFxPollAttacks(gameState);
                         if (dl > 0 && live)
-                            duelFxSend(0, dl, carried & 1, gameState->boards->leftBoard, gameState->boards->rightBoard,
+                            duelFxSend(0, dl, (carried & 1) || (released & 1), gameState->boards->leftBoard, gameState->boards->rightBoard,
                                        gameState->remoteIncoming + dl, gameState->characterId, settings);
                         if (rs > lastRemoteSeen && live) {
                             // the peer sends only what got through its cancelling: that stands in for its raw attack
                             int d = (int)(rs - lastRemoteSeen);
-                            bool remoteCarried = duelFxAttack(1, d, d);
+                            bool remoteCarried = duelFxAttack(1, d, d) || (released & 2);
                             duelFxSend(1, d, remoteCarried, gameState->boards->rightBoard, gameState->boards->leftBoard,
                                        gameState->linesToRecieve, gameState->menuState->mpCharMenu->peerChar, settings);
                         }
@@ -494,6 +523,7 @@ static void frameBody(void) {
                     if (gameState->foresightActive) drawForesightOutline(gameState);
                     if (netRoundLive(network)) drawRemoteMino(gameState, settings);
                     zenFxDrawOverlay(gameState);
+                    surgeFxDrawLanterns(gameState);
                     drawActionText(gameState);
                     drawCombatTicker(gameState);
                     if (network->series.format > 1) drawSeriesRecord(gameState);
@@ -516,6 +546,7 @@ static void frameBody(void) {
             if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu) {
                 duelFxDrawBands(gameState);
                 drawComets();
+                surgeFxDrawComets();
             }
             drawToast(gameState->menuState);
             drawParticles();

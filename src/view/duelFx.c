@@ -237,6 +237,8 @@ typedef struct Side {
     int volleyTarget;  // the side this band's volley flies to (itself when blocked)
     bool hurtPending;
     float hurtWait;
+    float noVolley;    // W-332: a surge release carries this side's attack: no volley for this long
+    float surgeHold;   // W-332: surge comets are on their way here: a hurt band waits for them
     int lastSeq;
     DuelGeom geom;
     Vector2 land;      // where a piece lands on this side's lantern: the top of its lit stack
@@ -264,6 +266,8 @@ void duelFxReset(void) {
         s->volleyTarget = -1;
         s->hurtPending = false;
         s->hurtWait = 0.0f;
+        s->noVolley = 0.0f;
+        s->surgeHold = 0.0f;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) g_proj[i].active = false;
     for (int i = 0; i < MAX_IMPACTS; i++) g_impact[i].active = false;
@@ -334,12 +338,29 @@ void duelFxHit(int side, int lines) {
     if (!canCutin(side) || !cutinHurtTriggered(s->character, lines)) return;
     // the attacker's volley is on its way: the hurt band waits for the first piece
     const Side *a = &g_side[1 - side];
-    bool volleyComing = a->band.kind == CUTIN_ATTACK && a->volleyTarget == side &&
+    bool volleyComing = a->band.kind == CUTIN_ATTACK && a->volleyTarget == side && a->noVolley <= 0.0f &&
                         a->band.t < CUTIN_VOLLEY_START + CUTIN_VOLLEY_FLIGHT && a->geom.valid && s->geom.valid;
-    if (volleyComing) {
+    if (s->surgeHold > 0.0f) {
+        s->hurtPending = true;
+        s->hurtWait = s->surgeHold;   // fallback if no comet ever lands
+    } else if (volleyComing) {
         s->hurtPending = true;
         s->hurtWait = 1.2f;   // fallback if no piece ever lands
     } else {
+        bandStart(side, CUTIN_HURT);
+    }
+}
+void duelFxSurgeRelease(int side) {
+    if (side < 0 || side >= DUEL_SIDES) return;
+    g_side[side].noVolley = CUTIN_VOLLEY_START + CUTIN_VOLLEY_COUNT * CUTIN_VOLLEY_GAP + 0.2f;
+    g_side[1 - side].surgeHold = 1.2f;
+}
+void duelFxSurgeLanded(int side) {
+    if (side < 0 || side >= DUEL_SIDES) return;
+    Side *s = &g_side[side];
+    s->surgeHold = 0.0f;
+    if (s->hurtPending) {
+        s->hurtPending = false;
         bandStart(side, CUTIN_HURT);
     }
 }
@@ -459,6 +480,7 @@ void duelFxAdvance(float dt) {
         Band *b = &s->band;
         if (b->kind != CUTIN_NONE) {
             b->t += dt;
+            if (b->kind == CUTIN_ATTACK && s->noVolley > 0.0f) s->launched = CUTIN_VOLLEY_COUNT;
             if (b->kind == CUTIN_ATTACK) {
                 while (s->launched < CUTIN_VOLLEY_COUNT &&
                        b->t >= CUTIN_VOLLEY_START + s->launched * CUTIN_VOLLEY_GAP && b->t < CUTIN_ATTACK_CLOSE) {
@@ -468,6 +490,8 @@ void duelFxAdvance(float dt) {
             }
             if (b->t >= bandLength(b->kind)) *b = (Band){ 0 };
         }
+        if (s->noVolley > 0.0f) s->noVolley -= dt;
+        if (s->surgeHold > 0.0f) s->surgeHold -= dt;
         if (s->hurtPending) {
             s->hurtWait -= dt;
             if (s->hurtWait <= 0.0f) {

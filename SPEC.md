@@ -390,6 +390,39 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   tetorisu, T-spin double and triple, a perfect clear, a surge release, a
   long combo) also plays the gong
   (`bigattack.wav`) over its own sound. Zen clears never do.
+- **B2B lantern** (spec: `design-refs/SURGE_HUD.md`, `src/view/surgeFx.c`),
+  vs bot and online, each side:
+  - A paper lantern hangs from the bottom of the side's next queue on a 2 px
+    cord. It sits in its own slot (the next panel's width + 8, from 6 px under
+    the panel to the bottom of the well) and is anchored at the slot's bottom.
+    It shows "B2B ×N" from ×1. When the slot is too small for 0.6× size, a
+    "B2B ×N" chip on the stats header row shows it instead. Solo has none.
+  - Tiers by N: ×1-3 unlit grey paper, ×4 gold, ×8 orange, ×12 vermilion,
+    ×24 the character's colour with its seal (兆 Lisa, 静 Jiawei). Each tier
+    is bigger and brighter. The tassel is the character's: Lisa a gold thread
+    with a T-piece charm, Jiawei a jade bead, Blank vermilion.
+  - Animations: drops in on ×1, the number rolls and pops on each tick,
+    tier-ups grow it with a white flash and a spark ring (T3+: a small shake
+    of the lantern, never the screen; T4: the seal stamps on), an idle sway
+    and flicker with embers from T2, and a fizzle (dims, drops, fades) when a
+    streak below ×4 breaks. KO or round end fades it in 0.3 s; a new round
+    hides it at once.
+  - Release: the lantern flares and pops into paper shards. Three firework
+    comets, one per segment, launch 100 ms apart. They rise up the slot's
+    outer edge, cross the volley lane above both boards and drop down the
+    opponent's gutter onto its garbage meter, so they never enter a well. A
+    segment that was fully cancelled hops back to the sender's own meter. The
+    comets are cosmetic: the garbage is already queued when they launch. If
+    the breaking clear also starts a cut-in band, the band plays without its
+    volley, the ordinary attack comet is skipped, and the opponent's hurt
+    band waits for the first comet to land.
+  - Settings: Particles off drops the sparks, embers, shards and rings (comets
+    keep a 3-dot trail), Particle scale scales their counts, Shake off stops
+    the lantern shake, Glow off removes the halo (Zen paper halves it).
+  - Sounds (`gen_festival.py`): a woodblock tick pitched up a semitone per
+    step (`surge_tick0..12`), a cue at each tier (`surge_tier1..4`), three
+    launch thumps with rising whistles, a crackle when each comet lands
+    (`cancel.wav` for a home hop), and a soft muted drum for a fizzle.
 - **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
   appears in a match only in its cut-in bands, and as a watermark in its well.
   The full body is on the char-select duel card and beside the results card.

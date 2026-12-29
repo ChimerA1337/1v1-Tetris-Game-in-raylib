@@ -561,6 +561,28 @@ async function boardsAgree(A, B, ms) {
   }
   return false;
 }
+// W-332: B2B and Surge from the other side. A's streak (set through the test
+// hook) reaches B in the state packet's surge bytes and hangs on B's opponent
+// lantern; a release reaches B as a new surge serial, its segments land as
+// garbage and the boards stay in sync. A's own bot keeps playing, so its
+// streak may move on by itself: the checks accept what A reports.
+async function scenarioSurgeChecks(A, B) {
+  const surge = what => A.eval(`Module.ccall('tetorisuTestSurge', null, ['number'], [${what}])`);
+  await surge(9);
+  const sb = await B.waitFor(s => s.surge.remoteKnown && s.surge.remoteB2b >= 9, 5000, 'surge: joiner sees the streak');
+  check('surge: the joiner sees the host\'s B2B x9 or more', sb.surge.remoteB2b >= 9, JSON.stringify(sb.surge));
+  check('surge: the joiner\'s opponent lantern shows it', sb.surge.shown[1] >= 9, JSON.stringify(sb.surge));
+  const before = (await B.state()).surge.remoteSerial;
+  await surge(9);
+  await surge(-1);
+  const rb = await B.waitFor(s => s.surge.remoteSerial !== before, 5000, 'surge: joiner sees the release');
+  check('surge: the joiner sees the release (new serial)', rb.surge.remoteSerial !== before,
+    `serial ${before} -> ${rb.surge.remoteSerial}`);
+  await sleep(150);
+  await B.shot('surge-release-joiner');
+  await A.shot('surge-release-host');
+  check('surge: boards agree after the release', await boardsAgree(A, B, 6000));
+}
 async function scenarioZen(A, B) {
   await pickAndReady(A, B, 1, 'charJiawei', 'charLisa');
   await A.click('ready');
@@ -608,6 +630,7 @@ async function scenarioZen(A, B) {
   await A.shot('zen-release-host');
   await B.shot('zen-release-joiner');
   check('zen: boards agree after the release', await boardsAgree(A, B, 4000));
+  await scenarioSurgeChecks(A, B);
   await B.eval(`Module.ccall('tetorisuTestTopOut', null, [], [])`);
   await A.waitFor(s => s.phase >= PHASE.roundOver, 10000, 'zen: round over (host)');
   await B.waitFor(s => s.phase >= PHASE.roundOver, 10000, 'zen: round over (joiner)');

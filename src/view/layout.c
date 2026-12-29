@@ -4,6 +4,7 @@
 #include "view/menu.h"
 #include "view/charSelect.h"
 #include "view/preview.h"
+#include "view/surgeFx.h"
 #include "view/hold.h"
 #include "shared/settings.h"
 #include "shared/characters.h"
@@ -322,6 +323,19 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addTextElement(out, count, maxElements, duelRecordRect(), "mp: duel record", "9 - 9  Bo5", TYPE_BODY);
             out[count - 1].face = FACE_UI_BOLD;
         }
+    }
+    // W-332: each side's B2B lantern slot under its next queue, or the
+    // compact chip on its stats header when the lantern does not fit
+    static const char *SURGE_SLOT_NAMES[2][2] = {
+        { "surge lantern", "surge chip" },
+        { "bot surge lantern", "bot surge chip" } };
+    for (int side = 0; side < SURGEFX_SIDES; side++) {
+        Rectangle slot, chip;
+        if (!surgeSlotRect(gameState, side, &slot)) continue;
+        bool fits = surgeLanternFits(gameState, side, NULL, &chip);
+        const char *name = SURGE_SLOT_NAMES[side][fits ? 0 : 1];
+        if (side == 1 && multiplayer) name = fits ? "opponent surge lantern" : "opponent surge chip";
+        count = addElement(out, count, maxElements, fits ? slot : chip, name);
     }
     // W-290: each side's cut-in band
     static const char *DUEL_SLOT_NAMES[DUEL_SIDES] = { "player cut-in band", "opponent cut-in band" };

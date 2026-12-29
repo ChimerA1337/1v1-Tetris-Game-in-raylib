@@ -78,5 +78,6 @@ void playSurgeTickSfx(int b2b);
 int surgeTickRequestCount(void);
 // Plays a sound at a volume relative to the SFX volume (layered cues).
 void playSfxAt(SfxId id, float gain, float pitch);
+void playSurgeVoice(SfxId id, int voice, float pitch);
 float getVoiceVolume(void);
 #endif
