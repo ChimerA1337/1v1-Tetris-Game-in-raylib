@@ -288,7 +288,7 @@ void test_bot_plays_on_the_zen_floor(void) {
         CharacterDef jw;
         getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
         applyCharacter(gs, &jw);
-        resetGame(gs);
+        resetGameSeeded(gs, 1234u + (unsigned)p);   // a fixed bag: resetGame reseeds from the clock
         gs->botMode = 2;
         gs->abilityCharge = ZEN_COST;
         CHECK(tryZen(gs));

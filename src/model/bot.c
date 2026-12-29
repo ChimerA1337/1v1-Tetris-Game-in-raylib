@@ -15,6 +15,7 @@
 #include "model/botplan.h"
 #include "model/feat63.h"
 #include "model/garbageClear.h"
+#include "model/surge.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -740,7 +741,8 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
 // W-134) and fear the rows that would push the stack into the buffer once the
 // rest lands.
 static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool sim[10][24],
-                          int width, int height, int lines, int spinKind, int combo, double sendMult) {
+                          int width, int height, int lines, int spinKind, int combo, double sendMult,
+                          int surge) {
     int pending = gameState->linesToRecieve;
     if (pending <= 0 || wt->garbageReaction <= 0) return 0.0;
     bool pc = false;
@@ -748,7 +750,8 @@ static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool
         pc = true;
         for (int x = 0; x < width && pc; x++) pc = !sim[x][height - 1];
     }
-    int cancel = attackLines(lines, spinKind, pc, combo, gameState->damageMultiplier * sendMult);
+    int cancel = attackLines(lines, spinKind, pc, combo, gameState->damageMultiplier * sendMult)
+               + (int)floor(surge * gameState->damageMultiplier + 1e-9);   // a released surge cancels too
     if (cancel > pending) cancel = pending;
     int top = 0;
     for (int x = 0; x < width; x++)
@@ -784,6 +787,26 @@ static double garbageClearLoss(const BotWeights *wt, bool sim[10][24], int width
     int full = attackLines(lines, spinKind == SPIN_FULL ? SPIN_FULL : SPIN_NONE, pc, combo, 1.0);
     int half = attackLines(lines, spinKind == SPIN_FULL ? SPIN_FULL : SPIN_NONE, pc, combo, GARBAGE_CLEAR_MULT);
     return wt->attack * (full - half);
+}
+// W-330 back-to-back, at the root: a difficult clear (4+ lines or any spin)
+// grows the streak, a plain clear breaks it. A streak of N is worth about N + 1
+// lines of future surge, so breaking x1-3 (no surge yet) costs that much and
+// breaking x4+ trades it for the surge it releases now (about even: the bot
+// releases when the clear is worth it anyway, e.g. to cancel garbage, see
+// garbageTerm). The 4-wides break on every combo clear by design: off for them.
+// Also the surge a break sends, for the cancel in garbageTerm.
+static double b2bTerm(const GameState *gameState, const BotWeights *wt, int lines, int spinKind, bool pc,
+                      int *surgeOut) {
+    *surgeOut = 0;
+    if (lines <= 0 || gameState->zoneActive) return 0.0;
+    if (wt->strategy == BOT_STRATEGY_4WIDE_SIDE || wt->strategy == BOT_STRATEGY_4WIDE_CENTER) return 0.0;
+    bool broke = false;
+    int b2b = gameState->b2b;
+    int after = b2bAfterClear(b2b, lines, spinKind != SPIN_NONE, pc, &broke);
+    if (!broke) return after > b2b ? 0.5 * wt->attack : 0.0;
+    int surge = surgePower(b2b);
+    *surgeOut = surge;
+    return wt->attack * (surge - (b2b + 1));
 }
 typedef struct {
     BotMove move;
@@ -831,9 +854,13 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
         int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
         bool dig = lines > 0 && !gameState->zoneActive && rootClearsGarbage(occ, width, height);   // Zen banks at full value
         double sendMult = dig ? GARBAGE_CLEAR_MULT : 1.0;
+        bool pcAfter = lines > 0;
+        for (int x = 0; x < width && pcAfter; x++) pcAfter = !sim[x][height - 1];
+        int surge = 0;
+        double streak = b2bTerm(gameState, wt, lines, spin, pcAfter, &surge);
         double score = botEvaluateGrid(sim, width, height, lines, landing, spin == SPIN_FULL, comboAfter, wt)
-                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter, sendMult)
-                     + placementTerm(wt->strategy, s.queue[0], true);
+                     + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter, sendMult, surge)
+                     + placementTerm(wt->strategy, s.queue[0], true) + streak;
         if (dig) score -= garbageClearLoss(wt, sim, width, height, lines, spin, comboAfter);
         lstOk[count] = false;
         if (lstRule) {

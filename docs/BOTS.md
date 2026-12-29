@@ -78,6 +78,13 @@ Difficulty is skill and speed. It comes from `design-refs/FOUR_LOL_GUIDE.md`
 - **Misdrop:** the chance per piece of taking a good but not best placement.
 - **Garbage reaction:** how much the bot weighs cancelling and the danger of
   queued garbage.
+- **Back-to-back** (SPEC §4): for the placement it plays now, a difficult
+  clear that grows the streak earns half a line of attack. A streak of N
+  counts as about N + 1 lines of future surge, so breaking it at ×1-3 costs
+  that much, and breaking it at ×4+ trades it for the surge it releases.
+  The released surge also counts toward cancelling queued garbage. The
+  4-wides are exempt, because their combos break the streak by design, and
+  so is Zen.
 - **Garbage-clear penalty** (SPEC §5): for each placement it plays now, the
   bot checks whether the clear takes a garbage row of the live board. If it
   does, the bot counts the clear's attack (and what it cancels) at half. The
