@@ -348,6 +348,12 @@ static void frameBody(void) {
                         }
                     } else {
                         if (!frozen) stepPlayerInputs(gameState, dt);
+                        // W-312: ?autoplay also plays the local board vs bot (the
+                        // Zen demo capture); the harness casts the abilities
+                        if (!frozen && bot != NULL && selfplayEnabled()) {
+                            gameState->abilitiesManual = true;
+                            selfplayTick(gameState, dt);
+                        }
                     }
                     holdActionStep(gameState, GetFrameTime());
                     if(bot != NULL) {

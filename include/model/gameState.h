@@ -48,6 +48,7 @@ typedef struct GameState {
     struct GameState *botState;
     BotPlan *botPlan;       // scripted bot play (model/botplan.c), NULL until used
     int botMode;
+    bool abilitiesManual;  // W-312 demo: self-play never casts an ability itself (the harness does)
     BotWeights botWeights;
     int baseStartX;
     Boards *boards;

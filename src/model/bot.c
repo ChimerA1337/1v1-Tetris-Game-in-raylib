@@ -179,7 +179,8 @@ static bool hasTSpinSlot(const int heights[10], int width) {
 }
 #define BOT_ZEN_MIN_STACK 6   // rows of stack before the bot starts Zen
 void botUseAbilities(GameState *gameState) {
-    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0)
+    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0 ||
+        gameState->abilitiesManual)
         return;
     AbilityPolicy pol;
     getAbilityPolicy(gameState->characterId, &pol);

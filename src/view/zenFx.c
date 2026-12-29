@@ -1268,6 +1268,10 @@ void zenFxTestHook(GameState *gameState, int what) {
         if (gs->settings != NULL) gs->settings->ZenStyle = what == 6 ? ZEN_STYLE_CLASSIC : ZEN_STYLE_INK;
         return;
     }
+    if (what == 8) {   // W-313: 60 Hz, for the fixed-step demo capture (tools/zen-demo.mjs)
+        if (gs->settings != NULL) gs->settings->FrameRate = 60;
+        return;
+    }
     if (what >= 10) {
         if (gs->botState == NULL) return;
         gs = gs->botState;

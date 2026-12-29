@@ -48,7 +48,7 @@ bool zenFxDrawCell(Rectangle r, Color color, bool garbage);
 Rectangle zenTimerBarRect(float boardX, float boardY, int cols, float blockSize, bool *outside);
 // Test and screenshot hook (web build): 1 start Zen (with charge), 2 release,
 // 3 bank one more line, 4 a ragged stack, 5 bank lines up to the tier;
-// +10 for the bot's board. 6 / 7: Zen style Classic / Ink (W-312).
+// +10 for the bot's board. 6 / 7: Zen style Classic / Ink (W-312); 8: 60 Hz.
 void zenFxTestHook(GameState *gameState, int what);
 // Tests: live fragment count, and the counter's shown value for a side.
 int zenFxFragmentCount(void);

@@ -131,6 +131,7 @@ data/           settings, characters, spells, openers, weights, sounds, shaders,
                 art/characters/<name>/ (character art, see SPEC §10)
 tools/          botduel (bot harness), tune63 (trainer), audio/ (sound generation),
                 playtest.sh + scenarios/, mp-selfplay.mjs (online harness),
+                zen-demo.mjs (fixed-step Zen capture),
                 openers_ship.py, subset_fonts.sh, setup scripts, supabase_schema.sql,
                 art/prep_character_art.py (character art export → data/art)
 web/            build-wasm.sh, shell.html

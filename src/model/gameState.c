@@ -17,6 +17,7 @@ GameState *createGameState() {
     gameState->botState = NULL;
     gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;
+    gameState->abilitiesManual = false;
     gameState->attackSeq = 0;
     gameState->lastAttackRaw = 0;
     gameState->lastAttackSent = 0;
