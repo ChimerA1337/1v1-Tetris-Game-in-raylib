@@ -16,3 +16,5 @@ data/config.json
 data/session.txt
 tools/audio/vcsl_cache/
 tools/botduel
+tools/tune63
+tools/out/
