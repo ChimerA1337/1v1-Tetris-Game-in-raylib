@@ -82,7 +82,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "BackgroundsEnabled") == 0) settings->BackgroundsEnabled = (int)value;
         else if(strcmp(key, "CutinsEnabled") == 0) settings->CutinsEnabled = (int)value != 0;
         else if(strcmp(key, "CharacterInBoard") == 0) settings->CharacterInBoard = (int)value != 0;
-        else if(strcmp(key, "ZenStyle") == 0) settings->ZenStyle = (int)value == ZEN_STYLE_INK ? ZEN_STYLE_INK : ZEN_STYLE_CLASSIC;
+        else if(strcmp(key, "ZenStyle") == 0) settings->ZenStyle = (int)value == ZEN_STYLE_CLASSIC ? ZEN_STYLE_CLASSIC : ZEN_STYLE_INK;
         else if(strcmp(key, "BotEnabled") == 0) settings->BotEnabled = (int)value;
         else if(strcmp(key, "HardDrop") == 0) settings->HardDrop = (int)value;
         else if(strcmp(key, "SoftDrop") == 0) settings->SoftDrop = (int)value;
@@ -231,7 +231,7 @@ void setDefaultSettings(Settings *settings) {
     settings->BackgroundsEnabled = 1;
     settings->CutinsEnabled = 1;
     settings->CharacterInBoard = 1;
-    settings->ZenStyle = ZEN_STYLE_CLASSIC;
+    settings->ZenStyle = ZEN_STYLE_INK;   // W-315: the blended Ink is the default
     settings->BotEnabled = 0;
     settings->HardDrop = KEY_SPACE;
     settings->SoftDrop = KEY_DOWN;

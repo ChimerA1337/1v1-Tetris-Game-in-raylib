@@ -143,28 +143,29 @@ void test_zen_attack_events_for_cutins(void) {
     if (gs->lastAttackRaw != raw) printf("release raw %d, expected %d (mult %.2f)\n", gs->lastAttackRaw, raw, gs->damageMultiplier);
     freeGameState(gs);
 }
-// W-310: the Zen style setting: Classic by default, saved and loaded, a
-// Graphics-tab row; an old file without it reads as Classic.
+// W-310 / W-315: the Zen style setting: Ink (blended) by default, saved and
+// loaded, a Graphics-tab row; an old file without it, or a bad value, reads
+// as Ink.
 void test_zen_style_setting(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
-    CHECK(s->ZenStyle == ZEN_STYLE_CLASSIC);
-    s->ZenStyle = ZEN_STYLE_INK;
+    CHECK(s->ZenStyle == ZEN_STYLE_INK);
+    s->ZenStyle = ZEN_STYLE_CLASSIC;
     saveSettings(s, "/tmp/tetorisu_test_zenstyle.txt");
     Settings *t = createSettingsStruct();
     loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
-    CHECK(t->ZenStyle == ZEN_STYLE_INK);
+    CHECK(t->ZenStyle == ZEN_STYLE_CLASSIC);
     FILE *f = fopen("/tmp/tetorisu_test_zenstyle.txt", "w");
     fprintf(f, "BlockSize=30\nZenStyle=7\n");
     fclose(f);
     loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
-    CHECK(t->ZenStyle == ZEN_STYLE_CLASSIC);
+    CHECK(t->ZenStyle == ZEN_STYLE_INK);
     f = fopen("/tmp/tetorisu_test_zenstyle.txt", "w");
     fprintf(f, "BlockSize=30\n");
     fclose(f);
-    t->ZenStyle = ZEN_STYLE_INK;
+    t->ZenStyle = ZEN_STYLE_CLASSIC;
     loadSettings(t, "/tmp/tetorisu_test_zenstyle.txt");
-    CHECK(t->ZenStyle == ZEN_STYLE_CLASSIC);
+    CHECK(t->ZenStyle == ZEN_STYLE_INK);
     remove("/tmp/tetorisu_test_zenstyle.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
     bool found = false;
@@ -223,6 +224,10 @@ static int stepChecked(GameState *gs, float seconds, const char *label, int *pea
     for (float t = 0; t < seconds; t += 1.0f / 60.0f) {
         zenFxFrame(gs, 1.0f / 60.0f);
         bad += splashViolations(gs, label);
+        if (zenFxFragmentOldest() > 0.6f + 1e-4f) {
+            printf("[zen splash] %s: a fragment is %.3f s old\n", label, zenFxFragmentOldest());
+            bad++;
+        }
         if (peak && zenFxFragmentCount() > *peak) *peak = zenFxFragmentCount();
     }
     return bad;
@@ -273,7 +278,10 @@ void test_zenfx_splash_stays_in_its_side(void) {
             bad += stepChecked(gs, 0.3f, label, &peak);
             CHECK(peak > 40);
             bad += stepChecked(gs, 0.32f, label, NULL);
-            if (zenFxFragmentCount() != 0) printf("[zen splash] %s: %d fragments left 620 ms after the release\n", label, zenFxFragmentCount());
+            // Classic is gone 600 ms after the burst; Ink's end seal throws a
+            // few flicks of its own when it lands (0.27 s), gone 600 ms later
+            if (style == ZEN_STYLE_INK) bad += stepChecked(gs, 0.3f, label, NULL);
+            if (zenFxFragmentCount() != 0) printf("[zen splash] %s: %d fragments left after the release\n", label, zenFxFragmentCount());
             CHECK(zenFxFragmentCount() == 0);
             CHECK(bad == 0);
             stopVsAiGame(gs);
@@ -320,8 +328,9 @@ void test_zen_ink_stamps_bake(void) {
     CHECK(red > 208 * 96 * 8 / 10);
     UnloadImage(hanko);
 }
-// W-312: Ink swaps the release for ink and paper (and keeps it in the board,
-// see the splash test), hides the small "zen" label, and Classic keeps it.
+// W-312 / W-315: Ink (blended) releases exactly half Classic cubes, half ink,
+// washi and jade (kept in the board, see the splash test), hides the small
+// "zen" label, and Classic keeps it.
 void test_zen_ink_style_swaps(void) {
     GameState *gs = zenGame(true);
     gs->settings->ZenStyle = ZEN_STYLE_INK;
@@ -335,10 +344,24 @@ void test_zen_ink_style_swaps(void) {
     CHECK(gs->settings->ZenStyle == ZEN_STYLE_INK);
     step(gs, 0.3f);
     zenFxTestHook(gs, 5);
-    step(gs, 0.5f);
+    step(gs, 1.0f);                     // the landing splashes are gone
+    CHECK(zenFxFragmentCount() == 0);
     zenFxTestHook(gs, 2);
     zenFxFrame(gs, 0.016f);
-    CHECK(zenFxFragmentCount() > 20);
+    int n = zenFxFragmentCount(), blocks = zenFxFragmentBlocks();
+    CHECK(n > 20);
+    CHECK(n % 2 == 0 && blocks * 2 == n);
+    step(gs, 0.95f);
+    CHECK(zenFxFragmentCount() == 0);
+    // Classic: all cubes
+    zenFxTestHook(gs, 6);
+    zenFxTestHook(gs, 4);
+    zenFxTestHook(gs, 1);
+    zenFxTestHook(gs, 5);
+    step(gs, 1.0f);
+    zenFxTestHook(gs, 2);
+    zenFxFrame(gs, 0.016f);
+    CHECK(zenFxFragmentCount() > 20 && zenFxFragmentBlocks() == zenFxFragmentCount());
     step(gs, 0.62f);
     CHECK(zenFxFragmentCount() == 0);
     zenFxTestHook(gs, 6);

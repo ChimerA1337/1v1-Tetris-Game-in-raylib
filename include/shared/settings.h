@@ -33,7 +33,7 @@ typedef struct Settings {
     int BackgroundsEnabled;
     int CutinsEnabled;  // character cut-in bands in a match (VISUAL_DIRECTION 6, CUTIN_SPEC)
     int CharacterInBoard;  // each well tinted in its character's colour, with a faint watermark of them
-    int ZenStyle;  // W-310: how Jiawei's Zen looks: ZEN_STYLE_CLASSIC or ZEN_STYLE_INK
+    int ZenStyle;  // W-310: how Jiawei's Zen looks: ZEN_STYLE_INK (default, W-315) or ZEN_STYLE_CLASSIC
     int BotEnabled;
     int HardDrop;
     int SoftDrop;
