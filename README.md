@@ -59,6 +59,7 @@ repo root.
 | Rotate left / right / 180 | Z / X / V |
 | Hold | C |
 | Abilities (characters) | A / S / D |
+| Hold to restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 
 Menus: **Play Solo** (Just me / Vs Bot), **Multiplayer** (host/join over ENet),
 **Characters** (predefined roster, picked from two duel cards with ← → or A / D and Enter), **Bot** (personality screen — see below),

@@ -9,7 +9,8 @@
 // muted, SwiftShader GL), takes both through Online -> Play as guest; A hosts,
 // B joins with A's lobby code, they pick characters and the game's own bot
 // plays each local board (?autoplay=<pps>). Scenarios: a full Bo3 series,
-// rematch from the lobby, then leaving mid-match from each side. Every step,
+// rematch from the lobby, forfeits by holding R (W-260), then leaving
+// mid-match from each side. Every step,
 // console line and state poll is logged; screenshots go to --out.
 // Signalling goes through the public torrent trackers Trystero already uses.
 // Exit code 0 only when every check passed.
@@ -232,6 +233,16 @@ class Game {
     log(`${this.name}: key ${key}`);
     await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
     await this.frames(2);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+    await this.frames(2);
+  }
+  // W-260: hold the restart/forfeit key (R) down; release it with keyRelease.
+  async keyHoldDown(key = 'r', code = 'KeyR', keyCode = 82) {
+    log(`${this.name}: hold ${key}`);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
+  }
+  async keyRelease(key = 'r', code = 'KeyR', keyCode = 82) {
+    log(`${this.name}: release ${key}`);
     await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode });
     await this.frames(2);
   }
@@ -475,6 +486,67 @@ async function scenarioLeave(A, B, leaver, tag) {
   check(`${tag}: host lobby waits for a new player`, !a2.peerConnected);
 }
 
+// W-260: holding R for 2 s forfeits the round; the peer is credited the win
+// and the series carries on as after a top-out. Bo3: B forfeits (0-1 from B),
+// A forfeits (1-1), B forfeits again (host takes it 2-1), then the lobby.
+async function holdForfeit(g, other, tag) {
+  await g.keyHoldDown();
+  const end = Date.now() + 12000;
+  let s;
+  while (Date.now() < end) {
+    s = await g.state();
+    if (s && s.phase >= PHASE.roundOver) break;
+    await sleep(100);
+  }
+  await g.keyRelease();
+  check(`${tag}: ${g.name} holding R ends the round`, s && s.phase >= PHASE.roundOver, brief(s));
+  await other.waitFor(o => o.phase >= PHASE.roundOver, 10000, `${tag}: ${other.name} sees the round end`);
+}
+async function scenarioForfeit(A, B) {
+  await pickAndReady(A, B, 3);
+  await A.click('ready');
+  await B.click('ready');
+  const live = async () => {
+    await A.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'forfeit: round live');
+    await B.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'forfeit: round live');
+  };
+  await live();
+  await sleep(1500);
+  // a short hold shows the bar and a release drops it, the round goes on
+  await B.keyHoldDown();
+  await sleep(900);
+  let sb = await B.state();
+  check('forfeit: the bar fills while R is held', sb.hold > 0.15 && sb.hold < 0.95, `hold=${sb.hold}`);
+  await B.shot('forfeit-hold');
+  await B.keyRelease();
+  sb = await B.state();
+  check('forfeit: releasing early resets the bar', sb.hold === 0, `hold=${sb.hold}`);
+  check('forfeit: the round goes on after a short hold', sb.phase === PHASE.playing && !sb.dead, brief(sb));
+  await sleep(500);
+  await holdForfeit(B, A, 'forfeit r1');
+  let { sa, sb: sb1 } = await checkRoundEnd(A, B, 'forfeit r1', 1, 0);
+  check('forfeit r1: both see a forfeit', sa.roundReason === 1 && sb1.roundReason === 1, `A ${sa.roundReason} B ${sb1.roundReason}`);
+  check('forfeit r1: joiner lost the round', sb1.lastWinnerSelf === false && sa.lastWinnerSelf === true);
+  await A.shot('forfeit-r1-score');
+  await B.shot('forfeit-r1-score');
+  await live();
+  const r2 = await A.state();
+  check('forfeit r2: next round starts by itself', r2.round === 2, `round ${r2.round}`);
+  await sleep(1000);
+  await holdForfeit(A, B, 'forfeit r2');
+  ({ sa } = await checkRoundEnd(A, B, 'forfeit r2', 1, 1));
+  check('forfeit r2: reason is forfeit', sa.roundReason === 1);
+  await live();
+  await sleep(1000);
+  await holdForfeit(B, A, 'forfeit r3');
+  ({ sa } = await checkRoundEnd(A, B, 'forfeit r3', 2, 1));
+  check('forfeit: series over on both', sa.phase === PHASE.seriesOver);
+  await A.shot('forfeit-final');
+  const back = await A.waitFor(s => s.menu === MENU.lobby, 15000, 'host back in lobby after the forfeit series');
+  const backB = await B.waitFor(s => s.menu === MENU.lobby, 15000, 'joiner back in lobby after the forfeit series');
+  check('forfeit: both return to the lobby, connected', back.peerConnected && backB.peerConnected);
+}
+
 async function main() {
   if (opt('build', false)) {
     log('building wasm (web/build-wasm.sh)');
@@ -546,6 +618,10 @@ async function main() {
     if (want('rematch')) {
       log('=== scenario: rematch from the lobby as Bo1 ===');
       await scenarioSeries(A, B, 1, 'bo1', 'charBlank', 'charLisa');
+    }
+    if (want('forfeit')) {
+      log('=== scenario: hold R to forfeit ===');
+      await scenarioForfeit(A, B);
     }
     if (want('format')) {
       log('=== scenario: joiner sets the format ===');
