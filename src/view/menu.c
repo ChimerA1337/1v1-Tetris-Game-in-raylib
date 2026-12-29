@@ -1,6 +1,7 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "view/menu.h"
+#include "view/zenFx.h"
 #include "view/results.h"
 #include "view/charSelect.h"
 #include "view/theme.h"
@@ -2312,6 +2313,7 @@ void extendButton(MenuButtonExtend *extendButton) {
 }
 void drawActionText(GameState *gameState) {
     if (gameState->actionText[0] == '\0') return;
+    if (zenFxHidesActionText(gameState)) return;   // W-312 ink: the 静 seal says it
     // W-271: a clear's text (or the spell it yelled) belongs to the clear callout
     if (gameState->calloutMain[0] && gameState->calloutAge <= gameState->actionTextAge + 0.001f) return;
     float age = gameState->actionTextAge;

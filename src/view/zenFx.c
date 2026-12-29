@@ -19,6 +19,7 @@
 #include "view/menu.h"
 #include "view/particles.h"
 #include "view/meters.h"
+#include "view/zenInk.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "shared/characters.h"
@@ -29,7 +30,7 @@
 
 #define ZEN_SNAP_W 16
 #define ZEN_SNAP_H 32
-#define ZEN_MAX_FRAGS 640
+#define ZEN_MAX_FRAGS 900
 #define ZEN_MAX_DROPS 160
 #define ZEN_MAX_BLOTS 18
 #define THROW_TIME 0.17f       // a banked row's fall to the zen lines
@@ -38,6 +39,15 @@
 #define POP_SCALE 0.085f
 #define TOTAL_TIME 2.1f        // the release total stays this long
 #define PAPER_WELL ((Color){ 0xFB, 0xF8, 0xF1, 0xFF })
+#define SEAL_SLAM 0.15f        // W-312 ink: the 静 seal's slam, then it holds
+#define SEAL_HOLD 0.70f        // and fades from here
+#define SEAL_FADE 0.50f        // to the watermark under the stack
+#define SEAL_WATERMARK 0.15f
+#define HANKO_DELAY 0.2f       // the burst first, then the hanko comes down
+#define HANKO_SLAM 0.12f
+#define SEAL_TEX 192
+#define HANKO_TEX_W 288
+#define HANKO_TEX_H 176
 #define FRAG_LIFE_MAX 0.6f     // W-311: every fragment and droplet is gone in 600 ms
 #define FRAG_FLOOR_PAD 4.0f    // the splash box ends just under the board
 #define FRAG_SIDE_PAD 2.0f     // and 2 px left of the board (the hold sits 3 px off it)
@@ -76,6 +86,7 @@ typedef struct {
     ZenThrow throws[ZEN_FX_ROWS];
     int throwCount;
     ZenBounds bounds;
+    bool sealed;               // ink: the 静 seal has landed (its watermark shows)
     float releaseAge;          // since the last release (large: none)
     int releaseLines, releaseSent;
     float flash;               // the release's white flash, 1..0
@@ -84,12 +95,15 @@ typedef struct {
     bool snapOcc[ZEN_SNAP_W * ZEN_SNAP_H];
     Color snapCol[ZEN_SNAP_W * ZEN_SNAP_H];
 } ZenSide;
-typedef enum { FRAG_CELL, FRAG_DROP } ZenFragKind;
+// Classic: tumbling cells and round droplets. Ink (W-312): sumi splashes,
+// drips, torn washi scraps and jade flecks.
+typedef enum { FRAG_CELL, FRAG_DROP, FRAG_SPLAT, FRAG_DRIP, FRAG_SCRAP, FRAG_FLECK } ZenFragKind;
 typedef struct {
     float x, y, vx, vy, rot, vr, flip, vflip, size, age, life;
     float ext;                 // half the drawn extent, rotation included
     Color color;
     unsigned char kind, side;
+    unsigned seed;             // a splash's or a scrap's own shape
 } ZenFrag;
 typedef struct { float x, y, r, vx, vy, phase; } ZenBlot;
 
@@ -101,6 +115,9 @@ static bool g_blotsSeeded = false;
 static float g_paper = 0.0f, g_paperTier = 0.0f;
 static float g_time = 0.0f;
 static bool g_particles = true, g_shake = true;
+static bool g_ink = false;     // W-312: Settings ZenStyle is Ink
+static Texture2D g_sealTex, g_hankoTex;
+static bool g_inkTexTried = false, g_sealHasGlyph = false;
 static float g_particleScale = 1.0f;
 static Settings *g_settings = NULL;
 static int g_inBoard = -1;     // side whose pop matrix is pushed
@@ -210,7 +227,7 @@ static void spawnDroplets(int side, float x, float y, float w, int n, float spee
     if (!g_particles) return;
     n = (int)(n * g_particleScale);
     for (int i = 0; i < n && g_fragCount < ZEN_MAX_FRAGS; i++) {
-        ZenFrag *f = newFrag(side, FRAG_DROP);
+        ZenFrag *f = newFrag(side, g_ink ? FRAG_DRIP : FRAG_DROP);
         f->x = x + frand() * w;
         f->y = y;
         float a = frange(-2.9f, -0.25f);
@@ -219,7 +236,7 @@ static void spawnDroplets(int side, float x, float y, float w, int n, float spee
         f->vy = sinf(a) * v;
         f->rot = 0; f->vr = 0; f->flip = 0; f->vflip = 0;
         f->size = frange(1.5f, 4.0f);
-        f->ext = f->size;
+        f->ext = f->kind == FRAG_DRIP ? f->size * ZEN_DRIP_EXTENT : f->size;
         f->age = 0;
         f->life = frange(0.35f, FRAG_LIFE_MAX);
         f->color = THEME_SUMI;
@@ -264,6 +281,98 @@ static void spawnShatter(int side) {
         }
 }
 
+// W-312 ink: the release bursts the inked stack into sumi splashes and drips,
+// and the zen lines into torn washi with jade flecks, all inside the board.
+static void spawnInkRelease(int side) {
+    ZenSide *s = &g_side[side];
+    if (!s->snapValid || !g_particles) return;
+    float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height * 0.62f;
+    float keep = clampf(g_particleScale, 0.15f, 1.5f);
+    float boost = s->tier ? 1.15f : 1.0f;
+    for (int y = 0; y < s->snapH; y++)
+        for (int x = 0; x < s->snapW; x++) {
+            int i = y * ZEN_SNAP_W + x;
+            if (!s->snapOcc[i]) continue;
+            if (frand() > keep) continue;
+            float px = s->rect.x + (x + 0.5f) * s->bs, py = s->rect.y + (y + 0.5f) * s->bs;
+            float dx = px - cx, dy = py - cy;
+            float d = sqrtf(dx * dx + dy * dy) + 1.0f;
+            bool zenRow = isZenRowColor(s->snapCol[i]);
+            int n = zenRow ? 1 : (frand() < 0.5f ? 1 : 2);
+            for (int k = 0; k < n; k++) {
+                ZenFragKind kind;
+                if (zenRow) {   // the zen lines: mostly torn washi, some ink, a few jade flecks
+                    float u = frand();
+                    kind = u < 0.55f ? FRAG_SCRAP : (u < 0.8f ? FRAG_SPLAT : FRAG_FLECK);
+                }
+                else kind = n == 1 ? FRAG_SPLAT : FRAG_DRIP;
+                ZenFrag *f = newFrag(side, kind);
+                if (f == NULL) return;
+                f->x = px + frange(-0.25f, 0.25f) * s->bs;
+                f->y = py + frange(-0.25f, 0.25f) * s->bs;
+                f->seed = (unsigned)(frand() * 4294967040.0f);
+                f->age = 0;
+                f->color = THEME_SUMI;
+                float sp;
+                switch (kind) {
+                case FRAG_SPLAT:
+                    sp = frange(70.0f, 220.0f) * boost;
+                    f->vx = dx / d * sp + frange(-40, 40);
+                    f->vy = dy / d * sp - frange(60.0f, 200.0f);
+                    f->size = s->bs * frange(0.34f, 0.5f);
+                    f->ext = f->size * ZEN_SPLAT_EXTENT;
+                    f->life = frange(0.45f, FRAG_LIFE_MAX);
+                    break;
+                case FRAG_DRIP:
+                    sp = frange(140.0f, 360.0f) * boost;
+                    f->vx = dx / d * sp + frange(-60, 60);
+                    f->vy = dy / d * sp - frange(100.0f, 280.0f);
+                    f->size = s->bs * frange(0.09f, 0.15f);
+                    f->ext = f->size * ZEN_DRIP_EXTENT;
+                    f->life = frange(0.35f, FRAG_LIFE_MAX);
+                    break;
+                case FRAG_SCRAP:
+                    sp = frange(90.0f, 260.0f) * boost;
+                    f->vx = dx / d * sp + frange(-60, 60);
+                    f->vy = dy / d * sp - frange(160.0f, 320.0f);
+                    f->rot = frange(0, 360);
+                    f->vr = frange(-420, 420);
+                    f->flip = frange(0, 6.28f);
+                    f->vflip = frange(-13, 13);
+                    f->size = s->bs * frange(0.34f, 0.52f);
+                    f->ext = f->size * ZEN_SCRAP_EXTENT;
+                    f->life = frange(0.48f, FRAG_LIFE_MAX);
+                    break;
+                default:   // FRAG_FLECK
+                    sp = frange(120.0f, 340.0f) * boost;
+                    f->vx = dx / d * sp + frange(-70, 70);
+                    f->vy = dy / d * sp - frange(120.0f, 300.0f);
+                    f->rot = frange(0, 90);
+                    f->vr = frange(-500, 500);
+                    f->size = frange(2.2f, 3.6f) * (s->bs / 30.0f + 0.3f);
+                    f->ext = f->size * ZEN_FLECK_EXTENT;
+                    f->life = frange(0.3f, 0.55f);
+                    f->color = s->tier && frand() < 0.3f ? THEME_GOLD : THEME_JADE;
+                    break;
+                }
+                containFrag(f);
+            }
+            // a few jade flecks over the inked stack too
+            if (!zenRow && frand() < 0.12f) {
+                ZenFrag *f = newFrag(side, FRAG_FLECK);
+                if (f == NULL) return;
+                f->x = px; f->y = py;
+                f->vx = dx / d * frange(120, 300) + frange(-60, 60);
+                f->vy = dy / d * 200.0f - frange(120, 280);
+                f->rot = frange(0, 90); f->vr = frange(-500, 500);
+                f->size = frange(2.2f, 3.4f) * (s->bs / 30.0f + 0.3f);
+                f->ext = f->size * ZEN_FLECK_EXTENT;
+                f->life = frange(0.3f, 0.55f);
+                f->color = THEME_JADE;
+                containFrag(f);
+            }
+        }
+}
 static void setGeometry(int idx, const ZenInput *in) {
     ZenSide *s = &g_side[idx];
     if (!in->present) return;
@@ -339,6 +448,7 @@ static void onSideFrame(int idx, const ZenInput *in) {
         s->tier = false;
         s->tierAge = 99;
         s->releaseAge = 99;
+        s->sealed = false;
         if (g_particles)   // ink flicks off the board as it turns
             for (int k = 0; k < 6; k++)
                 spawnDroplets(idx, s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
@@ -407,12 +517,20 @@ static void onSideFrame(int idx, const ZenInput *in) {
         if (s->releaseLines > 0) {
             s->releaseAge = 0;
             s->flash = 1.0f;
-            spawnShatter(idx);
+            if (g_ink) spawnInkRelease(idx);
+            else spawnShatter(idx);
         }
         s->lines = s->shown = 0;
         s->snapValid = false;
     }
     s->active = in->active;
+}
+// The 静 seal's square on a side's well (W-312 ink).
+static Rectangle sealRect(const ZenSide *s) {
+    float wellY = s->rect.y + BUFFER_ROWS * s->bs, wellH = (s->rows - BUFFER_ROWS) * s->bs;
+    float side = fminf(s->rect.width * 0.62f, wellH * 0.4f);
+    float cx = s->rect.x + s->rect.width / 2, cy = wellY + wellH * 0.4f;
+    return (Rectangle){ cx - side / 2, cy - side / 2, side, side };
 }
 static void advanceSide(int idx, float dt) {
     ZenSide *s = &g_side[idx];
@@ -422,11 +540,24 @@ static void advanceSide(int idx, float dt) {
     s->ink += (target - s->ink) * clampf(dt * rate, 0.0f, 1.0f);
     if (fabsf(s->ink - target) < 0.002f) s->ink = target;
     s->timerAlpha += ((s->active ? 1.0f : 0.0f) - s->timerAlpha) * clampf(dt * 8.0f, 0.0f, 1.0f);
+    float prevActive = s->activeAge, prevRelease = s->releaseAge;
     s->activeAge += dt;
     if (s->popAge >= 0) { s->popAge += dt; if (s->popAge > POP_TIME) s->popAge = -1; }
     s->tierAge += dt;
     s->counterPop += dt;
     s->releaseAge += dt;
+    // W-312 ink: the 静 seal lands on the well, the hanko on the total
+    if (g_ink && s->active && prevActive < SEAL_SLAM && s->activeAge >= SEAL_SLAM) {
+        s->sealed = true;
+        if (g_shake) shakeScreen(2.5f);
+        Rectangle sr = sealRect(s);
+        for (int k = 0; k < 4; k++)
+            spawnDroplets(idx, sr.x, k < 2 ? sr.y + sr.height : sr.y + sr.height * 0.5f, sr.width, 3, 160.0f);
+    }
+    if (g_ink && s->releaseLines > 0 && prevRelease < HANKO_DELAY + HANKO_SLAM && s->releaseAge >= HANKO_DELAY + HANKO_SLAM &&
+        g_shake)
+        shakeScreen(3.0f);
+    if (!s->active && s->ink <= 0.0f) s->sealed = false;
     s->flash -= dt * 6.0f;
     if (s->flash < 0) s->flash = 0;
     for (int i = 0; i < s->throwCount; i++) {
@@ -477,8 +608,14 @@ static void advanceShared(float dt) {
         ZenFrag *f = &g_frags[i];
         f->age += dt;
         if (f->age >= f->life) continue;
-        f->vy += (f->kind == FRAG_DROP ? 900.0f : 1250.0f) * dt;
-        f->vx *= 1.0f - 0.6f * dt;
+        static const float GRAVITY[] = { 1250.0f, 900.0f, 760.0f, 1400.0f, 520.0f, 680.0f };
+        static const float DRAG[] = { 0.6f, 0.6f, 1.6f, 0.4f, 2.6f, 1.0f };
+        f->vy += GRAVITY[f->kind] * dt;
+        f->vx *= 1.0f - DRAG[f->kind] * dt;
+        if (f->kind == FRAG_SCRAP) {   // washi flutters: it drifts sideways as it turns
+            f->vy *= 1.0f - 1.2f * dt;
+            f->vx += sinf(f->flip) * 90.0f * dt;
+        }
         f->x += f->vx * dt;
         f->y += f->vy * dt;
         f->rot += f->vr * dt;
@@ -500,6 +637,7 @@ void zenFxFrame(GameState *gameState, float dt) {
         g_particles = g_settings->ParticlesEnabled != 0;
         g_particleScale = g_settings->ParticleScale > 0 ? g_settings->ParticleScale : 1.0f;
         g_shake = g_settings->ShakeEnabled != 0;
+        g_ink = g_settings->ZenStyle == ZEN_STYLE_INK;
     }
     int menu = gameState->menuState != NULL ? (int)gameState->menuState->whichMenu : gamingMenu;
     bool match = menu == gamingMenu || menu == multiplayerMenu;
@@ -799,6 +937,130 @@ static void drawTotal(const ZenSide *s) {
         uiDrawText(FACE_UI_BOLD, sent, (Vector2){ cx - sw / 2, y + bh + 14 }, TYPE_HEADING, ColorAlpha(THEME_GOLD, alpha));
     }
 }
+// ---- W-312 ink: the 静 seal and the hanko --------------------------------------
+static void ensureInkTextures(void) {
+    if (g_inkTexTried || !IsWindowReady()) return;
+    g_inkTexTried = true;
+    Image seal = zenInkBakeSeal(SEAL_TEX, &g_sealHasGlyph);
+    g_sealTex = LoadTextureFromImage(seal);
+    UnloadImage(seal);
+    Image hanko = zenInkBakeHanko(HANKO_TEX_W, HANKO_TEX_H);
+    g_hankoTex = LoadTextureFromImage(hanko);
+    UnloadImage(hanko);
+    if (g_sealTex.id != 0) SetTextureFilter(g_sealTex, TEXTURE_FILTER_BILINEAR);
+    if (g_hankoTex.id != 0) SetTextureFilter(g_hankoTex, TEXTURE_FILTER_BILINEAR);
+}
+// The seal centred on c, side px across, turned rot degrees.
+static void drawSeal(Vector2 c, float side, float rot, float alpha) {
+    if (alpha <= 0.003f) return;
+    ensureInkTextures();
+    if (g_sealTex.id != 0) {
+        DrawTexturePro(g_sealTex, (Rectangle){ 0, 0, (float)g_sealTex.width, (float)g_sealTex.height },
+                       (Rectangle){ c.x, c.y, side, side }, (Vector2){ side / 2, side / 2 }, rot, ColorAlpha(WHITE, alpha));
+        if (g_sealHasGlyph) return;
+    }
+    // no texture or no glyph in the font: a plain drawn seal
+    rlPushMatrix();
+    rlTranslatef(c.x, c.y, 0);
+    rlRotatef(rot, 0, 0, 1);
+    Rectangle r = { -side * 0.45f, -side * 0.45f, side * 0.9f, side * 0.9f };
+    if (g_sealTex.id == 0) DrawRectangleLinesEx(r, side * 0.08f, ColorAlpha(ZEN_SEAL_RED, alpha));
+    uiDrawTextCentered(FACE_DISPLAY, "\u9759", r, side * 0.55f, ColorAlpha(ZEN_SEAL_RED, alpha));
+    rlPopMatrix();
+}
+// The slam: 1.4x to 1x and a quarter turn of rotation in 150 ms, then it
+// holds and fades to the watermark (drawn under the stack by zenFxDrawWellUnder).
+static void drawSealStamp(const ZenSide *s) {
+    if (!g_ink || !s->active) return;
+    float t = s->activeAge;
+    if (t >= SEAL_HOLD + SEAL_FADE) return;
+    Rectangle r = sealRect(s);
+    float scale = 1.0f, rot = -6.0f, alpha = 1.0f;
+    if (t < SEAL_SLAM) {
+        float k = t / SEAL_SLAM, e = k * k;   // speeding up into the paper
+        scale = 1.4f - 0.4f * e;
+        rot = -15.0f + 9.0f * e;
+        alpha = clampf(k * 3.0f, 0.0f, 1.0f);
+    } else {
+        float u = t - SEAL_SLAM;
+        scale = 1.0f - 0.025f * expf(-u * 18.0f) * cosf(u * 40.0f);   // the press settles
+        if (t > SEAL_HOLD) alpha = 1.0f - (t - SEAL_HOLD) / SEAL_FADE;
+    }
+    Vector2 c = { r.x + r.width / 2, r.y + r.height / 2 };
+    if (t < SEAL_SLAM) {   // its shadow, closing in as it comes down
+        float lift = (1.0f - t / SEAL_SLAM) * r.width * 0.08f;
+        DrawRectanglePro((Rectangle){ c.x + lift, c.y + lift * 1.4f, r.width * scale * 0.9f, r.height * scale * 0.9f },
+                         (Vector2){ r.width * scale * 0.45f, r.height * scale * 0.45f }, rot,
+                         ColorAlpha(THEME_SUMI, 0.16f * alpha));
+    }
+    drawSeal(c, r.width * scale, rot, alpha);
+}
+void zenFxDrawWellUnder(const Board *board, Rectangle well) {
+    (void)well;
+    if (!g_ink || !IsWindowReady()) return;
+    int i = sideOfBoard(board);
+    if (i < 0) return;
+    const ZenSide *s = &g_side[i];
+    if (!s->sealed || s->ink <= 0.0f) return;
+    Rectangle r = sealRect(s);
+    drawSeal((Vector2){ r.x + r.width / 2, r.y + r.height / 2 }, r.width, -6.0f, SEAL_WATERMARK * s->ink);
+}
+// The release total as a red hanko stamped on the board: "N LINES" over
+// "+M SENT" in cream, the box slamming down in 120 ms once the burst is out.
+static void drawHankoTotal(const ZenSide *s) {
+    float age = s->releaseAge - HANKO_DELAY;
+    if (age < 0.0f || age >= TOTAL_TIME || s->releaseLines <= 0) return;
+    float alpha = age > TOTAL_TIME - 0.4f ? (TOTAL_TIME - age) / 0.4f : 1.0f;
+    float scale = 1.0f, rot = -4.0f;
+    if (age < HANKO_SLAM) {
+        float k = age / HANKO_SLAM, e = k * k;
+        scale = 1.5f - 0.5f * e;
+        rot = -11.0f + 7.0f * e;
+        alpha *= clampf(k * 3.0f, 0.0f, 1.0f);
+    } else {
+        float u = age - HANKO_SLAM;
+        scale = 1.0f - 0.03f * expf(-u * 16.0f) * cosf(u * 36.0f);
+    }
+    float w = fminf(s->rect.width * 0.88f, 320.0f);
+    float h = w * ((float)HANKO_TEX_H / HANKO_TEX_W);
+    Vector2 c = { s->rect.x + s->rect.width / 2, s->rect.y + s->rect.height * 0.46f };
+    ensureInkTextures();
+    rlDrawRenderBatchActive();
+    rlPushMatrix();
+    rlTranslatef(c.x, c.y, 0);
+    rlRotatef(rot, 0, 0, 1);
+    rlScalef(scale, scale, 1);
+    // its shadow on the paper, then the stamp
+    DrawRectangleRec((Rectangle){ -w / 2 + 4, -h / 2 + 6, w, h }, ColorAlpha(THEME_SUMI, 0.22f * alpha));
+    if (g_hankoTex.id != 0)
+        DrawTexturePro(g_hankoTex, (Rectangle){ 0, 0, (float)g_hankoTex.width, (float)g_hankoTex.height },
+                       (Rectangle){ -w / 2, -h / 2, w, h }, (Vector2){ 0, 0 }, 0.0f, ColorAlpha(WHITE, alpha));
+    else
+        DrawRectangleRec((Rectangle){ -w / 2, -h / 2, w, h }, ColorAlpha(ZEN_SEAL_RED, alpha));
+    char big[24], sent[24];
+    snprintf(big, sizeof(big), "%d LINE%s", s->releaseLines, s->releaseLines == 1 ? "" : "S");
+    bool hasSent = s->releaseSent >= 0;
+    if (hasSent) snprintf(sent, sizeof(sent), "+%d SENT", s->releaseSent);
+    float bsz = uiFitSize(FACE_DISPLAY, big, w * 0.78f, h * (hasSent ? 0.30f : 0.38f), 12.0f);
+    float ssz = clampf(h * 0.17f, 11.0f, 30.0f);
+    ssz = uiFitSize(FACE_UI_BOLD, hasSent ? sent : "", w * 0.7f, ssz, 10.0f);
+    float bh = uiCapHeight(FACE_DISPLAY, bsz), sh = hasSent ? uiCapHeight(FACE_UI_BOLD, ssz) : 0.0f;
+    float gap = hasSent ? h * 0.11f : 0.0f;
+    float y = -(bh + gap + sh) / 2;
+    Color ink = ColorAlpha((Color){ 0xFB, 0xF3, 0xE4, 0xFF }, 0.96f * alpha);
+    float bw = uiTextWidth(FACE_DISPLAY, big, bsz);
+    uiDrawText(FACE_DISPLAY, big, (Vector2){ -bw / 2, y }, bsz, ink);
+    if (hasSent) {
+        float sw = uiTextWidth(FACE_UI_BOLD, sent, ssz);
+        uiDrawText(FACE_UI_BOLD, sent, (Vector2){ -sw / 2, y + bh + gap }, ssz, ink);
+    }
+    rlDrawRenderBatchActive();
+    rlPopMatrix();
+}
+bool zenFxHidesActionText(const GameState *gameState) {
+    if (gameState == NULL || gameState->settings == NULL || gameState->settings->ZenStyle != ZEN_STYLE_INK) return false;
+    return strcmp(gameState->actionText, "zen") == 0;
+}
 static void drawSideOverlay(const ZenSide *s) {
     if (!s->present) return;
     float scale = popScale(s);
@@ -858,22 +1120,37 @@ static void drawSideOverlay(const ZenSide *s) {
                  ColorAlpha(THEME_GOLD, 1.0f - k));
         DrawRectangleRec(s->rect, ColorAlpha(WHITE, 0.35f * (1.0f - k)));
     }
+    drawSealStamp(s);
     if (s->flash > 0) DrawRectangleRec(s->rect, ColorAlpha(WHITE, 0.85f * s->flash));
     if (push) {
         rlDrawRenderBatchActive();
         rlPopMatrix();
     }
     if (s->character == CHARACTER_JIAWEI || s->active) drawTimerBar(s);
-    drawTotal(s);
+}
+// The release total, over the fragments: the banner, or the hanko in Ink.
+static void drawSideTotal(const ZenSide *s) {
+    if (!s->present) return;
+    if (g_ink) drawHankoTotal(s);
+    else drawTotal(s);
 }
 static void drawFragments(void) {
     for (int i = 0; i < g_fragCount; i++) {
         const ZenFrag *f = &g_frags[i];
         float a = clampf(1.0f - f->age / f->life, 0, 1);
         a = a < 0.4f ? a / 0.4f : 1.0f;
-        if (f->kind == FRAG_DROP) {
-            DrawCircleV((Vector2){ f->x, f->y }, f->size, ColorAlpha(THEME_SUMI, 0.8f * a));
+        Vector2 p = { f->x, f->y };
+        switch (f->kind) {
+        case FRAG_DROP: DrawCircleV(p, f->size, ColorAlpha(THEME_SUMI, 0.8f * a)); continue;
+        case FRAG_DRIP: zenInkDrawDrip(p, (Vector2){ f->vx, f->vy }, f->size, a); continue;
+        case FRAG_SPLAT:
+            zenInkDrawSplat(p, f->size, f->age / 0.08f, f->age / (f->life * 0.8f), f->seed, a);
             continue;
+        case FRAG_SCRAP: zenInkDrawScrap(p, f->size, f->rot, f->flip, f->seed, a); continue;
+        case FRAG_FLECK:
+            zenInkDrawFleck(p, f->size, f->rot, f->color, a * (0.7f + 0.3f * sinf(f->age * 40.0f + f->seed)));
+            continue;
+        default: break;
         }
         float w = f->size * (0.25f + 0.75f * fabsf(cosf(f->flip)));
         bool back = cosf(f->flip) < 0;
@@ -889,6 +1166,7 @@ void zenFxDrawOverlay(GameState *gameState) {
     if (!IsWindowReady()) return;
     for (int i = 0; i < ZENFX_SIDES; i++) drawSideOverlay(&g_side[i]);
     drawFragments();
+    for (int i = 0; i < ZENFX_SIDES; i++) drawSideTotal(&g_side[i]);
 }
 
 // ---- the paper world ---------------------------------------------------------
@@ -986,6 +1264,10 @@ static void hookFillRow(Board *b, int y, int hole, unsigned seed) {
 }
 void zenFxTestHook(GameState *gameState, int what) {
     GameState *gs = gameState;
+    if (what == 6 || what == 7) {   // W-312: the Zen style, Classic / Ink
+        if (gs->settings != NULL) gs->settings->ZenStyle = what == 6 ? ZEN_STYLE_CLASSIC : ZEN_STYLE_INK;
+        return;
+    }
     if (what >= 10) {
         if (gs->botState == NULL) return;
         gs = gs->botState;

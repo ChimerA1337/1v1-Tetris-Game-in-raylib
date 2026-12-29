@@ -11,6 +11,8 @@
 #include "shared/definitions.h"
 #include "shared/audio.h"
 #include "view/meters.h"
+#include "view/zenInk.h"
+#include "view/fonts.h"
 #include "view/hold.h"
 #include "view/preview.h"
 #include "model/bot.h"
@@ -279,5 +281,67 @@ void test_zenfx_splash_stays_in_its_side(void) {
         }
     CHECK(runs == 2 * RESOLUTION_COUNT);
     zenFxReset();
+    freeGameState(gs);
+}
+// W-312: the Ink style's baked stamps. The display font carries 静, the seal
+// has a red border and glyph with clear corners and uneven ink; the hanko is
+// a red box with clear corners.
+static bool isSealRed(Color c) { return c.a > 120 && c.r > 150 && c.g < 90 && c.b < 80; }
+void test_zen_ink_stamps_bake(void) {
+    CHECK(fontsLoadMetrics());
+    CHECK(uiHasGlyph(FACE_DISPLAY, 0x9759));
+    bool glyph = false;
+    Image seal = zenInkBakeSeal(192, &glyph);
+    CHECK(glyph);
+    CHECK(seal.width == 192 && seal.height == 192 && seal.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    Color *px = (Color *)seal.data;
+    CHECK(px[0].a == 0 && px[191].a == 0 && px[191 * 192].a == 0 && px[192 * 192 - 1].a == 0);
+    int border = 0, centre = 0, faint = 0;
+    for (int y = 0; y < 192; y++)
+        for (int x = 0; x < 192; x++) {
+            Color c = px[y * 192 + x];
+            bool inBorder = (x >= 14 && x <= 22) || (x >= 170 && x <= 178) || (y >= 14 && y <= 22) || (y >= 170 && y <= 178);
+            bool inGlyph = x > 50 && x < 142 && y > 50 && y < 142;
+            if (inBorder && isSealRed(c)) border++;
+            if (inGlyph && isSealRed(c)) centre++;
+            if (c.a > 0 && c.a < 200) faint++;
+        }
+    CHECK(border > 2000);       // most of the ring is inked
+    CHECK(centre > 1200);       // the glyph is there
+    CHECK(faint > 300);         // and the ink is not flat
+    UnloadImage(seal);
+    Image hanko = zenInkBakeHanko(288, 176);
+    CHECK(hanko.width == 288 && hanko.height == 176);
+    px = (Color *)hanko.data;
+    CHECK(px[0].a == 0 && px[287].a == 0);
+    int red = 0;
+    for (int y = 40; y < 136; y++)
+        for (int x = 40; x < 248; x++) red += isSealRed(px[y * 288 + x]);
+    CHECK(red > 208 * 96 * 8 / 10);
+    UnloadImage(hanko);
+}
+// W-312: Ink swaps the release for ink and paper (and keeps it in the board,
+// see the splash test), hides the small "zen" label, and Classic keeps it.
+void test_zen_ink_style_swaps(void) {
+    GameState *gs = zenGame(true);
+    gs->settings->ZenStyle = ZEN_STYLE_INK;
+    zenFxTestHook(gs, 4);
+    zenFxTestHook(gs, 1);
+    CHECK(strcmp(gs->actionText, "zen") == 0);
+    CHECK(zenFxHidesActionText(gs));
+    gs->settings->ZenStyle = ZEN_STYLE_CLASSIC;
+    CHECK(!zenFxHidesActionText(gs));
+    zenFxTestHook(gs, 7);
+    CHECK(gs->settings->ZenStyle == ZEN_STYLE_INK);
+    step(gs, 0.3f);
+    zenFxTestHook(gs, 5);
+    step(gs, 0.5f);
+    zenFxTestHook(gs, 2);
+    zenFxFrame(gs, 0.016f);
+    CHECK(zenFxFragmentCount() > 20);
+    step(gs, 0.62f);
+    CHECK(zenFxFragmentCount() == 0);
+    zenFxTestHook(gs, 6);
+    CHECK(gs->settings->ZenStyle == ZEN_STYLE_CLASSIC);
     freeGameState(gs);
 }

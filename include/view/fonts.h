@@ -24,6 +24,9 @@ void fontsFree(void);
 bool fontsHaveMetrics(void);
 bool fontsHaveAtlases(void);
 bool uiHasGlyph(FontFace face, int codepoint);
+// W-312: a copy of one glyph's coverage (grayscale, the largest atlas size),
+// for baking it into a texture; an empty image (data NULL) when it is missing.
+Image uiGlyphImage(FontFace face, int codepoint);
 // Sizes are em sizes in px. Draw positions give the top of the capitals.
 float uiCapHeight(FontFace face, float size);
 // Top y that centres the cap height of a line inside box.

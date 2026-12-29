@@ -323,6 +323,22 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Settings: Particles off drops the fragments, droplets, sparks and ink
     washes (Particles amount scales them). Screen shake off drops the pop and
     the landing shakes. Bloom dims under the paper so it does not wash out.
+  - Zen style (Settings → Graphics, Scene; Classic by default): Classic is
+    all of the above. Ink (`src/view/zenInk.c`) is Jiawei's own look and
+    swaps three things:
+    - Activation: a 静 seal (seal red #C8382E, a rough hand-stamped square
+      border, uneven ink) slams onto his well, 1.4x to 1x with a slight turn
+      in 150 ms, with a small shake. It holds, then fades over 0.5 s to a 15 %
+      watermark under the stack for the rest of Zen. It replaces the small
+      "zen" label. The glyph comes from Dela Gothic One (subset with U+9759);
+      the seal and the hanko are baked once on the CPU into textures.
+    - Release: the inked stack bursts into sumi splashes (blobby, with spikes,
+      flung droplets and a running drip) and falling drips; the zen lines
+      into torn cream washi (mostly), some ink, and jade flecks. Same
+      containment and 0.6 s as Classic.
+    - Total: "N LINES / +M SENT" in cream inside a red hanko box with a rough
+      edge and a knocked-out inner line, stamped down 0.2 s after the burst.
+      The gold counter in the bank stays.
 - **Piece symbols** (Settings → Colours, off by default): a faint mark per
   piece type on every cell, as a colour-blind aid.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings
