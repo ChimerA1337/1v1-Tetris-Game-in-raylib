@@ -158,6 +158,12 @@ def game_sounds():
         "laststand": (2, mix(*[(t, hit("hand_drum", 0.4 + t, 0.4)) for t in (0, 0.12, 0.22, 0.30, 0.37)],
                              (0.44, hit("taiko_big", 1, 1.1)), (0.46, hit("gong", 0.5, 1.4)))),
         "emote": (-8, mix(*run([8, 10], 0.08, 0.6, 0.3))),
+        # W-260 hold-to-restart: three quiet rising woodblock ticks, then a
+        # wood + claves clack when it fires.
+        "holdtick1": (-16, hit("tick", cut=0.06, semi=0)),
+        "holdtick2": (-15, hit("tick", cut=0.06, semi=3)),
+        "holdtick3": (-14, hit("tick", cut=0.06, semi=5)),
+        "holdconfirm": (-9, mix((0, hit("wood", 0.8, 0.12, 5)), (0.05, hit("claves", 0.6, 0.14, 7)))),
     }
     for i in range(16):
         s[f"combo{i}"] = (-3 + i * 0.15, mix((0, note(i, 0.7, 0.75)), (0, hit("crack", 0.25, 0.08, i / 3))))

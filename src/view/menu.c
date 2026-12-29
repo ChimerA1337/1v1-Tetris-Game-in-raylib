@@ -185,7 +185,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->save = createSaveButton();
     menu->settings = settings;
     menu->gameState = gameState;
-    menu->fieldCount = 33;
+    menu->fieldCount = 34;
     menu->fields = malloc(sizeof(SettingField) * menu->fieldCount);
     menu->editingField = -1;
     menu->editBuffer[0] = '\0';
@@ -224,6 +224,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
     addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
+    addField(menu, i++, "Controls", "Restart / forfeit (hold)", SETTING_KEY, &settings->Restart, 0, 0);
     menu->handle = handleSettingsMenu;
     return menu;
 }

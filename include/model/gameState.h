@@ -3,6 +3,7 @@
 #include "model/board.h"
 #include "model/randomizer.h"
 #include "shared/definitions.h"
+#include "model/holdAction.h"
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct Tetrimino Mino;
@@ -168,6 +169,7 @@ typedef struct GameState {
     float combatTickerAge[4];
     uint8_t combatTickerEvent[4];
     int combatTickerCount;
+    HoldAction holdAction;  // W-260 hold-to-restart / forfeit (kept across resetGame)
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

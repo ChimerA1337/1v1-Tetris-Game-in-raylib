@@ -251,6 +251,7 @@ static void frameBody(void) {
                     } else {
                         if (!frozen) stepPlayerInputs(gameState, dt);
                     }
+                    holdActionStep(gameState, GetFrameTime());
                     if(bot != NULL) {
                         if (matchLive(gameState) && bot->countdown <= 0) {  // the match is over once either side is out
                             bot->stamina += bot->staminaRegen * lastStandRegenMult(bot) * botDt;
@@ -320,6 +321,7 @@ static void frameBody(void) {
                     if(bot != NULL) drawStatsPanel(bot, bot->settings->StartX, "BOT", true);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
+                    drawHoldActionBar(gameState);
                     if(bot != NULL && bot->dead)
                         drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
@@ -333,6 +335,7 @@ static void frameBody(void) {
                         stepPlayerInputs(gameState, dt);
                         selfplayTick(gameState, dt);
                     }
+                    holdActionStep(gameState, GetFrameTime());
                     netTickSeries(gameState, GetFrameTime());
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
@@ -374,6 +377,7 @@ static void frameBody(void) {
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
                     drawGameTimer(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
+                    drawHoldActionBar(gameState);
                     if (network->series.phase == MATCH_ROUND_OVER || network->series.phase == MATCH_SERIES_OVER) {
                         bool selfWon = network->series.lastWinner == netSelfSide(network);
                         drawEndSeal(gameState, !selfWon);

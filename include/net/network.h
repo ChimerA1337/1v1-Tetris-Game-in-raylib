@@ -42,16 +42,30 @@ typedef struct StartPayload {
     uint8_t format;
     uint8_t round;
 } StartPayload;
+// W-260: KO and ROUND_END carry why the round ended. The byte is appended, so
+// an older peer still reads the first bytes and simply ignores it, and a short
+// (old) message decodes as a plain top-out.
+#define ROUND_REASON_TOPOUT 0
+#define ROUND_REASON_FORFEIT 1
 typedef struct KoPayload {
     uint8_t round;
+    uint8_t reason;        // ROUND_REASON_*; absent from pre-W-260 peers
 } KoPayload;
+#define KO_PAYLOAD_MIN 1
 typedef struct RoundEndPayload {
     uint8_t round;
     uint8_t winner;        // SERIES_SIDE_HOST / SERIES_SIDE_CLIENT
     uint8_t hostWins;
     uint8_t clientWins;
     uint8_t format;
+    uint8_t reason;        // ROUND_REASON_*; absent from pre-W-260 peers
 } RoundEndPayload;
+#define ROUND_END_PAYLOAD_MIN 5
+// Wire encode/decode; decode returns false for a payload too short to use.
+size_t netEncodeKo(uint8_t round, uint8_t reason, uint8_t *out, size_t cap);
+bool netDecodeKo(const void *payload, size_t len, KoPayload *out);
+size_t netEncodeRoundEnd(const RoundEndPayload *p, uint8_t *out, size_t cap);
+bool netDecodeRoundEnd(const void *payload, size_t len, RoundEndPayload *out);
 typedef struct FormatPayload {
     uint8_t format;
     uint8_t clock[2];      // little-endian
@@ -128,6 +142,8 @@ struct NetworkState {
     uint32_t lastSnapshotSum;   // own board checksum at the last snapshot sent
     Series series;
     bool deathHandled;          // this round's top-out was already reported
+    bool localForfeit;          // W-260: this side's loss this round is a forfeit
+    uint8_t lastRoundReason;    // ROUND_REASON_* of the last decided round
 };
 void initializeENet();
 NetworkState *createNetworkState();
@@ -162,8 +178,13 @@ void netStartRound(GameState *gameState);
 void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t round);
 // Called once when the local board tops out during a round.
 void netLocalTopOut(GameState *gameState);
+// W-260: the local player forfeits the round being played (hold R): the board
+// counts as topped out and the peer is told it was a forfeit. False when no
+// round is live or this round's loss was already reported.
+bool netForfeit(GameState *gameState);
 // Host: records the round's winner and tells the joiner.
 void netDecideRound(GameState *gameState, int winnerSide);
+void netDecideRoundReason(GameState *gameState, int winnerSide, uint8_t reason);
 // Per frame while in a match: score-card hold, next round, back to the lobby.
 void netTickSeries(GameState *gameState, float dt);
 // Either player picks Bo1/Bo3/Bo5 in character select (synced, W-204).

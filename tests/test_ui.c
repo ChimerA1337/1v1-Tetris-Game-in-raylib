@@ -28,7 +28,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -311,7 +311,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     layoutFields(menu);
     int visible = 0;
@@ -322,7 +322,7 @@ void test_settings_menu_shows_every_field(void) {
         if (strcmp(menu->fields[i].label, "Das") == 0) das = menu->fields[i].rect.height > 0;
         if (strcmp(menu->fields[i].label, "Arr") == 0) arr = menu->fields[i].rect.height > 0;
     }
-    CHECK(visible == 33);
+    CHECK(visible == 34);
     CHECK(das && arr);
     freeSettingsMenu(menu);
     freeSettings(s);

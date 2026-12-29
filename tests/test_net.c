@@ -13,6 +13,7 @@
 #include "view/theme.h"
 #include "shared/characters.h"
 #include "net/profile.h"
+#include "controller/input.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -624,5 +625,111 @@ void test_lost_hello_is_answered_at_once(void) {
     CHECK(strcmp(g_host->networkState->clientUsername, "joiny") == 0);
     CHECK(g_host->networkState->peerHelloSeen && g_joiner->networkState->peerHelloSeen);
     CHECK(g_loopCount == 0);
+    loopEnd();
+}
+// W-260: the forfeit reason rides on KO / ROUND_END as one appended byte.
+void test_net_forfeit_payload_encode_decode(void) {
+    uint8_t wire[16];
+    KoPayload ko;
+    CHECK(netEncodeKo(3, ROUND_REASON_FORFEIT, wire, sizeof(wire)) == 2);
+    CHECK(netDecodeKo(wire, 2, &ko) && ko.round == 3 && ko.reason == ROUND_REASON_FORFEIT);
+    CHECK(netEncodeKo(3, ROUND_REASON_FORFEIT, wire, 1) == 0);  // no room
+    // an old 1-byte KO is a plain top-out
+    uint8_t old = 2;
+    CHECK(netDecodeKo(&old, 1, &ko) && ko.round == 2 && ko.reason == ROUND_REASON_TOPOUT);
+    CHECK(!netDecodeKo(wire, 0, &ko));
+    CHECK(!netDecodeKo(NULL, 2, &ko));
+    RoundEndPayload in = { 2, SERIES_SIDE_CLIENT, 1, 1, 3, ROUND_REASON_FORFEIT }, out;
+    CHECK(netEncodeRoundEnd(&in, wire, sizeof(wire)) == 6);
+    CHECK(netDecodeRoundEnd(wire, 6, &out));
+    CHECK(out.round == 2 && out.winner == SERIES_SIDE_CLIENT && out.hostWins == 1 && out.clientWins == 1 &&
+          out.format == 3 && out.reason == ROUND_REASON_FORFEIT);
+    // an old 5-byte ROUND_END decodes as a top-out; shorter is rejected
+    CHECK(netDecodeRoundEnd(wire, 5, &out) && out.reason == ROUND_REASON_TOPOUT && out.format == 3);
+    CHECK(!netDecodeRoundEnd(wire, 4, &out));
+    CHECK(netEncodeRoundEnd(&in, wire, 5) == 0);
+    // the old fixed-size checks still pass for the new layouts (old peers read the prefix)
+    CHECK(sizeof(KoPayload) >= KO_PAYLOAD_MIN && sizeof(RoundEndPayload) >= ROUND_END_PAYLOAD_MIN);
+}
+static int applyHoldFor(GameState *gs, float seconds) {
+    int triggers = 0;
+    for (int i = 0; i < (int)(seconds * 60.0f + 0.5f); i++)
+        if (holdActionApply(gs, true, 1.0f / 60.0f) == HOLD_EVENT_TRIGGER) triggers++;
+    holdActionApply(gs, false, 1.0f / 60.0f);
+    return triggers;
+}
+void test_loopback_hold_forfeit_counts_for_the_opponent(void) {
+    loopBegin();
+    loopToMatch(3);
+    endCountdown();
+    NetworkState *hn = g_host->networkState, *jn = g_joiner->networkState;
+    CHECK(holdActionCurrentOutcome(g_joiner) == HOLD_OUTCOME_FORFEIT_ONLINE);
+    // a short hold changes nothing
+    CHECK(applyHoldFor(g_joiner, 1.0f) == 0);
+    deliver();
+    CHECK(netRoundLive(hn) && netRoundLive(jn) && !g_joiner->dead);
+    // round 1: the joiner holds R for 2 s -> KO(forfeit) -> host 1-0
+    int koBefore = g_loopSent[MSG_KO];
+    CHECK(applyHoldFor(g_joiner, 2.05f) == 1);
+    CHECK(g_joiner->dead);
+    CHECK(g_loopSent[MSG_KO] == koBefore + 1);
+    deliver();
+    deliver();
+    CHECK(netWinsSelf(hn) == 1 && netWinsPeer(hn) == 0);
+    CHECK(netWinsSelf(jn) == 0 && netWinsPeer(jn) == 1);
+    CHECK(hn->series.phase == MATCH_ROUND_OVER && jn->series.phase == MATCH_ROUND_OVER);
+    CHECK(hn->lastRoundReason == ROUND_REASON_FORFEIT && jn->lastRoundReason == ROUND_REASON_FORFEIT);
+    CHECK(strcmp(scoreCardForfeitNote(hn), "opponent forfeited") == 0);
+    CHECK(strcmp(scoreCardForfeitNote(jn), "you forfeited") == 0);
+    char buf[64];
+    hn->series.phaseTime = 1.2f;
+    scoreCardFooter(hn, buf, sizeof(buf));
+    CHECK(strcmp(buf, "opponent forfeited  \u00B7  next round in 2") == 0);
+    // no forfeit outside a live round; a second report for the round is ignored
+    CHECK(!holdActionEnabled(g_joiner) && !holdActionEnabled(g_host));
+    CHECK(!netForfeit(g_joiner));
+    CHECK(applyHoldFor(g_host, 3.0f) == 0);
+    CHECK(netWinsSelf(hn) == 1 && netWinsPeer(hn) == 0);
+    // the next round starts by itself as after a top-out, reason cleared
+    netTickSeries(g_host, SERIES_SCORE_HOLD + 0.1f);
+    deliver();
+    CHECK(hn->series.round == 2 && jn->series.round == 2);
+    CHECK(netRoundLive(hn) && netRoundLive(jn));
+    CHECK(!jn->localForfeit && jn->lastRoundReason == ROUND_REASON_TOPOUT && scoreCardForfeitNote(jn) == NULL);
+    endCountdown();
+    // round 2: the host forfeits -> ROUND_END(forfeit) -> 1-1 on both
+    CHECK(applyHoldFor(g_host, 2.05f) == 1);
+    deliver();
+    deliver();
+    CHECK(netWinsSelf(hn) == 1 && netWinsPeer(hn) == 1);
+    CHECK(netWinsSelf(jn) == 1 && netWinsPeer(jn) == 1);
+    CHECK(strcmp(scoreCardForfeitNote(jn), "opponent forfeited") == 0);
+    CHECK(strcmp(scoreCardForfeitNote(hn), "you forfeited") == 0);
+    // round 3: a normal top-out carries no forfeit note
+    netTickSeries(g_host, SERIES_SCORE_HOLD + 0.1f);
+    deliver();
+    endCountdown();
+    topOut(g_joiner);
+    CHECK(hn->series.phase == MATCH_SERIES_OVER && jn->series.phase == MATCH_SERIES_OVER);
+    CHECK(scoreCardForfeitNote(hn) == NULL && scoreCardForfeitNote(jn) == NULL);
+    loopEnd();
+}
+// A pre-W-260 joiner's 1-byte KO still ends the round for the host.
+void test_loopback_old_peer_ko_still_counts(void) {
+    loopBegin();
+    loopToMatch(1);
+    endCountdown();
+    uint8_t oldKo = g_host->networkState->series.round;
+    NetMessage msg = { MSG_KO, 1 };
+    handleNetMessage(g_host, &msg, (char *)&oldKo, 1);
+    CHECK(netWinsSelf(g_host->networkState) == 1);
+    CHECK(g_host->networkState->lastRoundReason == ROUND_REASON_TOPOUT);
+    // and an old 5-byte ROUND_END (no reason byte) is applied by the joiner
+    g_loopCount = 0;
+    uint8_t oldEnd[5] = { oldKo, SERIES_SIDE_HOST, 1, 0, 1 };
+    NetMessage endMsg = { MSG_ROUND_END, 5 };
+    handleNetMessage(g_joiner, &endMsg, (char *)oldEnd, 5);
+    CHECK(netWinsPeer(g_joiner->networkState) == 1);
+    CHECK(g_joiner->networkState->lastRoundReason == ROUND_REASON_TOPOUT);
     loopEnd();
 }

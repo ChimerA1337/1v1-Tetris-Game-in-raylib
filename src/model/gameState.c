@@ -79,6 +79,7 @@ GameState *createGameState() {
     replayReset(gameState, 0);
     gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
+    holdActionReset(&gameState->holdAction);
     gameState->account = createAccountState();
     accountLoadConfig(gameState->account);
     accountRestoreSession(gameState->account);

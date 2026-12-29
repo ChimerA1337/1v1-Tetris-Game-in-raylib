@@ -185,6 +185,7 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
     jput(&j, "\"dead\":%s,\"countdown\":%.2f,\"pieces\":%d,\"linesSent\":%d,\"incoming\":%d,\"elapsed\":%.2f,",
          gs->dead ? "true" : "false", gs->countdown, gs->piecesPlaced, gs->linesSent, gs->linesToRecieve,
          gs->elapsedTime);
+    jput(&j, "\"hold\":%.3f,\"roundReason\":%d,", holdActionProgress(&gs->holdAction), (int)n->lastRoundReason);
     jput(&j, "\"leftHash\":%u,\"rightHash\":%u,\"leftCells\":%d,\"rightCells\":%d,",
          boardOccupancyHash(gs->boards->leftBoard), boardOccupancyHash(gs->boards->rightBoard),
          boardOccupiedCount(gs->boards->leftBoard), boardOccupiedCount(gs->boards->rightBoard));

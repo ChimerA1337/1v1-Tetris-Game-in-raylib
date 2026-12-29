@@ -15,7 +15,9 @@ bool scoreCardVisible(const GameState *gameState);
 void scoreCardScore(const NetworkState *network, char *out, size_t outSize);
 // "ROUND 2 · BEST OF 3" between rounds; "VICTORY" / "DEFEAT" once decided.
 void scoreCardTitle(const NetworkState *network, char *out, size_t outSize);
-// "next round in 2" / "back to the lobby in 4".
+// "next round in 2" / "back to the lobby in 4", led by "opponent forfeited  ·  "
+// or "you forfeited  ·  " when the round ended in a forfeit (W-260).
+const char *scoreCardForfeitNote(const NetworkState *network);
 void scoreCardFooter(const NetworkState *network, char *out, size_t outSize);
 // Gold for the side ahead, cream when level, dimmed for the side behind.
 Color scoreCardDigitColor(const NetworkState *network, bool self);

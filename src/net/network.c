@@ -373,6 +373,8 @@ void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t 
     network->lastRemoteTick = 0;
     network->lastSnapshotSum = 0;
     network->deathHandled = false;
+    network->localForfeit = false;
+    network->lastRoundReason = ROUND_REASON_TOPOUT;
     seriesStartRound(&network->series, round);
     menu->whichMenu = multiplayerMenu;
     gameState->countdown = 3.0f;
@@ -406,16 +408,57 @@ static void reportSeries(GameState *gameState) {
     network->matchReported = true;
     reportMatch(gameState, network->series.wins[SERIES_SIDE_HOST] > network->series.wins[SERIES_SIDE_CLIENT]);
 }
+size_t netEncodeKo(uint8_t round, uint8_t reason, uint8_t *out, size_t cap) {
+    if (cap < sizeof(KoPayload)) return 0;
+    out[0] = round;
+    out[1] = reason;
+    return sizeof(KoPayload);
+}
+bool netDecodeKo(const void *payload, size_t len, KoPayload *out) {
+    if (payload == NULL || len < KO_PAYLOAD_MIN) return false;
+    const uint8_t *b = payload;
+    out->round = b[0];
+    out->reason = len >= 2 ? b[1] : ROUND_REASON_TOPOUT;
+    return true;
+}
+size_t netEncodeRoundEnd(const RoundEndPayload *p, uint8_t *out, size_t cap) {
+    if (cap < sizeof(RoundEndPayload)) return 0;
+    out[0] = p->round;
+    out[1] = p->winner;
+    out[2] = p->hostWins;
+    out[3] = p->clientWins;
+    out[4] = p->format;
+    out[5] = p->reason;
+    return sizeof(RoundEndPayload);
+}
+bool netDecodeRoundEnd(const void *payload, size_t len, RoundEndPayload *out) {
+    if (payload == NULL || len < ROUND_END_PAYLOAD_MIN) return false;
+    const uint8_t *b = payload;
+    out->round = b[0];
+    out->winner = b[1];
+    out->hostWins = b[2];
+    out->clientWins = b[3];
+    out->format = b[4];
+    out->reason = len >= 6 ? b[5] : ROUND_REASON_TOPOUT;
+    return true;
+}
 void netDecideRound(GameState *gameState, int winnerSide) {
+    netDecideRoundReason(gameState, winnerSide, ROUND_REASON_TOPOUT);
+}
+void netDecideRoundReason(GameState *gameState, int winnerSide, uint8_t reason) {
     NetworkState *network = gameState->networkState;
     if (network->player != server) return;
     Series *s = &network->series;
     if (!seriesRoundOver(s, s->round, winnerSide)) return;
-    RoundEndPayload p = { s->round, (uint8_t)winnerSide, s->wins[SERIES_SIDE_HOST], s->wins[SERIES_SIDE_CLIENT], s->format };
-    NetMessage header = { MSG_ROUND_END, sizeof(p) };
-    sendPacket(network, NET_CHANNEL_RELIABLE, &header, &p, sizeof(p));
-    dbgLog("round %d to %s: %d-%d", (int)s->round, winnerSide == SERIES_SIDE_HOST ? "host" : "joiner",
-           (int)p.hostWins, (int)p.clientWins);
+    network->lastRoundReason = reason;
+    RoundEndPayload p = { s->round, (uint8_t)winnerSide, s->wins[SERIES_SIDE_HOST], s->wins[SERIES_SIDE_CLIENT], s->format,
+                          reason };
+    uint8_t wire[sizeof(RoundEndPayload)];
+    size_t n = netEncodeRoundEnd(&p, wire, sizeof(wire));
+    NetMessage header = { MSG_ROUND_END, (uint32_t)n };
+    sendPacket(network, NET_CHANNEL_RELIABLE, &header, wire, n);
+    dbgLog("round %d to %s: %d-%d%s", (int)s->round, winnerSide == SERIES_SIDE_HOST ? "host" : "joiner",
+           (int)p.hostWins, (int)p.clientWins, reason == ROUND_REASON_FORFEIT ? " (forfeit)" : "");
     if (seriesDecided(s)) reportSeries(gameState);
 }
 void netLocalTopOut(GameState *gameState) {
@@ -424,13 +467,24 @@ void netLocalTopOut(GameState *gameState) {
     network->deathHandled = true;
     sendSnapshot(gameState);  // the opponent's view ends on the exact final stack
     network->lastSnapshotSum = netBoardChecksum(gameState);
+    uint8_t reason = network->localForfeit ? ROUND_REASON_FORFEIT : ROUND_REASON_TOPOUT;
     if (network->player == server) {
-        netDecideRound(gameState, SERIES_SIDE_CLIENT);
+        netDecideRoundReason(gameState, SERIES_SIDE_CLIENT, reason);
     } else {
-        KoPayload ko = { network->series.round };
-        NetMessage header = { MSG_KO, sizeof(ko) };
-        sendPacket(network, NET_CHANNEL_RELIABLE, &header, &ko, sizeof(ko));
+        uint8_t wire[sizeof(KoPayload)];
+        size_t n = netEncodeKo(network->series.round, reason, wire, sizeof(wire));
+        NetMessage header = { MSG_KO, (uint32_t)n };
+        sendPacket(network, NET_CHANNEL_RELIABLE, &header, wire, n);
     }
+}
+bool netForfeit(GameState *gameState) {
+    NetworkState *network = gameState->networkState;
+    if (network->deathHandled || network->series.phase != MATCH_PLAYING || gameState->dead) return false;
+    network->localForfeit = true;
+    gameState->dead = true;
+    dbgLog("forfeit round %d", (int)network->series.round);
+    netLocalTopOut(gameState);
+    return true;
 }
 void netTickSeries(GameState *gameState, float dt) {
     NetworkState *network = gameState->networkState;
@@ -646,18 +700,19 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             break;
         }
         case MSG_KO: {
-            if (payloadLen < sizeof(KoPayload) || network->player != server) break;
             KoPayload ko;
-            memcpy(&ko, payload, sizeof(ko));
-            if (ko.round == series->round) netDecideRound(gameState, SERIES_SIDE_HOST);
+            if (!netDecodeKo(payload, payloadLen, &ko) || network->player != server) break;
+            if (ko.round == series->round) netDecideRoundReason(gameState, SERIES_SIDE_HOST, ko.reason);
             break;
         }
         case MSG_ROUND_END: {
-            if (payloadLen < sizeof(RoundEndPayload) || network->player != client) break;
             RoundEndPayload p;
-            memcpy(&p, payload, sizeof(p));
-            if (seriesApplyResult(series, p.round, p.winner, p.hostWins, p.clientWins, p.format))
-                dbgLog("round %d result: %d-%d", (int)p.round, (int)p.hostWins, (int)p.clientWins);
+            if (!netDecodeRoundEnd(payload, payloadLen, &p) || network->player != client) break;
+            if (seriesApplyResult(series, p.round, p.winner, p.hostWins, p.clientWins, p.format)) {
+                network->lastRoundReason = p.reason;
+                dbgLog("round %d result: %d-%d%s", (int)p.round, (int)p.hostWins, (int)p.clientWins,
+                       p.reason == ROUND_REASON_FORFEIT ? " (forfeit)" : "");
+            }
             break;
         }
         case MSG_FORMAT: {
