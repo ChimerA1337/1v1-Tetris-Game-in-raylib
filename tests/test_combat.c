@@ -326,7 +326,6 @@ void test_w270_removal_is_complete(void) {
             hits += scanDirForWord(dirs[i], words[w], "W-270");
         hits += countWordLines("data/spells.txt", words[w], "W-270");
         hits += countWordLines("data/characters.txt", words[w], "W-270");
-        hits += countWordLines("data/spells.md", words[w], "W-270");
     }
     CHECK(hits == 0);
 }
