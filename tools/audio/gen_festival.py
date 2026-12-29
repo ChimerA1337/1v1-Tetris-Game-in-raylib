@@ -152,12 +152,7 @@ def game_sounds():
         "undo": (-4, mix((0, hit("gliss_down", 0.7, 0.6, 3)), (0.02, hit("chimes_down", 0.25, 0.7)))),
         "thunder": (2, mix((0, hit("taiko_big", 1, 1.4, -4)), (0.14, hit("taiko", 0.6, 0.8, -2)),
                            (0.02, hit("gong", 0.4, 1.5, -5)))),
-        "strike": (0, mix((0, hit("clap", 0.5, 0.15, 3)), (0, hit("bell", 0.7, 0.8, 5)))),
         "whiff": (-11, mix((0, hit("guiro", 0.5, 0.2, -5)), (0.05, hit("hand_drum_muted", 0.3, 0.15)))),
-        "heartbeat": (-4, mix((0, hit("taiko", 0.8, 0.22, -2)), (0.19, hit("taiko", 0.5, 0.25, -4)))),
-        "laststand": (2, mix(*[(t, hit("hand_drum", 0.4 + t, 0.4)) for t in (0, 0.12, 0.22, 0.30, 0.37)],
-                             (0.44, hit("taiko_big", 1, 1.1)), (0.46, hit("gong", 0.5, 1.4)))),
-        "emote": (-8, mix(*run([8, 10], 0.08, 0.6, 0.3))),
         # W-260 hold-to-restart: three quiet rising woodblock ticks, then a
         # wood + claves clack when it fires.
         "holdtick1": (-16, hit("tick", cut=0.06, semi=0)),

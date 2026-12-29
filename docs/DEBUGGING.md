@@ -69,7 +69,6 @@ bash tools/playtest.sh tools/scenarios/smoke.txt 30    # scenario, max seconds
 - `TETORISU_AUTOPLAY=<pps>` (web: `?autoplay=<pps>`) lets the built-in bot play
   your own board.
 
-The playtester agent's report format is in `PLAYTEST.md`.
 
 ## Online self-play
 
