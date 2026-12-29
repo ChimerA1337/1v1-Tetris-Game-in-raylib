@@ -14,6 +14,19 @@ typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
 typedef struct BotPlan BotPlan;
+typedef struct ChatState ChatState;
+// W-322: offline cheat commands typed into the chat (model/cheats.c). Reset with
+// the game (resetGame): toggles last until the next restart or rematch.
+typedef struct CheatState {
+    bool used;              // a command ran this game: CHEATS tag, replay not saved
+    bool godmode;           // topping out wipes the board instead
+    bool noStamina;         // stamina stays full
+    bool botPaused;         // vs bot: the bot makes no moves
+    bool botSpeedSet;       // vs bot: /speed changed the bot's pace (restored on reset)
+    float botPpsOrig;
+    int botIgnoreStaminaOrig;
+    int botStaminaPaceOrig;
+} CheatState;
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -207,6 +220,8 @@ typedef struct GameState {
     bool remoteZenActive;
     int remoteZenLines;
     float remoteZenFrac;
+    CheatState cheats;      // W-322
+    ChatState *chat;        // W-321: lobby + match chat log and input (net/chat.c)
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

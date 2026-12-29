@@ -92,6 +92,8 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Rotate180") == 0) settings->Rotate180 = (int)value;
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
         else if(strcmp(key, "Restart") == 0) settings->Restart = (int)value;
+        else if(strcmp(key, "ChatKey") == 0) settings->ChatKey = (int)value;
+        else if(strcmp(key, "ChatMuted") == 0) settings->ChatMuted = value != 0.0f;
         else if(strcmp(key, "Parry") == 0) { /* W-180: legacy parry key from old settings files, ignored */ }
         else if(strcmp(key, "BotDifficulty") == 0) settings->BotDifficulty = (int)value;
         else if(strcmp(key, "BotPreset") == 0) settings->BotPreset = (int)value;
@@ -189,6 +191,8 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
     fprintf(file, "Restart=%d\n", settings->Restart);
+    fprintf(file, "ChatKey=%d\n", settings->ChatKey);
+    fprintf(file, "ChatMuted=%d\n", settings->ChatMuted ? 1 : 0);
     fprintf(file, "BotDifficulty=%d\n", settings->BotDifficulty);
     fprintf(file, "BotPreset=%d\n", settings->BotPreset);
     fprintf(file, "BotRoster=%d\n", BOT_ROSTER_VERSION);
@@ -239,6 +243,8 @@ void setDefaultSettings(Settings *settings) {
     settings->Rotate180 = KEY_V;
     settings->Hold = KEY_C;
     settings->Restart = KEY_R;
+    settings->ChatKey = KEY_T;
+    settings->ChatMuted = 0;
     settings->BotDifficulty = BOT_DIFFICULTY_DEFAULT;
     settings->BotPreset = 0;
 }

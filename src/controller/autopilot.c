@@ -41,6 +41,8 @@ static int keyFromName(const char *name) {
     if (!strcmp(name, "RIGHT")) return KEY_RIGHT;
     if (!strcmp(name, "LSHIFT")) return KEY_LEFT_SHIFT;
     if (!strcmp(name, "F3")) return KEY_F3;
+    if (!strcmp(name, "SLASH")) return KEY_SLASH;
+    if (!strcmp(name, "LCTRL")) return KEY_LEFT_CONTROL;
     if (name[0] >= 'A' && name[0] <= 'Z' && name[1] == '\0') return KEY_A + (name[0] - 'A');
     return -1;
 }
@@ -145,8 +147,18 @@ int uiCharPressed(void) {
     if (vCharHead < vCharCount) return vChars[vCharHead++];
     return 0;
 }
-bool uiKeyDown(int key) {
+// W-321: while the chat input has the keyboard every key query below reads as
+// "not pressed", so no game, menu or Esc-back key fires; the chat reads the
+// keys through the *Raw versions. The capture is set once per frame by
+// chatFrame, before anything else reads keys.
+static bool keyCapture = false;
+void uiSetKeyCapture(bool on) { keyCapture = on; }
+bool uiKeyCaptured(void) { return keyCapture; }
+bool uiKeyDownRaw(int key) {
     return active ? apHeld(key) : IsKeyDown(key);
+}
+bool uiKeyDown(int key) {
+    return keyCapture ? false : uiKeyDownRaw(key);
 }
 static bool frameDrained = false;
 static int frameKeys[32];
@@ -161,11 +173,15 @@ static void drainFrameKeys(void) {
         frameKeys[frameKeyCount++] = k;
 }
 int uiKeyPressedAny(void) {
+    if (keyCapture) return 0;
     if (active) return vPressedCount > 0 ? vPressed[0] : 0;
     drainFrameKeys();
     return frameKeyCount > 0 ? frameKeys[0] : 0;
 }
 bool uiKeyPressed(int key) {
+    return keyCapture ? false : uiKeyPressedRaw(key);
+}
+bool uiKeyPressedRaw(int key) {
     if (!active) {
         drainFrameKeys();
         if (IsKeyPressed(key)) return true;

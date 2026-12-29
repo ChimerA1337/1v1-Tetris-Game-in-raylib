@@ -55,6 +55,8 @@
 #define CLEANSTACK_COST 30.0f
 #define CLEANSTACK_COOLDOWN 120.0f
 #define TSPIN_STREAK_CHARGE 3
+// Ability charge never needs more than this (the series carry and /give clamp to it).
+#define ABILITY_CHARGE_MAX 100.0f
 #define UNDO_FX_DURATION 0.6f
 #define ZEN_FLASH_DURATION 0.25f
 #define PC_ATTACK 8

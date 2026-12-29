@@ -43,6 +43,8 @@ typedef struct Settings {
     int Rotate180;
     int Hold;
     int Restart;   // W-260: hold to restart (solo) / forfeit (vs bot, online)
+    int ChatKey;   // W-321: opens the chat in a match (default T; "/" opens it in command mode)
+    int ChatMuted; // W-321: hide the opponent's chat messages
     int BotDifficulty;
     int BotPreset;
 }Settings;

@@ -80,6 +80,8 @@ void drawResultsCard(GameState *gs, int focus) {
     char v[32];
     float pad = 18;
     uiDrawText(FACE_UI_BOLD, "RESULTS", (Vector2){ r.x + pad, r.y + 16 }, TYPE_CAPTION, ColorAlpha(THEME_MUTED, ease));
+    if (gs->cheats.used)
+        drawCheatsTag(r.x + pad + uiTextWidth(FACE_UI_BOLD, "RESULTS", TYPE_CAPTION) + 10, r.y + 13, ease);
     int secs = (int)st.time;
     snprintf(v, sizeof(v), "%02d:%02d", secs / 60, secs % 60);
     uiDrawTabularRight(FACE_UI_BOLD, v, r.x + r.width - pad, r.y + 16, TYPE_CAPTION, ColorAlpha(THEME_MUTED, ease));
