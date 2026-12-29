@@ -18,6 +18,7 @@
 #include "view/stats.h"
 #include "view/menu.h"
 #include "view/particles.h"
+#include "view/meters.h"
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "shared/characters.h"
@@ -37,7 +38,18 @@
 #define POP_SCALE 0.085f
 #define TOTAL_TIME 2.1f        // the release total stays this long
 #define PAPER_WELL ((Color){ 0xFB, 0xF8, 0xF1, 0xFF })
+#define FRAG_LIFE_MAX 0.6f     // W-311: every fragment and droplet is gone in 600 ms
+#define FRAG_FLOOR_PAD 4.0f    // the splash box ends just under the board
+#define FRAG_SIDE_PAD 2.0f     // and 2 px left of the board (the hold sits 3 px off it)
 
+// W-311: where a side's fragments may fly. The board (buffer rows included)
+// out to its frame, plus the meters' column beside it (the gutter, from under
+// the hold down), clipped at the screen's centre line and the other board.
+typedef struct {
+    Rectangle box;             // the board, padded
+    float gutterX, gutterTop;  // the gutter's left edge and its top
+    bool valid;
+} ZenBounds;
 typedef struct {
     float y0, y1;              // screen y of the row's top, from and to
     float age, delay;
@@ -63,6 +75,7 @@ typedef struct {
     bool seeded;
     ZenThrow throws[ZEN_FX_ROWS];
     int throwCount;
+    ZenBounds bounds;
     float releaseAge;          // since the last release (large: none)
     int releaseLines, releaseSent;
     float flash;               // the release's white flash, 1..0
@@ -71,10 +84,12 @@ typedef struct {
     bool snapOcc[ZEN_SNAP_W * ZEN_SNAP_H];
     Color snapCol[ZEN_SNAP_W * ZEN_SNAP_H];
 } ZenSide;
+typedef enum { FRAG_CELL, FRAG_DROP } ZenFragKind;
 typedef struct {
     float x, y, vx, vy, rot, vr, flip, vflip, size, age, life;
+    float ext;                 // half the drawn extent, rotation included
     Color color;
-    bool ink;                  // an ink droplet rather than a block fragment
+    unsigned char kind, side;
 } ZenFrag;
 typedef struct { float x, y, r, vx, vy, phase; } ZenBlot;
 
@@ -160,11 +175,42 @@ static bool readSide(GameState *gs, int side, ZenInput *in) {
     return true;
 }
 
-static void spawnDroplets(float x, float y, float w, int n, float speed) {
+// Keeps a fragment in its side's splash box: it glances off the walls and the
+// ceiling and comes to rest on the floor (just under the board).
+static void containFrag(ZenFrag *f) {
+    const ZenBounds *b = &g_side[f->side].bounds;
+    if (!b->valid) return;
+    float x0 = b->box.x, x1 = b->box.x + b->box.width;
+    float y0 = b->box.y, y1 = b->box.y + b->box.height;
+    if (f->y - f->ext >= b->gutterTop && b->gutterX < x0) x0 = b->gutterX;
+    float e = f->ext;
+    float lo = x0 + e, hi = x1 - e;
+    if (lo > hi) lo = hi = (x0 + x1) / 2;
+    if (f->x < lo) { f->x = lo; f->vx = fabsf(f->vx) * 0.35f; }
+    if (f->x > hi) { f->x = hi; f->vx = -fabsf(f->vx) * 0.35f; }
+    float top = y0 + e, floor = y1 - e;
+    if (top > floor) top = floor = (y0 + y1) / 2;
+    if (f->y < top) { f->y = top; f->vy = fabsf(f->vy) * 0.3f; }
+    if (f->y > floor) {
+        f->y = floor;
+        f->vy = -fabsf(f->vy) * 0.2f;
+        f->vx *= 0.6f;
+        f->vr *= 0.5f;
+    }
+}
+static ZenFrag *newFrag(int side, ZenFragKind kind) {
+    if (g_fragCount >= ZEN_MAX_FRAGS) return NULL;
+    ZenFrag *f = &g_frags[g_fragCount++];
+    memset(f, 0, sizeof(*f));
+    f->side = (unsigned char)side;
+    f->kind = (unsigned char)kind;
+    return f;
+}
+static void spawnDroplets(int side, float x, float y, float w, int n, float speed) {
     if (!g_particles) return;
     n = (int)(n * g_particleScale);
     for (int i = 0; i < n && g_fragCount < ZEN_MAX_FRAGS; i++) {
-        ZenFrag *f = &g_frags[g_fragCount++];
+        ZenFrag *f = newFrag(side, FRAG_DROP);
         f->x = x + frand() * w;
         f->y = y;
         float a = frange(-2.9f, -0.25f);
@@ -173,14 +219,17 @@ static void spawnDroplets(float x, float y, float w, int n, float speed) {
         f->vy = sinf(a) * v;
         f->rot = 0; f->vr = 0; f->flip = 0; f->vflip = 0;
         f->size = frange(1.5f, 4.0f);
+        f->ext = f->size;
         f->age = 0;
-        f->life = frange(0.35f, 0.7f);
+        f->life = frange(0.35f, FRAG_LIFE_MAX);
         f->color = THEME_SUMI;
-        f->ink = true;
+        containFrag(f);
     }
 }
-// The release: every cell of the board bursts outward as a tumbling fragment.
-static void spawnShatter(ZenSide *s) {
+// The release: every cell of the board bursts outward as a tumbling fragment,
+// inside its own board (W-311: never over the next queue or the other side).
+static void spawnShatter(int side) {
+    ZenSide *s = &g_side[side];
     if (!s->snapValid || !g_particles) return;
     float cx = s->rect.x + s->rect.width / 2, cy = s->rect.y + s->rect.height * 0.62f;
     float keep = clampf(g_particleScale, 0.15f, 1.5f);
@@ -189,31 +238,75 @@ static void spawnShatter(ZenSide *s) {
             int i = y * ZEN_SNAP_W + x;
             if (!s->snapOcc[i]) continue;
             if (frand() > keep) continue;
-            if (g_fragCount >= ZEN_MAX_FRAGS) return;
-            ZenFrag *f = &g_frags[g_fragCount++];
+            ZenFrag *f = newFrag(side, FRAG_CELL);
+            if (f == NULL) return;
             f->x = s->rect.x + (x + 0.5f) * s->bs;
             f->y = s->rect.y + (y + 0.5f) * s->bs;
             float dx = f->x - cx, dy = f->y - cy;
             float d = sqrtf(dx * dx + dy * dy) + 1.0f;
-            float sp = frange(260.0f, 720.0f) * (s->tier ? 1.25f : 1.0f);
-            f->vx = dx / d * sp + frange(-80, 80);
-            f->vy = dy / d * sp - frange(120.0f, 380.0f);
+            float sp = frange(150.0f, 420.0f) * (s->tier ? 1.15f : 1.0f);
+            f->vx = dx / d * sp + frange(-50, 50);
+            f->vy = dy / d * sp - frange(80.0f, 260.0f);
             f->rot = frange(0, 360);
             f->vr = frange(-540, 540);
             f->flip = frange(0, 6.28f);
             f->vflip = frange(-9, 9);
             f->size = s->bs * frange(0.7f, 1.05f);
+            f->ext = f->size * 0.72f;
             f->age = 0;
-            f->life = frange(0.9f, 1.5f);
+            f->life = frange(0.42f, FRAG_LIFE_MAX);
             Color c = s->snapCol[i];
             // zen lines burst as paper and jade; pieces show their true colour again
             if (isZenRowColor(c)) c = frand() < 0.5f ? THEME_PAPER : (frand() < 0.5f ? THEME_JADE : THEME_GOLD);
             else if (isGarbageColor(c)) c = THEME_GARBAGE;
             f->color = c;
-            f->ink = false;
+            containFrag(f);
         }
 }
 
+static void setGeometry(int idx, const ZenInput *in) {
+    ZenSide *s = &g_side[idx];
+    if (!in->present) return;
+    Board *b = in->board;
+    float bs = g_settings != NULL ? (float)g_settings->BlockSize : 30.0f;
+    s->bs = bs;
+    s->cols = b->xBlocks;
+    s->rows = b->yBlocks;
+    s->rect = (Rectangle){ (float)b->startX, (float)b->startY, b->xBlocks * bs, b->yBlocks * bs };
+}
+// W-311: the splash box (see ZenBounds). The gutter is the meters' column on
+// the board's left, below the hold; the next queue sits on its right, 1 px off.
+static void computeBounds(int idx, bool present, const bool *presentAll) {
+    ZenSide *s = &g_side[idx];
+    if (!present) return;
+    Rectangle r = s->rect;
+    float x0 = r.x - FRAG_SIDE_PAD, x1 = r.x + r.width;   // the next queue starts 1 px past the board
+    float y0 = r.y, y1 = r.y + r.height + FRAG_FLOOR_PAD;
+    float gx = r.x - METER_COLUMN_W;
+    float gTop = r.y - 2.0f * (float)OUTLINE_THICKNESS + 3.0f * s->bs + 4.0f;   // the hold's bottom
+    float W = g_settings != NULL && g_settings->ScreenWidth > 0 ? (float)g_settings->ScreenWidth : 1600.0f;
+    float mid = W / 2.0f;
+    bool leftHalf = r.x + r.width / 2.0f < mid;
+    if (leftHalf) {
+        if (x1 > mid) x1 = mid;
+    } else {
+        if (x0 < mid) x0 = mid;
+        if (gx < mid) gx = mid;
+    }
+    for (int j = 0; j < ZENFX_SIDES; j++) {
+        if (j == idx || !presentAll[j]) continue;
+        Rectangle o = g_side[j].rect;
+        if (o.x >= r.x + r.width / 2.0f) {
+            if (x1 > o.x - 1.0f) x1 = o.x - 1.0f;
+        } else {
+            if (x0 < o.x + o.width + 1.0f) x0 = o.x + o.width + 1.0f;
+            if (gx < o.x + o.width + 1.0f) gx = o.x + o.width + 1.0f;
+        }
+    }
+    if (x1 < x0) x1 = x0;
+    if (gx < 0) gx = 0;
+    s->bounds = (ZenBounds){ { x0, y0, x1 - x0, y1 - y0 }, gx, gTop, true };
+}
 static void onSideFrame(int idx, const ZenInput *in) {
     ZenSide *s = &g_side[idx];
     if (!in->present) {
@@ -222,14 +315,10 @@ static void onSideFrame(int idx, const ZenInput *in) {
         return;
     }
     Board *b = in->board;
-    float bs = g_settings != NULL ? (float)g_settings->BlockSize : 30.0f;
+    float bs = s->bs;
     s->present = true;
     s->remote = in->remote;
     s->character = in->character;
-    s->bs = bs;
-    s->cols = b->xBlocks;
-    s->rows = b->yBlocks;
-    s->rect = (Rectangle){ (float)b->startX, (float)b->startY, b->xBlocks * bs, b->yBlocks * bs };
     if (!s->seeded) {
         s->seeded = true;
         s->bankSerial = in->bankSerial;
@@ -252,7 +341,7 @@ static void onSideFrame(int idx, const ZenInput *in) {
         s->releaseAge = 99;
         if (g_particles)   // ink flicks off the board as it turns
             for (int k = 0; k < 6; k++)
-                spawnDroplets(s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
+                spawnDroplets(idx, s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
     }
     // rows banked (local and bot: the throw knows the rows)
     if (!in->remote && in->bankSerial != s->bankSerial) {
@@ -286,7 +375,7 @@ static void onSideFrame(int idx, const ZenInput *in) {
         if (s->shown < s->lines - flying) s->shown = s->lines - flying;
         if (in->tier && !s->tier) {
             s->tierAge = 0;
-            if (g_particles) spawnDroplets(s->rect.x - 20, s->rect.y + (s->rows - in->lines) * bs, s->rect.width + 40, 40, 520.0f);
+            if (g_particles) spawnDroplets(idx, s->rect.x - 20, s->rect.y + (s->rows - in->lines) * bs, s->rect.width + 40, 40, 520.0f);
         }
         s->tier = in->tier;
         s->frac = in->frac;
@@ -318,14 +407,15 @@ static void onSideFrame(int idx, const ZenInput *in) {
         if (s->releaseLines > 0) {
             s->releaseAge = 0;
             s->flash = 1.0f;
-            spawnShatter(s);
+            spawnShatter(idx);
         }
         s->lines = s->shown = 0;
         s->snapValid = false;
     }
     s->active = in->active;
 }
-static void advanceSide(ZenSide *s, float dt) {
+static void advanceSide(int idx, float dt) {
+    ZenSide *s = &g_side[idx];
     if (!s->present) return;
     float target = s->active ? 1.0f : 0.0f;
     float rate = s->active ? 7.0f : 5.0f;
@@ -346,7 +436,7 @@ static void advanceSide(ZenSide *s, float dt) {
             t->landed = true;
             if (s->shown < s->lines) s->shown++;
             s->counterPop = 0;
-            spawnDroplets(s->rect.x, t->y1, s->rect.width, s->tier ? 16 : 9, s->tier ? 420.0f : 300.0f);
+            spawnDroplets(idx, s->rect.x, t->y1, s->rect.width, s->tier ? 16 : 9, s->tier ? 420.0f : 300.0f);
             shakeScreen(s->tier ? 3.5f : 2.0f);
         }
     }
@@ -387,19 +477,20 @@ static void advanceShared(float dt) {
         ZenFrag *f = &g_frags[i];
         f->age += dt;
         if (f->age >= f->life) continue;
-        f->vy += (f->ink ? 900.0f : 1250.0f) * dt;
+        f->vy += (f->kind == FRAG_DROP ? 900.0f : 1250.0f) * dt;
         f->vx *= 1.0f - 0.6f * dt;
         f->x += f->vx * dt;
         f->y += f->vy * dt;
         f->rot += f->vr * dt;
         f->flip += f->vflip * dt;
+        containFrag(f);
         g_frags[k++] = *f;
     }
     g_fragCount = k;
 }
 void zenFxAdvance(GameState *gameState, float dt) {
     (void)gameState;
-    for (int i = 0; i < ZENFX_SIDES; i++) advanceSide(&g_side[i], dt);
+    for (int i = 0; i < ZENFX_SIDES; i++) advanceSide(i, dt);
     advanceShared(dt);
 }
 void zenFxFrame(GameState *gameState, float dt) {
@@ -412,16 +503,29 @@ void zenFxFrame(GameState *gameState, float dt) {
     }
     int menu = gameState->menuState != NULL ? (int)gameState->menuState->whichMenu : gamingMenu;
     bool match = menu == gamingMenu || menu == multiplayerMenu;
+    ZenInput in[ZENFX_SIDES];
+    bool present[ZENFX_SIDES];
     for (int i = 0; i < ZENFX_SIDES; i++) {
-        ZenInput in;
-        if (!match || !readSide(gameState, i, &in)) in.present = false;
-        onSideFrame(i, &in);
+        if (!match || !readSide(gameState, i, &in[i])) in[i].present = false;
+        present[i] = in[i].present;
+        setGeometry(i, &in[i]);
     }
+    for (int i = 0; i < ZENFX_SIDES; i++) computeBounds(i, present[i], present);
+    for (int i = 0; i < ZENFX_SIDES; i++) onSideFrame(i, &in[i]);
     if (!particlesFrozen()) zenFxAdvance(gameState, dt);
 }
 float zenFxPaper(void) { return g_paper; }
 float zenFxInk(int side) { return side >= 0 && side < ZENFX_SIDES && g_side[side].present ? g_side[side].ink : 0.0f; }
 int zenFxFragmentCount(void) { return g_fragCount; }
+int zenFxFragmentBoxes(Rectangle *out, int *sideOut, int max) {
+    int n = 0;
+    for (int i = 0; i < g_fragCount && n < max; i++, n++) {
+        const ZenFrag *f = &g_frags[i];
+        out[n] = (Rectangle){ f->x - f->ext, f->y - f->ext, 2 * f->ext, 2 * f->ext };
+        if (sideOut) sideOut[n] = f->side;
+    }
+    return n;
+}
 int zenFxShownLines(int side) { return side >= 0 && side < ZENFX_SIDES ? g_side[side].shown : 0; }
 
 // ---- the board hooks -----------------------------------------------------
@@ -767,7 +871,7 @@ static void drawFragments(void) {
         const ZenFrag *f = &g_frags[i];
         float a = clampf(1.0f - f->age / f->life, 0, 1);
         a = a < 0.4f ? a / 0.4f : 1.0f;
-        if (f->ink) {
+        if (f->kind == FRAG_DROP) {
             DrawCircleV((Vector2){ f->x, f->y }, f->size, ColorAlpha(THEME_SUMI, 0.8f * a));
             continue;
         }

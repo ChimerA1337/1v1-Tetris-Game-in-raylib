@@ -309,6 +309,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Release: a white flash, every cell bursts into tumbling fragments (zen
     lines as paper, jade and gold), and "ZEN RELEASE · N LINES · +S SENT"
     holds for about 2 s (online, the opponent's total shows without SENT).
+  - Containment (both styles): the release fragments, the activation flicks
+    and the landing splashes stay in their own board and in the meters'
+    column on its left, below the hold. They fall under gravity, glance off
+    the edges, settle on the floor just under the board, and are gone within
+    0.6 s. They never cross the screen's centre line, the other board, a
+    next queue or a hold (a test checks this at every resolution).
   - Cut-ins: the release is one attack event (raw = sent before cancelling),
     so it follows the usual rules: an attack band with volley for a sender
     with cut-in art and 4+ raw lines, otherwise a comet, and the receiver's

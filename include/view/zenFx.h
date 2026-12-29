@@ -48,5 +48,7 @@ void zenFxTestHook(GameState *gameState, int what);
 // Tests: live fragment count, and the counter's shown value for a side.
 int zenFxFragmentCount(void);
 int zenFxShownLines(int side);
+// Tests (W-311): each live fragment's drawn extent and its side; returns the count.
+int zenFxFragmentBoxes(Rectangle *out, int *sideOut, int max);
 void zenFxReset(void);
 #endif

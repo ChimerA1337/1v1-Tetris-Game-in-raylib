@@ -10,6 +10,11 @@
 #include "shared/settings.h"
 #include "shared/definitions.h"
 #include "shared/audio.h"
+#include "view/meters.h"
+#include "view/hold.h"
+#include "view/preview.h"
+#include "model/bot.h"
+#include <stdio.h>
 #include <string.h>
 #include <math.h>
 
@@ -172,4 +177,107 @@ void test_zen_style_setting(void) {
     freeSettingsMenu(menu);
     freeSettings(t);
     freeSettings(s);
+}
+// W-311 (art review): the release burst, the activation flicks and the landing
+// splashes stay in their own board and the meters' column beside it, never
+// over a next queue or a hold, never across the screen's centre line or into
+// the other board, and they are gone 600 ms after the release. Every
+// resolution, both Zen styles, both sides in Zen at once, at double particles.
+static Rectangle zenBoardRect(const Board *b, float bs) {
+    return (Rectangle){ (float)b->startX, (float)b->startY, b->xBlocks * bs, b->yBlocks * bs };
+}
+static int splashViolations(GameState *gs, const char *label) {
+    static Rectangle boxes[2048];
+    static int sides[2048];
+    int n = zenFxFragmentBoxes(boxes, sides, 2048);
+    float bs = (float)gs->settings->BlockSize;
+    float mid = gs->settings->ScreenWidth / 2.0f;
+    GameState *own[2] = { gs, gs->botState };
+    int bad = 0;
+    for (int i = 0; i < n; i++) {
+        Rectangle a = boxes[i];
+        int k = sides[i];
+        Rectangle B = zenBoardRect(own[k]->boards->leftBoard, bs);
+        Rectangle O = zenBoardRect(own[1 - k]->boards->leftBoard, bs);
+        bool ok = a.x >= B.x - METER_COLUMN_W - 0.01f && a.x + a.width <= B.x + B.width + 0.01f &&
+                  a.y >= B.y - 0.01f && a.y + a.height <= B.y + B.height + 4.01f;
+        ok &= k == 0 ? a.x + a.width <= mid + 0.01f : a.x >= mid - 0.01f;
+        ok &= !CheckCollisionRecs(a, O);
+        for (int g = 0; g < 2; g++) {
+            ok &= !CheckCollisionRecs(a, own[g]->hold->rect);
+            for (int p = 0; p < own[g]->previewCol->size; p++) ok &= !CheckCollisionRecs(a, own[g]->previewCol->previews[p].rect);
+        }
+        if (!ok) {
+            if (bad < 3)
+                printf("[zen splash] %s side %d: fragment %.1f,%.1f %.1fx%.1f outside board %.0f,%.0f %.0fx%.0f (mid %.0f)\n",
+                       label, k, a.x, a.y, a.width, a.height, B.x, B.y, B.width, B.height, mid);
+            bad++;
+        }
+    }
+    return bad;
+}
+static int stepChecked(GameState *gs, float seconds, const char *label, int *peak) {
+    int bad = 0;
+    for (float t = 0; t < seconds; t += 1.0f / 60.0f) {
+        zenFxFrame(gs, 1.0f / 60.0f);
+        bad += splashViolations(gs, label);
+        if (peak && zenFxFragmentCount() > *peak) *peak = zenFxFragmentCount();
+    }
+    return bad;
+}
+void test_zenfx_splash_stays_in_its_side(void) {
+    GameState *gs = createGameState();
+    Settings *s = gs->settings;
+    CharacterDef jw;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+    int runs = 0;
+    for (int r = 0; r < RESOLUTION_COUNT; r++)
+        for (int style = ZEN_STYLE_CLASSIC; style <= ZEN_STYLE_INK; style++) {
+            setDefaultSettings(s);
+            applyResolution(s, r);
+            s->ZenStyle = style;
+            s->ParticlesEnabled = 1;
+            s->ParticleScale = 2.0f;
+            rebuildBoardLayouts(gs);
+            resetGame(gs);
+            startVsAiGame(gs);
+            gs->menuState->whichMenu = gamingMenu;
+            applyCharacter(gs, &jw);
+            applyCharacter(gs->botState, &jw);
+            gs->countdown = gs->botState->countdown = 0;
+            char label[48];
+            snprintf(label, sizeof(label), "%dx%d %s", s->ScreenWidth, s->ScreenHeight, style ? "ink" : "classic");
+            zenFxReset();
+            zenFxFrame(gs, 0.0f);
+            int bad = 0;
+            for (int side = 0; side < 2; side++) {
+                zenFxTestHook(gs, 4 + 10 * side);
+                zenFxTestHook(gs, 1 + 10 * side);
+            }
+            CHECK(gs->zoneActive && gs->botState->zoneActive);
+            bad += stepChecked(gs, 0.4f, label, NULL);
+            for (int k = 0; k < 2; k++)
+                for (int side = 0; side < 2; side++) {
+                    zenFxTestHook(gs, 5 + 10 * side);
+                    bad += stepChecked(gs, 0.25f, label, NULL);
+                }
+            zenFxTestHook(gs, 3);
+            zenFxTestHook(gs, 13);
+            bad += stepChecked(gs, 0.4f, label, NULL);
+            CHECK(gs->zoneLines >= ZEN_TIER_LINES && gs->botState->zoneLines >= ZEN_TIER_LINES);
+            zenFxTestHook(gs, 2);
+            zenFxTestHook(gs, 12);
+            int peak = 0;
+            bad += stepChecked(gs, 0.3f, label, &peak);
+            CHECK(peak > 40);
+            bad += stepChecked(gs, 0.32f, label, NULL);
+            if (zenFxFragmentCount() != 0) printf("[zen splash] %s: %d fragments left 620 ms after the release\n", label, zenFxFragmentCount());
+            CHECK(zenFxFragmentCount() == 0);
+            CHECK(bad == 0);
+            stopVsAiGame(gs);
+            runs++;
+        }
+    CHECK(runs == 2 * RESOLUTION_COUNT);
+    zenFxReset();
+    freeGameState(gs);
 }
