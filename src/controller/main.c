@@ -159,6 +159,7 @@ static void frameBody(void) {
         if (pausedAtStart) { dt = 0.0f; botDt = 0.0f; }
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
+        setSpellVoices(settings->SpellVoices != 0);
         if (gameState->menuState->whichMenu == gamingMenu && !matchLive(gameState) && !gameState->paused)
             gameState->resultsAge += GetFrameTime();
         if (!particlesFrozen()) {
@@ -575,6 +576,7 @@ int main(void) {
     initAudio();
     setSfxVolume(settings->SfxVolume);
     setVoiceVolume(settings->VoiceVolume);
+    setSpellVoices(settings->SpellVoices != 0);
 #ifdef WEB_BUILD
     g_postShader = LoadShader(NULL, "data/shaders/bloom_es.fs");
 #else

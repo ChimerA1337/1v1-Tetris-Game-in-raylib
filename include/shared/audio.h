@@ -39,6 +39,11 @@ void playComboSfx(int combo);
 void playSpellSfx(const char *filename);
 void setSfxVolume(float volume);
 void setVoiceVolume(float volume);
+// W-275: Settings → Spell voices. Off by default; spellYell plays the voice
+// wav only when it is on (the spell name still shows either way).
+void setSpellVoices(bool on);
+bool spellVoicesOn(void);
+int spellVoiceRequestCount(void);  // playSpellSfx calls so far (tests)
 float getSfxVolume(void);
 float getVoiceVolume(void);
 #endif

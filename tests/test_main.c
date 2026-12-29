@@ -233,6 +233,8 @@ void test_ko_report_host_authoritative(void);
 void test_spells_parse_round_trip(void);
 void test_spell_event_for_clear_and_rarity(void);
 void test_spell_yell_sets_action_text(void);
+void test_spell_voices_default_off_and_persist(void);
+void test_spell_voices_gate_only_the_voice(void);
 void test_legacy_settings_with_music_key_still_loads(void);
 void test_hand_edited_settings_are_clamped(void);
 void test_volume_settings_round_trip_and_clamp(void);
@@ -533,6 +535,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_spells_parse_round_trip);
     RUN_TEST(test_spell_event_for_clear_and_rarity);
     RUN_TEST(test_spell_yell_sets_action_text);
+    RUN_TEST(test_spell_voices_default_off_and_persist);
+    RUN_TEST(test_spell_voices_gate_only_the_voice);
     RUN_TEST(test_legacy_settings_with_music_key_still_loads);
     RUN_TEST(test_hand_edited_settings_are_clamped);
     RUN_TEST(test_volume_settings_round_trip_and_clamp);

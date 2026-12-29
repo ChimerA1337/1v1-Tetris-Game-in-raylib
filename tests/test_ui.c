@@ -29,7 +29,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -312,7 +312,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 33);
+    CHECK(menu->fieldCount == 34);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     // W-274: every field opens in exactly one tab of the rail, and each tab
     // fits the list without scrolling.
@@ -1436,7 +1436,8 @@ void test_settings_tab_rail(void) {
     // which tab holds what
     struct { const char *label; int tab; } where[] = {
         { "Resolution", SETTINGS_TAB_DISPLAY }, { "Block size", SETTINGS_TAB_DISPLAY },
-        { "Voice volume", SETTINGS_TAB_DISPLAY }, { "Sfx volume", SETTINGS_TAB_DISPLAY },
+        { "Voice volume", SETTINGS_TAB_DISPLAY }, { "Spell voices", SETTINGS_TAB_DISPLAY },
+        { "Sfx volume", SETTINGS_TAB_DISPLAY },
         { "Preset", SETTINGS_TAB_GRAPHICS }, { "Particle amount", SETTINGS_TAB_GRAPHICS },
         { "Backgrounds", SETTINGS_TAB_GRAPHICS },
         { "Das", SETTINGS_TAB_HANDLING }, { "Arr", SETTINGS_TAB_HANDLING }, { "Finesse sound", SETTINGS_TAB_HANDLING },

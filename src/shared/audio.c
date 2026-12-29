@@ -6,6 +6,11 @@ static Sound sounds[SFX_NUM];
 static bool audioReady = false;
 static float sfxVolume = 1.0f;
 static float voiceVolume = 1.0f;
+static bool spellVoices = false;
+static int spellVoiceRequests = 0;
+void setSpellVoices(bool on) { spellVoices = on; }
+bool spellVoicesOn(void) { return spellVoices; }
+int spellVoiceRequestCount(void) { return spellVoiceRequests; }
 static const char *soundFiles[SFX_NUM] = {
     "data/sounds/hover.wav",
     "data/sounds/click.wav",
@@ -53,6 +58,7 @@ static Sound spellSounds[SPELL_SFX_CACHE];
 static char spellNames[SPELL_SFX_CACHE][64];
 static int spellCount = 0;
 void playSpellSfx(const char *filename) {
+    spellVoiceRequests++;
     if (!audioReady || filename == NULL || filename[0] == '\0') return;
     if (strchr(filename, '/') != NULL || strstr(filename, "..") != NULL) return;
     int slot = -1;

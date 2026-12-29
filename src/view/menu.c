@@ -205,6 +205,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Board", "Grid height", SETTING_INT, &settings->GridHeight, 4, 40);
     addField(menu, i++, "Board", "Block size", SETTING_INT, &settings->BlockSize, 5, 100);
     addField(menu, i++, "Sound", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
+    addField(menu, i++, "Sound", "Spell voices", SETTING_BOOL, &settings->SpellVoices, 0, 1);
     addField(menu, i++, "Sound", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
@@ -1406,7 +1407,7 @@ static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Cus
 #define SETTINGS_LIST_TOP 170.0f
 #define SETTINGS_LIST_BOTTOM 680.0f
 #define SETTINGS_ROW_H 34.0f
-#define SETTINGS_HEADER_H 42.0f
+#define SETTINGS_HEADER_H 40.0f
 #define SETTINGS_PANEL_X 40.0f
 #define SETTINGS_PANEL_W 880.0f
 #define SETTINGS_LIST_X 232.0f     // right of the tab rail
@@ -1460,7 +1461,7 @@ int settingsPreviewX(const Settings *s) {
     return 930 + holdW > 1050 ? 930 + holdW : 1050;
 }
 float layoutFields(SettingsMenu *menu) {
-    float y = SETTINGS_LIST_TOP + 8 - menu->scroll;
+    float y = SETTINGS_LIST_TOP + 6 - menu->scroll;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
         if (settingsFieldTab(field) != menu->tab) {  // other tabs: no area, nothing to click
@@ -1474,7 +1475,7 @@ float layoutFields(SettingsMenu *menu) {
         field->rect.height = (field->type == SETTING_PRESET) ? SETTINGS_ROW_H * 2 + 6 : SETTINGS_ROW_H;
         y += field->rect.height;
     }
-    float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll + 8;
+    float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll + 6;
     float maxScroll = contentHeight - (SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP);
     if (menu->scroll < 0) menu->scroll = 0;
     if (menu->scroll > maxScroll && maxScroll > 0) menu->scroll = maxScroll;

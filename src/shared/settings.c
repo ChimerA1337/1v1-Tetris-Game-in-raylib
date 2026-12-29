@@ -69,6 +69,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "FinesseSound") == 0) settings->FinesseSound = (int)value;
         else if(strcmp(key, "PieceSymbols") == 0) settings->PieceSymbols = (int)value;
         else if(strcmp(key, "VoiceVolume") == 0) settings->VoiceVolume = value;
+        else if(strcmp(key, "SpellVoices") == 0) settings->SpellVoices = value != 0.0f;
         else if(strcmp(key, "SfxVolume") == 0) settings->SfxVolume = value;
         else if(strcmp(key, "GlowEnabled") == 0) settings->GlowEnabled = (int)value;
         else if(strcmp(key, "BloomScale") == 0) settings->BloomScale = value;
@@ -163,6 +164,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "FinesseSound=%d\n", settings->FinesseSound);
     fprintf(file, "PieceSymbols=%d\n", settings->PieceSymbols);
     fprintf(file, "VoiceVolume=%.4f\n", settings->VoiceVolume);
+    fprintf(file, "SpellVoices=%d\n", settings->SpellVoices ? 1 : 0);
     fprintf(file, "SfxVolume=%.4f\n", settings->SfxVolume);
     fprintf(file, "GlowEnabled=%d\n", settings->GlowEnabled);
     fprintf(file, "BloomScale=%.4f\n", settings->BloomScale);
@@ -208,6 +210,7 @@ void setDefaultSettings(Settings *settings) {
     settings->FinesseSound = 0;
     settings->PieceSymbols = 0;
     settings->VoiceVolume = 1.0f;
+    settings->SpellVoices = 0;
     settings->SfxVolume = 1.0f;
     settings->GlowEnabled = 1;
     settings->BloomScale = 1.0f;
