@@ -1128,9 +1128,10 @@ static void drawSideOverlay(const ZenSide *s) {
     }
     if (s->character == CHARACTER_JIAWEI || s->active) drawTimerBar(s);
 }
-// The release total, over the fragments: the banner, or the hanko in Ink.
-static void drawSideTotal(const ZenSide *s) {
-    if (!s->present) return;
+// The release total: Classic's banner under the fragments (as it shipped),
+// Ink's hanko stamped over them.
+static void drawSideTotal(const ZenSide *s, bool overFragments) {
+    if (!s->present || g_ink != overFragments) return;
     if (g_ink) drawHankoTotal(s);
     else drawTotal(s);
 }
@@ -1164,9 +1165,12 @@ static void drawFragments(void) {
 void zenFxDrawOverlay(GameState *gameState) {
     (void)gameState;
     if (!IsWindowReady()) return;
-    for (int i = 0; i < ZENFX_SIDES; i++) drawSideOverlay(&g_side[i]);
+    for (int i = 0; i < ZENFX_SIDES; i++) {
+        drawSideOverlay(&g_side[i]);
+        drawSideTotal(&g_side[i], false);
+    }
     drawFragments();
-    for (int i = 0; i < ZENFX_SIDES; i++) drawSideTotal(&g_side[i]);
+    for (int i = 0; i < ZENFX_SIDES; i++) drawSideTotal(&g_side[i], true);
 }
 
 // ---- the paper world ---------------------------------------------------------
