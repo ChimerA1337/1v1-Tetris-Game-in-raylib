@@ -328,6 +328,8 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->theoryFxActive = false;
     gameState->theoryFxTimer = 0;
     gameState->theoryFxCount = 0;
+    gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = 0;
     gameState->spikeTimer = 0;
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;

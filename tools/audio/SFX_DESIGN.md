@@ -71,3 +71,9 @@ many "royalty-free" licences forbid redistributing the files.
   would clip. `zenstamp` is a muted hand drum and slit drum kept between 90
   and 900 Hz, under the glass, at -5 dB. In Ink it plays at 0.6 when the
   start seal lands, at full volume on the end seal and at 0.8 on the hanko.
+- Forget the Theory (W-317, `theory_crash_sounds()`): `theorycrash1`-`3`,
+  one per piece as it lands (0.09 s apart). Each is a woodblock crack on the
+  slit drum and the hand drum, lower and heavier each time; the third adds
+  the big drum. They overlap, so each peaks at 0.55 at most (all three
+  together reach 0.7), at -5, -4.5 and -2.5 dB. They load outside
+  `soundFiles[]` (`playTheoryCrashSfx`).

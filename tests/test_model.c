@@ -15,6 +15,7 @@
 #include "model/abilities.h"
 #include "model/lineSends.h"
 #include "controller/input.h"
+#include "controller/selfplay.h"
 #include "net/network.h"
 #include "view/menu.h"
 #include "view/particles.h"
@@ -129,6 +130,8 @@ static GameState *makeGame(void) {
     gs->theoryFxActive = false;
     gs->theoryFxTimer = 0;
     gs->theoryFxCount = 0;
+    gs->theoryFxLanded = 0;
+    gs->theoryStallTimer = 0;
     gs->doubleTBag = false;
     gs->cooldownA = gs->cooldownS = gs->cooldownD = 0;
     gs->spikeTimer = 0;
@@ -2332,5 +2335,80 @@ void test_zen_note_steps_and_cap(void) {
     CHECK(zenNoteRequestCount() == notes + 2);
     CHECK(sfxRequestCount(SFX_LINE) == line);
     CHECK(sfxRequestCount(SFX_COMBO0 + 2) == combo);
+    freeGame(gs);
+}
+// W-317: Forget the Theory's pieces crash one after another, each with its
+// own sound, all inside the 0.5 s stall, which waits for GO.
+void test_forget_the_theory_crashes_in_turn_inside_the_stall(void) {
+    CHECK(THEORY_FX_DURATION < THEORY_STALL);
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    resetGame(gs);
+    Board *b = gs->boards->leftBoard;
+    gs->countdown = 3.0f;   // the countdown: nothing falls and the stall waits
+    tickCharacterAbilities(gs, 1.0f);
+    CHECK(countOccupied(b) == 0 && gs->theoryFxActive);
+    CHECK(placementStalled(gs) && fabsf(gs->theoryStallTimer - THEORY_STALL) < 1e-6f);
+    gs->countdown = 0;     // GO
+    int crashes = theoryCrashRequestCount(), landed = 0, cells = 0;
+    float landedAt[FORGET_THEORY_PIECES] = { 0 }, freedAt = -1.0f, dt = 1.0f / 240.0f;
+    for (int f = 1; f <= 240; f++) {
+        tickCharacterAbilities(gs, dt);
+        int now = countOccupied(b);
+        if (now > cells && landed < FORGET_THEORY_PIECES) landedAt[landed++] = f * dt;
+        if (now > cells && landed == 1) CHECK(!tryUndo(gs));   // the others still fall onto it
+        if (now > cells) CHECK(now == cells + 4);   // one piece at a time
+        cells = now;
+        if (!placementStalled(gs) && freedAt < 0) freedAt = f * dt;
+    }
+    CHECK(landed == FORGET_THEORY_PIECES);
+    CHECK(theoryCrashRequestCount() == crashes + FORGET_THEORY_PIECES);
+    CHECK(fabsf(landedAt[0] - THEORY_FX_FALL) < 0.01f);
+    for (int i = 1; i < FORGET_THEORY_PIECES; i++)
+        CHECK(fabsf(landedAt[i] - landedAt[i - 1] - THEORY_FX_STAGGER) < 0.01f);
+    CHECK(landedAt[FORGET_THEORY_PIECES - 1] < THEORY_STALL);
+    CHECK(fabsf(freedAt - THEORY_STALL) < 0.01f);
+    CHECK(!gs->theoryFxActive && gs->hasLastPlaced);
+    freeGame(gs);
+}
+// W-317: during the stall hard and soft drops wait in the input buffer, and
+// the bot and the selfplay autoplayer (online's too) place nothing.
+void test_forget_the_theory_stall_holds_every_placement(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_JIAWEI;
+    resetGame(gs);
+    gs->countdown = 0;
+    gs->stamina = gs->staminaMax;
+    tickCharacterAbilities(gs, THEORY_STALL - 0.05f);
+    CHECK(!gs->theoryFxActive && placementStalled(gs));
+    int placed = gs->piecesPlaced, y = gs->mino->anchor->y;
+    applyInputAction(gs, INPUT_HARD_DROP);
+    applyInputAction(gs, INPUT_SOFT_DROP);
+    CHECK(gs->piecesPlaced == placed && gs->mino->anchor->y == y);
+    CHECK(gs->inputBufferLen == 2);
+    applyInputAction(gs, INPUT_MOVE_LEFT);   // moving is fine
+    CHECK(gs->inputBufferLen == 2);
+    heuristicBotTick(gs);
+    CHECK(gs->piecesPlaced == placed);
+    selfplaySet(60.0f);
+    selfplayTick(gs, 0.04f);
+    CHECK(gs->piecesPlaced == placed);
+    tickCharacterAbilities(gs, 0.06f);
+    CHECK(!placementStalled(gs));
+    processInputsFixed(gs, 1.0f / 60.0f);   // the buffered hard drop lands now
+    CHECK(gs->piecesPlaced == placed + 1 && gs->inputBufferLen == 0);
+    gs->stamina = gs->staminaMax;
+    heuristicBotTick(gs);
+    CHECK(gs->piecesPlaced == placed + 2);
+    gs->stamina = gs->staminaMax;
+    selfplayTick(gs, 0.04f);
+    CHECK(gs->piecesPlaced == placed + 3);
+    selfplaySet(0.0f);
+    // Lisa has no stall
+    GameState *l = makeGame();
+    l->characterId = CHARACTER_LISA;
+    resetGame(l);
+    CHECK(!placementStalled(l));
+    freeGame(l);
     freeGame(gs);
 }

@@ -129,8 +129,12 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 **Jiawei, Archivist of Stillness**
 - A **Undo** (free, 10 s cooldown): removes the last placed piece and gives it
   back as the current piece.
-- S **Forget the Theory** (passive): 3 random pieces drop onto his own board
-  at match start.
+- S **Forget the Theory** (passive): 3 random pieces crash onto his own board
+  at match start, one after another (each falls 0.2 s, 0.09 s apart), each
+  with its own crash sound, heavier each time. The game time starts at GO.
+  For 0.5 s from GO he cannot place: hard and soft drops wait in the input
+  buffer, and his bot or autoplayer (online too) does not move. Moving,
+  rotating and holding still work. All three pieces are down by 0.38 s.
 - D **Zen** (42 charge): 20 s in which full rows do not clear. Each one
   sinks to the bottom of the board as a **zen line**; the zen lines stack
   there and the rest of the stack sits on them, so the field shrinks from

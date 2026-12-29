@@ -214,6 +214,8 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->zenTimer = 0;
     gameState->theoryFxActive = false;
     gameState->theoryFxCount = 0;
+    gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = 0;
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;
     gameState->foresightLines = 0;
@@ -235,7 +237,7 @@ static const char *JIAWEI_LORE =
     "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.";
 static const char *JIAWEI_ABILITY[4] = {
     "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.",
-    "S - Forget the Theory (passive): 3 random pieces crash onto your board at match start.",
+    "S - Forget the Theory (passive): 3 random pieces crash onto your board; no placing for 0.5s.",
     "D - Zen (42 charge): 20s of stillness - cleared lines sink to the bottom, then all release at once.",
     "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
 };

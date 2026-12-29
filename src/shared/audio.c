@@ -55,6 +55,8 @@ static Sound zenNotes[ZEN_NOTE_STEPS];
 // W-316: the Zen release sizes and the ink seal's thump.
 static Sound zenReleases[ZEN_RELEASE_SIZES];
 static Sound zenStamp;
+// W-317: Forget the Theory's crashes.
+static Sound theoryCrashes[THEORY_CRASH_SOUNDS];
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
@@ -75,6 +77,11 @@ void initAudio(void) {
         zenReleases[i] = LoadSound(path);
     }
     zenStamp = LoadSound("data/sounds/zenstamp.wav");
+    for (int i = 0; i < THEORY_CRASH_SOUNDS; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/theorycrash%d.wav", i + 1);
+        theoryCrashes[i] = LoadSound(path);
+    }
     audioReady = true;
 }
 #define SPELL_SFX_CACHE 24
@@ -141,6 +148,8 @@ void freeAudio(void) {
     for (int i = 0; i < ZEN_RELEASE_SIZES; i++)
         if (IsSoundValid(zenReleases[i])) UnloadSound(zenReleases[i]);
     if (IsSoundValid(zenStamp)) UnloadSound(zenStamp);
+    for (int i = 0; i < THEORY_CRASH_SOUNDS; i++)
+        if (IsSoundValid(theoryCrashes[i])) UnloadSound(theoryCrashes[i]);
     CloseAudioDevice();
     audioReady = false;
 }
@@ -233,4 +242,14 @@ void playZenStampSfx(float gain) {
     if (gain > 1.0f) gain = 1.0f;
     SetSoundVolume(zenStamp, sfxVolume * gain);
     PlaySound(zenStamp);
+}
+static int theoryCrashRequests = 0;
+int theoryCrashRequestCount(void) { return theoryCrashRequests; }
+void playTheoryCrashSfx(int nth) {
+    theoryCrashRequests++;
+    if (nth < 0) nth = 0;
+    if (nth > THEORY_CRASH_SOUNDS - 1) nth = THEORY_CRASH_SOUNDS - 1;
+    if (!audioReady || !IsSoundValid(theoryCrashes[nth])) return;
+    SetSoundVolume(theoryCrashes[nth], sfxVolume);
+    PlaySound(theoryCrashes[nth]);
 }

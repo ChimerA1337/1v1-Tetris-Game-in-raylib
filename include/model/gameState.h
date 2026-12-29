@@ -138,6 +138,8 @@ typedef struct GameState {
     int theoryFxAnchorX[6];
     int theoryFxRestY[6];
     int theoryFxOffs[6][4][2];
+    int theoryFxLanded;        // W-317: pieces on the board so far
+    float theoryStallTimer;    // W-317: no placing while > 0 (game time)
     float zenTimer;
     char actionText[48];
     float actionTextAge;

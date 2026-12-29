@@ -69,4 +69,9 @@ void playZenReleaseSfx(int lines);
 int zenReleaseRequestCount(int size);   // releases played so far, by size (tests)
 void playZenStampSfx(float gain);       // gain 0..1, under the SFX volume
 int zenStampRequestCount(void);         // thumps played so far (tests)
+// W-317 Forget the Theory: one crash per piece, heavier each time
+// (theorycrash1..3.wav).
+#define THEORY_CRASH_SOUNDS 3
+void playTheoryCrashSfx(int nth);       // nth piece down, 0 first (held at the last)
+int theoryCrashRequestCount(void);      // crashes played so far (tests)
 #endif

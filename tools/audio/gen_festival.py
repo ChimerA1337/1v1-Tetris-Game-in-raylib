@@ -325,13 +325,34 @@ def zen_release_sounds(reference):
     return s
 
 
+# ---------------------------------------------------------------------------
+# W-317 Forget the Theory: the three pieces crash onto Jiawei's board 0.09 s
+# apart (THEORY_FX_STAGGER in include/shared/definitions.h). Each is a
+# woodblock crack on the slit drum and the hand drum, a little lower and
+# heavier each time; the last adds the big drum. They overlap, so each
+# peaks at 0.55 at most (all three together: 0.7).
+# ---------------------------------------------------------------------------
+PEAK_CAP.update({f"theorycrash{i}": 0.55 for i in range(1, 4)})
+
+
+def theory_crash_sounds():
+    s = {}
+    for n in range(3):
+        layers = [(0, hit("crack", 0.6, 0.06, 2 - 2 * n)), (0, hit("log", 0.8, 0.28, -3 - 2 * n)),
+                  (0.004, hit("hand_drum", 0.6 + 0.1 * n, 0.3, -2 - n))]
+        if n == 2:
+            layers += [(0, hit("taiko", 0.75, 0.55)), (0.006, hit("clap", 0.4, 0.15))]
+        s[f"theorycrash{n + 1}"] = ((-5, -4.5, -2.5)[n], mix(*layers))
+    return s
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(fetch, SAMPLES))
     drop, rate = sf.read(os.path.join(OUT, "place.wav"))
     reference = loudness(drop, rate)
-    sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference)}
+    sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference), **theory_crash_sounds()}
     for name, (db, x) in sorted(sounds.items()):
         gain = 10 ** ((reference + db - loudness(x, SR)) / 20)
         x = x * min(gain, PEAK_CAP.get(name, 0.95) / np.abs(x).max())

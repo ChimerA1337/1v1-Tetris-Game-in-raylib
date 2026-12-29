@@ -327,7 +327,8 @@ static void frameBody(void) {
                     if (botTimer > botInterval) botTimer = botInterval;
                     bool frozen = pausedAtStart || gameState->paused;
                     if(bot != NULL && settings->BotEnabled && !frozen && botTimer >= botInterval && !bot->dead && !gameState->dead
-                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)) {
+                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)
+                       && !placementStalled(bot)) {
                         botTimer -= botInterval;
                         botTickAuto(bot);
                     }

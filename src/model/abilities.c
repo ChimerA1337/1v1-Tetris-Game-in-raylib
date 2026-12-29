@@ -25,41 +25,57 @@ static Mino *spawnMinoOfType(Board *board, int type) {
         default:    return spawnT(board);
     }
 }
-static void commitTheoryFx(GameState *gameState) {
-    gameState->theoryFxActive = false;
-    int lastType = -1;
-    int lastCells[4][2] = {{0}};
-    for (int i = 0; i < gameState->theoryFxCount; i++) {
-        Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
-                                                         : gameState->boards->rightBoard;
-        Color color = getMinoColor(gameState->theoryFxType[i]);
-        int cells[4][2];
-        for (int c = 0; c < 4; c++) {
-            cells[c][0] = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
-            cells[c][1] = gameState->theoryFxRestY[i] + gameState->theoryFxOffs[i][c][1];
-            if (cells[c][0] < 0 || cells[c][0] >= board->xBlocks ||
-                cells[c][1] < 0 || cells[c][1] >= board->yBlocks) continue;
-            Block *b = getBlock(board, cells[c][0], cells[c][1]);
-            b->occupied = true;
-            b->color = color;
-        }
-        if (gameState->theoryFxBoard[i] == 0) {
-            lastType = gameState->theoryFxType[i];
-            for (int c = 0; c < 4; c++) {
-                lastCells[c][0] = cells[c][0];
-                lastCells[c][1] = cells[c][1];
-            }
-        }
+// W-317: one Forget the Theory piece crashes down: onto the board with its
+// own crash sound, a shake, and the undo's "last placed".
+static void landTheoryPiece(GameState *gameState, int i, int nth) {
+    Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
+                                                     : gameState->boards->rightBoard;
+    Color color = getMinoColor(gameState->theoryFxType[i]);
+    int cells[4][2];
+    for (int c = 0; c < 4; c++) {
+        cells[c][0] = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
+        cells[c][1] = gameState->theoryFxRestY[i] + gameState->theoryFxOffs[i][c][1];
+        if (cells[c][0] < 0 || cells[c][0] >= board->xBlocks ||
+            cells[c][1] < 0 || cells[c][1] >= board->yBlocks) continue;
+        Block *b = getBlock(board, cells[c][0], cells[c][1]);
+        b->occupied = true;
+        b->color = color;
     }
-    gameState->theoryFxCount = 0;
-    if (lastType >= 0) {
-        gameState->hasLastPlaced = true;
-        gameState->lastPlacedType = lastType;
-        for (int c = 0; c < 4; c++) {
-            gameState->lastPlacedCells[c][0] = lastCells[c][0];
-            gameState->lastPlacedCells[c][1] = lastCells[c][1];
-        }
+    playTheoryCrashSfx(nth);
+    shakeScreen(4.0f + 2.0f * (float)nth);
+    if (gameState->theoryFxBoard[i] != 0) return;
+    gameState->hasLastPlaced = true;
+    gameState->lastPlacedType = gameState->theoryFxType[i];
+    for (int c = 0; c < 4; c++) {
+        gameState->lastPlacedCells[c][0] = cells[c][0];
+        gameState->lastPlacedCells[c][1] = cells[c][1];
     }
+    if (gameState->mino != NULL && gameState->ghostMino != NULL) spawnGhostMino(gameState);
+}
+// Lands each piece when its fall ends; Forget the Theory is done with the last.
+// Nothing moves before GO.
+static void tickTheory(GameState *gameState, float dt) {
+    if (gameState->countdown > 0) return;
+    if (gameState->theoryStallTimer > 0) {
+        gameState->theoryStallTimer -= dt;
+        if (gameState->theoryStallTimer < 0) gameState->theoryStallTimer = 0;
+    }
+    if (!gameState->theoryFxActive) return;
+    gameState->theoryFxTimer -= dt;
+    float age = THEORY_FX_DURATION - gameState->theoryFxTimer;
+    while (gameState->theoryFxLanded < gameState->theoryFxCount &&
+           age >= THEORY_FX_FALL + THEORY_FX_STAGGER * (float)gameState->theoryFxLanded - 1e-4f) {
+        landTheoryPiece(gameState, gameState->theoryFxLanded, gameState->theoryFxLanded);
+        gameState->theoryFxLanded++;
+    }
+    if (gameState->theoryFxLanded >= gameState->theoryFxCount) {
+        gameState->theoryFxActive = false;
+        gameState->theoryFxCount = 0;
+        gameState->theoryFxLanded = 0;
+    }
+}
+bool placementStalled(const GameState *gameState) {
+    return gameState->theoryStallTimer > 0;
 }
 void tickCharacterAbilities(GameState *gameState, float dt) {
     if (gameState->lockFxActive) {
@@ -74,10 +90,7 @@ void tickCharacterAbilities(GameState *gameState, float dt) {
         gameState->holdFxTimer -= dt;
         if (gameState->holdFxTimer < 0) gameState->holdFxTimer = 0;
     }
-    if (gameState->theoryFxActive) {
-        gameState->theoryFxTimer -= dt;
-        if (gameState->theoryFxTimer <= 0) commitTheoryFx(gameState);
-    }
+    tickTheory(gameState, dt);
     if (gameState->undoFxActive) {
         gameState->undoFxTimer -= dt;
         if (gameState->undoFxTimer <= 0) gameState->undoFxActive = false;
@@ -112,6 +125,7 @@ void tickCharacterAbilities(GameState *gameState, float dt) {
 bool tryUndo(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
     if (!gameState->hasLastPlaced || gameState->undoCooldown > 0) return false;
+    if (gameState->theoryFxActive) return false;   // W-317: the later pieces rest on it
     Board *board = gameState->boards->leftBoard;
     for (int i = 0; i < 4; i++) {
         int x = gameState->lastPlacedCells[i][0];
@@ -312,6 +326,8 @@ static void setupTheoryPiece(GameState *gameState, int boardIdx) {
     }
     gameState->theoryFxActive = true;
     gameState->theoryFxTimer = THEORY_FX_DURATION;
+    gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = THEORY_STALL;
 }
 void applyForgetTheTheory(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return;
