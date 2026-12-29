@@ -17,6 +17,7 @@
 #include "shared/characters.h"
 #include "net/network.h"
 #include "view/meters.h"
+#include "view/chatView.h"
 #include <stdio.h>
 #include <math.h>
 static void formatTime(float seconds, char *out, size_t outSize) {
@@ -49,6 +50,7 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     const char *values[3] = { ppsText, sentText, comboText };
     uiDrawText(FACE_UI_BOLD, header, (Vector2){ r.x, r.y }, TYPE_CAPTION, THEME_CREAM);
     DrawRectangle((int)r.x, (int)(r.y + 20), 60, 1, THEME_PANEL_LINE);
+    if (gameState->cheats.used) drawCheatsTag(r.x + uiTextWidth(FACE_UI_BOLD, header, TYPE_CAPTION) + 10, r.y - 3, 1.0f);
     float y = r.y + 30.0f;
     for (int i = 0; i < 3; i++) {
         uiDrawText(FACE_UI, STATS_LABELS[i], (Vector2){ r.x, y + 10 }, TYPE_CAPTION, ColorAlpha(THEME_CREAM, 0.6f));
@@ -60,6 +62,13 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
 // optional prefix ("T-SPIN", "PERFECT"), the clear in Dela sized by tier, the
 // combo, and the character's spell name when it yelled one. Slides in from
 // the left over 150 ms, pops, holds longer for bigger clears, fades out.
+// W-322: a game where a cheat command ran says so on its stats and results.
+void drawCheatsTag(float x, float y, float alpha) {
+    float w = uiTextWidth(FACE_UI_BOLD, "CHEATS", 11.0f) + 12;
+    Rectangle t = { x, y, w, 18 };
+    uiPanel(t, 9.0f, ColorAlpha(THEME_VERMILION, 0.9f * alpha), ColorAlpha(THEME_VERMILION, alpha), 1.0f);
+    uiDrawTextCentered(FACE_UI_BOLD, "CHEATS", t, 11.0f, ColorAlpha(THEME_CREAM, alpha));
+}
 Color calloutColor(int kind) {
     if (kind == CALLOUT_PC) return THEME_GOLD;
     if (kind == CALLOUT_TSPIN) return themeLighten(THEME_PIECE_T, 0.25f);
@@ -241,28 +250,30 @@ void drawLockFx(GameState *gameState) {
                          (Color){ 255, 255, 255, (unsigned char)(p * 140) });
     }
 }
+// W-317: the pieces crash one after another, speeding up as they fall; each
+// joins the board as it lands (landTheoryPiece), all inside the stall.
 void drawTheoryFx(GameState *gameState) {
-    if (!gameState->theoryFxActive) return;
+    if (!gameState->theoryFxActive || gameState->countdown > 0) return;
     Settings *settings = gameState->settings;
-    float progress = 1.0f - gameState->theoryFxTimer / THEORY_FX_DURATION;
-    if (progress < 0) progress = 0;
-    if (progress > 1) progress = 1;
-    for (int i = 0; i < gameState->theoryFxCount; i++) {
+    float age = THEORY_FX_DURATION - gameState->theoryFxTimer;
+    int bs = settings->BlockSize;
+    for (int i = gameState->theoryFxLanded; i < gameState->theoryFxCount; i++) {
+        float k = (age - THEORY_FX_STAGGER * (float)i) / THEORY_FX_FALL;
+        if (k <= 0) continue;
+        if (k > 1) k = 1;
         Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
                                                          : gameState->boards->rightBoard;
-        float anchorY = -2.0f + (gameState->theoryFxRestY[i] + 2.0f) * progress;
+        float anchorY = -2.0f + (gameState->theoryFxRestY[i] + 2.0f) * k * k;
         Color color = getMinoColor(gameState->theoryFxType[i]);
-        int bs = settings->BlockSize;
         for (int c = 0; c < 4; c++) {
-            int bx = gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0];
-            int by = (int)(anchorY + gameState->theoryFxOffs[i][c][1]);
+            float bx = (float)(gameState->theoryFxAnchorX[i] + gameState->theoryFxOffs[i][c][0]);
+            float by = anchorY + (float)gameState->theoryFxOffs[i][c][1];
             if (by < 0) continue;
-            if (by >= board->yBlocks) by = board->yBlocks - 1;
-            Rectangle r = { board->startX + bx * bs, board->startY + by * bs, bs, bs };
-            float topY = board->startY;
-            if (r.y > topY)
-                DrawRectangleRec((Rectangle){ r.x, topY, bs, r.y - topY },
-                                 (Color){ 255, 255, 255, 90 });
+            Rectangle r = { board->startX + bx * bs, board->startY + by * bs, (float)bs, (float)bs };
+            float trail = fminf(r.y - board->startY, (float)bs * 6.0f * k);   // the streak behind it
+            if (trail > 0)
+                DrawRectangleRec((Rectangle){ r.x, r.y - trail, (float)bs, trail },
+                                 (Color){ 255, 255, 255, (unsigned char)(40 + 60 * k) });
             DrawRectangleRec(r, color);
             DrawRectangleLinesEx(r, 2, WHITE);
         }
@@ -500,6 +511,13 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
         if (n < max) out[n++] = lobbyCardRect(0);
         if (n < max) out[n++] = lobbyCardRect(1);
         if (m->isHosting && n < max) out[n++] = m->lobbyMenu->start->rect;
+        if (n < max) out[n++] = chatLobbyPanelRect();
+        if (lobbyChipVisible(gs) && n < max) out[n++] = lobbyCodeChipRect();
+    }
+    if ((w == gamingMenu || w == multiplayerMenu) && chatColumnVisible(gs) && n < max) {
+        Rectangle col;
+        chatColumnRect(gs, &col);
+        out[n++] = col;
     }
     return n;
 }

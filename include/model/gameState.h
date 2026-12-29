@@ -14,6 +14,19 @@ typedef struct AccountState AccountState;
 typedef struct PreviewColumn PreviewCol;
 typedef struct Hold Hold;
 typedef struct BotPlan BotPlan;
+typedef struct ChatState ChatState;
+// W-322: offline cheat commands typed into the chat (model/cheats.c). Reset with
+// the game (resetGame): toggles last until the next restart or rematch.
+typedef struct CheatState {
+    bool used;              // a command ran this game: CHEATS tag, replay not saved
+    bool godmode;           // topping out wipes the board instead
+    bool noStamina;         // stamina stays full
+    bool botPaused;         // vs bot: the bot makes no moves
+    bool botSpeedSet;       // vs bot: /speed changed the bot's pace (restored on reset)
+    float botPpsOrig;
+    int botIgnoreStaminaOrig;
+    int botStaminaPaceOrig;
+} CheatState;
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -49,6 +62,7 @@ typedef struct GameState {
     struct GameState *botState;
     BotPlan *botPlan;       // scripted bot play (model/botplan.c), NULL until used
     int botMode;
+    bool abilitiesManual;  // W-312 demo: self-play never casts an ability itself (the harness does)
     BotWeights botWeights;
     int baseStartX;
     Boards *boards;
@@ -138,6 +152,8 @@ typedef struct GameState {
     int theoryFxAnchorX[6];
     int theoryFxRestY[6];
     int theoryFxOffs[6][4][2];
+    int theoryFxLanded;        // W-317: pieces on the board so far
+    float theoryStallTimer;    // W-317: no placing while > 0 (game time)
     float zenTimer;
     char actionText[48];
     float actionTextAge;
@@ -234,6 +250,8 @@ typedef struct GameState {
     int lastClearGarbageRows;
     int garbageClears;
     int garbageClearAttack;
+    CheatState cheats;      // W-322
+    ChatState *chat;        // W-321: lobby + match chat log and input (net/chat.c)
 } GameState;
 GameState *createGameState();
 void rebuildBoardLayouts(GameState *gameState);

@@ -42,7 +42,13 @@
 #define ZEN_PASSIVE_INTERVAL 30.0f
 #define ZEN_PASSIVE_BONUS 0.05f
 #define FORGET_THEORY_PIECES 3
-#define THEORY_FX_DURATION 0.25f
+// W-317: the pieces crash one after another, each falling THEORY_FX_FALL, and
+// all are down inside THEORY_STALL: the game time from GO (or from the crash,
+// if later) in which Jiawei, player or bot, cannot place a piece.
+#define THEORY_FX_FALL 0.2f
+#define THEORY_FX_STAGGER 0.09f
+#define THEORY_FX_DURATION (THEORY_FX_FALL + (FORGET_THEORY_PIECES - 1) * THEORY_FX_STAGGER)
+#define THEORY_STALL 0.5f
 #define FORESIGHT_COST 5.0f
 #define FORESIGHT_COOLDOWN 30.0f
 #define FORESIGHT_MAX_PIECES 6
@@ -55,6 +61,8 @@
 #define CLEANSTACK_COST 30.0f
 #define CLEANSTACK_COOLDOWN 120.0f
 #define TSPIN_STREAK_CHARGE 3
+// Ability charge never needs more than this (the series carry and /give clamp to it).
+#define ABILITY_CHARGE_MAX 100.0f
 #define UNDO_FX_DURATION 0.6f
 #define ZEN_FLASH_DURATION 0.25f
 #define PC_ATTACK 8

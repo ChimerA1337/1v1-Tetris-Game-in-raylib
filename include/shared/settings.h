@@ -33,6 +33,7 @@ typedef struct Settings {
     int BackgroundsEnabled;
     int CutinsEnabled;  // character cut-in bands in a match (VISUAL_DIRECTION 6, CUTIN_SPEC)
     int CharacterInBoard;  // each well tinted in its character's colour, with a faint watermark of them
+    int ZenStyle;  // W-310: how Jiawei's Zen looks: ZEN_STYLE_INK (default, W-315) or ZEN_STYLE_CLASSIC
     int BotEnabled;
     int HardDrop;
     int SoftDrop;
@@ -43,9 +44,13 @@ typedef struct Settings {
     int Rotate180;
     int Hold;
     int Restart;   // W-260: hold to restart (solo) / forfeit (vs bot, online)
+    int ChatKey;   // W-321: opens the chat in a match (default T; "/" opens it in command mode)
+    int ChatMuted; // W-321: hide the opponent's chat messages
     int BotDifficulty;
     int BotPreset;
 }Settings;
+#define ZEN_STYLE_CLASSIC 0
+#define ZEN_STYLE_INK 1
 Settings *createSettingsStruct();
 void loadSettings(Settings *settings, const char *filename);
 // BlockSize clamped so the board, the vs-bot layout and the settings preview fit.

@@ -37,10 +37,14 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 | Abilities | A / S / D (fixed keys, only for characters with abilities) |
 | Restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 | Pause (solo, vs bot) | Esc |
+| Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
-- Every game key except A/S/D is rebindable (Settings → Controls). Esc cannot
-  be bound.
+- Every game key except A/S/D is rebindable (Settings → Controls), the chat
+  key too. Esc cannot be bound.
+- **Chat focus:** while a chat line has the keyboard (§7a), no game key, held
+  key, hold-R or Esc-back reaches the game; the match keeps running. Enter
+  sends, Esc closes the line (and only that, in that frame).
 - DAS defaults to 160 ms and ARR to 0 (instant to the wall). With ARR 0 a held
   direction keeps the piece at the wall after kicks and on every new piece.
 - Input is polled each render frame into a queue and applied at a fixed 240 Hz
@@ -174,8 +178,12 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 **Jiawei, Archivist of Stillness**
 - A **Undo** (free, 10 s cooldown): removes the last placed piece and gives it
   back as the current piece.
-- S **Forget the Theory** (passive): 3 random pieces drop onto his own board
-  at match start.
+- S **Forget the Theory** (passive): 3 random pieces crash onto his own board
+  at match start, one after another (each falls 0.2 s, 0.09 s apart), each
+  with its own crash sound, heavier each time. The game time starts at GO.
+  For 0.5 s from GO he cannot place: hard and soft drops wait in the input
+  buffer, and his bot or autoplayer (online too) does not move. Moving,
+  rotating and holding still work. All three pieces are down by 0.38 s.
 - D **Zen** (42 charge): 20 s in which full rows do not clear. Each one
   sinks to the bottom of the board as a **zen line**; the zen lines stack
   there and the rest of the stack sits on them, so the field shrinks from
@@ -240,7 +248,8 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - The match stops for both sides when either tops out.
 - **Play Online:**
   - Login or guest first (§8). Then Host (a 4-letter room code with a copy
-    button) or Join (type the code).
+    button) or Join (type the code). The lobby keeps the code on a chip with
+    its own copy button and has a chat panel (§7a).
   - The lobby shows both names; the host's Start needs a connected player.
   - Online character select shows both picks and the Bo1/Bo3/Bo5 control.
     Both players press Ready.
@@ -257,6 +266,60 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     win or KO pose; the clear callout is hidden while the card shows.
   - Online uses the series score card instead (§8), with a one-row strip of
     the same numbers.
+
+## 7a. Chat and cheat commands
+
+- **Lobby chat:** a permanent panel in the lobby's bottom-left corner, for host
+  and joiner, also between series. The log sits above an always-visible
+  "message..." line: click it, or just start typing (with the host popup
+  closed). The first line is the system line "Room ABCD · say hi"; joins and
+  leaves are logged too. Enter sends and keeps the focus; Esc or a click
+  elsewhere leaves the line.
+- **Room code chip:** above the chat panel, while in a lobby with a code (and
+  for a native host, its address). It never goes away with the host popup.
+  The copy button or Ctrl/Cmd+C copies the invite and shows a "copied!" pill
+  for 1.6 s. Web invite: `tetorisu room ABCD: <page URL>?room=ABCD`; native:
+  the code or host name. Opening the page with `?room=ABCD` puts that code in
+  the Join prompt on the Online menu.
+- **Match chat:** T (rebindable) opens a slim column at the left edge, with the
+  log and the input; `/` opens it with `/` typed (when `/` is not a game key).
+  The column fits between the screen edge and the meters/hold (and above the
+  stats panel), so it never covers a well, meter, queue, stats, callouts or a
+  cut-in band; with a custom layout that leaves no room it does not show.
+  Closed, new lines show for 8 s in the column and fade over 1.5 s. Lobby and
+  match share one history per series; leaving the room clears it.
+- **Online messages:** `MSG_CHAT` on the reliable channel: one length byte and
+  up to 120 ASCII bytes. Text is sanitised on both ends (printable ASCII,
+  runs of spaces folded, trimmed). Send limit 3 per 2 s ("slow down"); the
+  receiver drops past 5 per 2 s. A received line is only text: it is never
+  parsed as a command. Settings → Controls → Mute opponent chat hides the
+  opponent's lines. Older builds ignore the unknown type.
+- **Cheat commands** (solo and vs bot only; typed in the match chat):
+
+  | Command | Effect |
+  |---|---|
+  | `/help` | lists the commands (not a cheat) |
+  | `/send N` | N (1–40) lines into the bot's garbage queue. Solo: refused, use `/garbage` |
+  | `/garbage N` | N (1–40) lines into your own queue |
+  | `/give N [charge]` | N (1–1000) ability charge, capped at 100 |
+  | `/stamina full` | stamina to max |
+  | `/nostamina` | toggle: stamina stays full |
+  | `/godmode` | toggle: a top-out clears the board instead (hold-R still forfeits) |
+  | `/clear` | empties the board, the falling piece stays |
+  | `/piece T` | next piece (I O T S Z J L); the bag after it is untouched |
+  | `/cd reset` | ability and undo cooldowns to 0 |
+  | `/zen` | Jiawei: Zen ready (charge and cooldown) |
+  | `/bot pause`, `/bot resume` | freeze the bot |
+  | `/speed X` | the bot's pieces per second (0.1–10), stamina off |
+
+  Commands are case-insensitive; a bad argument gets a usage line. Online
+  (lobby, character select, match, or any time a peer is connected) every
+  `/` line is refused locally with "commands are disabled in multiplayer"
+  and never sent. A game where any command ran shows a vermilion CHEATS tag
+  on the stats panel and the results card, saves no replay (`replaySave`
+  refuses; `replayDump` notes `cheats=1 (not replayable)`) and, being
+  offline, never counts toward ELO or profile stats. The next game (rematch,
+  restart) is clean again, and `/speed` is undone.
 
 ## 8. Online
 
@@ -360,6 +423,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Release: a white flash, every cell bursts into tumbling fragments (zen
     lines as paper, jade and gold), and "ZEN RELEASE · N LINES · +S SENT"
     holds for about 2 s (online, the opponent's total shows without SENT).
+  - Containment (both styles): the release fragments, the activation flicks
+    and the landing splashes stay in their own board and in the meters'
+    column on its left, below the hold. They fall under gravity, glance off
+    the edges, settle on the floor just under the board, and are gone within
+    0.6 s. They never cross the screen's centre line, the other board, a
+    next queue or a hold (a test checks this at every resolution).
   - Cut-ins: the release is one attack event (raw = sent before cancelling),
     so it follows the usual rules: an attack band with volley for a sender
     with cut-in art and 4+ raw lines, otherwise a comet, and the receiver's
@@ -368,6 +437,28 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Settings: Particles off drops the fragments, droplets, sparks and ink
     washes (Particles amount scales them). Screen shake off drops the pop and
     the landing shakes. Bloom dims under the paper so it does not wash out.
+  - Zen style (Settings → Graphics, Scene): Ink, blended, is the default (also
+    for a settings file without the line); Classic is all of the above.
+    Ink (`src/view/zenInk.c`) is Jiawei's own look and swaps three things:
+    - Activation: a 静 seal (seal red #C8382E, a rough hand-stamped square
+      border, uneven ink) slams onto his well, 1.4x to 1x with a slight turn
+      in 150 ms, with a small shake. It holds, then fades over 0.5 s to a 15 %
+      watermark under the stack for the rest of Zen. It replaces the small
+      "zen" label. The glyph comes from Dela Gothic One (subset with U+9759);
+      the seal and the hanko are baked once on the CPU into textures.
+    - Release burst, blended: exactly half of the fragments are Classic's
+      tumbling cubes in their true colours, the other half sumi splashes
+      (blobby, with spikes, flung droplets and a running drip), drips, torn
+      cream washi (mostly from the zen lines) and jade flecks. The kept cells
+      are shuffled and half of them go each way, so the two mix through the
+      stack. Same containment and 0.6 s as Classic.
+    - The end: 0.12 s into the release the 静 seal slams down again, a touch
+      bigger and turned the other way; 0.2 s after it lands the hanko (a red
+      box with a rough edge and a knocked-out inner line) stamps "N LINES /
+      +M SENT" in cream. They sit like a painting's signature and seal: the
+      hanko in the upper middle of the well, the seal under it to the right,
+      both inside the well. Both fade out by 1.45 s. The gold counter in the
+      bank stays.
 - **Piece symbols** (Settings → Colours, off by default): a faint mark per
   piece type on every cell, as a colour-blind aid.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings
@@ -384,7 +475,11 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   rises with the attack: single < double < triple < spin minis and the
   T-spin single < tetorisu ≈ T-spin double < T-spin triple < perfect clear
   (`tools/audio/loudness.py`). All follow SFX volume. In Zen a clear plays
-  the zen-line notes instead, and the release its own big sound.
+  the zen-line notes instead, and the release its own big sound:
+  a glass shatter on the burst, a firework boom when the end seal lands and
+  a crackle after it, in four sizes by the lines released (1-4, 5-7, 8-15,
+  16+). It replaces the cancel chime. In Ink each 静 seal and the hanko land
+  with a dull stamp thump.
 - **Big-attack accent:** any clear worth 4+ lines before cancelling and
   before the character's multiplier, after the garbage-clear penalty (a
   tetorisu, T-spin double and triple, a perfect clear, a surge release, a
@@ -478,7 +573,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 | Display | Resolution, frame rate · board start X/Y, opponent X, grid width/height, block size · voice volume, spell voices, sfx volume |
 | Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins, character in board |
 | Handling | DAS, ARR, finesse sound |
-| Controls | every key binding, including Restart / forfeit |
+| Controls | every key binding, including Restart / forfeit and Chat (default T) · Mute opponent chat |
 | Colours | ghost alpha, piece symbols, garbage blink |
 
 Tab / Shift+Tab switches tabs, unless Tab is bound to a game key. Block size

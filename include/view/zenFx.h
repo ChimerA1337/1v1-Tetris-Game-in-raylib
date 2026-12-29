@@ -36,6 +36,11 @@ void zenFxEndBoard(void);
 // The inked well's paper colour (drawn over the well, its character tint
 // and watermark, at the board's ink).
 Color zenFxWellPaper(void);
+// W-312 ink: drawn right after the paper well, under the grid and the stack:
+// the 静 seal's watermark once it has been stamped.
+void zenFxDrawWellUnder(const Board *board, Rectangle well);
+// W-312 ink: the seal replaces the small "zen" action text on activation.
+bool zenFxHidesActionText(const GameState *gameState);
 // One cell: true when Zen drew it (inked board, a zen line, or the pop).
 bool zenFxDrawCell(Rectangle r, Color color, bool garbage);
 // The incense-stick timer above a board: its rect, and whether the layout
@@ -43,10 +48,16 @@ bool zenFxDrawCell(Rectangle r, Color color, bool garbage);
 Rectangle zenTimerBarRect(float boardX, float boardY, int cols, float blockSize, bool *outside);
 // Test and screenshot hook (web build): 1 start Zen (with charge), 2 release,
 // 3 bank one more line, 4 a ragged stack, 5 bank lines up to the tier;
-// +10 for the bot's board.
+// +10 for the bot's board. 6 / 7: Zen style Classic / Ink (W-312); 8: 60 Hz.
 void zenFxTestHook(GameState *gameState, int what);
 // Tests: live fragment count, and the counter's shown value for a side.
 int zenFxFragmentCount(void);
 int zenFxShownLines(int side);
+// Tests (W-311): each live fragment's drawn extent and its side; returns the count.
+int zenFxFragmentBoxes(Rectangle *out, int *sideOut, int max);
+// Tests (W-315): how many live fragments are Classic's cubes.
+int zenFxFragmentBlocks(void);
+// Tests: the oldest live fragment's age (none outlives FRAG_LIFE_MAX, 0.6 s).
+float zenFxFragmentOldest(void);
 void zenFxReset(void);
 #endif

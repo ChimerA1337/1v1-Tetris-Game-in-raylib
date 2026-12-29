@@ -5,6 +5,8 @@
 #include "view/layout.h"
 #include "view/meters.h"
 #include "view/menu.h"
+#include "view/chatView.h"
+#include "net/chat.h"
 #include "model/surge.h"
 #include "model/bot.h"
 #include "model/tetorisuLogic.h"
@@ -96,12 +98,18 @@ void test_surge_lantern_layout_every_resolution(void) {
             char label[48];
             snprintf(label, sizeof(label), "%dx%d bs%d", s->ScreenWidth, s->ScreenHeight, s->BlockSize);
             rebuildBoardLayouts(gs);
-            startVsAiGame(gs);
-            gs->menuState->whichMenu = gamingMenu;
-            bad += checkSurgeLayout(gs, label, &lanterns);
-            stopVsAiGame(gs);
-            gs->menuState->whichMenu = multiplayerMenu;
-            bad += checkSurgeLayout(gs, label, &lanterns);
+            // with the chat column shut and open (W-321: it takes the left edge)
+            for (int chat = 0; chat < 2; chat++) {
+                gs->chat->open = chat == 1;
+                startVsAiGame(gs);
+                gs->menuState->whichMenu = gamingMenu;
+                if (chat) CHECK(chatColumnVisible(gs));
+                bad += checkSurgeLayout(gs, label, &lanterns);
+                stopVsAiGame(gs);
+                gs->menuState->whichMenu = multiplayerMenu;
+                bad += checkSurgeLayout(gs, label, &lanterns);
+            }
+            gs->chat->open = false;
         }
     }
     CHECK(bad == 0);

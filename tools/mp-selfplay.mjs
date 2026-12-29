@@ -37,6 +37,9 @@ const EXPLORE = Number(opt('explore', 0));
 const CHROME = process.env.CHROME || 'google-chrome';
 mkdirSync(OUT, { recursive: true });
 const LOG = join(OUT, 'selfplay.log');
+// W-320..W-322: the chat, room-code chip and cheat screenshots
+const CHAT_OUT = resolve(opt('chat-out', '/home/chimera/Desktop/ProjectSpace/design-refs/chat'));
+const CHAT = { peer: 0, self: 1, system: 2, error: 3, cheat: 4 };
 writeFileSync(LOG, '');
 const t0 = Date.now();
 const stamp = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(6);
@@ -248,7 +251,8 @@ class Game {
   }
   async type(text) {
     log(`${this.name}: type ${text}`);
-    const special = { '@': ['Digit2', 50], '.': ['Period', 190], '-': ['Minus', 189] };
+    const special = { '@': ['Digit2', 50], '.': ['Period', 190], '-': ['Minus', 189], ' ': ['Space', 32],
+      '/': ['Slash', 191], '!': ['Digit1', 49] };
     for (const ch of text) {
       const up = ch.toUpperCase();
       let kc = up.charCodeAt(0);
@@ -259,6 +263,36 @@ class Game {
       await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, code, windowsVirtualKeyCode: kc });
       await this.frames(1);
     }
+  }
+  // Ctrl+<letter> (Ctrl+C copies the lobby invite)
+  async ctrlKey(letter) {
+    const up = letter.toUpperCase(), kc = up.charCodeAt(0);
+    log(`${this.name}: ctrl+${letter}`);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17, modifiers: 2 });
+    await this.frames(2);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: letter, code: 'Key' + up, windowsVirtualKeyCode: kc, modifiers: 2 });
+    await this.frames(2);
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: letter, code: 'Key' + up, windowsVirtualKeyCode: kc, modifiers: 2 });
+    await this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Control', code: 'ControlLeft', windowsVirtualKeyCode: 17 });
+    await this.frames(2);
+  }
+  // a chat line: T opens the match column (the lobby line takes typing as is)
+  async say(text, { open = false } = {}) {
+    if (open) {
+      await this.key('t', 'KeyT', 84);
+      await this.waitFor(s => s.chat.open, 5000, 'chat open');
+    }
+    await this.type(text);
+    await this.waitFor(s => s.chat.input === text, 5000, `chat input "${text}"`);
+    await this.key('Enter', 'Enter', 13);
+    await this.frames(2);
+  }
+  async chatShot(label) {
+    mkdirSync(CHAT_OUT, { recursive: true });
+    const r = await this.cdp.send('Page.captureScreenshot', { format: 'png' });
+    const f = join(CHAT_OUT, `${label}.png`);
+    writeFileSync(f, Buffer.from(r.data, 'base64'));
+    log(`${this.name}: screenshot ${f}`);
   }
   async shot(label) {
     const r = await this.cdp.send('Page.captureScreenshot', { format: 'png' });
@@ -640,6 +674,164 @@ async function scenarioZen(A, B) {
   check('zen: both return to the lobby, connected', back.peerConnected && backB.peerConnected);
 }
 
+// ---------- W-320..W-322: chat, the room-code chip, cheats ----------
+// Lobby: the host closed the code popup (hostLobby presses Escape) and the code
+// is still on the chip; copy by button and by Ctrl+C; the lobby chat both ways;
+// a command typed online is refused and never reaches the other side.
+async function scenarioChatLobby(A, B) {
+  let sa = await A.state();
+  check('chat: host chip shown after closing the popup', sa.chat.chip && sa.targets.codeChip && sa.code === A.code,
+    JSON.stringify(sa.chat));
+  check('chat: lobby panel with the room line', sa.targets.chatPanel && sa.chat.lines >= 1, JSON.stringify(sa.chat));
+  await A.chatShot('lobby-chip-host');
+  await A.click('copy');
+  sa = await A.waitFor(s => s.chat.copied, 3000, 'copied toast');
+  const wantInvite = new RegExp(`^tetorisu room ${A.code}: http.*\\?room=${A.code}$`);
+  check('chat: copy button copies the invite link', wantInvite.test(sa.chat.lastCopy), `"${sa.chat.lastCopy}"`);
+  const page = await A.eval('window.tetorisuLastCopy || ""');
+  check('chat: the page clipboard path got the same text', page === sa.chat.lastCopy, `"${page}"`);
+  await A.chatShot('lobby-copied-toast');
+  await A.waitFor(s => !s.chat.copied, 4000, 'toast gone');
+  await A.ctrlKey('c');
+  sa = await A.waitFor(s => s.chat.copied, 3000, 'copied toast after Ctrl+C');
+  check('chat: Ctrl+C copies the invite too', wantInvite.test(sa.chat.lastCopy), `"${sa.chat.lastCopy}"`);
+  const sb0 = await B.state();
+  check('chat: joiner sees the room code chip', sb0.chat.chip, JSON.stringify(sb0.chat));
+  // host -> joiner, by just typing in the lobby
+  await A.say('hi from A');
+  let sb = await B.waitFor(s => s.chat.last === 'hi from A', 8000, 'joiner gets the lobby message');
+  check('chat: lobby message arrives under the host name', sb.chat.lastKind === CHAT.peer && sb.chat.lastName === sb.hostName,
+    JSON.stringify(sb.chat));
+  sa = await A.state();
+  check('chat: lobby input keeps the focus after Enter', sa.chat.open && sa.chat.input === '', JSON.stringify(sa.chat));
+  await B.say('gl hf');
+  sa = await A.waitFor(s => s.chat.last === 'gl hf', 8000, 'host gets the reply');
+  check('chat: reply arrives under the joiner name', sa.chat.lastKind === CHAT.peer && sa.chat.lastName === sa.clientName);
+  // a command online: refused locally, nothing sent
+  const linesA = sa.chat.lines;
+  await B.say('/give 50');
+  sb = await B.state();
+  check('chat: command refused in the online lobby', sb.chat.lastKind === CHAT.error &&
+    sb.chat.last === 'commands are disabled in multiplayer', JSON.stringify(sb.chat));
+  await sleep(1200);
+  sa = await A.state();
+  check('chat: the refused command never reached the host', sa.chat.lines === linesA && !/give/.test(sa.chat.last),
+    JSON.stringify(sa.chat));
+  await B.chatShot('lobby-chat-joiner-rejected');
+  await A.chatShot('lobby-chat-host');
+  for (const g of [A, B]) {
+    await g.key('Escape', 'Escape', 27);
+    const s = await g.state();
+    check(`chat: Esc leaves the lobby line on ${g.name}, still in the lobby`, !s.chat.open && s.menu === MENU.lobby, brief(s));
+  }
+}
+// Match: T opens the left column, game keys stay out, a round trip, a refused
+// command, the fading log; the series history carries back into the lobby.
+async function scenarioChatMatch(A, B) {
+  await pickAndReady(A, B, 1);
+  await A.click('ready');
+  await B.click('ready');
+  await A.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'chat: round live');
+  await B.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'chat: round live');
+  await sleep(800);
+  await A.key('t', 'KeyT', 84);
+  let sa = await A.waitFor(s => s.chat.open, 5000, 'chat column open');
+  check('chat: T opens the match column', sa.targets.chatColumn, JSON.stringify(sa.targets));
+  await A.type('nice stack');
+  sa = await A.state();
+  check('chat: typing goes to the column', sa.chat.input === 'nice stack', `"${sa.chat.input}"`);
+  check('chat: the match keeps running while typing', sa.phase === PHASE.playing && !sa.dead, brief(sa));
+  await A.chatShot('match-chat-open-online');
+  await A.key('Enter', 'Enter', 13);
+  let sb = await B.waitFor(s => s.chat.last === 'nice stack', 8000, 'joiner gets the match message');
+  check('chat: match message arrives', sb.chat.lastKind === CHAT.peer, JSON.stringify(sb.chat));
+  sa = await A.state();
+  check('chat: Enter sends and closes the column input', !sa.chat.open, JSON.stringify(sa.chat));
+  sb = await B.state();
+  check('chat: the closed column shows the new line', !!sb.targets.chatColumn, JSON.stringify(sb.targets));
+  await B.chatShot('match-chat-incoming-online');
+  const linesA = sa.chat.lines;
+  await B.say('/send 4', { open: true });
+  sb = await B.state();
+  check('chat: /send refused in an online match', sb.chat.lastKind === CHAT.error &&
+    sb.chat.last === 'commands are disabled in multiplayer', JSON.stringify(sb.chat));
+  check('chat: no cheats online', !sb.chat.cheats);
+  await B.chatShot('match-rejected-online');
+  await sleep(1000);
+  sa = await A.state();
+  // (the incoming meter moves with the bots' own clears, so the check is the
+  // host's log: no new line arrived)
+  check('chat: the refused /send sent nothing', sa.chat.lines === linesA && sa.chat.last === 'nice stack',
+    `lines ${linesA} -> ${sa.chat.lines}, last "${sa.chat.last}"`);
+  // the column fades out after ~8 s
+  await sleep(7600 - 1000);
+  await A.chatShot('match-chat-fading-online');
+  await sleep(3000);
+  sa = await A.state();
+  check('chat: the closed column is gone after the fade', !sa.targets.chatColumn, JSON.stringify(sa.targets));
+  const linesMatch = sa.chat.lines;
+  await holdForfeit(B, A, 'chat');
+  const back = await A.waitFor(s => s.menu === MENU.lobby, 20000, 'host back in the lobby');
+  await B.waitFor(s => s.menu === MENU.lobby, 20000, 'joiner back in the lobby');
+  check('chat: the series history carries into the lobby', back.chat.lines >= linesMatch, `${linesMatch} -> ${back.chat.lines}`);
+  check('chat: host chip back between series', back.chat.chip && back.code === A.code, JSON.stringify(back.chat));
+  await A.chatShot('lobby-between-series');
+}
+// Offline in a third browser: /help in solo, solo /send refused, /send vs the
+// bot, the CHEATS tag on the stats panel and the results card, the fading log.
+async function scenarioCheats(url) {
+  const cc = await launchChrome('C');
+  const C = new Game('C', cc.cdp);
+  try {
+    await C.open(url);
+    await C.click('solo');
+    await C.click('justMe');
+    await C.waitFor(s => s.menu === 8, 10000, 'char select');
+    await C.click('play');
+    await C.waitFor(s => s.menu === 6 && s.countdown <= 0, 15000, 'solo game');
+    await C.say('/help', { open: true });
+    let s = await C.state();
+    check('cheats: /help answers in the chat', s.chat.lastKind === CHAT.cheat && /cheats/i.test(s.chat.last), JSON.stringify(s.chat));
+    check('cheats: /help alone is not a cheat', !s.chat.cheats);
+    await C.say('/send 2', { open: true });
+    s = await C.state();
+    check('cheats: solo /send points to /garbage', s.chat.lastKind === CHAT.error && /\/garbage/.test(s.chat.last), s.chat.last);
+    await C.key('t', 'KeyT', 84);
+    await C.type('/piece');
+    await C.chatShot('solo-help');
+    await C.key('Escape', 'Escape', 27);
+    s = await C.state();
+    check('cheats: Esc closes the column, no pause', !s.chat.open && !s.chat.paused, JSON.stringify(s.chat));
+    // vs bot
+    await C.open(url);
+    await C.click('solo');
+    await C.click('vsBot');
+    await C.waitFor(s => s.menu === 2, 10000, 'bot menu');
+    await C.click('start');
+    await C.waitFor(s => s.menu === 8, 10000, 'char select');
+    await C.click('play');
+    await C.waitFor(s => s.menu === 6 && s.countdown <= 0, 15000, 'vs bot game');
+    await sleep(1500);
+    const before = await C.state();
+    await C.say('/send 4', { open: true });
+    s = await C.state();
+    check('cheats: /send 4 vs the bot', s.chat.lastKind === CHAT.cheat && s.chat.cheats &&
+      (s.chat.botIncoming >= 4 || s.rightCells > before.rightCells), JSON.stringify(s.chat));
+    await C.say('/give 100', { open: true });
+    await sleep(1500);
+    await C.chatShot('vsbot-send-applied');
+    await C.chatShot('cheats-tag');
+    await sleep(8600 - 1500);
+    await C.chatShot('chat-log-fading');
+    await C.eval(`Module.ccall('tetorisuTestFx', null, ['number'], [5])`);
+    await sleep(1500);
+    await C.chatShot('cheats-results');
+    check('no page exceptions on C', C.errors.length === 0, C.errors.slice(0, 2).join(' | '));
+  } finally {
+    C.cdp.close();
+  }
+}
+
 async function main() {
   if (opt('build', false)) {
     log('building wasm (web/build-wasm.sh)');
@@ -704,6 +896,12 @@ async function main() {
       return;
     }
     const want = n => !ONLY || ONLY.includes(n);
+    if (want('chat')) {
+      log('=== scenario: lobby chat and the room code chip ===');
+      await scenarioChatLobby(A, B);
+      log('=== scenario: match chat ===');
+      await scenarioChatMatch(A, B);
+    }
     if (want('series')) {
       log('=== scenario: Bo3 series ===');
       await scenarioSeries(A, B, 3, 'bo3', 'charJiawei', 'charLisa');
@@ -752,6 +950,10 @@ async function main() {
     }
     check('no page exceptions on A', A.errors.length === 0, A.errors.slice(0, 2).join(' | '));
     check('no page exceptions on B', B.errors.length === 0, B.errors.slice(0, 2).join(' | '));
+    if (want('cheats')) {
+      log('=== scenario: offline cheats ===');
+      await scenarioCheats(url);
+    }
   } catch (e) {
     check('scenario ran to completion', false, e.message);
     try { await A.shot('zz-failure'); await B.shot('zz-failure'); } catch {}

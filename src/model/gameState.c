@@ -13,11 +13,15 @@
 #include "view/hold.h"
 #include "view/menu.h"
 #include "net/profile.h"
+#include "net/chat.h"
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
+    memset(&gameState->cheats, 0, sizeof(gameState->cheats));
+    gameState->chat = chatCreate();
     gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;
+    gameState->abilitiesManual = false;
     gameState->attackSeq = 0;
     gameState->lastAttackRaw = 0;
     gameState->lastAttackSent = 0;
@@ -108,6 +112,10 @@ GameState *createGameState() {
     gameState->clearFxTimer = 0;
     memset(gameState->clearFxRows, 0, sizeof(gameState->clearFxRows));
     gameState->holdFxTimer = 0;
+    gameState->theoryFxActive = false;
+    gameState->theoryFxTimer = 0;
+    gameState->theoryFxCount = gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = 0;
     gameState->garbageAlarmStage = 0;
     gameState->stamina = STAMINA_MAX;
     gameState->staminaMax = STAMINA_MAX;
@@ -165,6 +173,7 @@ void freeGameState(GameState *gameState) {
     free(gameState->rightHold);
     freeMenuState(gameState->menuState);
     freeNetworkState(gameState->networkState);
+    chatFree(gameState->chat);
     freeAccountState(gameState->account);
     freeSettings(gameState->settings);
     free(gameState);

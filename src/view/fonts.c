@@ -128,6 +128,13 @@ bool uiHasGlyph(FontFace face, int codepoint) {
     const GlyphInfo *g = &f->glyphs[glyphIndex(f, codepoint)];
     return g->value == codepoint && (g->image.width > 0 || codepoint == ' ');
 }
+Image uiGlyphImage(FontFace face, int codepoint) {
+    if (!uiHasGlyph(face, codepoint)) return (Image){ 0 };
+    const Font *f = &g_fonts[face][ATLAS_COUNT - 1];
+    const GlyphInfo *g = &f->glyphs[glyphIndex(f, codepoint)];
+    if (g->value != codepoint || g->image.data == NULL) return (Image){ 0 };
+    return ImageCopy(g->image);
+}
 float uiCapHeight(FontFace face, float size) {
     return faceUsable(face) ? CAP_EM[face] * size : size * 0.7f;
 }

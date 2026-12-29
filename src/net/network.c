@@ -55,6 +55,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include "model/surge.h"
 #include "view/stats.h"
 #include "net/series.h"
+#include "net/chat.h"
 #define NET_SNAPSHOT_INTERVAL 60
 void initializeENet() {
 #ifdef WEB_BUILD
@@ -157,6 +158,16 @@ void createClient(NetworkState *networkState, const char *ipString) {
     networkState->series.formatClock = 0;
     networkState->hostUsername[0] = '\0';
 #ifdef WEB_BUILD
+    {
+        // the room code, as the shell normalises it (the joiner's chat greeting)
+        int k = 0;
+        for (const char *p = ipString; *p && k < JOIN_CODE_LEN; p++) {
+            char c = *p;
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) networkState->lobbyCode[k++] = c;
+        }
+        networkState->lobbyCode[k] = '\0';
+    }
     webnetJoin(ipString);
     networkState->peer = (void *)1;
     return;
@@ -428,7 +439,7 @@ void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t 
     applyCharacter(gameState, &cd);
     resetGameSeeded(gameState, seed);
     if (round > 1) {
-        gameState->abilityCharge = fminf(100.0f, charge * 0.9f);
+        gameState->abilityCharge = fminf(ABILITY_CHARGE_MAX, charge * 0.9f);
         gameState->cooldownA = cdA;
         gameState->cooldownS = cdS;
         gameState->cooldownD = cdD;
@@ -582,6 +593,13 @@ void sendLeave(GameState *gameState) {
     NetMessage header = { MSG_LEAVE, 0 };
     sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, NULL, 0);
 }
+void sendChat(GameState *gameState, const char *text) {
+    uint8_t buf[CHAT_MAX_LEN + 1];
+    size_t n = netEncodeChat(text, buf, sizeof(buf));
+    if (n == 0) return;
+    NetMessage header = { MSG_CHAT, (uint32_t)n };
+    sendPacket(gameState->networkState, NET_CHANNEL_RELIABLE, &header, buf, n);
+}
 void netDisconnect(NetworkState *network) {
 #ifdef WEB_BUILD
     if (network->peer != NULL) webnetLeave();
@@ -639,8 +657,10 @@ void netCancelMatch(GameState *gameState, bool selfLeft) {
     } else {
         netDisconnect(network);
         forgetPeer(network);
+        network->lobbyCode[0] = '\0';
         menu->isHosting = false;
         menu->leaderboardStale = true;
+        chatClear(gameState->chat);  // the room is gone, and its chat with it
     }
     if (!selfLeft) menuToast(menu, "opponent left");
     dbgLog("match cancelled (%s left): %s -> %s", selfLeft ? "self" : "opponent", host ? "host" : "joiner",
@@ -654,6 +674,7 @@ void netLeaveLobby(GameState *gameState) {
     forgetPeer(network);
     seriesCancel(&network->series);
     network->lobbyCode[0] = '\0';
+    chatClear(gameState->chat);
     menu->isHosting = false;
     menu->promptHost = false;
     menu->whichMenu = onlineMenu;
@@ -663,6 +684,12 @@ void handlePeerLeft(GameState *gameState) {
     NetworkState *network = gameState->networkState;
     MenuState *menu = gameState->menuState;
     bool wasConnected = network->peerConnected;
+    if (wasConnected) {
+        const char *who = network->player == server ? network->clientUsername : network->hostUsername;
+        char line[48];
+        snprintf(line, sizeof(line), "%s left", who[0] ? who : "opponent");
+        chatSystem(gameState, line, GetTime());
+    }
     WhichMenu w = menu->whichMenu;
     bool inGame = w == mpCharMenu || w == multiplayerMenu || network->series.phase != MATCH_IDLE;
     if (inGame || (network->player == client && w == lobbyMenu)) {
@@ -767,6 +794,11 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             }
             bool needReply = payloadLen >= sizeof(HelloPayload) &&
                              payload[offsetof(HelloPayload, needReply)] != 0;
+            if (!network->peerHelloSeen) {
+                char line[48];
+                snprintf(line, sizeof(line), "%s joined", name);
+                chatSystem(gameState, line, GetTime());
+            }
             network->peerHelloSeen = true;
             dbgLog("peer hello, name=%s%s", name, needReply ? " (wants ours)" : "");
             if (needReply) sendHello(gameState);
@@ -797,6 +829,9 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
         }
         case MSG_LEAVE:
             handlePeerLeft(gameState);
+            break;
+        case MSG_CHAT:
+            chatOnRemote(gameState, payload, payloadLen, GetTime());
             break;
         case MSG_BROADCAST: {
             if (payloadLen < sizeof(BroadcastPayload)) break;

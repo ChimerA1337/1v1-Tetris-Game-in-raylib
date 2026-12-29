@@ -227,6 +227,9 @@ void test_bot_policy_jiawei_undo_on_danger(void) {
     getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
     applyCharacter(gs, &jw);
     resetGame(gs);
+    gs->theoryFxActive = false;   // no opening pieces (W-317)
+    gs->theoryFxCount = 0;
+    gs->theoryStallTimer = 0;
     CHECK(gs->mino != NULL);
     hardDrop(gs);
     CHECK(gs->hasLastPlaced);
@@ -289,6 +292,9 @@ void test_bot_plays_on_the_zen_floor(void) {
         getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
         applyCharacter(gs, &jw);
         resetGameSeeded(gs, 1234u + (unsigned)p);   // a fixed bag: resetGame reseeds from the clock
+        gs->theoryFxActive = false;   // no opening pieces and no stall (W-317)
+        gs->theoryFxCount = 0;
+        gs->theoryStallTimer = 0;
         gs->botMode = 2;
         gs->abilityCharge = ZEN_COST;
         CHECK(tryZen(gs));
@@ -571,6 +577,7 @@ static float sustainedPps(int characterId, float *staminaMax, float *staminaRege
     spawnGhostMinoNoDelete(gs);
     updatePreviewCol(gs->previewCol, gs->bags);
     gs->countdown = 0;
+    gs->theoryStallTimer = 0;   // abilities do not tick here (W-317)
     const float dt = 1.0f / 60.0f;
     float timer = 0, t = 0;
     int at10 = 0;

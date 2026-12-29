@@ -77,7 +77,36 @@ many "royalty-free" licences forbid redistributing the files.
   at F#5, 17 semitones up. `src/shared/audio.c` picks the step from the
   banked count, holds it at the cap and turns it down about 0.2 dB per
   semitone. A clear that banks several lines plays one chord (lowest, middle
-  and top new step, the lower voices quieter), not stacked copies. The
-  release, `zenshatter`, is the big one: big drum, gong, cymbal and a run up
-  the scale. All of them follow the SFX volume. These files load outside
-  `soundFiles[]`: `zenbank%d.wav` in `initAudio`.
+  and top new step, the lower voices quieter), not stacked copies. All of
+  them follow the SFX volume. These files load outside `soundFiles[]`:
+  `zenbank%d.wav`, `zenrelease%d.wav` and `zenstamp.wav` in `initAudio`.
+- The Zen release (W-316, `zen_release_sounds()`) is the loudest moment in
+  the game. It has three layers, timed to `src/view/zenFx.c`:
+  - **Glass, at 0** with the burst: a woodblock, slapstick and claves crack,
+    driven a little. Then 7 to 24 hand-bell shards pitched up one to two and
+    a half octaves at random (glass is out of tune), falling wind chimes and
+    a cymbal pitched up an octave. All of it is high-passed at 700 Hz.
+  - **Firework, at 0.27 s**, when the end seal lands: a reversed cymbal
+    rushes in, then the big drum and the gong's low end (low-passed at
+    320 Hz). The 16+ size adds a far echo 0.22 s later.
+  - **Crackle**: 30 to 290 tiny woodblock, claves and bell bits, pitched up,
+    high-passed at 1.5 kHz and dying away over 0.3 to 0.9 s.
+
+  Under the glass, the big drum lands at 8 ms (a softer stroke for the
+  smallest size). `zenReleaseSize` picks the file: `zenrelease1` for 1-4
+  lines (glass, punch and crackle, no firework), then `2` for 5-7, `3` for
+  8-15 (the zen tier) and `4` for 16+. They get denser and longer as they
+  grow, at +0.5, +1, +2 and +2.5 dB.
+
+  A look-ahead limiter holds each file's peak to 0.8 (`PEAK_CAP`). That
+  leaves room for `zenstamp` on top: release, seal and hanko together peak
+  at 0.9. The release does not play the cancel chime, because together they
+  would clip. `zenstamp` is a muted hand drum and slit drum kept between 90
+  and 900 Hz, under the glass, at -5 dB. In Ink it plays at 0.6 when the
+  start seal lands, at full volume on the end seal and at 0.8 on the hanko.
+- Forget the Theory (W-317, `theory_crash_sounds()`): `theorycrash1`-`3`,
+  one per piece as it lands (0.09 s apart). Each is a woodblock crack on the
+  slit drum and the hand drum, lower and heavier each time; the third adds
+  the big drum. They overlap, so each peaks at 0.55 at most (all three
+  together reach 0.7), at -5, -4.5 and -2.5 dB. They load outside
+  `soundFiles[]` (`playTheoryCrashSfx`).

@@ -17,7 +17,6 @@ typedef enum SfxId {
     SFX_PERFECT_CLEAR,
     SFX_FINESSE,
     SFX_ZEN_START,
-    SFX_ZEN_SHATTER,
     SFX_HOLD,
     SFX_UNDO,
     SFX_COMBO0,
@@ -80,4 +79,18 @@ int surgeTickRequestCount(void);
 void playSfxAt(SfxId id, float gain, float pitch);
 void playSurgeVoice(SfxId id, int voice, float pitch);
 float getVoiceVolume(void);
+// W-316 Zen release: a glass shatter, a firework boom and its crackle, in
+// four sizes picked by the lines released (zenrelease1..4.wav), and the ink
+// seal's dull thump (zenstamp.wav). Both follow the SFX volume.
+#define ZEN_RELEASE_SIZES 4
+int zenReleaseSize(int lines);          // 0: 1-4 lines, 1: 5-7, 2: 8-15, 3: 16+
+void playZenReleaseSfx(int lines);
+int zenReleaseRequestCount(int size);   // releases played so far, by size (tests)
+void playZenStampSfx(float gain);       // gain 0..1, under the SFX volume
+int zenStampRequestCount(void);         // thumps played so far (tests)
+// W-317 Forget the Theory: one crash per piece, heavier each time
+// (theorycrash1..3.wav).
+#define THEORY_CRASH_SOUNDS 3
+void playTheoryCrashSfx(int nth);       // nth piece down, 0 first (held at the last)
+int theoryCrashRequestCount(void);      // crashes played so far (tests)
 #endif

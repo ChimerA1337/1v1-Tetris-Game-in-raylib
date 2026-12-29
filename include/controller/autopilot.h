@@ -16,4 +16,10 @@ int uiCharPressed(void);
 bool uiKeyDown(int key);
 bool uiKeyPressed(int key);
 int uiKeyPressedAny(void);
+// W-321 chat keyboard capture: while on, uiKeyDown / uiKeyPressed /
+// uiKeyPressedAny report nothing; the *Raw versions always read the keys.
+void uiSetKeyCapture(bool on);
+bool uiKeyCaptured(void);
+bool uiKeyDownRaw(int key);
+bool uiKeyPressedRaw(int key);
 #endif

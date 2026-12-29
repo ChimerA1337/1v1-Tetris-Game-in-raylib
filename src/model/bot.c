@@ -181,7 +181,8 @@ static bool hasTSpinSlot(const int heights[10], int width) {
 }
 #define BOT_ZEN_MIN_STACK 6   // rows of stack before the bot starts Zen
 void botUseAbilities(GameState *gameState) {
-    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0)
+    if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0 ||
+        gameState->abilitiesManual)
         return;
     AbilityPolicy pol;
     getAbilityPolicy(gameState->characterId, &pol);
@@ -1196,6 +1197,7 @@ int botZenFieldHeight(const GameState *gameState, int height) {
 }
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
+    if (placementStalled(gameState)) return;   // W-317: Forget the Theory's stall
     // The feature set assumes the standard 10x24 board; on any other size the
     // learned bot plays the plain beam search below.
     if (gameState->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED && !gameState->zoneActive &&

@@ -42,6 +42,8 @@
 #include "view/zenFx.h"
 #include "view/surgeFx.h"
 #include "view/results.h"
+#include "view/chatView.h"
+#include "model/cheats.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
@@ -73,7 +75,7 @@ EMSCRIPTEN_KEEPALIVE void webnetPeerEvent(int joined, const char *peerId) {
 // W-200: read-only state for tools/mp-selfplay.mjs, and a forced top-out so
 // the harness can end a round on a chosen side.
 EMSCRIPTEN_KEEPALIVE const char *tetorisuTestState(void) {
-    static char buf[4096];
+    static char buf[8192];
     selfplayStateJson(g_gameState, buf, (int)sizeof(buf));
     return buf;
 }
@@ -224,6 +226,9 @@ static void frameBody(void) {
             g_appliedFrameRate = settings->FrameRate;
         }
         pollNetworkEvents(gameState);
+        // W-321: the chat reads its keys first; while its input is open every
+        // other key query this frame reads "not pressed"
+        chatFrame(gameState);
         float dt = GetFrameTime();
         // online: after a KO both boards stay frozen until the next round (W-201)
         bool mpFrozen = gameState->menuState->whichMenu == multiplayerMenu &&
@@ -353,8 +358,11 @@ static void frameBody(void) {
                     float botInterval = bot != NULL ? botPaceInterval(bot) : 1.0f;
                     if (botTimer > botInterval) botTimer = botInterval;
                     bool frozen = pausedAtStart || gameState->paused;
-                    if(bot != NULL && settings->BotEnabled && !frozen && botTimer >= botInterval && !bot->dead && !gameState->dead
-                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)) {
+                    if (!frozen) cheatTick(gameState);  // W-322: /nostamina, /godmode
+                    if(bot != NULL && settings->BotEnabled && !frozen && !gameState->cheats.botPaused
+                       && botTimer >= botInterval && !bot->dead && !gameState->dead
+                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)
+                       && !placementStalled(bot)) {
                         botTimer -= botInterval;
                         botTickAuto(bot);
                     }
@@ -374,7 +382,16 @@ static void frameBody(void) {
                             }
                         }
                     } else {
-                        if (!frozen) stepPlayerInputs(gameState, dt);
+                        if (!frozen) {
+                            stepPlayerInputs(gameState, dt);
+                            cheatTick(gameState);  // a /godmode top-out never reaches the KO seal
+                        }
+                        // W-312: ?autoplay also plays the local board vs bot (the
+                        // Zen demo capture); the harness casts the abilities
+                        if (!frozen && bot != NULL && selfplayEnabled()) {
+                            gameState->abilitiesManual = true;
+                            selfplayTick(gameState, dt);
+                        }
                     }
                     holdActionStep(gameState, GetFrameTime());
                     if(bot != NULL) {
@@ -464,6 +481,7 @@ static void frameBody(void) {
                         drawWinPopup(gameState, bot);
                     if(gameState->dead) drawDeathPopup(gameState);
                     drawResultsCard(gameState, gameState->menuState->gamingMenu->resultsFocus);
+                    chatDrawMatch(gameState);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
                 if(gameState->menuState->whichMenu == multiplayerMenu) {
@@ -542,6 +560,7 @@ static void frameBody(void) {
                     } else if (gameState->dead) {
                         drawEndSeal(gameState, true);
                     }
+                    chatDrawMatch(gameState);
                 }
             if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu) {
                 duelFxDrawBands(gameState);

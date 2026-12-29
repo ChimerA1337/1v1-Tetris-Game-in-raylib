@@ -25,7 +25,9 @@ typedef enum MessageType {
     MSG_BROADCAST,
     MSG_ROUND_END,     // host -> joiner: RoundEndPayload, authoritative result + score
     MSG_FORMAT,        // either way: FormatPayload, Bo1/Bo3/Bo5 with its clock
-    MSG_LEAVE          // either way: I left, the match is cancelled
+    MSG_LEAVE,         // either way: I left, the match is cancelled
+    MSG_CHAT           // W-321 either way: one chat line (net/chat.h wire format).
+                       // Older builds log it as an unknown type and drop it.
 } MessageType;
 #define BCAST_EMOTE 3
 typedef struct BroadcastPayload {
@@ -213,6 +215,8 @@ void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines);
 void applyBroadcast(GameState *gameState, const BroadcastPayload *b);
 void sendFormat(GameState *gameState);
 void sendLeave(GameState *gameState);
+// W-321: one sanitised chat line to the peer (reliable channel).
+void sendChat(GameState *gameState, const char *text);
 // Series side of this peer, and the score from its point of view.
 int netSelfSide(const NetworkState *network);
 int netWinsSelf(const NetworkState *network);

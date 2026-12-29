@@ -67,7 +67,26 @@ bash tools/playtest.sh tools/scenarios/smoke.txt 30    # scenario, max seconds
 - Under the hood these are environment variables: `TETORISU_SCENARIO`,
   `TETORISU_SHOTS`, `TETORISU_STATE`, `TETORISU_MAXTIME`.
 - `TETORISU_AUTOPLAY=<pps>` (web: `?autoplay=<pps>`) lets the built-in bot play
-  your own board.
+  your own board (online, and vs bot in the web build). Self-play never casts
+  an ability by itself vs bot; the harness does.
+
+## Zen demo capture (fixed step)
+
+```bash
+node tools/zen-demo.mjs --style ink|classic --out DIR [--web web/out] [--pps 2.6]
+```
+
+- Records Jiawei vs a Lisa bot (LST Stacker) in headless Chrome, muted: about
+  a second of play, Zen, rows banked past the 8-line tier, the release and its
+  total. Writes 270 PNGs (9 s at 30 fps) and `log.txt`.
+- The page's clock is virtual (`performance.now`, `Date.now`,
+  `requestAnimationFrame` are replaced before load). raylib's frame limiter
+  then fills each frame to exactly 1/60 s, and `time(NULL)` (the piece seed)
+  is fixed. The video plays at true speed however slowly the browser draws,
+  and both styles play the same game (the log's board hashes match).
+- Zen hooks (`tetorisuTestZen`): 1 start, 2 release, 3 bank a line, 4 a
+  ragged stack, 5 bank up to the tier (+10 for the bot's board), 6 / 7 Zen
+  style Classic / Ink, 8 pin the frame rate to 60.
 
 
 ## Online self-play

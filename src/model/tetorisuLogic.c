@@ -16,6 +16,7 @@
 #include "model/surge.h"
 #include "model/garbageClear.h"
 #include "model/replay.h"
+#include "model/cheats.h"
 #include "net/network.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
@@ -315,6 +316,7 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->combatTickerCount = 0;
     gameState->abilityCharge = 0;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    cheatResetGame(gameState);  // W-322: cheats last one game
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
     gameState->undoFxTimer = 0;
@@ -330,6 +332,8 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->theoryFxActive = false;
     gameState->theoryFxTimer = 0;
     gameState->theoryFxCount = 0;
+    gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = 0;
     gameState->spikeTimer = 0;
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;

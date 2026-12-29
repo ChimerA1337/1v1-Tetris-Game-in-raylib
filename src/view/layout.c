@@ -13,6 +13,7 @@
 #include "view/duelFx.h"
 #include "view/zenFx.h"
 #include "net/network.h"
+#include "view/chatView.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) {
@@ -150,8 +151,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, (Rectangle){ 100, 82, 120, 30 }, "lobby: title");
             count = addElement(out, count, maxElements, lobbyCardRect(0), "lobby: host card");
             count = addElement(out, count, maxElements, lobbyCardRect(1), "lobby: challenger card");
-            if (menu->lobbyMenu->sitJiawei.id != 0)
-                count = addElement(out, count, maxElements, (Rectangle){ 20, 640, 220, 240 }, "lobby: jiawei sprite");
+            count = addElement(out, count, maxElements, chatLobbyPanelRect(), "lobby: chat panel");
+            if (lobbyChipVisible(gameState)) {
+                count = addElement(out, count, maxElements, lobbyCodeChipRect(), "lobby: room code chip");
+                if (lobbyCopiedVisible(gameState))
+                    count = addElement(out, count, maxElements, lobbyCopiedToastRect(), "lobby: copied toast");
+            }
             if (menu->lobbyMenu->sitLisa.id != 0)
                 count = addElement(out, count, maxElements, (Rectangle){ 1600 - 240, 640, 220, 240 }, "lobby: lisa sprite");
             if (menu->promptHost) {
@@ -336,6 +341,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         const char *name = SURGE_SLOT_NAMES[side][fits ? 0 : 1];
         if (side == 1 && multiplayer) name = fits ? "opponent surge lantern" : "opponent surge chip";
         count = addElement(out, count, maxElements, fits ? slot : chip, name);
+    }
+    // W-321: the chat column at the left edge, while it shows
+    if (chatColumnVisible(gameState)) {
+        Rectangle col;
+        chatColumnRect(gameState, &col);
+        count = addElement(out, count, maxElements, col, "chat column");
     }
     // W-290: each side's cut-in band
     static const char *DUEL_SLOT_NAMES[DUEL_SIDES] = { "player cut-in band", "opponent cut-in band" };
