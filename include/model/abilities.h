@@ -13,4 +13,7 @@ bool zenIntensified(const GameState *gameState);
 float zenTimeFraction(const GameState *gameState);
 void zenSettleFullRows(GameState *gameState);
 void applyForgetTheTheory(GameState *gameState);
+// W-317: true while Forget the Theory's stall holds placement (hard and soft
+// drops, the bots' moves).
+bool placementStalled(const GameState *gameState);
 #endif

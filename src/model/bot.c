@@ -1137,6 +1137,7 @@ int botZenFieldHeight(const GameState *gameState, int height) {
 }
 void heuristicBotTick(GameState *gameState) {
     if (gameState->mino == NULL || gameState->dead) return;
+    if (placementStalled(gameState)) return;   // W-317: Forget the Theory's stall
     // The feature set assumes the standard 10x24 board; on any other size the
     // learned bot plays the plain beam search below.
     if (gameState->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED && !gameState->zoneActive &&

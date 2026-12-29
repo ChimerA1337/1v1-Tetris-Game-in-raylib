@@ -334,7 +334,8 @@ static void frameBody(void) {
                     if (!frozen) cheatTick(gameState);  // W-322: /nostamina, /godmode
                     if(bot != NULL && settings->BotEnabled && !frozen && !gameState->cheats.botPaused
                        && botTimer >= botInterval && !bot->dead && !gameState->dead
-                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)) {
+                       && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)
+                       && !placementStalled(bot)) {
                         botTimer -= botInterval;
                         botTickAuto(bot);
                     }

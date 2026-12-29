@@ -63,7 +63,7 @@ void selfplayTick(GameState *gameState, float dt) {
     float interval = 1.0f / g_pps;
     g_timer += dt;
     if (g_timer > interval * 2.0f) g_timer = interval * 2.0f;
-    if (g_timer < interval || !botHasStamina(gameState)) return;
+    if (g_timer < interval || !botHasStamina(gameState) || placementStalled(gameState)) return;
     g_timer -= interval;
     gameState->botWeights.pps = g_pps;
     gameState->botWeights.thinkJitter = 0;

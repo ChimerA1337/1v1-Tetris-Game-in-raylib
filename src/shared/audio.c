@@ -1,4 +1,5 @@
 #include "shared/audio.h"
+#include "shared/definitions.h"
 #include "raylib.h"
 #include <string.h>
 #include <stdio.h>
@@ -27,7 +28,6 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/perfectclear.wav",
     "data/sounds/finesse.wav",
     "data/sounds/zenstart.wav",
-    "data/sounds/zenshatter.wav",
     "data/sounds/hold.wav",
     "data/sounds/undo.wav",
     "data/sounds/combo0.wav", "data/sounds/combo1.wav", "data/sounds/combo2.wav",
@@ -52,6 +52,11 @@ static const char *soundFiles[SFX_NUM] = {
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).
 static Sound zenNotes[ZEN_NOTE_STEPS];
+// W-316: the Zen release sizes and the ink seal's thump.
+static Sound zenReleases[ZEN_RELEASE_SIZES];
+static Sound zenStamp;
+// W-317: Forget the Theory's crashes.
+static Sound theoryCrashes[THEORY_CRASH_SOUNDS];
 void initAudio(void) {
     if (audioReady) return;
     InitAudioDevice();
@@ -65,6 +70,17 @@ void initAudio(void) {
         char path[64];
         snprintf(path, sizeof(path), "data/sounds/zenbank%d.wav", i);
         zenNotes[i] = LoadSound(path);
+    }
+    for (int i = 0; i < ZEN_RELEASE_SIZES; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/zenrelease%d.wav", i + 1);
+        zenReleases[i] = LoadSound(path);
+    }
+    zenStamp = LoadSound("data/sounds/zenstamp.wav");
+    for (int i = 0; i < THEORY_CRASH_SOUNDS; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/theorycrash%d.wav", i + 1);
+        theoryCrashes[i] = LoadSound(path);
     }
     audioReady = true;
 }
@@ -129,6 +145,11 @@ void freeAudio(void) {
         if (IsSoundValid(sounds[i])) UnloadSound(sounds[i]);
     for (int i = 0; i < ZEN_NOTE_STEPS; i++)
         if (IsSoundValid(zenNotes[i])) UnloadSound(zenNotes[i]);
+    for (int i = 0; i < ZEN_RELEASE_SIZES; i++)
+        if (IsSoundValid(zenReleases[i])) UnloadSound(zenReleases[i]);
+    if (IsSoundValid(zenStamp)) UnloadSound(zenStamp);
+    for (int i = 0; i < THEORY_CRASH_SOUNDS; i++)
+        if (IsSoundValid(theoryCrashes[i])) UnloadSound(theoryCrashes[i]);
     CloseAudioDevice();
     audioReady = false;
 }
@@ -193,4 +214,42 @@ void playZenBankSfx(int before, int after) {
         SetSoundVolume(zenNotes[steps[i]], sfxVolume * zenNoteVolume(steps[i]) * under);
         PlaySound(zenNotes[steps[i]]);
     }
+}
+// W-316: the release grows with the bank: modest under 5 lines, the firework
+// from 5, big from the zen tier (8) and huge from twice that.
+int zenReleaseSize(int lines) {
+    if (lines >= 2 * ZEN_TIER_LINES) return 3;
+    if (lines >= ZEN_TIER_LINES) return 2;
+    return lines >= 5 ? 1 : 0;
+}
+static int zenReleaseRequests[ZEN_RELEASE_SIZES];
+int zenReleaseRequestCount(int size) {
+    return size >= 0 && size < ZEN_RELEASE_SIZES ? zenReleaseRequests[size] : 0;
+}
+void playZenReleaseSfx(int lines) {
+    int size = zenReleaseSize(lines);
+    zenReleaseRequests[size]++;
+    if (!audioReady || !IsSoundValid(zenReleases[size])) return;
+    SetSoundVolume(zenReleases[size], sfxVolume);
+    PlaySound(zenReleases[size]);
+}
+static int zenStampRequests = 0;
+int zenStampRequestCount(void) { return zenStampRequests; }
+void playZenStampSfx(float gain) {
+    zenStampRequests++;
+    if (!audioReady || !IsSoundValid(zenStamp)) return;
+    if (gain < 0.0f) gain = 0.0f;
+    if (gain > 1.0f) gain = 1.0f;
+    SetSoundVolume(zenStamp, sfxVolume * gain);
+    PlaySound(zenStamp);
+}
+static int theoryCrashRequests = 0;
+int theoryCrashRequestCount(void) { return theoryCrashRequests; }
+void playTheoryCrashSfx(int nth) {
+    theoryCrashRequests++;
+    if (nth < 0) nth = 0;
+    if (nth > THEORY_CRASH_SOUNDS - 1) nth = THEORY_CRASH_SOUNDS - 1;
+    if (!audioReady || !IsSoundValid(theoryCrashes[nth])) return;
+    SetSoundVolume(theoryCrashes[nth], sfxVolume);
+    PlaySound(theoryCrashes[nth]);
 }

@@ -32,6 +32,8 @@ static bool hardDropLegal(GameState *gameState) {
     return gameState->countdown <= 0 && gameState->stamina >= STAMINA_COST && !gameState->dead;
 }
 static bool pressBlocked(GameState *gameState, InputAction ev) {
+    // W-317: Forget the Theory's stall holds drops (buffered like the countdown)
+    if ((ev == INPUT_HARD_DROP || ev == INPUT_SOFT_DROP) && placementStalled(gameState)) return true;
     if (ev == INPUT_HARD_DROP) return !hardDropLegal(gameState);
     if (ev == INPUT_ABILITY_A || ev == INPUT_ABILITY_S || ev == INPUT_ABILITY_D) return false;
     if (gameState->countdown > 0 || gameState->dead || gameState->mino == NULL) return true;
@@ -139,7 +141,7 @@ void processInputsFixed(GameState *gameState, float dt) {
     } else {
         resetDas(gameState);
     }
-    if (gameState->shiftHeld && gameState->softHeld && gameState->mino != NULL) {
+    if (gameState->shiftHeld && gameState->softHeld && gameState->mino != NULL && !placementStalled(gameState)) {
         gameState->slowDropTimer += dt;
         while (gameState->slowDropTimer >= 1.0f / SLOW_DROP_RATE) {
             gameState->slowDropTimer -= 1.0f / SLOW_DROP_RATE;

@@ -111,6 +111,10 @@ GameState *createGameState() {
     gameState->clearFxTimer = 0;
     memset(gameState->clearFxRows, 0, sizeof(gameState->clearFxRows));
     gameState->holdFxTimer = 0;
+    gameState->theoryFxActive = false;
+    gameState->theoryFxTimer = 0;
+    gameState->theoryFxCount = gameState->theoryFxLanded = 0;
+    gameState->theoryStallTimer = 0;
     gameState->garbageAlarmStage = 0;
     gameState->stamina = STAMINA_MAX;
     gameState->staminaMax = STAMINA_MAX;

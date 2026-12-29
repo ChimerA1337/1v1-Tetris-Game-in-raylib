@@ -368,3 +368,38 @@ void test_zen_ink_style_swaps(void) {
     CHECK(gs->settings->ZenStyle == ZEN_STYLE_CLASSIC);
     freeGameState(gs);
 }
+// W-316: the release sound grows with the bank, takes the place of the cancel
+// chime, and in Ink each seal landing plays the stamp's thump.
+void test_zen_release_sound(void) {
+    static const int sizes[][2] = { { 1, 0 }, { 4, 0 }, { 5, 1 }, { 7, 1 }, { 8, 2 }, { 15, 2 }, { 16, 3 }, { 20, 3 } };
+    for (int i = 0; i < 8; i++) CHECK(zenReleaseSize(sizes[i][0]) == sizes[i][1]);
+    for (int style = ZEN_STYLE_CLASSIC; style <= ZEN_STYLE_INK; style++) {
+        GameState *gs = zenGame(true);
+        gs->settings->ZenStyle = style;
+        bool ink = style == ZEN_STYLE_INK;
+        int stamps = zenStampRequestCount();
+        zenFxTestHook(gs, 4);
+        zenFxTestHook(gs, 1);
+        step(gs, 0.3f);
+        CHECK(zenStampRequestCount() == stamps + (ink ? 1 : 0));   // the start seal
+        zenFxTestHook(gs, 5);
+        zenFxTestHook(gs, 5);
+        step(gs, 1.0f);
+        CHECK(gs->zoneLines >= ZEN_TIER_LINES);
+        gs->linesToRecieve = 2;
+        int size = zenReleaseSize(gs->zoneLines), played = zenReleaseRequestCount(size);
+        int cancels = sfxRequestCount(SFX_CANCEL);
+        stamps = zenStampRequestCount();
+        zenFxTestHook(gs, 2);
+        zenFxFrame(gs, 0.016f);
+        CHECK(size >= 2 && zenReleaseRequestCount(size) == played + 1);
+        CHECK(gs->linesToRecieve == 0 && sfxRequestCount(SFX_CANCEL) == cancels);
+        step(gs, 0.2f);
+        CHECK(zenStampRequestCount() == stamps);
+        step(gs, 0.1f);    // the end seal lands with the firework's boom
+        CHECK(zenStampRequestCount() == stamps + (ink ? 1 : 0));
+        step(gs, 0.35f);   // then the hanko
+        CHECK(zenStampRequestCount() == stamps + (ink ? 2 : 0));
+        freeGameState(gs);
+    }
+}

@@ -133,8 +133,12 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 **Jiawei, Archivist of Stillness**
 - A **Undo** (free, 10 s cooldown): removes the last placed piece and gives it
   back as the current piece.
-- S **Forget the Theory** (passive): 3 random pieces drop onto his own board
-  at match start.
+- S **Forget the Theory** (passive): 3 random pieces crash onto his own board
+  at match start, one after another (each falls 0.2 s, 0.09 s apart), each
+  with its own crash sound, heavier each time. The game time starts at GO.
+  For 0.5 s from GO he cannot place: hard and soft drops wait in the input
+  buffer, and his bot or autoplayer (online too) does not move. Moving,
+  rotating and holding still work. All three pieces are down by 0.38 s.
 - D **Zen** (42 charge): 20 s in which full rows do not clear. Each one
   sinks to the bottom of the board as a **zen line**; the zen lines stack
   there and the rest of the stack sits on them, so the field shrinks from
@@ -417,7 +421,11 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   have their own, rising with the lines; T-spin minis and other pieces' spins
   with lines keep the generic spin sound; everything else is the line clear.
   A perfect clear adds its own sound on top. All follow SFX volume. In Zen a
-  clear plays the zen-line notes instead, and the release its own big sound.
+  clear plays the zen-line notes instead, and the release its own big sound:
+  a glass shatter on the burst, a firework boom when the end seal lands and
+  a crackle after it, in four sizes by the lines released (1-4, 5-7, 8-15,
+  16+). It replaces the cancel chime. In Ink each 静 seal and the hanko land
+  with a dull stamp thump.
 - **Characters in a match** (`src/view/duelFx.c`): no portraits. A character
   appears in a match only in its cut-in bands, and as a watermark in its well.
   The full body is on the char-select duel card and beside the results card.

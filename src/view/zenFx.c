@@ -21,6 +21,7 @@
 #include "view/meters.h"
 #include "view/zenInk.h"
 #include "shared/settings.h"
+#include "shared/audio.h"
 #include "shared/definitions.h"
 #include "shared/characters.h"
 #include "net/network.h"
@@ -598,6 +599,7 @@ static void advanceSide(int idx, float dt) {
     // W-312 ink: the 静 seal lands on the well, the hanko on the total
     if (g_ink && s->active && prevActive < SEAL_SLAM && s->activeAge >= SEAL_SLAM) {
         s->sealed = true;
+        playZenStampSfx(0.6f);   // W-316: the seal's thump, softer at the start
         if (g_shake) shakeScreen(2.5f);
         Rectangle sr = sealRect(s);
         for (int k = 0; k < 4; k++)
@@ -606,13 +608,17 @@ static void advanceSide(int idx, float dt) {
     if (g_ink && s->releaseLines > 0) {   // W-315: the end seal, then the hanko, land
         float sealHit = END_SEAL_AT + SEAL_SLAM, hankoHit = END_HANKO_AT + HANKO_SLAM;
         if (prevRelease < sealHit && s->releaseAge >= sealHit) {
+            playZenStampSfx(1.0f);   // W-316: lands on zenrelease's firework boom
             if (g_shake) shakeScreen(2.5f);
             Rectangle sr, hr;
             inkEndLayout(s, &hr, &sr);
             for (int k = 0; k < 4; k++)
                 spawnDroplets(idx, sr.x, k < 2 ? sr.y + sr.height : sr.y + sr.height * 0.5f, sr.width, 3, 160.0f);
         }
-        if (prevRelease < hankoHit && s->releaseAge >= hankoHit && g_shake) shakeScreen(3.0f);
+        if (prevRelease < hankoHit && s->releaseAge >= hankoHit) {
+            playZenStampSfx(0.8f);
+            if (g_shake) shakeScreen(3.0f);
+        }
     }
     if (!s->active && s->ink <= 0.0f) s->sealed = false;
     s->flash -= dt * 6.0f;
