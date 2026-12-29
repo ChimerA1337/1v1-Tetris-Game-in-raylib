@@ -29,7 +29,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 38);
+    CHECK(menu->fieldCount == 40);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -312,7 +312,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 38);
+    CHECK(menu->fieldCount == 40);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     // W-274: every field opens in exactly one tab of the rail, and each tab
     // fits the list without scrolling.

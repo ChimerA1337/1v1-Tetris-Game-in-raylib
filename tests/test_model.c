@@ -2170,10 +2170,17 @@ void test_zen_end_leaves_no_full_row_after_garbage(void) {
     recieveLines(gs);
     CHECK(tryZen(gs));  // release
     CHECK(!zenFullRowLeft(gs));
+    // Count rows holding garbage anywhere: the hole column comes from rand(),
+    // which an earlier resetGame() seeded from the wall clock, so column 0
+    // alone was the hole in some seconds and the test failed then.
     int garbage = 0;
-    for (int y = 0; y < b->yBlocks; y++)
-        if (getBlock(b, 0, y)->occupied && isGarbageColor(getBlock(b, 0, y)->color)) garbage++;
-    CHECK(garbage == 2 || garbage == 1);  // two garbage rows survive (column 0 may be the hole)
+    for (int y = 0; y < b->yBlocks; y++) {
+        bool row = false;
+        for (int x = 0; x < b->xBlocks; x++)
+            row |= getBlock(b, x, y)->occupied && isGarbageColor(getBlock(b, x, y)->color);
+        garbage += row;
+    }
+    CHECK(garbage == 2);  // two garbage rows survive
     freeGame(gs);
 }
 void test_zen_start_resolves_a_full_row_at_once(void) {

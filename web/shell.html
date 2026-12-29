@@ -87,8 +87,13 @@
   // cancelled right away instead of after the WebRTC timeout
   window.addEventListener('pagehide', () => leave(true));
   window.addEventListener('beforeunload', () => leave(true));
+  // Arrows and Space must not scroll the page. Cancelling Space's keydown
+  // also drops its typed character, so while a chat line has the keyboard
+  // (the game sets tetorisuChatTyping) Space is let through.
   document.addEventListener('keydown', function (e) {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Spacebar'].includes(e.key)) e.preventDefault();
+    var space = e.key === ' ' || e.key === 'Spacebar';
+    if (space && window.tetorisuChatTyping) return;
+    if (space || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
   });
   var canvas = document.getElementById('canvas');
   document.addEventListener('pointerdown', function () { canvas.focus(); });

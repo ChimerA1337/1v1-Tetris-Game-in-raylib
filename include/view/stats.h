@@ -42,4 +42,5 @@ Color calloutColor(int kind);
 float calloutLifetime(int tier);
 Rectangle calloutRect(float boardStartX, const Settings *s);
 void drawClearCallout(GameState *gameState, float boardStartX);
+void drawCheatsTag(float x, float y, float alpha);
 #endif

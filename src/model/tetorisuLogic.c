@@ -14,6 +14,7 @@
 #include "model/abilities.h"
 #include "model/combat.h"
 #include "model/replay.h"
+#include "model/cheats.h"
 #include "net/network.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
@@ -313,6 +314,7 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->combatTickerCount = 0;
     gameState->abilityCharge = 0;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
+    cheatResetGame(gameState);  // W-322: cheats last one game
     gameState->undoCooldown = 0;
     gameState->undoFxActive = false;
     gameState->undoFxTimer = 0;

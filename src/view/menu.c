@@ -2,6 +2,8 @@
 #include "rlgl.h"
 #include "view/menu.h"
 #include "view/zenFx.h"
+#include "net/chat.h"
+#include "view/chatView.h"
 #include "view/results.h"
 #include "view/charSelect.h"
 #include "view/theme.h"
@@ -236,6 +238,8 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
     addField(menu, i++, "Controls", "Restart / forfeit (hold)", SETTING_KEY, &settings->Restart, 0, 0);
+    addField(menu, i++, "Controls", "Chat (/ for commands)", SETTING_KEY, &settings->ChatKey, 0, 0);
+    addField(menu, i++, "Controls", "Mute opponent chat", SETTING_BOOL, &settings->ChatMuted, 0, 1);
     menu->fieldCount = i < SETTINGS_FIELD_MAX ? i : SETTINGS_FIELD_MAX;
     menu->handle = handleSettingsMenu;
     return menu;
@@ -798,6 +802,16 @@ void handleMenus(MenuState *menuState) {
             break;
         }
         case onlineMenu:
+            {
+                // W-320: an invite link (?room=ABCD) opens the Join prompt with the code in it
+                char room[8];
+                if (chatTakeUrlRoom(room, sizeof(room))) {
+                    snprintf(menuState->joinIpBuffer, sizeof(menuState->joinIpBuffer), "%s", room);
+                    menuState->joinIpLength = (int)strlen(menuState->joinIpBuffer);
+                    menuState->promptJoin = true;
+                    menuState->isHosting = false;
+                }
+            }
             if (menuState->leaderboardStale) {
                 AccountState *account = menuState->gameState->account;
                 if (account->session.valid && account->profileLoaded) {
@@ -827,6 +841,7 @@ void handleMenus(MenuState *menuState) {
                         menuState->promptHost = true;
                         menuState->isHosting = true;
                         menuState->whichMenu = lobbyMenu;
+                        chatRoomOpened(menuState->gameState, GetTime());
                     } else {
                         dbgLog("host failed: port bind");
                     }
@@ -854,6 +869,7 @@ void handleMenus(MenuState *menuState) {
         case lobbyMenu:
             handleLobbyMenu(menuState);
             drawLobby(menuState);
+            chatDrawLobby(menuState->gameState);  // W-320/321: room chip + chat, under the host popup
             {
                 bool hostOpen = menuState->promptHost;
                 promptHost(menuState);
@@ -2556,6 +2572,7 @@ void promptJoin(MenuState *menuState) {
         createClient(network, menuState->joinIpBuffer);
         menuState->promptJoin = false;
         menuState->whichMenu = lobbyMenu;
+        chatRoomOpened(menuState->gameState, GetTime());
         AccountState *account = menuState->gameState->account;
         snprintf(network->clientUsername, 25, "%s",
                  account->profile.username[0] ? account->profile.username : "player");
@@ -2573,7 +2590,7 @@ static void drawSitSprite(Texture2D tex, Rectangle box) {
                    dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
 }
 void drawLobby(MenuState *menu) {
-    drawSitSprite(menu->lobbyMenu->sitJiawei, (Rectangle){ 20, 640, 220, 240 });
+    // the bottom-left corner holds the chat panel (W-321), so only Lisa's sprite sits
     drawSitSprite(menu->lobbyMenu->sitLisa, (Rectangle){ 1600 - 240, 640, 220, 240 });
     NetworkState *network = menu->gameState->networkState;
     uiDrawText(FACE_DISPLAY, "Lobby", (Vector2){ 100, 82 }, TYPE_HEADING, THEME_CREAM);

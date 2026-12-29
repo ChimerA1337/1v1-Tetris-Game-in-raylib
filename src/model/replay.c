@@ -82,7 +82,10 @@ unsigned long long replayStateHash(const GameState *gs) {
     return h;
 }
 
+// W-322: a game with cheat commands is not replayable (they change the state
+// outside the recorded inputs), so it is never saved.
 bool replaySave(const GameState *gs, const char *path) {
+    if (gs->cheats.used) return false;
     FILE *f = fopen(path, "w");
     if (!f) return false;
     long start = replayRetainedStart(gs);
@@ -122,7 +125,8 @@ bool replayLoad(GameState *gs, const char *path) {
 
 int replayDump(const GameState *gs, char *out, size_t cap) {
     size_t used = 0;
-    int n = snprintf(out, cap, "replay seed=%u events=%d\n", gs->rngSeed, gs->replayCount);
+    int n = snprintf(out, cap, "replay seed=%u events=%d%s\n", gs->rngSeed, gs->replayCount,
+                     gs->cheats.used ? " cheats=1 (not replayable)" : "");
     if (n < 0) return 0;
     used = (size_t)n < cap ? (size_t)n : cap;
     for (long i = replayRetainedStart(gs); i < gs->replayCount && used < cap; i++) {

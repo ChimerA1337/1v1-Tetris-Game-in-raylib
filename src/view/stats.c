@@ -17,6 +17,7 @@
 #include "shared/characters.h"
 #include "net/network.h"
 #include "view/meters.h"
+#include "view/chatView.h"
 #include <stdio.h>
 #include <math.h>
 static void formatTime(float seconds, char *out, size_t outSize) {
@@ -49,6 +50,7 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
     const char *values[3] = { ppsText, sentText, comboText };
     uiDrawText(FACE_UI_BOLD, header, (Vector2){ r.x, r.y }, TYPE_CAPTION, THEME_CREAM);
     DrawRectangle((int)r.x, (int)(r.y + 20), 60, 1, THEME_PANEL_LINE);
+    if (gameState->cheats.used) drawCheatsTag(r.x + uiTextWidth(FACE_UI_BOLD, header, TYPE_CAPTION) + 10, r.y - 3, 1.0f);
     float y = r.y + 30.0f;
     for (int i = 0; i < 3; i++) {
         uiDrawText(FACE_UI, STATS_LABELS[i], (Vector2){ r.x, y + 10 }, TYPE_CAPTION, ColorAlpha(THEME_CREAM, 0.6f));
@@ -60,6 +62,13 @@ void drawStatsPanel(GameState *gameState, float boardStartX, const char *header,
 // optional prefix ("T-SPIN", "PERFECT"), the clear in Dela sized by tier, the
 // combo, and the character's spell name when it yelled one. Slides in from
 // the left over 150 ms, pops, holds longer for bigger clears, fades out.
+// W-322: a game where a cheat command ran says so on its stats and results.
+void drawCheatsTag(float x, float y, float alpha) {
+    float w = uiTextWidth(FACE_UI_BOLD, "CHEATS", 11.0f) + 12;
+    Rectangle t = { x, y, w, 18 };
+    uiPanel(t, 9.0f, ColorAlpha(THEME_VERMILION, 0.9f * alpha), ColorAlpha(THEME_VERMILION, alpha), 1.0f);
+    uiDrawTextCentered(FACE_UI_BOLD, "CHEATS", t, 11.0f, ColorAlpha(THEME_CREAM, alpha));
+}
 Color calloutColor(int kind) {
     if (kind == CALLOUT_PC) return THEME_GOLD;
     if (kind == CALLOUT_TSPIN) return themeLighten(THEME_PIECE_T, 0.25f);
@@ -500,6 +509,13 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
         if (n < max) out[n++] = lobbyCardRect(0);
         if (n < max) out[n++] = lobbyCardRect(1);
         if (m->isHosting && n < max) out[n++] = m->lobbyMenu->start->rect;
+        if (n < max) out[n++] = chatLobbyPanelRect();
+        if (lobbyChipVisible(gs) && n < max) out[n++] = lobbyCodeChipRect();
+    }
+    if ((w == gamingMenu || w == multiplayerMenu) && chatColumnVisible(gs) && n < max) {
+        Rectangle col;
+        chatColumnRect(gs, &col);
+        out[n++] = col;
     }
     return n;
 }

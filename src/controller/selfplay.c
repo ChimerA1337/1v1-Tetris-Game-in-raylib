@@ -9,6 +9,8 @@
 #include "view/scoreCard.h"
 #include "view/charSelect.h"
 #include "view/duelFx.h"
+#include "view/chatView.h"
+#include "net/chat.h"
 #include "shared/characters.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -167,6 +169,12 @@ static void screenTargets(JsonOut *j, MenuState *m) {
         case lobbyMenu:
             jtarget(j, "start", m->lobbyMenu->start);
             jtarget(j, "back", m->lobbyMenu->exit);
+            if (lobbyChipVisible(m->gameState)) {
+                jrect(j, "codeChip", lobbyCodeChipRect());
+                jrect(j, "copy", lobbyChipCopyRect());
+            }
+            jrect(j, "chatPanel", chatLobbyPanelRect());
+            jrect(j, "chatInput", chatLobbyInputRect());
             break;
         case mpCharMenu: {
             MpCharMenu *c = m->mpCharMenu;
@@ -182,7 +190,12 @@ static void screenTargets(JsonOut *j, MenuState *m) {
         }
         case multiplayerMenu:
             jtarget(j, "back", m->multiplayerMenu->exit);
+            /* fall through: the match chat column */
+        case gamingMenu: {
+            Rectangle col;
+            if (chatColumnVisible(m->gameState) && chatColumnRect(m->gameState, &col)) jrect(j, "chatColumn", col);
             break;
+        }
         default:
             break;
     }
@@ -232,6 +245,18 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
     jput(&j, "\"loggedIn\":%s,", a != NULL && a->session.valid ? "true" : "false");
     jstr(&j, "status", a != NULL ? a->statusMsg : "");
     jput(&j, "\"statusInfo\":%s,", (a != NULL && a->statusInfo) ? "true" : "false");
+    // W-320..W-322: chat, the lobby chip and cheats
+    ChatState *c = gs->chat;
+    const ChatLine *last = chatLineAt(c, 0);
+    jput(&j, "\"chat\":{\"open\":%s,\"lines\":%d,\"lastKind\":%d,\"chip\":%s,\"copied\":%s,",
+         c->open ? "true" : "false", chatLineCount(c), last != NULL ? (int)last->kind : -1,
+         lobbyChipVisible(gs) ? "true" : "false", lobbyCopiedVisible(gs) ? "true" : "false");
+    jstr(&j, "input", c->input);
+    jstr(&j, "lastName", last != NULL ? last->name : "");
+    jstr(&j, "last", last != NULL ? last->text : "");
+    jstr(&j, "lastCopy", c->lastCopy);
+    jput(&j, "\"cheats\":%s,\"paused\":%s,\"botIncoming\":%d},", gs->cheats.used ? "true" : "false",
+         gs->paused ? "true" : "false", gs->botState != NULL ? gs->botState->linesToRecieve : -1);
     jput(&j, "\"autoplay\":%.2f,\"targets\":{", g_pps);
     screenTargets(&j, m);
     jput(&j, "}}");

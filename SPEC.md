@@ -37,10 +37,14 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 | Abilities | A / S / D (fixed keys, only for characters with abilities) |
 | Restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 | Pause (solo, vs bot) | Esc |
+| Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
-- Every game key except A/S/D is rebindable (Settings → Controls). Esc cannot
-  be bound.
+- Every game key except A/S/D is rebindable (Settings → Controls), the chat
+  key too. Esc cannot be bound.
+- **Chat focus:** while a chat line has the keyboard (§7a), no game key, held
+  key, hold-R or Esc-back reaches the game; the match keeps running. Enter
+  sends, Esc closes the line (and only that, in that frame).
 - DAS defaults to 160 ms and ARR to 0 (instant to the wall). With ARR 0 a held
   direction keeps the piece at the wall after kicks and on every new piece.
 - Input is polled each render frame into a queue and applied at a fixed 240 Hz
@@ -195,7 +199,8 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - The match stops for both sides when either tops out.
 - **Play Online:**
   - Login or guest first (§8). Then Host (a 4-letter room code with a copy
-    button) or Join (type the code).
+    button) or Join (type the code). The lobby keeps the code on a chip with
+    its own copy button and has a chat panel (§7a).
   - The lobby shows both names; the host's Start needs a connected player.
   - Online character select shows both picks and the Bo1/Bo3/Bo5 control.
     Both players press Ready.
@@ -212,6 +217,60 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     win or KO pose; the clear callout is hidden while the card shows.
   - Online uses the series score card instead (§8), with a one-row strip of
     the same numbers.
+
+## 7a. Chat and cheat commands
+
+- **Lobby chat:** a permanent panel in the lobby's bottom-left corner, for host
+  and joiner, also between series. The log sits above an always-visible
+  "message..." line: click it, or just start typing (with the host popup
+  closed). The first line is the system line "Room ABCD · say hi"; joins and
+  leaves are logged too. Enter sends and keeps the focus; Esc or a click
+  elsewhere leaves the line.
+- **Room code chip:** above the chat panel, while in a lobby with a code (and
+  for a native host, its address). It never goes away with the host popup.
+  The copy button or Ctrl/Cmd+C copies the invite and shows a "copied!" pill
+  for 1.6 s. Web invite: `tetorisu room ABCD: <page URL>?room=ABCD`; native:
+  the code or host name. Opening the page with `?room=ABCD` puts that code in
+  the Join prompt on the Online menu.
+- **Match chat:** T (rebindable) opens a slim column at the left edge, with the
+  log and the input; `/` opens it with `/` typed (when `/` is not a game key).
+  The column fits between the screen edge and the meters/hold (and above the
+  stats panel), so it never covers a well, meter, queue, stats, callouts or a
+  cut-in band; with a custom layout that leaves no room it does not show.
+  Closed, new lines show for 8 s in the column and fade over 1.5 s. Lobby and
+  match share one history per series; leaving the room clears it.
+- **Online messages:** `MSG_CHAT` on the reliable channel: one length byte and
+  up to 120 ASCII bytes. Text is sanitised on both ends (printable ASCII,
+  runs of spaces folded, trimmed). Send limit 3 per 2 s ("slow down"); the
+  receiver drops past 5 per 2 s. A received line is only text: it is never
+  parsed as a command. Settings → Controls → Mute opponent chat hides the
+  opponent's lines. Older builds ignore the unknown type.
+- **Cheat commands** (solo and vs bot only; typed in the match chat):
+
+  | Command | Effect |
+  |---|---|
+  | `/help` | lists the commands (not a cheat) |
+  | `/send N` | N (1–40) lines into the bot's garbage queue. Solo: refused, use `/garbage` |
+  | `/garbage N` | N (1–40) lines into your own queue |
+  | `/give N [charge]` | N (1–1000) ability charge, capped at 100 |
+  | `/stamina full` | stamina to max |
+  | `/nostamina` | toggle: stamina stays full |
+  | `/godmode` | toggle: a top-out clears the board instead (hold-R still forfeits) |
+  | `/clear` | empties the board, the falling piece stays |
+  | `/piece T` | next piece (I O T S Z J L); the bag after it is untouched |
+  | `/cd reset` | ability and undo cooldowns to 0 |
+  | `/zen` | Jiawei: Zen ready (charge and cooldown) |
+  | `/bot pause`, `/bot resume` | freeze the bot |
+  | `/speed X` | the bot's pieces per second (0.1–10), stamina off |
+
+  Commands are case-insensitive; a bad argument gets a usage line. Online
+  (lobby, character select, match, or any time a peer is connected) every
+  `/` line is refused locally with "commands are disabled in multiplayer"
+  and never sent. A game where any command ran shows a vermilion CHEATS tag
+  on the stats panel and the results card, saves no replay (`replaySave`
+  refuses; `replayDump` notes `cheats=1 (not replayable)`) and, being
+  offline, never counts toward ELO or profile stats. The next game (rematch,
+  restart) is clean again, and `/speed` is undone.
 
 ## 8. Online
 
@@ -414,7 +473,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 | Display | Resolution, frame rate · board start X/Y, opponent X, grid width/height, block size · voice volume, spell voices, sfx volume |
 | Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins, character in board |
 | Handling | DAS, ARR, finesse sound |
-| Controls | every key binding, including Restart / forfeit |
+| Controls | every key binding, including Restart / forfeit and Chat (default T) · Mute opponent chat |
 | Colours | ghost alpha, piece symbols, garbage blink |
 
 Tab / Shift+Tab switches tabs, unless Tab is bound to a game key. Block size

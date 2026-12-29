@@ -12,9 +12,12 @@
 #include "view/hold.h"
 #include "view/menu.h"
 #include "net/profile.h"
+#include "net/chat.h"
 GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
+    memset(&gameState->cheats, 0, sizeof(gameState->cheats));
+    gameState->chat = chatCreate();
     gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;
     gameState->abilitiesManual = false;
@@ -158,6 +161,7 @@ void freeGameState(GameState *gameState) {
     free(gameState->rightHold);
     freeMenuState(gameState->menuState);
     freeNetworkState(gameState->networkState);
+    chatFree(gameState->chat);
     freeAccountState(gameState->account);
     freeSettings(gameState->settings);
     free(gameState);

@@ -62,10 +62,17 @@ Without it the game still runs; you can play online as a guest.
 | Abilities | A / S / D |
 | Restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 | Pause | Esc |
+| Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
 Everything except A/S/D can be rebound in Settings → Controls. DAS and ARR
 are in Settings → Handling.
+
+In the online lobby just start typing to chat; the room code chip copies an
+invite link (Ctrl+C works too). Offline (solo, vs bot) the match chat takes
+cheat commands such as `/send 4`, `/garbage 3`, `/give 50`, `/piece T`,
+`/godmode`; `/help` lists them all. A game with cheats is tagged CHEATS and
+saves no replay. Commands are disabled online.
 
 ## Test
 

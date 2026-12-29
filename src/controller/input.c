@@ -195,7 +195,10 @@ HoldActionEvent holdActionApply(GameState *gameState, bool down, float dt) {
         // (resetGame), a forfeit simply ends this one
         if (outcome == HOLD_OUTCOME_RESTART) holdRestart(gameState);
         else if (outcome == HOLD_OUTCOME_FORFEIT_ONLINE) netForfeit(gameState);
-        else gameState->dead = true;
+        else {
+            gameState->cheats.godmode = false;  // a forfeit is meant: /godmode must not undo it
+            gameState->dead = true;
+        }
     }
     return ev;
 }
