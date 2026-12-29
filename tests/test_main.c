@@ -307,6 +307,17 @@ void test_score_card_text(void);
 void test_guest_names_differ_without_seeding(void);
 void test_lost_hello_is_retried_until_answered(void);
 void test_lost_hello_is_answered_at_once(void);
+void test_feat63_holes_and_overhangs(void);
+void test_feat63_bumpiness_stairs_and_dependencies(void);
+void test_feat63_fillability(void);
+void test_feat63_height_and_danger(void);
+void test_feat63_transitions(void);
+void test_feat63_tetris_ready_and_well_blocked(void);
+void test_feat63_context_features(void);
+void test_feat63_well_rule(void);
+void test_feat63_box_bonus(void);
+void test_feat63_box_list_verification(void);
+void test_feat63_weight_files(void);
 int main(int argc, char **argv) {
     if (argc >= 3 && strcmp(argv[1], "--replay-record") == 0) {
         GameState *gs = makeTestGame();
@@ -623,5 +634,16 @@ int main(int argc, char **argv) {
     RUN_TEST(test_tspin_registers_on_180);
     RUN_TEST(test_tspin_registers_on_left_and_right_in_pocket);
     RUN_TEST(test_crazy_spins_hammer);
+    RUN_TEST(test_feat63_holes_and_overhangs);
+    RUN_TEST(test_feat63_bumpiness_stairs_and_dependencies);
+    RUN_TEST(test_feat63_fillability);
+    RUN_TEST(test_feat63_height_and_danger);
+    RUN_TEST(test_feat63_transitions);
+    RUN_TEST(test_feat63_tetris_ready_and_well_blocked);
+    RUN_TEST(test_feat63_context_features);
+    RUN_TEST(test_feat63_well_rule);
+    RUN_TEST(test_feat63_box_bonus);
+    RUN_TEST(test_feat63_box_list_verification);
+    RUN_TEST(test_feat63_weight_files);
     TEST_SUMMARY();
 }
