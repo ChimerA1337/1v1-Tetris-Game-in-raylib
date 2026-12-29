@@ -38,6 +38,7 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include <string.h>
 #include <math.h>
 #include "net/network.h"
+#include "model/abilities.h"
 #include "model/gameState.h"
 #include "view/menu.h"
 #include "model/tetorisuLogic.h"
@@ -198,6 +199,7 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     st = st < 0 ? 0 : (st > 1 ? 1 : st);
     state->staminaQ = (uint8_t)lroundf(st * 255.0f);
     state->meterFlags = gameState->garbageEdgeGlow ? 1 : 0;
+    netEncodeZen(gameState, state);
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -249,8 +251,23 @@ void applyRemoteLinesSent(GameState *gameState, uint32_t remoteLinesSent) {
     if (delta > 0) gameState->linesToRecieve += (int)delta;
     network->lastRemoteLinesSent = remoteLinesSent;
 }
-static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters) {
+void netEncodeZen(const GameState *gameState, StateUpdate *state) {
+    state->zenFlags = (uint8_t)((gameState->zoneActive ? ZEN_FLAG_ACTIVE : 0) |
+                                (zenIntensified(gameState) ? ZEN_FLAG_TIER : 0));
+    int lines = gameState->zoneActive ? gameState->zoneLines : 0;
+    state->zenLines = (uint8_t)(lines < 0 ? 0 : (lines > 255 ? 255 : lines));
+    state->zenTimeQ = (uint8_t)lroundf(zenTimeFraction(gameState) * 255.0f);
+}
+void netDecodeZen(GameState *gameState, const StateUpdate *state, bool hasZen) {
+    gameState->remoteZenKnown = hasZen;
+    bool active = hasZen && (state->zenFlags & ZEN_FLAG_ACTIVE) != 0;
+    gameState->remoteZenActive = active;
+    gameState->remoteZenLines = active ? state->zenLines : 0;
+    gameState->remoteZenFrac = active ? state->zenTimeQ / 255.0f : 0.0f;
+}
+static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters, bool hasZen) {
     applyRemoteLinesSent(gameState, state->linesSent);
+    netDecodeZen(gameState, state, hasZen);
     gameState->remoteMeterKnown = hasMeters;
     if (hasMeters) {
         gameState->remoteIncoming = state->incoming;
@@ -655,12 +672,13 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             memset(&state, 0, sizeof(state));
             memcpy(&state, payload, payloadLen < sizeof(state) ? payloadLen : sizeof(state));
             bool hasMeters = payloadLen >= STATE_UPDATE_METERS_END;
+            bool hasZen = payloadLen >= STATE_UPDATE_ZEN_END;
             if (inMatch && state.round != series->round) break;
             if (inMatch && payloadLen >= STATE_UPDATE_SEED_END && state.roundSeed != network->roundSeed) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
-            applyStateUpdate(gameState, &state, hasMeters);
+            applyStateUpdate(gameState, &state, hasMeters, hasZen);
             break;
         }
         case MSG_SNAPSHOT: {

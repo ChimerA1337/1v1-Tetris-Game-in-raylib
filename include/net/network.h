@@ -114,9 +114,24 @@ typedef struct StateUpdate {
     // previous series land as garbage; packets without it (older builds) skip
     // the check.
     uint32_t roundSeed;
+    // W-300: the sender's Zen (Jiawei's ult), so the other side can paint its
+    // world white and ink the sender's board. Trailing and optional: a packet
+    // that ends before zenLines comes from an older build (Zen unknown).
+    uint8_t zenFlags;      // ZEN_FLAG_*
+    uint8_t zenLines;      // zen lines banked, clamped to 255
+    uint8_t zenTimeQ;      // Zen time left, fraction x 255
 } StateUpdate;
+#define ZEN_FLAG_ACTIVE 1
+#define ZEN_FLAG_TIER 2    // 8+ zen lines: the effects' second tier
 #define STATE_UPDATE_METERS_END (offsetof(StateUpdate, meterFlags) + 1)
 #define STATE_UPDATE_SEED_END (offsetof(StateUpdate, roundSeed) + sizeof(uint32_t))
+#define STATE_UPDATE_ZEN_END (offsetof(StateUpdate, zenTimeQ) + 1)
+_Static_assert(offsetof(StateUpdate, zenFlags) == STATE_UPDATE_SEED_END,
+               "StateUpdate wire layout: the W-300 Zen bytes follow the round seed");
+// W-300 wire helpers for the Zen bytes (tests use them directly).
+void netEncodeZen(const GameState *gameState, StateUpdate *state);
+// Applies a state packet's Zen bytes (or marks Zen unknown when hasZen is false).
+void netDecodeZen(GameState *gameState, const StateUpdate *state, bool hasZen);
 #define STATE_UPDATE_V1_SIZE 60
 #define STATE_UPDATE_V1_MIN offsetof(StateUpdate, incoming)
 _Static_assert(offsetof(StateUpdate, incoming) == 57 && sizeof(StateUpdate) > STATE_UPDATE_V1_SIZE,

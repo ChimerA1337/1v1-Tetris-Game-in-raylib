@@ -113,6 +113,7 @@ void test_results_card_layout_and_keyboard(void);
 void test_lantern_meters_sit_between_stats_and_board(void);
 void test_lantern_colour_and_impact(void);
 void test_state_packet_carries_meters_and_reads_v1(void);
+void test_state_packet_carries_zen_and_reads_older_packets(void);
 void test_comets_fly_and_land(void);
 void test_clear_sets_callout_and_fireworks_follow_particles(void);
 void test_w270_removal_is_complete(void);
@@ -704,6 +705,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_lantern_meters_sit_between_stats_and_board);
     RUN_TEST(test_lantern_colour_and_impact);
     RUN_TEST(test_state_packet_carries_meters_and_reads_v1);
+    RUN_TEST(test_state_packet_carries_zen_and_reads_older_packets);
     RUN_TEST(test_comets_fly_and_land);
     RUN_TEST(test_results_stats_best_clear_and_max_combo);
     RUN_TEST(test_results_card_layout_and_keyboard);

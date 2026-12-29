@@ -228,6 +228,10 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     whenever the board changes, and at least every 60 ticks.
   - Sent lines travel as a running total. Anything stamped with another round
     is ignored, so an old attack never lands in a new round.
+  - The state packet ends with the sender's Zen: active, the 8-line tier,
+    zen lines banked and time left. These bytes are optional: a packet from
+    an older build that ends before them reads as "Zen unknown" (off). The
+    zen lines themselves travel in the board snapshot like any other cells.
 - **Series (host-authoritative):**
   - Bo1, Bo3 or Bo5, chosen by either player in character select. The last
     click wins, and the choice locks once a round starts.

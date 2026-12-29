@@ -90,6 +90,7 @@ void test_clear_sets_callout_and_fireworks_follow_particles(void) {
 #include "view/theme.h"
 #include "view/menu.h"
 #include "net/network.h"
+#include "shared/characters.h"
 void test_lantern_meters_sit_between_stats_and_board(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
@@ -313,4 +314,52 @@ void test_results_card_layout_and_keyboard(void) {
     m->whichMenu = multiplayerMenu;
     CHECK(!resultsCardVisible(gs));            // online uses the strip instead
     freeGameState(gs);
+}
+// W-300: the state packet carries the sender's Zen in trailing bytes; an
+// older (shorter) packet leaves it unknown and off.
+void test_state_packet_carries_zen_and_reads_older_packets(void) {
+    GameState *a = createGameState();
+    GameState *b = createGameState();
+    a->characterId = CHARACTER_JIAWEI;
+    a->zoneActive = true;
+    a->zoneLines = ZEN_TIER_LINES + 2;
+    a->zoneTimer = ZONE_DURATION * 0.5f;
+    a->networkState->tick = 10;
+    netSetSendHook(captureState);
+    sendState(a);
+    netSetSendHook(NULL);
+    CHECK(g_stateLen == sizeof(StateUpdate));
+    CHECK(g_stateLen >= STATE_UPDATE_ZEN_END);
+    StateUpdate sent;
+    memcpy(&sent, g_stateBuf, sizeof(sent));
+    CHECK(sent.zenFlags == (ZEN_FLAG_ACTIVE | ZEN_FLAG_TIER));
+    CHECK(sent.zenLines == ZEN_TIER_LINES + 2);
+    CHECK(abs((int)sent.zenTimeQ - 128) <= 1);
+    NetMessage msg = { MSG_STATE, (uint32_t)g_stateLen };
+    handleNetMessage(b, &msg, (char *)g_stateBuf, g_stateLen);
+    CHECK(b->remoteZenKnown && b->remoteZenActive);
+    CHECK(b->remoteZenLines == ZEN_TIER_LINES + 2);
+    CHECK(fabsf(b->remoteZenFrac - 0.5f) < 0.01f);
+    // below the tier the flag drops; Zen off clears the rest
+    a->zoneLines = 3;
+    StateUpdate s;
+    memset(&s, 0, sizeof(s));
+    netEncodeZen(a, &s);
+    CHECK(s.zenFlags == ZEN_FLAG_ACTIVE && s.zenLines == 3);
+    a->zoneActive = false;
+    netEncodeZen(a, &s);
+    CHECK(s.zenFlags == 0 && s.zenLines == 0 && s.zenTimeQ == 0);
+    // a W-277 packet (ends at the round seed) is read; Zen is unknown and off
+    a->zoneActive = true;
+    a->networkState->tick = 11;
+    netSetSendHook(captureState);
+    sendState(a);
+    netSetSendHook(NULL);
+    NetMessage older = { MSG_STATE, STATE_UPDATE_SEED_END };
+    handleNetMessage(b, &older, (char *)g_stateBuf, STATE_UPDATE_SEED_END);
+    CHECK(b->networkState->lastRemoteTick == 11);
+    CHECK(!b->remoteZenKnown && !b->remoteZenActive && b->remoteZenLines == 0);
+    CHECK(b->remoteMeterKnown);   // the earlier optional bytes still apply
+    freeGameState(a);
+    freeGameState(b);
 }
