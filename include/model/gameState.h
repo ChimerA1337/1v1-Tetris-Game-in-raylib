@@ -156,12 +156,6 @@ typedef struct GameState {
     int remoteMinoCells[4][2];
     int remoteGhostCells[4][2];
     int botCharacterId;
-    bool lastStandUsed;
-    bool lastStandActive;
-    float lastStandTimer;
-    int lastStandHeartbeatStage;
-    float timeScale;
-    float remoteLastStandFx;
     bool garbageEdgeGlow;
     bool garbageSiren;
     char combatTicker[4][72];

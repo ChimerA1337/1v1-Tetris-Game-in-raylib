@@ -27,7 +27,6 @@ typedef enum MessageType {
     MSG_FORMAT,        // either way: FormatPayload, Bo1/Bo3/Bo5 with its clock
     MSG_LEAVE          // either way: I left, the match is cancelled
 } MessageType;
-#define BCAST_LASTSTAND 2
 #define BCAST_EMOTE 3
 typedef struct BroadcastPayload {
     uint32_t seq;

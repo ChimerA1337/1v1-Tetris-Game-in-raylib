@@ -829,17 +829,13 @@ void applyBroadcast(GameState *gameState, const BroadcastPayload *b) {
     char name[25];
     memcpy(name, b->name, 25);
     name[24] = '\0';
+    // Only the emote is a live broadcast. Ids 1 (parry, W-180) and 2 (Last
+    // Stand, W-270) came from old builds, and any other id is unknown: ignore
+    // them all rather than misread them as an emote.
+    if (b->event != BCAST_EMOTE) return;
     char text[72];
-    if (b->event == 1) {
-        // W-180: event 1 was the parry broadcast in old builds; ignored now
-    } else if (b->event == BCAST_LASTSTAND) {
-        snprintf(text, sizeof(text), "%s - LAST STAND", name);
-        gameState->remoteLastStandFx = LASTSTAND_DURATION;
-        tickerPush(gameState, BCAST_LASTSTAND, text);
-    } else {
-        snprintf(text, sizeof(text), "%s: good duel", name);
-        tickerPush(gameState, BCAST_EMOTE, text);
-    }
+    snprintf(text, sizeof(text), "%s: good duel", name);
+    tickerPush(gameState, BCAST_EMOTE, text);
 }
 void sendBroadcast(GameState *gameState, uint8_t event, uint8_t lines) {
     NetworkState *network = gameState->networkState;

@@ -21,10 +21,10 @@ Three parts, all wired through one data file:
 |---|---|
 | `data/spells.txt` | Spell table, one `[spell]` block per line |
 | `data/spells.md` | This doc: schema, mapping, audit |
-| `tools/gen_sounds.py` | `gen_spells()` reads `data/spells.txt` and writes the wavs; `gen_feature_gaps()` adds strike/laststand/emote |
+| `tools/gen_sounds.py` | `gen_spells()` reads `data/spells.txt` and writes the wavs; `gen_feature_gaps()` adds strike/emote and two wavs the game no longer loads (W-270) |
 | `tools/audio/gen_yells.py` | Spell-only regeneration wrapper around `gen_spells()` (pure SFX, no voice) |
 | `data/sounds/spell_c<id>_<event>.wav` | 16 generated spell SFX wavs |
-| `data/sounds/strike.wav`, `laststand.wav`, `emote.wav` | Generic gap wavs for the new features (`strike.wav` is the Last Stand hit) |
+| `data/sounds/emote.wav` | Generic gap wav for the emote. `strike.wav` and two older feature wavs stay on disk but are no longer loaded (W-270: that feature was removed) |
 
 Regenerate everything with `python3 tools/gen_sounds.py` from the repo root, or
 just the spell wavs with `python3 tools/audio/gen_yells.py`.
@@ -144,7 +144,6 @@ Gaps found and filled in this pass (54 wavs total now):
 | gap | resolution |
 |---|---|
 | hit cue had no dedicated sfx | `strike.wav` (inharmonic metallic ping, 0.22 s) |
-| `last stand` feature had no cue | `laststand.wav` (rising minor motif, 0.66 s) |
 | `emote` feature had no chirp | `emote.wav` (two ascending chirps, 0.19 s) |
 | no per-character spell sounds | 16 × `spell_c<id>_<event>.wav` (0.12–0.90 s) |
 

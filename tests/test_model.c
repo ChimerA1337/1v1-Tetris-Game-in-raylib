@@ -140,11 +140,6 @@ static GameState *makeGame(void) {
     gs->botWeights.thinkJitter = 0;
     gs->botWeights.tSlot = 0;
     gs->botInterval = 0;
-    gs->lastStandUsed = false;
-    gs->lastStandActive = false;
-    gs->lastStandTimer = 0;
-    gs->lastStandHeartbeatStage = 0;
-    gs->timeScale = 1.0f;
     return gs;
 }
 static void freeGame(GameState *gs) {

@@ -506,7 +506,7 @@ static float sustainedPps(int characterId, float *staminaMax, float *staminaRege
             timer -= interval;
             botTickAuto(gs);
         }
-        gs->stamina += gs->staminaRegen * lastStandRegenMult(gs) * dt;
+        gs->stamina += gs->staminaRegen * dt;
         if (gs->stamina > gs->staminaMax) gs->stamina = gs->staminaMax;
         t += dt;
         if (at10 == 0 && t >= 10.0f) at10 = gs->piecesPlaced;

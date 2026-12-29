@@ -138,7 +138,7 @@ static bool isFullTSpinText(const GameState *s) {
 // One frame of one bot, in main.c's order: abilities and combat, the paced
 // tick (gated on stamina like the real game), stamina regen, garbage timer.
 static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) {
-    float dt = FRAME_DT * s->timeScale;
+    float dt = FRAME_DT;
     float chargeBefore = s->abilityCharge;
     tickCharacterAbilities(s, dt);
     tickCombat(s, dt);
@@ -168,7 +168,7 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
         else if (d < -1.0f) st->casts++;
     }
     if (s->dead) return;
-    s->stamina += s->staminaRegen * lastStandRegenMult(s) * dt;
+    s->stamina += s->staminaRegen * dt;
     if (s->stamina > s->staminaMax) s->stamina = s->staminaMax;
     bool pending = s->linesToRecieve > 0;
     tickGarbageTimer(s, dt);

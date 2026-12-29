@@ -31,7 +31,6 @@ void recieveLines(GameState *gameState) {
     for (int x = 0; x < board->xBlocks && !gameState->dead; x++)
         for (int y = 0; y < BUFFER_ROWS; y++)
             if (getBlock(board, x, y)->occupied) { gameState->dead = true; break; }
-    lastStandEnd(gameState);
 }
 void recieveLine(GameState *gameState, int ignoredColumn) {
     Board *board = gameState->boards->leftBoard;

@@ -70,14 +70,8 @@ GameState *createGameState() {
     gameState->foresightLines = 0;
     gameState->garbageEdgeGlow = false;
     gameState->garbageSiren = false;
-    gameState->lastStandUsed = false;
-    gameState->lastStandActive = false;
-    gameState->lastStandTimer = 0;
-    gameState->lastStandHeartbeatStage = 0;
-    gameState->timeScale = 1.0f;
     gameState->frameIndex = 0;
     replayReset(gameState, 0);
-    gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
     gameState->account = createAccountState();
     accountLoadConfig(gameState->account);

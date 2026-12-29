@@ -306,12 +306,6 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->garbageEdgeGlow = false;
     gameState->garbageSiren = false;
     gameState->boards->leftBoard->pushAnim = 0;
-    gameState->lastStandUsed = false;
-    gameState->lastStandActive = false;
-    gameState->lastStandTimer = 0;
-    gameState->lastStandHeartbeatStage = 0;
-    gameState->timeScale = 1.0f;
-    gameState->remoteLastStandFx = 0;
     gameState->combatTickerCount = 0;
     gameState->abilityCharge = 0;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
@@ -633,7 +627,6 @@ int clearLines(GameState *gameState) {
         }
         spawnClearBurst(gameState, lineCount, perfectClear);
         gameState->pendingSpinType = -1;
-        lastStandEnd(gameState);
     } else if (gameState->characterId == CHARACTER_LISA) {
         gameState->lastTSpinAnchorX = -1;
     }
