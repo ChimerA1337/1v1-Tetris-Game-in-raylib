@@ -18,7 +18,7 @@ typedef enum CheatId {
     CHEAT_GODMODE,     // /godmode      toggle: a top-out wipes the board instead
     CHEAT_CLEAR,       // /clear        empty your board
     CHEAT_PIECE,       // /piece T      the next piece
-    CHEAT_CD_RESET,    // /cd reset     ability cooldowns to 0
+    CHEAT_CD_RESET,    // /cd reset     ability cooldowns to 0, undo charges refilled
     CHEAT_ZEN,         // /zen          Jiawei: charge enough for Zen
     CHEAT_BOT_PAUSE,   // /bot pause
     CHEAT_BOT_RESUME,  // /bot resume

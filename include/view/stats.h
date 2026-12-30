@@ -12,6 +12,10 @@ int statsPanelFieldCount(void);
 const char *statsPanelFieldLabel(int i);
 Rectangle statsPanelRect(float boardStartX, const Settings *s);
 void drawAbilityBar(GameState *gameState);
+// W-350: where Jiawei's undo count and its UNDO_CHARGES pips sit in the A box,
+// and the A icon's extent (the counter keeps clear of it).
+void undoCounterLayout(Rectangle box, int charges, Rectangle *label, Rectangle pips[UNDO_CHARGES]);
+Rectangle abilityIconBounds(Rectangle box);
 void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad);
 void drawUndoFx(GameState *gameState);
 void drawClearFx(GameState *gameState);

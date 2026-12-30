@@ -114,10 +114,9 @@ static GameState *makeGame(void) {
     gs->DAStimer = 0;
     gs->characterId = 0;
     gs->abilityCharge = 0;
-    gs->undoCooldown = 0;
+    undoReset(gs);
     gs->undoFxActive = false;
     gs->undoFxTimer = 0;
-    gs->hasLastPlaced = false;
     gs->zoneActive = false;
     gs->zoneTimer = 0;
     gs->zoneLines = 0;
@@ -734,54 +733,35 @@ void test_forget_the_theory_places_three_pieces_on_own_board_only(void) {
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     freeGame(gs);
 }
-void test_undo_can_remove_last_theory_piece_at_game_start(void) {
-    GameState *gs = makeGame();
-    gs->characterId = CHARACTER_JIAWEI;
-    resetGame(gs);
-    tickCharacterAbilities(gs, THEORY_FX_DURATION + 0.01f);
-    CHECK(gs->hasLastPlaced);
-    int lastType = gs->lastPlacedType;
-    CHECK(countOccupied(gs->boards->leftBoard) == FORGET_THEORY_PIECES * 4);
-    CHECK(tryUndo(gs));
-    CHECK(countOccupied(gs->boards->leftBoard) == (FORGET_THEORY_PIECES - 1) * 4);
-    CHECK(gs->mino != NULL && gs->mino->minoType == lastType);
-    CHECK(gs->undoCooldown == UNDO_COOLDOWN);
-    freeGame(gs);
-}
+// W-350: the undo flash marks where the undone piece sat, then fades.
 void test_undo_ability_reverts_last_piece(void) {
     GameState *gs = makeGame();
     gs->characterId = CHARACTER_JIAWEI;
-    gs->mino = spawnT(gs->boards->leftBoard);
-    gs->ghostMino = copyMino(gs->mino);
-    commitMinoToBoard(gs);
-    CHECK(gs->hasLastPlaced);
+    resetGameSeeded(gs, 21);
+    gs->theoryFxActive = false;
+    gs->theoryFxCount = 0;
+    int type = gs->mino->minoType;
+    spawnMino(gs);
     CHECK(countOccupied(gs->boards->leftBoard) == 4);
+    int cells[4][2];
+    memcpy(cells, gs->lastPlacedCells, sizeof(cells));
     CHECK(tryUndo(gs));
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
-    CHECK(gs->mino != NULL && gs->mino->minoType == MinoT);
-    CHECK(gs->undoCooldown == UNDO_COOLDOWN);
-    CHECK(!gs->hasLastPlaced);
+    CHECK(gs->mino != NULL && (int)gs->mino->minoType == type);
     CHECK(gs->undoFxActive);
     CHECK(gs->undoFxTimer == UNDO_FX_DURATION);
     for (int i = 0; i < 4; i++) {
-        CHECK(gs->undoFxCells[i][0] == gs->lastPlacedCells[i][0]);
-        CHECK(gs->undoFxCells[i][1] == gs->lastPlacedCells[i][1]);
+        CHECK(gs->undoFxCells[i][0] == cells[i][0]);
+        CHECK(gs->undoFxCells[i][1] == cells[i][1]);
     }
     tickCharacterAbilities(gs, UNDO_FX_DURATION / 2);
     CHECK(gs->undoFxActive);
     tickCharacterAbilities(gs, UNDO_FX_DURATION);
     CHECK(!gs->undoFxActive);
-    freeMino(gs->mino);
-    gs->mino = spawnO(gs->boards->leftBoard);
-    commitMinoToBoard(gs);
-    CHECK(!tryUndo(gs));
-    CHECK(countOccupied(gs->boards->leftBoard) == 4);
-    float remaining = gs->undoCooldown;
-    tickCharacterAbilities(gs, remaining - 0.5f);
-    CHECK(!tryUndo(gs));
-    tickCharacterAbilities(gs, 0.5f);
-    CHECK(gs->undoCooldown == 0.0f);
-    CHECK(tryUndo(gs));
+    // no cooldown: two locks, two undos back to back
+    spawnMino(gs);
+    spawnMino(gs);
+    CHECK(tryUndo(gs) && tryUndo(gs));
     CHECK(countOccupied(gs->boards->leftBoard) == 0);
     freeGame(gs);
 }
@@ -2378,7 +2358,7 @@ void test_forget_the_theory_crashes_in_turn_inside_the_stall(void) {
         CHECK(fabsf(landedAt[i] - landedAt[i - 1] - THEORY_FX_STAGGER) < 0.01f);
     CHECK(landedAt[FORGET_THEORY_PIECES - 1] < THEORY_STALL);
     CHECK(fabsf(freedAt - THEORY_STALL) < 0.01f);
-    CHECK(!gs->theoryFxActive && gs->hasLastPlaced);
+    CHECK(!gs->theoryFxActive && undoDepth(gs) == 0);   // W-350: never undo targets
     freeGame(gs);
 }
 // W-317: during the stall hard and soft drops wait in the input buffer, and

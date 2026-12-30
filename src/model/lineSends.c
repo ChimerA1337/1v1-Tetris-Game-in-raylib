@@ -35,6 +35,7 @@ void recieveLines(GameState *gameState) {
     spawnGarbagePuff(gameState);
     gameState->boards->leftBoard->pushAnim = GARBAGE_PUSH_DURATION;
     gameState->linesToRecieve = 0;
+    undoClear(gameState);   // W-350: landed garbage cannot be undone
     Board *board = gameState->boards->leftBoard;
     for (int x = 0; x < board->xBlocks && !gameState->dead; x++)
         for (int y = 0; y < BUFFER_ROWS; y++)

@@ -205,7 +205,7 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->spikeTimer = 0;
     gameState->lastTSpinAnchorX = -1;
     gameState->abilityCharge = 0;
-    gameState->undoCooldown = 0;
+    undoReset(gameState);
     gameState->undoFxActive = false;
     gameState->zoneActive = false;
     gameState->zoneTimer = 0;
@@ -219,7 +219,6 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     gameState->foresightActive = false;
     gameState->foresightCellCount = 0;
     gameState->foresightLines = 0;
-    gameState->hasLastPlaced = false;
     gameState->staminaMax = c->staminaMax;
     gameState->staminaRegen = c->staminaRegen;
     gameState->garbageInterval = c->garbageInterval;
@@ -236,7 +235,7 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
 static const char *JIAWEI_LORE =
     "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.";
 static const char *JIAWEI_ABILITY[4] = {
-    "A - Undo (free, 10s cooldown): rewinds time, reverting your last placed piece.",
+    "A - Undo (free, 10 a round): rewinds time, taking back your placed pieces one by one.",
     "S - Forget the Theory (passive): 3 random pieces crash onto your board; no placing for 0.5s.",
     "D - Zen (42 charge): 20s of stillness - cleared lines sink to the bottom, then all release at once.",
     "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
@@ -275,8 +274,8 @@ const char *characterAbilityDesc(int characterId, int slot) {
         default: return NULL;
     }
 }
-// "A - Undo (free, 10s cooldown): rewinds ..." -> name "Undo", meta "free, 10s
-// cooldown", effect "rewinds ...". The character select cards read these, so the
+// "A - Undo (free, 10 a round): rewinds ..." -> name "Undo", meta "free, 10 a
+// round", effect "rewinds ...". The character select cards read these, so the
 // description strings above stay the one place an ability is written down.
 bool abilityDescParts(const char *desc, char *name, int nameSize, char *meta, int metaSize,
                       const char **effect) {

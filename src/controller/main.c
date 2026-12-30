@@ -186,6 +186,13 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestSurge(int what) {
     gs->b2b = B2B_NONE;
     fakeAttack(gs, power, power);
 }
+// W-350: up to n of Jiawei's undos in a row (the online self-play check);
+// returns how many went through.
+EMSCRIPTEN_KEEPALIVE int tetorisuTestUndo(int n) {
+    int done = 0;
+    while (done < n && tryUndo(g_gameState)) done++;
+    return done;
+}
 // Poses the effects `ms` after they started and holds them (the headless
 // browser draws a few frames a second); ms < 0 lets them run again.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {

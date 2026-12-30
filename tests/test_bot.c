@@ -224,7 +224,10 @@ void test_bot_difficulty_and_preset_settings_round_trip(void) {
     freeSettings(s);
     freeSettings(d);
 }
-void test_bot_policy_jiawei_undo_on_danger(void) {
+// W-350: bots never cast A: not Jiawei's Undo (in danger, with a history and
+// every charge) and not Lisa's Foresight (calm, a T slot open, charge full),
+// neither from botUseAbilities nor over a stretch of real bot play.
+void test_bots_never_cast_undo_or_foresight(void) {
     GameState *gs = createGameState();
     CharacterDef jw;
     getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
@@ -234,21 +237,61 @@ void test_bot_policy_jiawei_undo_on_danger(void) {
     gs->theoryFxCount = 0;
     gs->theoryStallTimer = 0;
     CHECK(gs->mino != NULL);
-    hardDrop(gs);
-    CHECK(gs->hasLastPlaced);
-    CHECK(!gs->dead);
+    spawnMino(gs);   // locks the piece (a history step) and deals the next
+    CHECK(undoDepth(gs) >= 1 && !gs->dead);
+    int depth = undoDepth(gs);
     stackHigh(gs);
     int before = countOccupied(gs->boards->leftBoard);
     gs->abilityCharge = 100;
-    gs->undoCooldown = 0;
     botUseAbilities(gs);
-    CHECK(gs->undoCooldown == UNDO_COOLDOWN);
-    CHECK(!gs->hasLastPlaced);
-    CHECK(countOccupied(gs->boards->leftBoard) == before - 4);
-    // W-300: zen lines raise the floor, so the bot never starts Zen in danger
-    CHECK(!gs->zoneActive);
-    CHECK(gs->abilityCharge == 100.0f);
+    CHECK(undoDepth(gs) == depth && undoCharges(gs) == UNDO_CHARGES);
+    CHECK(countOccupied(gs->boards->leftBoard) == before);
+    CHECK(!gs->zoneActive);   // W-300: never Zen in danger either
     freeGameState(gs);
+    GameState *ls = createGameState();
+    CharacterDef lisa;
+    getPredefinedCharacter(CHARACTER_LISA, &lisa);
+    applyCharacter(ls, &lisa);
+    resetGame(ls);
+    freeMino(ls->mino);
+    ls->mino = spawnO(ls->boards->leftBoard);   // no T soon: no Spike to muddy the charge
+    freeMino(ls->ghostMino);
+    ls->ghostMino = copyMino(ls->mino);
+    for (int x = 0; x < ls->boards->leftBoard->xBlocks; x++)
+        if (x != 4) fillColumn(ls, x, 3);   // a T slot in column 4
+    ls->abilityCharge = 100;
+    ls->cooldownA = 0;
+    botUseAbilities(ls);
+    CHECK(!ls->foresightActive && ls->cooldownA == 0);
+    freeGameState(ls);
+    // real play, charge kept full: still no A
+    for (int c = 0; c < 2; c++) {
+        srand(4321u + (unsigned)c);
+        GameState *g = createGameState();
+        applyBotPreset(g, 0);
+        g->botWeights.mistakeRate = 0;
+        CharacterDef cd;
+        getPredefinedCharacter(c == 0 ? CHARACTER_JIAWEI : CHARACTER_LISA, &cd);
+        applyCharacter(g, &cd);
+        resetGameSeeded(g, 4321u + (unsigned)c);
+        g->theoryFxActive = false;
+        g->theoryFxCount = 0;
+        g->theoryStallTimer = 0;
+        g->botMode = 2;
+        int undos = 0, foresights = 0;
+        for (int i = 0; i < 120 && !g->dead; i++) {
+            g->abilityCharge = 100;
+            g->cooldownA = 0;
+            int left = undoCharges(g);
+            heuristicBotTick(g);
+            if (undoCharges(g) != left) undos++;
+            if (g->foresightActive || g->cooldownA > 0) foresights++;
+            if (g->zoneActive) detonateZone(g);
+        }
+        CHECK(undos == 0);
+        CHECK(foresights == 0);
+        freeGameState(g);
+    }
 }
 // W-300: the bot starts Zen while it is safe and releases it in danger.
 void test_bot_policy_jiawei_zen_when_calm_release_in_danger(void) {
@@ -258,7 +301,6 @@ void test_bot_policy_jiawei_zen_when_calm_release_in_danger(void) {
     applyCharacter(gs, &jw);
     resetGame(gs);
     gs->abilityCharge = 100;
-    gs->undoCooldown = UNDO_COOLDOWN;
     botUseAbilities(gs);
     CHECK(!gs->zoneActive);   // nothing to bank yet
     for (int x = 0; x < gs->boards->leftBoard->xBlocks - 1; x++) fillColumn(gs, x, 7);
@@ -631,7 +673,7 @@ void test_blank_has_no_abilities_or_passives(void) {
     for (int slot = 0; slot < 3; slot++) CHECK(!tryAbility(gs, slot));
     CHECK(gs->abilityCharge == 100.0f);
     CHECK(gs->cooldownA == 0 && gs->cooldownS == 0 && gs->cooldownD == 0);
-    CHECK(gs->undoCooldown == 0 && !gs->zoneActive && !gs->foresightActive);
+    CHECK(undoCharges(gs) == UNDO_CHARGES && !gs->zoneActive && !gs->foresightActive);
     freeGameState(gs);
 }
 // W-230: Opener Kid has no character; only All-rounder and Opener Kid play none.

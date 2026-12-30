@@ -18,6 +18,8 @@ GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
     memset(&gameState->cheats, 0, sizeof(gameState->cheats));
+    undoReset(gameState);
+    gameState->undoFxActive = false;
     gameState->chat = chatCreate();
     gameState->moveSfxGap = 1.0f;
     gameState->characterId = 0;

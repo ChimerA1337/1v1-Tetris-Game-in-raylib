@@ -4,6 +4,7 @@
 #include "model/randomizer.h"
 #include "shared/definitions.h"
 #include "model/holdAction.h"
+#include "model/undo.h"
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct Tetrimino Mino;
@@ -123,10 +124,9 @@ typedef struct GameState {
     float moveSfxGap;
     int characterId;
     float abilityCharge;
-    bool hasLastPlaced;
     int lastPlacedType;
     int lastPlacedCells[4][2];
-    float undoCooldown;
+    UndoHistory undo;       // W-350: Jiawei's Undo, its steps and charges (model/undo.h)
     bool undoFxActive;
     float undoFxTimer;
     int undoFxCells[4][2];

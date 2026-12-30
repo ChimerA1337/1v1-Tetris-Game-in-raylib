@@ -28,7 +28,6 @@
 #define STAMINA_REGEN 40.0f
 #define STAMINA_COST 20.0f
 #define SLOW_DROP_RATE 12.0f
-#define UNDO_COOLDOWN 10.0f
 // Ability costs: x0.6 of the pre-W-130 values (70/8/20/50), because the TETR.IO
 // table and 1:1 cancel cut charge gained per minute by 30-46% (W-163).
 #define ZEN_COST 42.0f
