@@ -126,6 +126,7 @@ void test_das_arr_positive_steps_one_cell_per_arr(void);
 void test_das_to_edge_moves_piece_all_the_way(void);
 void test_soft_drop_one_moves_a_single_cell(void);
 void test_garbage_lifts_soft_dropped_piece(void);
+void test_slow_drop_beads_and_landing_pat(void);
 void test_finesse_whistle_setting_off_by_default(void);
 void test_theme_colors_and_removed_color_keys(void);
 void test_predefined_jiawei_roster(void);
@@ -500,6 +501,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_das_to_edge_moves_piece_all_the_way);
     RUN_TEST(test_soft_drop_one_moves_a_single_cell);
     RUN_TEST(test_garbage_lifts_soft_dropped_piece);
+    RUN_TEST(test_slow_drop_beads_and_landing_pat);
     RUN_TEST(test_finesse_whistle_setting_off_by_default);
     RUN_TEST(test_theme_colors_and_removed_color_keys);
     RUN_TEST(test_predefined_jiawei_roster);

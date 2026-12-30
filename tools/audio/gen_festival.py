@@ -306,6 +306,16 @@ def game_sounds():
     # and lowers the volume as the pitch rises.
     for i in range(8):
         s[f"zenbank{i}"] = (-5, mix((0, note(i, 0.8, 0.9, C_SHARP_4)), (0, hit("tick", 0.15, 0.05, i))))
+    # W-366 slow drop (Shift + down, 12 cells/s): one "bead" per row, a dry
+    # low woodblock tok over a muted zither pluck, ten pitches down the F#
+    # pentatonic. src/shared/audio.c (slowDropStep) picks one from the piece's
+    # row, so the notes descend as it falls. -22 dB: it fires 12 times a second;
+    # the 0.05 s cut keeps 83 ms steps from running together.
+    for i in range(10):
+        s[f"slowdrop{i}"] = (-22, mix((0, hit("tick", 0.7, 0.035, -7)), (0, note(i, 0.45, 0.05))))
+    # the slow drop reaching the floor: a soft muted frame-drum pat (it does
+    # not lock, so nothing like the hard drop)
+    s["slowland"] = (-16, mix((0, hit("hand_drum_muted", 0.8, 0.12, -3)), (0.004, hit("tick", 0.3, 0.04, -9))))
     for i in range(16):
         s[f"combo{i}"] = (-3 + i * 0.15, mix((0, note(i, 0.7, 0.75)), (0, hit("crack", 0.25, 0.08, i / 3))))
     return s

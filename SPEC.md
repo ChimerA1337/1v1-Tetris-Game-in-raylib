@@ -21,7 +21,9 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 - **No gravity and no lock delay.** A piece moves only when the player moves
   it and locks on hard drop, or when its incense fuse burns out.
   - Soft drop moves the piece straight to the floor without locking.
-  - Shift + soft drop moves down at 12 cells/s.
+  - Shift + soft drop moves down at 12 cells/s. Each row clicks a "bead"
+    (`slowdrop0..9`), lower in pitch the lower the piece is; the first step
+    that cannot move plays one soft pat (`slowland`), re-armed once it falls again.
 - **Incense fuse** (the minimum speed, `model/fuse.c`): in versus (vs bot and
   online) each new active piece gets a 6 s fuse of game time. It does not run
   during the countdown, a pause, the menus or Forget the Theory's placement

@@ -55,6 +55,7 @@ typedef enum SfxId {
     SFX_ROUNDEND_STAMP,   // the hanko lands
     SFX_ROUNDEND_WIN,     // the banner drops
     SFX_ROUNDEND_POP,     // a speech bubble pops
+    SFX_SLOW_LAND,        // W-366: the Shift + down slow drop reaches the floor
     SFX_NUM
 } SfxId;
 void initAudio(void);
@@ -74,6 +75,10 @@ float getSfxVolume(void);
 // W-300 Zen: one note per zen line banked, up the zither's pentatonic scale.
 #define ZEN_NOTE_STEPS 8
 int zenNoteStep(int bankedCount);     // step for the bankedCount-th line (held at the top)
+#define SLOW_DROP_STEPS 10
+int slowDropStep(int row, int rows);
+int slowDropRequestCount(void);
+void playSlowDropSfx(int step);
 int zenNoteSemitone(int step);        // semitones above the first note
 float zenNoteVolume(int step);        // 1 for the first note, softer going up
 int zenBankChord(int before, int after, int steps[3]);

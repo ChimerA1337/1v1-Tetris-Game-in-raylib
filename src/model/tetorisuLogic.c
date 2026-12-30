@@ -148,9 +148,25 @@ void softDrop(GameState *gameState) {
 }
 void softDropOne(GameState *gameState) {
     if (gameState->mino == NULL) return;
+    int y0 = gameState->mino->anchor->y;
     moveMinoY(gameState->mino, 1);
     if (!isDownLegal(gameState)) moveMinoY(gameState->mino, -1);
     correctMinoPos(gameState);
+    // W-366: a bead per row, lower as the piece falls; one soft pat when it
+    // comes to rest (re-armed once it can fall again)
+    Mino *m = gameState->mino;
+    if (m->anchor->y != y0) {
+        int top = m->anchor->y;
+        if (m->block1->y < top) top = m->block1->y;
+        if (m->block2->y < top) top = m->block2->y;
+        if (m->block3->y < top) top = m->block3->y;
+        int rows = gameState->boards->leftBoard->yBlocks - BUFFER_ROWS;
+        playSlowDropSfx(slowDropStep(top - BUFFER_ROWS, rows));
+        gameState->slowDropRested = false;
+    } else if (!gameState->slowDropRested) {
+        playSfx(SFX_SLOW_LAND);
+        gameState->slowDropRested = true;
+    }
     if (gameState->ghostMino != NULL) {
         copyMinoPosition(gameState->mino, gameState->ghostMino);
         softDropGhost(gameState);

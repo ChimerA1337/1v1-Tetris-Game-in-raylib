@@ -2441,3 +2441,31 @@ void test_lisa_clean_stacking_across_bag_refills(void) {
     }
     freeGame(gs);
 }
+// W-366: the slow drop clicks one bead per row, lower as the piece falls, and
+// pats once when it comes to rest (not again while held on the floor).
+void test_slow_drop_beads_and_landing_pat(void) {
+    CHECK(slowDropStep(0, 20) == 9 && slowDropStep(19, 20) == 0);
+    CHECK(slowDropStep(-3, 20) == 9 && slowDropStep(40, 20) == 0);
+    GameState *gs = makeGame();
+    setupO(gs);
+    int beads = slowDropRequestCount(), pats = sfxRequestCount(SFX_SLOW_LAND);
+    int moved = 0, lastStep = 99;
+    bool descending = true;
+    for (int i = 0; i < 60; i++) {
+        int y = gs->mino->anchor->y;
+        softDropOne(gs);
+        if (gs->mino->anchor->y != y) {
+            moved++;
+            int top = gs->mino->anchor->y < gs->mino->block1->y ? gs->mino->anchor->y : gs->mino->block1->y;
+            int step = slowDropStep(top - BUFFER_ROWS, gs->boards->leftBoard->yBlocks - BUFFER_ROWS);
+            if (step > lastStep) descending = false;
+            lastStep = step;
+        }
+    }
+    CHECK(moved > 0);
+    CHECK(slowDropRequestCount() == beads + moved);    // one bead per row moved
+    CHECK(descending);
+    CHECK(lastStep == 0);
+    CHECK(sfxRequestCount(SFX_SLOW_LAND) == pats + 1); // one pat, however long it is held
+    freeGame(gs);
+}

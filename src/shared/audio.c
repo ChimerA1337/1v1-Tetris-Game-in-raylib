@@ -68,10 +68,13 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/roundend_stamp.wav",
     "data/sounds/roundend_win.wav",
     "data/sounds/roundend_pop.wav",
+    "data/sounds/slowland.wav",
 };
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).
 static Sound zenNotes[ZEN_NOTE_STEPS];
+// W-366: the slow-drop beads, slowdrop0 (lowest) .. slowdrop9 (highest).
+static Sound slowDropNotes[SLOW_DROP_STEPS];
 static Sound surgeTicks[SURGE_TICK_STEPS];
 // W-332: the three release comets launch and land 100 ms apart; each plays on
 // its own alias so the next one does not cut the last off.
@@ -111,6 +114,11 @@ void initAudio(void) {
         zenReleases[i] = LoadSound(path);
     }
     zenStamp = LoadSound("data/sounds/zenstamp.wav");
+    for (int i = 0; i < SLOW_DROP_STEPS; i++) {
+        char path[64];
+        snprintf(path, sizeof(path), "data/sounds/slowdrop%d.wav", i);
+        slowDropNotes[i] = LoadSound(path);
+    }
     for (int i = 0; i < THEORY_CRASH_SOUNDS; i++) {
         char path[64];
         snprintf(path, sizeof(path), "data/sounds/theorycrash%d.wav", i + 1);
@@ -188,6 +196,8 @@ void freeAudio(void) {
     for (int i = 0; i < ZEN_RELEASE_SIZES; i++)
         if (IsSoundValid(zenReleases[i])) UnloadSound(zenReleases[i]);
     if (IsSoundValid(zenStamp)) UnloadSound(zenStamp);
+    for (int i = 0; i < SLOW_DROP_STEPS; i++)
+        if (IsSoundValid(slowDropNotes[i])) UnloadSound(slowDropNotes[i]);
     for (int i = 0; i < THEORY_CRASH_SOUNDS; i++)
         if (IsSoundValid(theoryCrashes[i])) UnloadSound(theoryCrashes[i]);
     CloseAudioDevice();
@@ -326,4 +336,21 @@ void playTheoryCrashSfx(int nth) {
     if (!audioReady || !IsSoundValid(theoryCrashes[nth])) return;
     SetSoundVolume(theoryCrashes[nth], sfxVolume);
     PlaySound(theoryCrashes[nth]);
+}
+// W-366: the slow drop's bead for a piece whose top is `row` rows down a
+// field of `rows` rows: 9 at the top, 0 near the floor, so the notes descend.
+int slowDropStep(int row, int rows) {
+    if (rows <= 0) return 0;
+    int n = 9 - row * 10 / rows;
+    return n < 0 ? 0 : (n > SLOW_DROP_STEPS - 1 ? SLOW_DROP_STEPS - 1 : n);
+}
+static int slowDropRequests = 0;
+int slowDropRequestCount(void) { return slowDropRequests; }
+void playSlowDropSfx(int step) {
+    slowDropRequests++;
+    if (step < 0) step = 0;
+    if (step > SLOW_DROP_STEPS - 1) step = SLOW_DROP_STEPS - 1;
+    if (!audioReady || !IsSoundValid(slowDropNotes[step])) return;
+    SetSoundVolume(slowDropNotes[step], sfxVolume);
+    PlaySound(slowDropNotes[step]);
 }

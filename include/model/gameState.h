@@ -154,6 +154,7 @@ typedef struct GameState {
     int inputBufferLen;
     bool leftHeld, rightHeld, softHeld, shiftHeld;
     float slowDropTimer;
+    bool slowDropRested;   // W-366: the slow drop has played its landing pat for this rest
     float moveSfxGap;
     int characterId;
     float abilityCharge;
