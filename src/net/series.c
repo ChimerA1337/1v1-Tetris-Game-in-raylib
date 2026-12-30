@@ -9,6 +9,13 @@ void seriesInit(Series *s) {
 bool seriesValidFormat(int format) {
     return format == 1 || format == 3 || format == 5;
 }
+bool seriesValidLocalFormat(int format) {
+    return seriesValidFormat(format) || format == SERIES_MAX_LOCAL_FORMAT;
+}
+void seriesBeginLocal(Series *s, uint8_t format) {
+    seriesBegin(s, format);
+    if (format == SERIES_MAX_LOCAL_FORMAT) s->format = format;
+}
 int seriesWinsNeeded(int format) {
     return format / 2 + 1;
 }

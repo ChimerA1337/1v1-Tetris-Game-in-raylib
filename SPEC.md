@@ -51,7 +51,9 @@ Stamina enforces it, not delays. Characters vary the pace a little.
   step. A press that comes too early (during the countdown, or with no active
   piece) is buffered for 100 ms instead of dropped.
 - **Hold R:** a bar fills over 2 s, with a tick sound every 0.5 s. Solo
-  restarts the game. Vs bot and online forfeit the round. Releasing early cancels.
+  restarts the game. Vs bot and online forfeit the round; in a series that is
+  one round, not the whole series (online and vs bot alike). Releasing early
+  cancels.
 - **Finesse:** a placement that took more inputs than needed counts as a
   finesse error. The count shows in the F3 overlay; the whistle is off unless
   Settings → Handling → Finesse sound is on.
@@ -279,6 +281,27 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     and Downstacker (`docs/BOTS.md`).
   - The bot plays on its own board to the right.
   - The match stops for both sides when either tops out.
+  - **Series** (Bot screen stepper under the rules column: Single game /
+    Best of 3 / 5 / 7, saved as `BotSeries`; default Single, which plays one
+    game exactly as before). A Bo3/5/7 runs on the online series machine
+    (`net/series.c`, `model/botSeries.c`):
+    - A "2 - 1  Bo5" record sits right of the match timer, as online.
+    - A KO decides the round (a double KO goes to the bot). The boards freeze
+      under the KO / WIN seals and the online score card (score, names "you" /
+      "bot", one pip per needed win, "next round in N", led by "you forfeited"
+      after a hold-R forfeit) shows for 3 s with that round's results strip.
+    - Each round then restarts both boards as an online round does: fresh
+      boards, stats, garbage and B2B, the 3-2-1 countdown, round-start effects
+      (Forget the Theory, all Undo charges), the base damage and defence
+      multipliers back (Jiawei's passive grows them only within a round),
+      ability charge carried ×0.9 and cooldowns as they are.
+    - The first side to the needed wins (2 / 3 / 4) takes the series: the
+      card turns VICTORY / DEFEAT with the last round's strip and Rematch
+      (Enter, the same settings, 0-0) and Menu (Esc) under it. It stays until
+      one is chosen. The results card under the seal is not used in a series.
+    - Esc during a round or between rounds pauses (the score card's clock
+      stops too); Quit to menu abandons the series, and the next vs-bot match
+      starts at 0-0. Esc on the final card leaves straight away.
 - **Play Online:**
   - Login or guest first (§8). Then Host (a 4-letter room code with a copy
     button) or Join (type the code). The lobby keeps the code on a chip with
@@ -293,12 +316,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 - **Match end:**
   - The loser's board greys out under a vermilion KO seal, and the winner
     gets a gold WIN seal.
-  - Solo and vs bot: after 0.45 s a results card slides up under the seal
+  - Solo and vs bot (Single): after 0.45 s a results card slides up under the seal
     with time, PPS, APM, sent, max combo and best clear, plus Rematch (Enter)
     and Menu (Esc). The player's character stands full-body beside it, in the
     win or KO pose; the clear callout is hidden while the card shows.
-  - Online uses the series score card instead (§8), with a one-row strip of
-    the same numbers.
+  - Online and a vs-bot series use the series score card instead (§8, §7),
+    with a one-row strip of the same numbers.
 
 ## 7a. Chat and cheat commands
 
@@ -352,7 +375,14 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   on the stats panel and the results card, saves no replay (`replaySave`
   refuses; `replayDump` notes `cheats=1 (not replayable)`) and, being
   offline, never counts toward ELO or profile stats. The next game (rematch,
-  restart) is clean again, and `/speed` is undone.
+  restart) is clean again, and `/speed` is undone. In a vs-bot series the
+  toggles and `/speed` still end with the round, but the CHEATS tag stays on
+  every later round and the final card (so no round of it saves a replay);
+  a rematch starts a clean series.
+- **Replays and stats, vs bot:** the game never writes a replay or profile
+  stats for a vs-bot game, single or series. The in-memory replay (F3 dump,
+  `replayDump`) is per game, so in a series per round: each round starts a new
+  one with that round's seed.
 
 ## 8. Online
 
@@ -616,7 +646,7 @@ window. The web canvas is fixed at 1600×900.
 
 | File | Contents |
 |---|---|
-| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
+| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
 | `data/characters.txt` | `[character]` blocks: stats and bot ability policy. Read-only in game. |
 | `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu`, `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
 | `data/openers/*.txt` | The bots' opener book (format: `design-refs/openers/FORMAT.md`; built by `tools/openers_ship.py`). |

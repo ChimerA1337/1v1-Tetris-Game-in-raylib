@@ -120,10 +120,10 @@ of dependencies is visible in the code.
 
 | Layer | Path | What it holds |
 |---|---|---|
-| Model | `src/model/`, `include/model/` | Rules and state: board, pieces, rotation and kicks, clears and attack (`tetorisuLogic.c`), garbage (`lineSends.c`), randomizer, abilities, bots (`bot.c`, `botplan.c`, `pcsolver.c`, `feat63.c`, `openers.c`), replay, game state. No drawing. |
+| Model | `src/model/`, `include/model/` | Rules and state: board, pieces, rotation and kicks, clears and attack (`tetorisuLogic.c`), garbage (`lineSends.c`), randomizer, abilities, bots (`bot.c`, `botplan.c`, `pcsolver.c`, `feat63.c`, `openers.c`), the vs-bot series (`botSeries.c`), replay, game state. No drawing. |
 | View | `src/view/`, `include/view/` | All raylib drawing: blocks, boards, hold/next, menus, character cards, HUD and meters, effects, results and score cards, character art (`charArt.c`: manifests, expression sheets, the well tint and watermark) and the duel presentation (`duelFx.c`: cut-in bands, the volley to the garbage meter, the results figure), fonts, theme (`include/view/theme.h`), layout registry (`layout.c`). |
 | Controller | `src/controller/` | `main.c` (frame loop, post-processing), `input.c` (poll → queue → 240 Hz step), `autopilot.c` and `selfplay.c` (scripted and bot-driven runs). |
-| Net | `src/net/`, `include/net/` | `network.c` (ENet natively, Trystero/WebRTC on the web), `series.c` (Bo1/3/5), `profile.c` (Supabase accounts, ELO). |
+| Net | `src/net/`, `include/net/` | `network.c` (ENet natively, Trystero/WebRTC on the web), `series.c` (the series machine: Bo1/3/5 online, also Bo7 vs bot), `profile.c` (Supabase accounts, ELO). |
 | Shared | `src/shared/`, `include/shared/` | Settings, characters, spells, audio, debug log, `definitions.h` (tuning constants). |
 
 Post-processing: the scene renders to a texture, gets a half-resolution blur

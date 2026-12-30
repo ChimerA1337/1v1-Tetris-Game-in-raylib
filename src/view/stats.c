@@ -1,3 +1,5 @@
+#include "model/botSeries.h"
+#include "view/scoreCard.h"
 #include "raylib.h"
 #include "view/stats.h"
 #include "view/results.h"
@@ -533,6 +535,7 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
         if (w == gamingMenu && gs->botState != NULL) {
             GameState *bot = gs->botState;
             n = boardColumn(bot->boards->leftBoard, bot->settings->BlockSize, bot->hold, bot->previewCol, out, n, max);
+            if (botSeriesActive(gs) && n < max) out[n++] = botSeriesRecordRect(s);  // W-370
         }
         if (w == multiplayerMenu) {
             n = boardColumn(gs->boards->rightBoard, s->BlockSize, gs->rightHold, gs->rightPreviewCol, out, n, max);

@@ -10,6 +10,7 @@
 #include "view/scoreCard.h"
 #include "model/tetorisuLogic.h"
 #include "net/network.h"
+#include "model/botSeries.h"
 #include <stdio.h>
 #include <math.h>
 void resultsStats(const GameState *gs, ResultsStats *out) {
@@ -53,7 +54,23 @@ Rectangle resultsCardRect(const GameState *gs) {
     if (x + w > s->ScreenWidth - 12) x = s->ScreenWidth - 12 - w;
     return (Rectangle){ x, y, w, h };
 }
+// W-370: a vs-bot series shows the online score card and strip, centred on
+// the screen, with Rematch / Menu under the strip once the series is decided.
+Rectangle botSeriesCardRect(const GameState *gs) {
+    return scoreCardRectIn((float)gs->settings->ScreenWidth, (float)gs->settings->ScreenHeight);
+}
+Rectangle botSeriesStripRect(const GameState *gs) {
+    Rectangle c = botSeriesCardRect(gs);
+    return (Rectangle){ c.x, c.y + c.height + 14, c.width, RESULTS_STRIP_H };
+}
+static Rectangle botSeriesButtonRect(const GameState *gs, int i) {
+    Rectangle strip = botSeriesStripRect(gs);
+    float bw = 240, gap = 16, bh = 46;
+    float x0 = strip.x + strip.width / 2 - bw - gap / 2;
+    return (Rectangle){ x0 + i * (bw + gap), strip.y + strip.height + 14, bw, bh };
+}
 Rectangle resultsButtonRect(const GameState *gs, int i) {
+    if (botSeriesActive(gs)) return botSeriesButtonRect(gs, i);
     Rectangle r = resultsCardRect(gs);
     float pad = 18, gap = 12, bw = (r.width - 2 * pad - gap) / 2, bh = 46;
     return (Rectangle){ r.x + pad + i * (bw + gap), r.y + r.height - pad - bh, bw, bh };
@@ -65,11 +82,51 @@ Rectangle resultsStripRect(void) {
 bool resultsCardVisible(const GameState *gs) {
     if (gs->menuState == NULL || gs->menuState->whichMenu != gamingMenu) return false;
     bool over = gs->dead || (gs->botState != NULL && gs->botState->dead);
+    // a series round ends on the score card alone: the next round starts by itself
+    if (botSeriesActive(gs) && !botSeriesOver(gs)) return false;
     return over && gs->resultsAge >= RESULTS_DELAY;
 }
 static Color bestColor(int kind) { return calloutColor(kind); }
+static void drawStripIn(GameState *gs, Rectangle r, float ease);
+static void drawResultsButton(Rectangle b, const char *label, bool focused, float ease) {
+    float tw = uiTextWidth(FACE_UI_BOLD, label, TYPE_BODY);
+    uiButton(b, label, TYPE_BODY, (b.width - tw) / 2, focused ? UI_BTN_PRIMARY : UI_BTN_DEFAULT,
+             focused ? 1.0f : 0.0f, false, false, true);
+    if (focused)
+        DrawRectangleRoundedLinesEx(uiInset(b, -3, -3), uiRoundness(b, 10.0f), 8, 2.0f, ColorAlpha(THEME_GOLD, ease));
+}
+// W-370: between rounds the score card and that round's strip; at the end the
+// final card, the strip, CHEATS when any round used a command, and the buttons.
+static void drawBotSeriesResults(GameState *gs, int focus) {
+    const Series *s = &gs->botSeries.series;
+    if (s->phase != MATCH_ROUND_OVER && s->phase != MATCH_SERIES_OVER) return;
+    SeriesView v = seriesViewBot(gs);
+    float sw = (float)gs->settings->ScreenWidth, sh = (float)gs->settings->ScreenHeight;
+    Rectangle card = botSeriesCardRect(gs);
+    drawSeriesViewCard(&v, card, sw, sh);
+    float in = fminf(1.0f, s->phaseTime / 0.25f);
+    float ease = in * in * (3.0f - 2.0f * in);
+    if (gs->cheats.used || gs->botSeries.cheated) drawCheatsTag(card.x + 22, card.y + 22 + (1.0f - ease) * 24.0f, ease);
+    Rectangle strip = botSeriesStripRect(gs);
+    strip.y += (1.0f - ease) * 24.0f;
+    drawStripIn(gs, strip, ease);
+    if (!resultsCardVisible(gs)) return;
+    float bin = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
+    float bease = 1.0f - (1.0f - bin) * (1.0f - bin);
+    const char *labels[2] = { "Rematch", "Menu" };
+    for (int i = 0; i < 2; i++) {
+        Rectangle b = botSeriesButtonRect(gs, i);
+        b.y += (1.0f - bease) * 16.0f;
+        drawResultsButton(b, labels[i], focus == i, bease);
+    }
+}
 void drawResultsCard(GameState *gs, int focus) {
-    if (!resultsCardVisible(gs) || !IsWindowReady()) return;
+    if (!IsWindowReady()) return;
+    if (gs->menuState != NULL && gs->menuState->whichMenu == gamingMenu && botSeriesActive(gs)) {
+        drawBotSeriesResults(gs, focus);
+        return;
+    }
+    if (!resultsCardVisible(gs)) return;
     float in = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
     float ease = 1.0f - (1.0f - in) * (1.0f - in);
     Rectangle r = resultsCardRect(gs);
@@ -105,11 +162,7 @@ void drawResultsCard(GameState *gs, int focus) {
     for (int i = 0; i < 2; i++) {
         Rectangle b = resultsButtonRect(gs, i);
         b.y += (1.0f - ease) * 16.0f;
-        float tw = uiTextWidth(FACE_UI_BOLD, labels[i], TYPE_BODY);
-        uiButton(b, labels[i], TYPE_BODY, (b.width - tw) / 2, focus == i ? UI_BTN_PRIMARY : UI_BTN_DEFAULT,
-                 focus == i ? 1.0f : 0.0f, false, false, true);
-        if (focus == i)
-            DrawRectangleRoundedLinesEx(uiInset(b, -3, -3), uiRoundness(b, 10.0f), 8, 2.0f, ColorAlpha(THEME_GOLD, ease));
+        drawResultsButton(b, labels[i], focus == i, ease);
     }
 }
 void drawResultsStrip(GameState *gs) {
@@ -119,6 +172,9 @@ void drawResultsStrip(GameState *gs) {
     float ease = in * in * (3.0f - 2.0f * in);
     Rectangle r = resultsStripRect();
     r.y += (1.0f - ease) * 24.0f;
+    drawStripIn(gs, r, ease);
+}
+static void drawStripIn(GameState *gs, Rectangle r, float ease) {
     uiPanel(r, 14.0f, ColorAlpha(THEME_PANEL, 0.95f * ease), ColorAlpha(THEME_PANEL_LINE, ease), 1.5f);
     ResultsStats st;
     resultsStats(gs, &st);

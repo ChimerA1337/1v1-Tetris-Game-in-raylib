@@ -199,6 +199,7 @@ HoldActionEvent holdActionApply(GameState *gameState, bool down, float dt) {
         else if (outcome == HOLD_OUTCOME_FORFEIT_ONLINE) netForfeit(gameState);
         else {
             gameState->cheats.godmode = false;  // a forfeit is meant: /godmode must not undo it
+            gameState->forfeited = true;        // W-370: a bot series scores it as a forfeit
             gameState->dead = true;
         }
     }

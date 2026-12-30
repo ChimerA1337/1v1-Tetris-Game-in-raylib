@@ -364,6 +364,12 @@ void drawToast(MenuState *menuState);
 Rectangle botDifficultyMinusRect(void);
 Rectangle botDifficultyPlusRect(void);
 Rectangle botDifficultyLabelRect(void);
+// W-370: the Bot screen's Series stepper (Single / Bo3 / Bo5 / Bo7), saved as BotSeries.
+Rectangle botSeriesMinusRect(void);
+Rectangle botSeriesPlusRect(void);
+Rectangle botSeriesLabelRect(void);
+Rectangle botSeriesTitleRect(void);
+void botMenuSetSeries(BotMenu *menu, int format);
 void botMenuSetDifficulty(BotMenu *menu, int level);
 void botMenuSetPreset(BotMenu *menu, int preset);
     void freeOnlineMenu(OnlineMenu *menu);

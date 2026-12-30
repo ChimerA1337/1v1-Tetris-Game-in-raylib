@@ -293,6 +293,7 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->combo = 0;
     gameState->comboSent = 0;
     gameState->dead = false;
+    gameState->forfeited = false;
     gameState->countdown = 0;
     gameState->countdownStage = 0;
     gameState->garbageTimer = gameState->garbageInterval;

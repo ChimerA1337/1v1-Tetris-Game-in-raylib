@@ -18,6 +18,9 @@ GameState *createGameState() {
     GameState *gameState = malloc(sizeof(GameState));
     gameState->botState = NULL;
     memset(&gameState->cheats, 0, sizeof(gameState->cheats));
+    memset(&gameState->botSeries, 0, sizeof(gameState->botSeries));
+    seriesInit(&gameState->botSeries.series);
+    gameState->forfeited = false;
     undoReset(gameState);
     gameState->undoFxActive = false;
     gameState->chat = chatCreate();
