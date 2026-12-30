@@ -44,6 +44,7 @@
 #include "view/results.h"
 #include "view/chatView.h"
 #include "model/cheats.h"
+#include "model/botSeries.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
@@ -392,14 +393,7 @@ static void frameBody(void) {
                         if(gm->rematchRequested) {
                             gm->rematchRequested = false;
                             gm->resultsFocus = 0;
-                            resetGame(gameState);
-                            if(bot != NULL) resetGame(bot);
-                            gameState->countdown = 3.0f;
-                            gameState->countdownStage = 0;
-                            if(bot != NULL) {
-                                bot->countdown = 3.0f;
-                                bot->countdownStage = 0;
-                            }
+                            botSeriesRematch(gameState);  // W-370: a fresh game, or a fresh series
                         }
                     } else {
                         if (!frozen) {
@@ -414,6 +408,8 @@ static void frameBody(void) {
                         }
                     }
                     holdActionStep(gameState, GetFrameTime());
+                    // W-370: a series scores the KO, then starts the next round
+                    botSeriesTick(gameState, frozen ? 0.0f : GetFrameTime());
                     if(bot != NULL) {
                         if (matchLive(gameState) && bot->countdown <= 0) {  // the match is over once either side is out
                             bot->stamina += bot->staminaRegen * botDt;
@@ -501,6 +497,7 @@ static void frameBody(void) {
                     if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
                     finaleFxDrawChip(gameState);
+                    drawBotSeriesRecord(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
                     if(bot != NULL && bot->dead)

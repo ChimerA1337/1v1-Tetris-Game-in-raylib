@@ -195,7 +195,8 @@ void detonateZone(GameState *gameState) {
         // instead, and the two together would clip
         gameState->linesToRecieve -= cancel;
         gameState->linesSent += sent - cancel;
-        gameState->abilityCharge += sent;
+        // no ability charge from the release (nor from Zen clears, which send
+        // nothing): otherwise Zen pays for the next Zen and Jiawei chains it
         gameState->attackTotal += sent;
         char text[48];
         snprintf(text, sizeof(text), "zen %d line%s", lines, lines == 1 ? "" : "s");

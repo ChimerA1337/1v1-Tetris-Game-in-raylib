@@ -148,8 +148,11 @@ Difficulty is skill and speed. It comes from `design-refs/FOUR_LOL_GUIDE.md`
 - **Godmode** is the only step that cheats.
 
 The Bot screen shows the playstyle, a difficulty stepper ("3/8 Duelist -
-1.00 PPS"), the character it plays as, and every weight with a slider and a
-number field. The playstyle and difficulty are saved to `settings.txt`.
+1.00 PPS"), the character it plays as, every weight with a slider and a
+number field, and a Series stepper (Single game, Best of 3 / 5 / 7; SPEC §7).
+The playstyle, difficulty and series are saved to `settings.txt`. In a series
+the bot keeps its playstyle and settings every round; like the player it
+restarts each round with its base multipliers and 90 % of its ability charge.
 
 ## Harness: `tools/botduel`
 

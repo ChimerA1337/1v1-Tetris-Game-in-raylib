@@ -5,38 +5,73 @@
 #include "view/stats.h"
 #include "view/menu.h"
 #include "net/series.h"
+#include "model/botSeries.h"
 #include <math.h>
 #include <stdio.h>
+Rectangle scoreCardRectIn(float sw, float sh) {
+    return (Rectangle){ (sw - SCORE_CARD_W) / 2, (sh - SCORE_CARD_H) / 2, SCORE_CARD_W, SCORE_CARD_H };
+}
 Rectangle scoreCardRect(void) {
-    return (Rectangle){ (1600 - SCORE_CARD_W) / 2, (900 - SCORE_CARD_H) / 2, SCORE_CARD_W, SCORE_CARD_H };
+    return scoreCardRectIn(1600, 900);
+}
+static const char *onlineName(const NetworkState *n, bool self) {
+    bool hostSide = (n->player == server) == self;
+    const char *name = hostSide ? n->hostUsername : n->clientUsername;
+    return name != NULL && name[0] ? name : (self ? "you" : "opponent");
+}
+SeriesView seriesViewOnline(const NetworkState *network) {
+    SeriesView v = { &network->series, netSelfSide(network), onlineName(network, true), onlineName(network, false),
+                     network->lastRoundReason == ROUND_REASON_FORFEIT, false };
+    return v;
+}
+SeriesView seriesViewBot(const GameState *gameState) {
+    SeriesView v = { &gameState->botSeries.series, BOT_SERIES_PLAYER, "you", "bot",
+                     gameState->botSeries.lastForfeit, true };
+    return v;
 }
 bool scoreCardVisible(const GameState *gameState) {
     if (gameState->menuState->whichMenu != multiplayerMenu) return false;
     MatchPhase p = gameState->networkState->series.phase;
     return p == MATCH_ROUND_OVER || p == MATCH_SERIES_OVER;
 }
-void scoreCardScore(const NetworkState *network, char *out, size_t outSize) {
-    snprintf(out, outSize, "%d \u2013 %d", netWinsSelf(network), netWinsPeer(network));
+static int winsSelf(const SeriesView *v) { return v->series->wins[v->selfSide]; }
+static int winsPeer(const SeriesView *v) { return v->series->wins[1 - v->selfSide]; }
+void seriesViewScore(const SeriesView *v, char *out, size_t outSize) {
+    snprintf(out, outSize, "%d \u2013 %d", winsSelf(v), winsPeer(v));
 }
-void scoreCardTitle(const NetworkState *network, char *out, size_t outSize) {
-    const Series *s = &network->series;
+void scoreCardScore(const NetworkState *network, char *out, size_t outSize) {
+    SeriesView v = seriesViewOnline(network);
+    seriesViewScore(&v, out, outSize);
+}
+void seriesViewTitle(const SeriesView *v, char *out, size_t outSize) {
+    const Series *s = v->series;
     if (s->phase == MATCH_SERIES_OVER) {
-        snprintf(out, outSize, "%s", netWinsSelf(network) > netWinsPeer(network) ? "VICTORY" : "DEFEAT");
+        snprintf(out, outSize, "%s", winsSelf(v) > winsPeer(v) ? "VICTORY" : "DEFEAT");
         return;
     }
     if (s->format <= 1) snprintf(out, outSize, "ROUND %d", (int)s->round);
     else snprintf(out, outSize, "ROUND %d \u00B7 BEST OF %d", (int)s->round, (int)s->format);
 }
-const char *scoreCardForfeitNote(const NetworkState *network) {
-    if (network->lastRoundReason != ROUND_REASON_FORFEIT || network->series.lastWinner < 0) return NULL;
-    return network->series.lastWinner == netSelfSide(network) ? "opponent forfeited" : "you forfeited";
+void scoreCardTitle(const NetworkState *network, char *out, size_t outSize) {
+    SeriesView v = seriesViewOnline(network);
+    seriesViewTitle(&v, out, outSize);
 }
-void scoreCardFooter(const NetworkState *network, char *out, size_t outSize) {
-    const Series *s = &network->series;
-    const char *note = scoreCardForfeitNote(network);
+const char *seriesViewForfeitNote(const SeriesView *v) {
+    if (!v->lastForfeit || v->series->lastWinner < 0) return NULL;
+    return v->series->lastWinner == v->selfSide ? "opponent forfeited" : "you forfeited";
+}
+const char *scoreCardForfeitNote(const NetworkState *network) {
+    SeriesView v = seriesViewOnline(network);
+    return seriesViewForfeitNote(&v);
+}
+void seriesViewFooter(const SeriesView *v, char *out, size_t outSize) {
+    const Series *s = v->series;
+    const char *note = seriesViewForfeitNote(v);
     char sep[32];
     snprintf(sep, sizeof(sep), "%s%s", note ? note : "", note ? "  \u00B7  " : "");
-    if (s->phase == MATCH_SERIES_OVER) {
+    if (s->phase == MATCH_SERIES_OVER && v->local) {
+        snprintf(out, outSize, "%s\u2190 \u2192  choose  \u00B7  Enter  confirm  \u00B7  Esc  menu", sep);
+    } else if (s->phase == MATCH_SERIES_OVER) {
         int left = (int)ceilf(SERIES_FINAL_HOLD - s->phaseTime);
         snprintf(out, outSize, "%sback to the lobby in %d", sep, left < 1 ? 1 : left);
     } else {
@@ -44,16 +79,19 @@ void scoreCardFooter(const NetworkState *network, char *out, size_t outSize) {
         snprintf(out, outSize, "%snext round in %d", sep, left < 1 ? 1 : left);
     }
 }
-Color scoreCardDigitColor(const NetworkState *network, bool self) {
-    int mine = netWinsSelf(network), theirs = netWinsPeer(network);
+void scoreCardFooter(const NetworkState *network, char *out, size_t outSize) {
+    SeriesView v = seriesViewOnline(network);
+    seriesViewFooter(&v, out, outSize);
+}
+Color seriesViewDigitColor(const SeriesView *v, bool self) {
+    int mine = winsSelf(v), theirs = winsPeer(v);
     if (mine == theirs) return THEME_CREAM;
     bool ahead = self ? mine > theirs : theirs > mine;
     return ahead ? THEME_GOLD : THEME_CREAM_DIM;
 }
-static const char *sideName(const NetworkState *n, bool self) {
-    bool hostSide = (n->player == server) == self;
-    const char *name = hostSide ? n->hostUsername : n->clientUsername;
-    return name != NULL && name[0] ? name : (self ? "you" : "opponent");
+Color scoreCardDigitColor(const NetworkState *network, bool self) {
+    SeriesView v = seriesViewOnline(network);
+    return seriesViewDigitColor(&v, self);
 }
 // One row of win pips under a name: filled gold per round won.
 static void drawPips(float cx, float y, int won, int need, bool rightAlign) {
@@ -67,20 +105,23 @@ static void drawPips(float cx, float y, int won, int need, bool rightAlign) {
 }
 void drawSeriesScoreCard(GameState *gameState) {
     if (!scoreCardVisible(gameState) || !IsWindowReady()) return;
-    const NetworkState *n = gameState->networkState;
-    const Series *s = &n->series;
+    SeriesView v = seriesViewOnline(gameState->networkState);
+    drawSeriesViewCard(&v, scoreCardRect(), 1600, 900);
+}
+void drawSeriesViewCard(const SeriesView *v, Rectangle r, float sw, float sh) {
+    if (!IsWindowReady()) return;
+    const Series *s = v->series;
     float in = fminf(1.0f, s->phaseTime / 0.25f);
     float ease = in * in * (3.0f - 2.0f * in);
-    DrawRectangle(0, 0, 1600, 900, ColorAlpha(THEME_SKY_LOW, 0.55f * ease));
-    Rectangle r = scoreCardRect();
+    DrawRectangle(0, 0, (int)sw, (int)sh, ColorAlpha(THEME_SKY_LOW, 0.55f * ease));
     r.y += (1.0f - ease) * 24.0f;
     bool final = s->phase == MATCH_SERIES_OVER;
-    bool won = netWinsSelf(n) > netWinsPeer(n);
+    bool won = winsSelf(v) > winsPeer(v);
     Color edge = final ? (won ? THEME_GOLD : THEME_VERMILION) : THEME_PANEL_LINE;
     uiPanel(r, 22, ColorAlpha(THEME_PANEL, 0.97f * ease), ColorAlpha(edge, ease), final ? 3.0f : 2.0f);
-    char title[48], footer[64];
-    scoreCardTitle(n, title, sizeof(title));
-    scoreCardFooter(n, footer, sizeof(footer));
+    char title[48], footer[128];
+    seriesViewTitle(v, title, sizeof(title));
+    seriesViewFooter(v, footer, sizeof(footer));
     Color titleCol = final ? (won ? THEME_GOLD : THEME_VERMILION) : THEME_MUTED;
     float titleSize = final ? TYPE_HEADING : TYPE_CAPTION;
     FontFace titleFace = final ? FACE_DISPLAY : FACE_UI_BOLD;
@@ -88,8 +129,8 @@ void drawSeriesScoreCard(GameState *gameState) {
                        titleSize, ColorAlpha(titleCol, ease));
     // "1 – 0": each number in its own colour, the dash between
     char mine[8], theirs[8];
-    snprintf(mine, sizeof(mine), "%d", netWinsSelf(n));
-    snprintf(theirs, sizeof(theirs), "%d", netWinsPeer(n));
+    snprintf(mine, sizeof(mine), "%d", winsSelf(v));
+    snprintf(theirs, sizeof(theirs), "%d", winsPeer(v));
     float size = TYPE_COUNTDOWN;
     float cy = r.y + 92;
     float dashW = uiTextWidth(FACE_DISPLAY, "\u2013", size);
@@ -97,22 +138,22 @@ void drawSeriesScoreCard(GameState *gameState) {
     uiDrawText(FACE_DISPLAY, "\u2013", (Vector2){ cx - dashW / 2, cy }, size, ColorAlpha(THEME_MUTED, ease));
     float mw = uiTextWidth(FACE_DISPLAY, mine, size);
     uiDrawText(FACE_DISPLAY, mine, (Vector2){ cx - dashW / 2 - 28 - mw, cy }, size,
-               ColorAlpha(scoreCardDigitColor(n, true), ease));
+               ColorAlpha(seriesViewDigitColor(v, true), ease));
     uiDrawText(FACE_DISPLAY, theirs, (Vector2){ cx + dashW / 2 + 28, cy }, size,
-               ColorAlpha(scoreCardDigitColor(n, false), ease));
+               ColorAlpha(seriesViewDigitColor(v, false), ease));
     // names under each side, pips under the names
     float nameY = r.y + 214;
     float halfW = r.width / 2 - 60;
-    const char *me = sideName(n, true), *them = sideName(n, false);
+    const char *me = v->selfName, *them = v->peerName;
     float meSize = uiFitSize(FACE_UI_BOLD, me, halfW - 20, TYPE_HEADING, 14.0f);
     float themSize = uiFitSize(FACE_UI_BOLD, them, halfW - 20, TYPE_HEADING, 14.0f);
     uiDrawText(FACE_UI_BOLD, me, (Vector2){ cx - 40 - uiTextWidth(FACE_UI_BOLD, me, meSize), nameY }, meSize,
-               ColorAlpha(scoreCardDigitColor(n, true), ease));
+               ColorAlpha(seriesViewDigitColor(v, true), ease));
     uiDrawText(FACE_UI_BOLD, them, (Vector2){ cx + 40, nameY }, themSize,
-               ColorAlpha(scoreCardDigitColor(n, false), ease));
+               ColorAlpha(seriesViewDigitColor(v, false), ease));
     int need = seriesWinsNeeded(s->format);
-    drawPips(cx - 40 - 7, nameY + 44, netWinsSelf(n), need, true);
-    drawPips(cx + 40 + 7, nameY + 44, netWinsPeer(n), need, false);
+    drawPips(cx - 40 - 7, nameY + 44, winsSelf(v), need, true);
+    drawPips(cx + 40 + 7, nameY + 44, winsPeer(v), need, false);
     uiDrawTextCentered(FACE_UI, footer, (Rectangle){ r.x, r.y + r.height - 34, r.width, 14 }, TYPE_CAPTION,
                        ColorAlpha(THEME_CREAM_DIM, ease));
 }
@@ -123,6 +164,21 @@ void drawSeriesRecord(GameState *gameState) {
     uiPanel(dr, 10.0f, THEME_PANEL, THEME_GOLD, 2.0f);
     char rec[24];
     snprintf(rec, sizeof(rec), "%d - %d  Bo%d", netWinsSelf(n), netWinsPeer(n), (int)n->series.format);
+    float rw = uiTabularWidth(FACE_UI_BOLD, rec, TYPE_BODY);
+    uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, uiCenteredY(FACE_UI_BOLD, dr, TYPE_BODY) },
+                  TYPE_BODY, THEME_CREAM);
+}
+Rectangle botSeriesRecordRect(const Settings *settings) {
+    // at 1600 wide this is exactly the online duelRecordRect
+    return (Rectangle){ settings->ScreenWidth / 2.0f + 84.0f, 8, 160, 50 };
+}
+void drawBotSeriesRecord(GameState *gameState) {
+    if (!IsWindowReady() || !botSeriesActive(gameState)) return;
+    SeriesView v = seriesViewBot(gameState);
+    Rectangle dr = botSeriesRecordRect(gameState->settings);
+    uiPanel(dr, 10.0f, THEME_PANEL, THEME_GOLD, 2.0f);
+    char rec[24];
+    snprintf(rec, sizeof(rec), "%d - %d  Bo%d", winsSelf(&v), winsPeer(&v), (int)v.series->format);
     float rw = uiTabularWidth(FACE_UI_BOLD, rec, TYPE_BODY);
     uiDrawTabular(FACE_UI_BOLD, rec, (Vector2){ dr.x + (dr.width - rw) / 2, uiCenteredY(FACE_UI_BOLD, dr, TYPE_BODY) },
                   TYPE_BODY, THEME_CREAM);

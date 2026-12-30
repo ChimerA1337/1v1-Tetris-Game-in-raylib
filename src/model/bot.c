@@ -17,6 +17,7 @@
 #include "model/feat63.h"
 #include "model/garbageClear.h"
 #include "model/surge.h"
+#include "model/botSeries.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1414,11 +1415,13 @@ void startVsAiGame(GameState *gameState) {
     gameState->countdownStage = 0;
     gameState->botState->countdown = 3.0f;
     gameState->botState->countdownStage = 0;
+    botSeriesBegin(gameState, settings->BotSeries);  // W-370: Single, Bo3, Bo5 or Bo7
 }
 void stopVsAiGame(GameState *gameState) {
     // W-360/361: Just me is free practice, with no fuse and no finale
     gameState->fuse.enabled = false;
     gameState->finale.enabled = false;
+    botSeriesCancel(gameState);  // leaving abandons a series
     if (gameState->botState != NULL) {
         freeGameState(gameState->botState);
         gameState->botState = NULL;

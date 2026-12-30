@@ -23,7 +23,7 @@ typedef enum SeriesStep {
     SERIES_STEP_TO_LOBBY     // final hold elapsed: both go back to the lobby (fires once)
 } SeriesStep;
 typedef struct Series {
-    uint8_t format;         // best of 1, 3 or 5
+    uint8_t format;         // best of 1, 3 or 5 (vs bot also 7)
     uint16_t formatClock;   // last-click-wins version of `format` (W-204)
     uint8_t wins[2];        // rounds won, [host, joiner]
     uint8_t round;          // round in progress or just finished, 1-based; 0 before the first
@@ -33,6 +33,12 @@ typedef struct Series {
 } Series;
 void seriesInit(Series *s);
 bool seriesValidFormat(int format);
+// W-370: vs bot also plays best of 7. Online stays 1/3/5 (seriesValidFormat):
+// the wire format and the character-select buttons are unchanged.
+#define SERIES_MAX_LOCAL_FORMAT 7
+bool seriesValidLocalFormat(int format);
+// seriesBegin for a local (vs bot) series: accepts 1, 3, 5 or 7.
+void seriesBeginLocal(Series *s, uint8_t format);
 int seriesWinsNeeded(int format);
 // A fresh series in `format`: 0-0, round 0, idle until the first round starts.
 void seriesBegin(Series *s, uint8_t format);

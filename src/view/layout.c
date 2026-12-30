@@ -15,6 +15,8 @@
 #include "net/network.h"
 #include "view/chatView.h"
 #include "view/finaleFx.h"
+#include "view/scoreCard.h"
+#include "model/botSeries.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) {
@@ -108,6 +110,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, botDifficultyMinusRect(), "bot: difficulty -");
             count = addElement(out, count, maxElements, botDifficultyLabelRect(), "bot: difficulty");
             count = addElement(out, count, maxElements, botDifficultyPlusRect(), "bot: difficulty +");
+            count = addTextElement(out, count, maxElements, botSeriesTitleRect(), "bot: series", "Series", TYPE_BODY);
+            out[count - 1].face = FACE_UI_BOLD;
+            count = addElement(out, count, maxElements, botSeriesMinusRect(), "bot: series -");
+            count = addTextElement(out, count, maxElements, botSeriesLabelRect(), "bot: series value",
+                                   "Best of 7  -  first to 4", TYPE_BODY);
+            count = addElement(out, count, maxElements, botSeriesPlusRect(), "bot: series +");
             for (int c = 0; c < menu->botMenu->charButtonCount; c++)
                 count = addButton(out, count, maxElements, menu->botMenu->charButtons[c], "bot: character");
             return count;
@@ -308,6 +316,11 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         }
         for (int i = 0; i < bot->previewCol->size; i++)
             count = addElement(out, count, maxElements, bot->previewCol->previews[i].rect, "bot preview");
+        if (botSeriesActive(gameState)) {  // W-370: "2 - 1  Bo5" right of the timer
+            count = addTextElement(out, count, maxElements, botSeriesRecordRect(settings), "bot series record",
+                                   "9 - 9  Bo7", TYPE_BODY);
+            out[count - 1].face = FACE_UI_BOLD;
+        }
     }
     if (multiplayer) {
         int rightX = gameState->boards->rightBoard->startX;

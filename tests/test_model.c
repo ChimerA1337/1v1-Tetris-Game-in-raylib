@@ -812,7 +812,7 @@ void test_zen_zone_stores_then_detonates(void) {
     CHECK(!gs->zoneActive && gs->zoneLines == 0);
     CHECK(countOccupied(board) == 0);
     CHECK(gs->linesSent == sentBefore + (int)lround(1 * 0.8));
-    CHECK(gs->abilityCharge == (float)lround(1 * 0.8));
+    CHECK(gs->abilityCharge == 0);   // the release adds no charge
     SpellDef ult;
     CHECK(findSpell(CHARACTER_JIAWEI, "ult", &ult));
     CHECK(strcmp(gs->actionText, ult.spellName) == 0);
@@ -2136,9 +2136,13 @@ void test_zen_end_leaves_no_full_row_after_banking_bottom_first(void) {
     zenFillRow(b, 20, 6);
     clearLines(gs);
     CHECK(gs->zoneLines == 2);
+    CHECK(gs->abilityCharge == 0);   // Zen clears add no charge
+    int sentBefore = gs->linesSent;
     CHECK(tryZen(gs));  // release
     CHECK(!gs->zoneActive);
     CHECK(!zenFullRowLeft(gs));
+    CHECK(gs->linesSent > sentBefore);   // the release does send
+    CHECK(gs->abilityCharge == 0);       // but adds no charge: no Zen chaining
     freeGame(gs);
 }
 void test_zen_end_leaves_no_full_row_after_garbage(void) {
@@ -2265,7 +2269,7 @@ void test_zen_release_clears_all_and_attacks(void) {
     CHECK(gs->zenReleaseSent == (int)lround(6 * 0.8));
     CHECK(gs->linesToRecieve == 0);                             // 1 cancelled
     CHECK(gs->linesSent == sent + (int)lround(6 * 0.8) - 1);
-    CHECK(gs->abilityCharge == (float)lround(6 * 0.8));       // charge counts before cancelling
+    CHECK(gs->abilityCharge == 0);                              // no charge from the release
     CHECK(countOccupied(b) == cells - 6 * b->xBlocks);
     CHECK(getBlock(b, 4, 23)->occupied);                        // the stack dropped to the floor
     CHECK(strcmp(gs->calloutPrefix, "ZEN") == 0 && strcmp(gs->calloutMain, "6 LINES") == 0);

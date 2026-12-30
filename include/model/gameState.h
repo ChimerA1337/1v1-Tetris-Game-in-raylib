@@ -5,6 +5,7 @@
 #include "shared/definitions.h"
 #include "model/holdAction.h"
 #include "model/undo.h"
+#include "net/series.h"
 #include <stdbool.h>
 #include <stdint.h>
 typedef struct Tetrimino Mino;
@@ -29,6 +30,15 @@ typedef struct CheatState {
     int botIgnoreStaminaOrig;
     int botStaminaPaceOrig;
 } CheatState;
+// W-370: a vs-bot series (model/botSeries.c) on the online series machine.
+// Side 0 is the player, side 1 the bot.
+typedef struct BotSeriesState {
+    Series series;          // format 1 (single game, no series) or 3 / 5 / 7
+    bool lastForfeit;       // the last round ended in the player's hold-R forfeit
+    bool cheated;           // a cheat ran in some round: CHEATS stays for the series
+    float baseDamage[2];    // damage / defence multipliers at series start, put back
+    float baseDefence[2];   // every round (Jiawei's passive grows them in a round)
+} BotSeriesState;
 typedef struct BotWeights {
     double landingHeight;
     double linesCleared;
@@ -276,6 +286,8 @@ typedef struct GameState {
     FuseState fuse;         // W-360
     FinaleState finale;     // W-361
     CheatState cheats;      // W-322
+    BotSeriesState botSeries;  // W-370: vs bot best-of-3/5/7
+    bool forfeited;         // W-370: this game ended in a hold-R forfeit (reset with the game)
     ChatState *chat;        // W-321: lobby + match chat log and input (net/chat.c)
 } GameState;
 GameState *createGameState();

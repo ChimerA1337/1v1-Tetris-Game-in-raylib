@@ -17,6 +17,8 @@
 #include "view/menu.h"
 #include "view/finaleFx.h"
 #include "view/chatView.h"
+#include "model/botSeries.h"
+#include "net/series.h"
 #include "net/network.h"
 #include "net/chat.h"
 #include "shared/audio.h"
@@ -391,6 +393,7 @@ void test_fuse_and_finale_layout_every_resolution(void) {
             rebuildBoardLayouts(gs);
             for (int chat = 0; chat < 2; chat++) {
                 gs->chat->open = chat == 1;
+                s->BotSeries = chat == 1 ? 7 : 1;   // the chip beside the Bo7 record too
                 startVsAiGame(gs);
                 gs->menuState->whichMenu = gamingMenu;
                 gs->finale.step = 4;
@@ -414,5 +417,56 @@ void test_fuse_and_finale_layout_every_resolution(void) {
     stopVsAiGame(gs);
     gs->menuState->whichMenu = gamingMenu;
     CHECK(!gs->fuse.enabled && !finaleChipVisible(gs));
+    freeGameState(gs);
+}
+
+// W-370 series: every round (and a rematch) starts the finale clock from 0:00
+// and gives both sides a fresh fuse, with versus rules still on.
+static void burnBoth(GameState *gs) {
+    for (int side = 0; side < 2; side++) {
+        GameState *g = side == 0 ? gs : gs->botState;
+        g->countdown = 0;
+        g->elapsedTime = 200.0f;
+        finaleAdvance(g, 200.0f, false);
+        fuseOnHold(g);
+        tickFor(g, 3.0f);
+        CHECK(g->finale.step > 0 && g->finale.rowsRisen > 0 && g->fuse.timer < FUSE_SECONDS - 1.0f);
+    }
+}
+static void checkFreshRound(GameState *gs) {
+    for (int side = 0; side < 2; side++) {
+        GameState *g = side == 0 ? gs : gs->botState;
+        CHECK(g->fuse.enabled && g->finale.enabled);
+        CHECK(g->finale.clock == 0 && g->finale.step == 0 && g->finale.rowsRisen == 0);
+        CHECK(fabsf(g->fuse.timer - FUSE_SECONDS) < 1e-4f && !g->fuse.holdUsed);
+        CHECK(g->elapsedTime == 0 && g->countdown > 0);
+        CHECK(finaleAttackMult(g) == 1.0f);
+        // the countdown holds the fuse
+        tickFor(g, 1.0f);
+        CHECK(fabsf(g->fuse.timer - FUSE_SECONDS) < 1e-4f);
+    }
+}
+void test_series_rounds_reset_fuse_and_finale(void) {
+    GameState *gs = createGameState();
+    gs->menuState->whichMenu = gamingMenu;
+    gs->settings->BotEnabled = 1;
+    gs->settings->BotSeries = 3;
+    startVsAiGame(gs);
+    CHECK(botSeriesActive(gs));
+    burnBoth(gs);
+    gs->botState->dead = true;               // round 1 to the player
+    botSeriesTick(gs, 1.0f / 60.0f);
+    CHECK(botSeriesBetweenRounds(gs));
+    botSeriesTick(gs, SERIES_SCORE_HOLD);    // round 2 starts
+    CHECK(gs->botSeries.series.round == 2);
+    checkFreshRound(gs);
+    burnBoth(gs);
+    gs->botState->dead = true;               // 2 - 0: the series is over
+    botSeriesTick(gs, 1.0f / 60.0f);
+    CHECK(botSeriesOver(gs));
+    botSeriesRematch(gs);
+    CHECK(gs->botSeries.series.round == 1);
+    checkFreshRound(gs);
+    stopVsAiGame(gs);
     freeGameState(gs);
 }
