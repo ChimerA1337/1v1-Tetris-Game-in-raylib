@@ -176,11 +176,40 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 | Garbage interval / drain | 3 s / 2.5 s | 3 s / 5 s | 3 s / 4 s | 3 s / 5 s |
 
 **Jiawei, Archivist of Stillness**
-- A **Undo** (free, 10 s cooldown): removes the last placed piece and gives it
-  back as the current piece.
+- A **Undo** (free, 10 charges a round, no cooldown; `model/undo.c`): each
+  press takes back the last placed piece and gives it back as the current
+  piece. Pressing again steps back one more piece, up to 10 deep.
+  - Each step puts back exactly what that lock changed: the board cells (with
+    their colours), the piece, hold, the bag and queue, combo, B2B, the stats
+    (pieces, lines, attack, max combo, best clear, finesse) and the ability
+    charge the clear earned.
+  - **Charges:** each undo uses one. A new round or game refills all 10 and
+    empties the history; `/cd reset` refills them too. At 0, or with nothing
+    to undo, the press whiffs (the fizzle sound, "no undos left" or "nothing
+    to undo") and no charge is used. The A box shows the count and one pip per
+    charge left; it is shaded at 0.
+  - **Cancelled garbage comes back.** A clear whose attack was all cancelled
+    is undone with those lines back at the front of the queue, in their old
+    packets, and the garbage timer running as if the cancel never happened.
+    Lines that arrived after the lock stay queued behind them.
+  - **What cannot be undone.** These empty the history, so nothing before
+    them can be taken back:
+    - a lock that sent lines: the opponent already has them, and putting the
+      rows back would let the same clear send twice;
+    - garbage landing: the rows it pushed up cannot be lifted out again;
+    - a lock that banked a zen line, and the Zen release (they move the
+      stack, and the release attacks);
+    - a top-out, Forget the Theory's pieces, and the cheats `/clear`,
+      `/piece` and a `/godmode` wipe.
+  - Stamina spent on a lock is not refunded.
+  - Online the undone board, queue, hold and incoming meter reach the
+    opponent through the state packets. `linesSent` never goes down, so the
+    opponent's garbage is never touched.
+  - Bots never use it (`docs/BOTS.md`).
 - S **Forget the Theory** (passive): 3 random pieces crash onto his own board
   at match start, one after another (each falls 0.2 s, 0.09 s apart), each
-  with its own crash sound, heavier each time. The game time starts at GO.
+  with its own crash sound, heavier each time. They are never undo targets:
+  the history starts empty after them. The game time starts at GO.
   For 0.5 s from GO he cannot place: hard and soft drops wait in the input
   buffer, and his bot or autoplayer (online too) does not move. Moving,
   rotating and holding still work. All three pieces are down by 0.38 s.
@@ -202,14 +231,15 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
   - The line check runs at once when Zen starts and after the release, so a
     full row never waits for the next piece.
   - From 8 zen lines on, the effects step up a tier (§9).
-  - Undo never removes cells from the zen lines, and a lock that banked a
-    zen line cannot be undone.
+  - Undo never removes cells from the zen lines: a lock that banked a zen
+    line, and the release, empty the undo history.
 - Passive: every 30 s, +0.05 damage and defence for the rest of the match.
 
 **Lisa, Librarian of Last Chances**
 - A **Foresight** (5 charge, 30 s cooldown): a beam search over the current
   piece and up to 5 queued pieces outlines a T-spin route on her board, each
-  cell in its piece colour. A fizzle sound plays if none exists.
+  cell in its piece colour. A fizzle sound plays if none exists. Bots never
+  cast it (`docs/BOTS.md`).
 - S **Spike** (12 charge, 20 s cooldown): T-spin attack × 1.5 for 3 s.
 - D **Clean Stacking** (30 charge, 120 s cooldown): empties the board. The
   piece queue is kept.
@@ -225,7 +255,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 
 - **Charge** comes from attack (raw lines, before cancelling) and from Zen sends.
 - The ability bar under the board shows A/S/D with key letters, cost and
-  cooldown.
+  cooldown (Jiawei's A: its undo charges).
 - **Spell callouts:** each clear and ult of Jiawei and Lisa has a spell entry in
   `data/spells.txt` (§10).
   - The spell name always shows beside the board, coloured by rarity.
@@ -307,7 +337,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   | `/godmode` | toggle: a top-out clears the board instead (hold-R still forfeits) |
   | `/clear` | empties the board, the falling piece stays |
   | `/piece T` | next piece (I O T S Z J L); the bag after it is untouched |
-  | `/cd reset` | ability and undo cooldowns to 0 |
+  | `/cd reset` | ability cooldowns to 0, undo charges back to 10 |
   | `/zen` | Jiawei: Zen ready (charge and cooldown) |
   | `/bot pause`, `/bot resume` | freeze the bot |
   | `/speed X` | the bot's pieces per second (0.1–10), stamina off |

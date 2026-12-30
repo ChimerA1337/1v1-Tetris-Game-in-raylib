@@ -26,7 +26,8 @@ static Mino *spawnMinoOfType(Board *board, int type) {
     }
 }
 // W-317: one Forget the Theory piece crashes down: onto the board with its
-// own crash sound, a shake, and the undo's "last placed".
+// own crash sound and a shake. It is never an undo target (W-350): landing
+// empties the history.
 static void landTheoryPiece(GameState *gameState, int i, int nth) {
     Board *board = gameState->theoryFxBoard[i] == 0 ? gameState->boards->leftBoard
                                                      : gameState->boards->rightBoard;
@@ -44,12 +45,7 @@ static void landTheoryPiece(GameState *gameState, int i, int nth) {
     playTheoryCrashSfx(nth);
     shakeScreen(4.0f + 2.0f * (float)nth);
     if (gameState->theoryFxBoard[i] != 0) return;
-    gameState->hasLastPlaced = true;
-    gameState->lastPlacedType = gameState->theoryFxType[i];
-    for (int c = 0; c < 4; c++) {
-        gameState->lastPlacedCells[c][0] = cells[c][0];
-        gameState->lastPlacedCells[c][1] = cells[c][1];
-    }
+    undoClear(gameState);
     if (gameState->mino != NULL && gameState->ghostMino != NULL) spawnGhostMino(gameState);
 }
 // Lands each piece when its fall ends; Forget the Theory is done with the last.
@@ -113,47 +109,22 @@ void tickCharacterAbilities(GameState *gameState, float dt) {
         gameState->damageMultiplier += ZEN_PASSIVE_BONUS;
         gameState->defenceMultiplier += ZEN_PASSIVE_BONUS;
     }
-    if (gameState->undoCooldown > 0) {
-        gameState->undoCooldown -= dt;
-        if (gameState->undoCooldown < 0) gameState->undoCooldown = 0;
-    }
     if (gameState->zoneActive) {
         gameState->zoneTimer -= dt;
         if (gameState->zoneTimer <= 0) detonateZone(gameState);
     }
 }
+// W-350: one step back per press, while charges last (UNDO_CHARGES a round).
+// An empty history or no charge left is a whiff: no charge is used.
 bool tryUndo(GameState *gameState) {
     if (gameState->characterId != CHARACTER_JIAWEI) return false;
-    if (!gameState->hasLastPlaced || gameState->undoCooldown > 0) return false;
-    if (gameState->theoryFxActive) return false;   // W-317: the later pieces rest on it
-    Board *board = gameState->boards->leftBoard;
-    for (int i = 0; i < 4; i++) {
-        int x = gameState->lastPlacedCells[i][0];
-        int y = gameState->lastPlacedCells[i][1];
-        int zenTop = board->yBlocks - (gameState->zoneActive ? gameState->zoneLines : 0);
-        if (x >= 0 && x < board->xBlocks && y >= 0 && y < zenTop) {
-            Block *b = getBlock(board, x, y);
-            b->occupied = false;
-            b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE
-                                         : THEME_WELL;
-        }
+    bool can = !gameState->dead && !gameState->theoryFxActive &&   // W-317: the later pieces rest on it
+               undoDepth(gameState) > 0 && undoCharges(gameState) > 0;
+    if (!can || !undoStep(gameState)) {
+        setActionText(gameState, undoCharges(gameState) <= 0 ? "no undos left" : "nothing to undo");
+        playSfx(SFX_WHIFF);
+        return false;
     }
-    gameState->undoFxActive = true;
-    gameState->undoFxTimer = UNDO_FX_DURATION;
-    for (int i = 0; i < 4; i++) {
-        gameState->undoFxCells[i][0] = gameState->lastPlacedCells[i][0];
-        gameState->undoFxCells[i][1] = gameState->lastPlacedCells[i][1];
-    }
-    if (gameState->mino != NULL) freeMino(gameState->mino);
-    gameState->mino = spawnMinoOfType(board, gameState->lastPlacedType);
-    gameState->mino->color = getMinoColor(gameState->mino->minoType);
-    if (gameState->ghostMino != NULL) {
-        copyMinoPosition(gameState->mino, gameState->ghostMino);
-        softDropGhost(gameState);
-    }
-    gameState->undoCooldown = UNDO_COOLDOWN;
-    gameState->hasLastPlaced = false;
-    beginMinoTracking(gameState);
     setActionText(gameState, "undo");
     playSfx(SFX_UNDO);
     return true;
@@ -194,6 +165,7 @@ void detonateZone(GameState *gameState) {
     gameState->zoneActive = false;
     gameState->zoneLines = 0;
     gameState->zoneTimer = 0;
+    undoClear(gameState);   // W-350: the release moves the stack and attacks
     Board *board = gameState->boards->leftBoard;
     int w = board->xBlocks, h = board->yBlocks;
     if (lines > h) lines = h;
@@ -405,7 +377,7 @@ static bool tryCleanStack(GameState *gameState) {
                                          : THEME_WELL;
         }
     if (gameState->mino != NULL) freeMino(gameState->mino);
-    gameState->hasLastPlaced = false;
+    undoClear(gameState);
     spawnMinoNoDelete(gameState);
     if (gameState->ghostMino != NULL) {
         copyMinoPosition(gameState->mino, gameState->ghostMino);

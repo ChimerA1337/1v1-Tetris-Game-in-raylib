@@ -19,6 +19,12 @@ evaluator).
 - The bot plays by the player's rules: its own board, the same stamina, the
   same garbage timer, and its character's abilities, cast by a per-character
   policy in `data/characters.txt`.
+- **No A abilities** (W-350): bots never cast Jiawei's Undo or Lisa's
+  Foresight. Both are no help to a search that already sees the queue, so
+  `botUseAbilities` skips slot A for every character (the policy's `useA` and
+  `chargeA` are read but ignored). This holds for the vs-bot opponent and for
+  the online autoplayer (`?autoplay`, `TETORISU_AUTOPLAY`), which plays
+  through the same `heuristicBotTick`. Bots still cast S and D.
 - **Jiawei's Zen** (SPEC §6): zen lines raise the floor and the stack does
   not come down while Zen runs. The bot starts Zen only when it is safe and
   has at least 6 rows of stack to bank, and releases it in danger (one zen

@@ -170,6 +170,39 @@ void drawAbilityIcon(int characterId, int slot, Vector2 c, float rad) {
         DrawRectangleRec((Rectangle){ c.x - rad * 0.55f, c.y - 1.5f * k, rad * 1.1f, 3 * k }, ColorAlpha(THEME_MUTED, 0.7f));
     }
 }
+// W-350: Jiawei's undo charges inside his A box, where the cooldown shade was:
+// the count in the top-right corner (clear of the key letter and the icon's
+// arrow) and one pip per charge along the bottom edge, under the icon's ring.
+#define UNDO_LABEL_SIZE 12.0f
+void undoCounterLayout(Rectangle box, int charges, Rectangle *label, Rectangle pips[UNDO_CHARGES]) {
+    char text[8];
+    snprintf(text, sizeof(text), "%d", charges);
+    float w = uiTextWidth(FACE_UI_BOLD, text, UNDO_LABEL_SIZE);
+    float h = uiCapHeight(FACE_UI_BOLD, UNDO_LABEL_SIZE);
+    *label = (Rectangle){ box.x + box.width - 6 - w, box.y + 5, w, h };
+    float inset = 5, pipW = 3, pipH = 3;
+    float gap = (box.width - 2 * inset - UNDO_CHARGES * pipW) / (float)(UNDO_CHARGES - 1);
+    for (int i = 0; i < UNDO_CHARGES; i++)
+        pips[i] = (Rectangle){ box.x + inset + i * (pipW + gap), box.y + box.height - 3 - pipH, pipW, pipH };
+}
+// The A icon's extent in a box (drawAbilityIcon's ring and arrow head).
+Rectangle abilityIconBounds(Rectangle box) {
+    float rad = box.width * 0.30f;
+    Vector2 c = { box.x + box.width / 2, box.y + box.height / 2 + 4 };
+    return (Rectangle){ c.x - rad, c.y - rad * 0.95f, rad * 2.05f, rad * 1.95f };
+}
+static void drawUndoCounter(Rectangle box, int charges, Color identity) {
+    Rectangle label, pips[UNDO_CHARGES];
+    undoCounterLayout(box, charges, &label, pips);
+    char text[8];
+    snprintf(text, sizeof(text), "%d", charges);
+    uiDrawText(FACE_UI_BOLD, text, (Vector2){ label.x, label.y }, UNDO_LABEL_SIZE,
+               charges > 0 ? THEME_CREAM : THEME_VERMILION);
+    for (int i = 0; i < UNDO_CHARGES; i++) {
+        bool left = i < charges;
+        DrawRectangleRounded(pips[i], 0.5f, 4, left ? identity : ColorAlpha(THEME_MUTED, 0.45f));
+    }
+}
 void drawAbilityBar(GameState *gameState) {
     if (!characterHasAbilities(gameState->characterId)) return;
     Settings *settings = gameState->settings;
@@ -181,8 +214,12 @@ void drawAbilityBar(GameState *gameState) {
     float y0 = board->startY + board->yBlocks * settings->BlockSize + 10;
     const char *keys[3] = { "A", "S", "D" };
     float fracs[3] = { 0, 0, 0 };
-    if (gameState->characterId == CHARACTER_JIAWEI) {
-        if (gameState->undoCooldown > 0) fracs[0] = gameState->undoCooldown / UNDO_COOLDOWN;
+    bool idle[3] = { false, false, false };   // nothing to do yet, but no shade
+    bool jiawei = gameState->characterId == CHARACTER_JIAWEI;
+    if (jiawei) {
+        // W-350: charges, no cooldown; shaded only once they run out
+        if (undoCharges(gameState) <= 0) fracs[0] = 1.0f;
+        else if (undoDepth(gameState) <= 0) idle[0] = true;
         float ready = gameState->abilityCharge / ZEN_COST;
         if (ready > 1) ready = 1;
         fracs[2] = 1.0f - ready;
@@ -199,7 +236,7 @@ void drawAbilityBar(GameState *gameState) {
     // with the remaining fraction shaded from the top.
     Color identity = uiCharacterColor(gameState->characterId, THEME_GOLD);
     for (int i = 0; i < 3; i++) {
-        bool ready = fracs[i] <= 0.0f;
+        bool ready = fracs[i] <= 0.0f && !idle[i];
         float bob = ready ? sinf(t * 2.5f + (float)i * 1.7f) * 2.0f : 0.0f;
         Rectangle r = { x0 + i * (box + gap), y0 + bob, box, box };
         uiPanel(r, 10.0f, THEME_WELL, ready ? identity : THEME_FRAME, 2.0f);
@@ -215,6 +252,7 @@ void drawAbilityBar(GameState *gameState) {
             if (shade.height > 0.5f)
                 DrawRectangleRounded(shade, uiRoundness(shade, 8.0f), 6, ColorAlpha(THEME_SKY_LOW, 0.72f));
         }
+        if (jiawei && i == 0) drawUndoCounter(r, undoCharges(gameState), identity);
     }
 }
 void drawClearFx(GameState *gameState) {

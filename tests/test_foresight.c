@@ -165,7 +165,9 @@ void test_foresight_search_time_bounded(void) {
     CHECK(ms < 50.0);
     freeGameState(gs);
 }
-void test_bot_lisa_casts_foresight_when_tspin_available(void) {
+// W-350: bots never cast Foresight, even with a T-spin route on the board
+// (they still cast Spike for the T in hand).
+void test_bot_lisa_never_casts_foresight(void) {
     GameState *gs = makeLisaGame();
     buildTsdBoard(gs);
     for (int y = 19; y < 24; y++) {
@@ -179,11 +181,13 @@ void test_bot_lisa_casts_foresight_when_tspin_available(void) {
     gs->cooldownA = 0;
     gs->cooldownS = 0;
     gs->cooldownD = 0;
+    ForesightSolution sol;
+    CHECK(foresightSearch(gs, &sol));   // a route is there for a human to see
     botUseAbilities(gs);
-    CHECK(gs->foresightActive);
-    CHECK(gs->foresightCellCount == 4);
-    CHECK(gs->cooldownA == FORESIGHT_COOLDOWN);
-    CHECK(gs->abilityCharge == 100 - FORESIGHT_COST - SPIKE_COST);
+    CHECK(!gs->foresightActive);
+    CHECK(gs->foresightCellCount == 0);
+    CHECK(gs->cooldownA == 0);
+    CHECK(gs->abilityCharge == 100 - SPIKE_COST);
     freeGameState(gs);
 }
 static unsigned int frand(unsigned int *st) {

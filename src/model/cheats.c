@@ -155,7 +155,7 @@ static void wipeBoard(GameState *gs) {
             b->color = (y < BUFFER_ROWS) ? THEME_WELL_FADE : THEME_WELL;
         }
     if (gs->zoneActive) gs->zoneLines = 0;
-    gs->hasLastPlaced = false;
+    undoClear(gs);
     if (gs->mino != NULL && gs->ghostMino != NULL) {
         copyMinoPosition(gs->mino, gs->ghostMino);
         softDropGhost(gs);
@@ -195,7 +195,7 @@ CheatOutcome cheatApply(GameState *gs, const CheatCmd *cmd, char *reply, size_t 
         case CHEAT_HELP:
             say(reply, cap, "%s",
                 "/send N  /garbage N  /give N [charge]  /clear\n"
-                "/stamina full  /nostamina  /godmode  /cd reset\n"
+                "/stamina full  /nostamina  /godmode  /cd reset (+undos)\n"
                 "/piece T  /zen (Jiawei)  /bot pause, /bot resume  /speed X\n"
                 "offline only; a game with cheats shows CHEATS");
             return CHEAT_OK;  // reading the list is not a cheat
@@ -242,12 +242,13 @@ CheatOutcome cheatApply(GameState *gs, const CheatCmd *cmd, char *reply, size_t 
                 return CHEAT_ERROR;
             }
             updatePreviewCol(gs->previewCol, gs->bags);
+            undoClear(gs);   // an undo would put the old bag back
             snprintf(buf, sizeof(buf), "next piece: %s", pieceName(cmd->piece));
             break;
         case CHEAT_CD_RESET:
             gs->cooldownA = gs->cooldownS = gs->cooldownD = 0;
-            gs->undoCooldown = 0;
-            snprintf(buf, sizeof(buf), "cooldowns reset");
+            gs->undo.charges = UNDO_CHARGES;
+            snprintf(buf, sizeof(buf), "cooldowns reset, undos refilled");
             break;
         case CHEAT_ZEN:
             if (gs->characterId != CHARACTER_JIAWEI) {

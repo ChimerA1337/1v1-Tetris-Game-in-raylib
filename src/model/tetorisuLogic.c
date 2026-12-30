@@ -118,6 +118,7 @@ void spawnGhostMino(GameState *gameState) {
 void hardDrop(GameState *gameState) {
     if (gameState->mino == NULL) return;
     int clearedBefore = gameState->linesCleared;
+    undoBeforeLock(gameState);   // W-350: the step an undo puts back
     softDrop(gameState);
     commitMinoToBoard(gameState);
     clearLines(gameState);
@@ -130,6 +131,7 @@ void hardDrop(GameState *gameState) {
         gameState->combo = 0;
         gameState->comboSent = 0;
     }
+    undoAfterLock(gameState);
 }
 void softDrop(GameState *gameState) {
     dropMino(gameState);
@@ -219,7 +221,6 @@ void commitMinoToBoard(GameState *gameState) {
     getBlock(board, mino->block2->x, mino->block2->y)->occupied = true;
     getBlock(board, mino->block3->x, mino->block3->y)->occupied = true;
     gameState->piecesPlaced++;
-    gameState->hasLastPlaced = true;
     gameState->lastPlacedType = mino->minoType;
     gameState->lastPlacedCells[0][0] = mino->anchor->x;  gameState->lastPlacedCells[0][1] = mino->anchor->y;
     gameState->lastPlacedCells[1][0] = mino->block1->x;  gameState->lastPlacedCells[1][1] = mino->block1->y;
@@ -320,10 +321,9 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->abilityCharge = 0;
     gameState->cooldownA = gameState->cooldownS = gameState->cooldownD = 0;
     cheatResetGame(gameState);  // W-322: cheats last one game
-    gameState->undoCooldown = 0;
+    undoReset(gameState);   // W-350: an empty history, every charge back
     gameState->undoFxActive = false;
     gameState->undoFxTimer = 0;
-    gameState->hasLastPlaced = false;
     gameState->zoneActive = false;
     gameState->zoneTimer = 0;
     gameState->zoneLines = 0;
@@ -648,7 +648,7 @@ static int zenBankFullRows(GameState *gs, int *cancelOut) {
         }
     gs->zoneLines += bank;
     // a banked lock cannot be undone: its cells have moved
-    if (bank > 0) gs->hasLastPlaced = false;
+    if (bank > 0) undoClear(gs);
     *cancelOut = cancel;
     return n;
 }

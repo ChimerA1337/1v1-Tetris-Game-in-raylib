@@ -617,6 +617,41 @@ async function scenarioSurgeChecks(A, B) {
   await A.shot('surge-release-host');
   check('surge: boards agree after the release', await boardsAgree(A, B, 6000));
 }
+// W-350: Jiawei's multi-step Undo from the other side. A (Jiawei) is held
+// still once its history is 3+ steps deep; three undos in a row restore three
+// earlier boards on A, and B's view of A follows. The autoplayer never undoes
+// by itself, and an undo never takes back sent lines (linesSent only grows).
+async function scenarioUndoChecks(A, B) {
+  const fx = what => A.eval(`Module.ccall('tetorisuTestFx', null, ['number'], [${what}])`);
+  let sa = await A.state();
+  check('undo: the host has all 10 charges (its autoplayer never undoes)', sa.undo.charges === 10, JSON.stringify(sa.undo));
+  let held = null;
+  for (let t = 0; t < 30 && !held; t++) {
+    await fx(20);
+    await sleep(150);
+    sa = await A.state();
+    if (sa.undo.depth >= 3) { held = sa; break; }
+    await fx(21);
+    await sleep(500);
+  }
+  check('undo: the host built a history 3+ steps deep', held !== null, JSON.stringify(sa.undo));
+  if (!held) { await fx(21); return; }
+  await boardsAgree(A, B, 4000);
+  const done = await A.eval(`Module.ccall('tetorisuTestUndo', 'number', ['number'], [3])`);
+  const after = await A.state();
+  check('undo: three undos in a row, one charge and one step each',
+    done === 3 && after.undo.charges === held.undo.charges - 3 && after.undo.depth === held.undo.depth - 3 &&
+    after.pieces === held.pieces - 3, `done ${done}, ${JSON.stringify(held.undo)} -> ${JSON.stringify(after.undo)}, pieces ${held.pieces} -> ${after.pieces}`);
+  check('undo: the host\'s board went back', after.leftHash !== held.leftHash,
+    `cells ${held.leftCells} -> ${after.leftCells}`);
+  check('undo: sent lines are never taken back', after.linesSent === held.linesSent, `${held.linesSent} -> ${after.linesSent}`);
+  let sb = null;
+  try { sb = await B.waitFor(s => s.rightHash === after.leftHash, 5000, 'undo: joiner sees the undone board'); } catch (e) { log(String(e)); }
+  check('undo: the joiner sees the host\'s board after a multi-step undo', sb !== null && sb.rightCells === after.leftCells,
+    sb ? `joiner sees ${sb.rightCells} cells` : 'no match');
+  check('undo: boards agree after the undo', await boardsAgree(A, B, 4000));
+  await fx(21);
+}
 async function scenarioZen(A, B) {
   await pickAndReady(A, B, 1, 'charJiawei', 'charLisa');
   await A.click('ready');
@@ -624,6 +659,7 @@ async function scenarioZen(A, B) {
   await A.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'zen: round live');
   await B.waitFor(s => s.menu === MENU.match && s.phase === PHASE.playing && s.countdown <= 0, 20000, 'zen: round live');
   await sleep(2500);
+  await scenarioUndoChecks(A, B);
   const zen = what => A.eval(`Module.ccall('tetorisuTestZen', null, ['number'], [${what}])`);
   const before = await B.state();
   check('zen: the joiner knows the host is not in Zen', before.zen.remoteKnown && !before.zen.remoteActive, JSON.stringify(before.zen));

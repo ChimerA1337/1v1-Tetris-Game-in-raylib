@@ -173,12 +173,6 @@ static void boardHeights(Board *board, int width, int heights[10], int *topRow) 
         }
     }
 }
-static bool hasTSpinSlot(const int heights[10], int width) {
-    for (int x = 1; x < width - 1; x++) {
-        if (heights[x - 1] > heights[x] && heights[x + 1] > heights[x]) return true;
-    }
-    return false;
-}
 #define BOT_ZEN_MIN_STACK 6   // rows of stack before the bot starts Zen
 void botUseAbilities(GameState *gameState) {
     if (gameState == NULL || !characterHasAbilities(gameState->characterId) || gameState->dead || gameState->countdown > 0 ||
@@ -196,15 +190,7 @@ void botUseAbilities(GameState *gameState) {
     bool garbageIncoming = gameState->linesToRecieve > 0 &&
                            gameState->garbageTimer <= pol.garbageWindow;
     bool panic = danger || garbageIncoming;
-    if (pol.useA && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 0) + pol.chargeA) {
-        if (gameState->characterId == CHARACTER_JIAWEI) {
-            if (panic && gameState->undoCooldown <= 0 && gameState->hasLastPlaced)
-                tryAbility(gameState, 0);
-        } else if (gameState->characterId == CHARACTER_LISA) {
-            if (!panic && gameState->cooldownA <= 0 && hasTSpinSlot(heights, width))
-                tryAbility(gameState, 0);
-        }
-    }
+    // W-350: no A for bots: Undo and Foresight are no help to an AI (SPEC, docs/BOTS.md)
     if (pol.useS && gameState->abilityCharge >= abilityBaseCost(gameState->characterId, 1) + pol.chargeS) {
         if (gameState->characterId == CHARACTER_LISA) {
             bool tSoon = gameState->mino != NULL && gameState->mino->minoType == MinoT;

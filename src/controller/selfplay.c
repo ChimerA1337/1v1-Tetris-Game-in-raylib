@@ -233,6 +233,8 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
          gs->zoneActive ? "true" : "false", gs->zoneActive ? gs->zoneLines : 0, zenTimeFraction(gs),
          gs->zenReleaseSerial, gs->zenReleaseLines, gs->zenReleaseSent, gs->remoteZenKnown ? "true" : "false",
          gs->remoteZenActive ? "true" : "false", gs->remoteZenLines);
+    // W-350: Jiawei's undo charges and history
+    jput(&j, "\"undo\":{\"charges\":%d,\"depth\":%d},", undoCharges(gs), undoDepth(gs));
     // W-330 / W-332: the streak, own and the opponent's, and the lanterns
     jput(&j, "\"surge\":{\"b2b\":%d,\"serial\":%d,\"remoteKnown\":%s,\"remoteB2b\":%d,\"remoteSerial\":%d,"
              "\"shown\":[%d,%d],\"comets\":%d},",

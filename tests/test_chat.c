@@ -221,9 +221,10 @@ void test_cheat_effects(void) {
     CHECK(gs->dead);
     gs->dead = false;
     // /cd reset
-    gs->cooldownA = 5; gs->cooldownS = 6; gs->cooldownD = 7; gs->undoCooldown = 3;
+    gs->cooldownA = 5; gs->cooldownS = 6; gs->cooldownD = 7; gs->undo.charges = 2;
     CHECK(run(gs, "/cd reset", reply, sizeof(reply)) == CHEAT_OK);
-    CHECK(gs->cooldownA == 0 && gs->cooldownS == 0 && gs->cooldownD == 0 && gs->undoCooldown == 0);
+    CHECK(gs->cooldownA == 0 && gs->cooldownS == 0 && gs->cooldownD == 0 && undoCharges(gs) == UNDO_CHARGES);
+    CHECK(strstr(reply, "undo") != NULL);
     // /zen is Jiawei's
     CHECK(run(gs, "/zen", reply, sizeof(reply)) == CHEAT_ERROR && strstr(reply, "Jiawei") != NULL);
     // /bot pause | resume
