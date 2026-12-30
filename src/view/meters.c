@@ -6,6 +6,7 @@
 #include "view/stats.h"
 #include "view/particles.h"
 #include "model/tetorisuLogic.h"
+#include "model/fuse.h"
 #include "shared/definitions.h"
 #include <math.h>
 #include <stdio.h>
@@ -23,6 +24,80 @@ Rectangle garbageMeterRect(float boardX, float boardY, int rows, const Settings 
 Rectangle staminaMeterRect(float boardX, float boardY, int rows, const Settings *s) {
     Rectangle g = garbageMeterRect(boardX, boardY, rows, s);
     return (Rectangle){ g.x - METER_GAP - STAMINA_METER_W, g.y, STAMINA_METER_W, g.height };
+}
+Rectangle fuseStickRect(float boardX, float boardY, int rows, const Settings *s) {
+    Rectangle st = staminaMeterRect(boardX, boardY, rows, s);
+    return (Rectangle){ st.x - FUSE_STICK_GAP - FUSE_STICK_W, st.y, FUSE_STICK_W, st.height };
+}
+// The stick: a dark incense rod on a small ash foot. The ember sits on its
+// top; the last FUSE_WARN_SECONDS it glows and pulses, gold to vermilion.
+void drawFuseStick(Rectangle r, float frac, float t, float flare) {
+    if (!IsWindowReady() || frac < 0) return;
+    if (frac > 1) frac = 1;
+    float cx = r.x + r.width / 2;
+    float foot = 4.0f, smokeRoom = fminf(26.0f, r.height * 0.2f);
+    float full = r.height - foot - smokeRoom;
+    float bottom = r.y + r.height - foot;
+    float tipY = bottom - full * frac;
+    float warn = FUSE_SECONDS * frac <= FUSE_WARN_SECONDS ? 1.0f - FUSE_SECONDS * frac / FUSE_WARN_SECONDS : 0.0f;
+    float pulse = warn > 0 ? 0.5f + 0.5f * sinf(t * 12.0f) : 0.0f;
+    // the foot: a little dish of ash, and the burnt stub's faint line
+    DrawRectangleRounded((Rectangle){ r.x - 1, bottom, r.width + 2, foot }, 1.0f, 4, ColorAlpha(THEME_CREAM_DIM, 0.55f));
+    DrawRectangleRec((Rectangle){ cx - 0.5f, r.y + smokeRoom, 1.0f, tipY - r.y - smokeRoom }, ColorAlpha(THEME_MUTED, 0.18f));
+    // the rod, warming toward vermilion as it nears its end
+    Color rod = (Color){ 0x6B, 0x3A, 0x2E, 0xFF };
+    if (warn > 0) rod = ColorLerp(rod, THEME_VERMILION, 0.35f * warn + 0.25f * pulse * warn);
+    float rw = 2.6f;
+    if (bottom - tipY >= 1.0f) {
+        DrawRectangleRec((Rectangle){ cx - rw / 2, tipY, rw, bottom - tipY }, rod);
+        DrawRectangleRec((Rectangle){ cx - rw / 2, tipY, 0.8f, bottom - tipY }, ColorAlpha(THEME_CREAM, 0.18f));
+    }
+    if (flare > 0) {
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawCircleGradient((Vector2){ cx, bottom }, 10.0f, ColorAlpha(THEME_VERMILION, 0.6f * flare), ColorAlpha(THEME_VERMILION, 0));
+        EndBlendMode();
+    }
+    if (frac <= 0) return;
+    // the ember, with a soft halo (bigger and pulsing in the warning)
+    Color ember = ColorLerp(THEME_GOLD, THEME_VERMILION, warn);
+    float halo = 4.5f + 3.0f * warn + 1.5f * pulse * warn;
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawCircleGradient((Vector2){ cx, tipY }, halo, ColorAlpha(ember, 0.55f + 0.3f * warn), ColorAlpha(ember, 0));
+    if (warn > 0)
+        DrawRectangleRec((Rectangle){ cx - rw / 2 - 1, tipY, rw + 2, bottom - tipY }, ColorAlpha(ember, 0.10f + 0.15f * pulse));
+    EndBlendMode();
+    DrawCircleV((Vector2){ cx, tipY }, 1.6f, ColorLerp(ember, THEME_CREAM, 0.35f));
+    // smoke: three thin wisps rising from the ember, curling, fading
+    float rise = tipY - r.y - 2.0f;
+    if (rise < 4.0f) return;
+    for (int i = 0; i < 3; i++) {
+        float age = fmodf(t * 0.55f + i / 3.0f, 1.0f);
+        for (int k = 0; k < 4; k++) {
+            float a = age - k * 0.045f;
+            if (a <= 0) continue;
+            float y = tipY - 2.0f - a * rise;
+            float x = cx + sinf(a * 7.0f + i * 2.1f) * 2.2f * a;
+            float alpha = (1.0f - a) * 0.28f * (1.0f - k * 0.2f);
+            DrawCircleV((Vector2){ x, y }, 0.8f + a * 1.6f, ColorAlpha(THEME_CREAM_DIM, alpha));
+        }
+    }
+}
+// A fuse lock flares the stick's foot for a moment (per side, by its serial).
+static float fuseFlare(const void *side, int serial) {
+    static struct { const void *side; int serial; double at; } seen[4];
+    double now = GetTime();
+    int slot = -1;
+    for (int i = 0; i < 4; i++) if (seen[i].side == side) { slot = i; break; }
+    if (slot < 0) {
+        for (int i = 0; i < 4; i++) if (seen[i].side == NULL) { slot = i; break; }
+        if (slot < 0) slot = 0;
+        seen[slot].side = side;
+        seen[slot].serial = serial;
+        seen[slot].at = -10.0;
+    }
+    if (seen[slot].serial != serial) { seen[slot].serial = serial; seen[slot].at = now; }
+    float f = 1.0f - (float)(now - seen[slot].at) / 0.45f;
+    return f < 0 ? 0 : f;
 }
 Vector2 garbageDialCenter(Rectangle meter) {
     return (Vector2){ meter.x + meter.width / 2, meter.y - METER_DIAL_R - 6 };
@@ -113,6 +188,10 @@ void drawBoardMeters(GameState *gs) {
                        gs->garbageEdgeGlow, (float)s->BlockSize, true);
     float stamina = gs->staminaMax > 0 ? gs->stamina / gs->staminaMax : 0.0f;
     drawStaminaCandle(staminaMeterRect((float)b->startX, (float)b->startY, b->yBlocks, s), stamina);
+    if (gs->fuse.enabled && !gs->cheats.noFuse)
+        drawFuseStick(fuseStickRect((float)b->startX, (float)b->startY, b->yBlocks, s),
+                      gs->mino != NULL && !gs->dead ? fuseFraction(gs) : 1.0f, (float)GetTime(),
+                      fuseFlare(gs, gs->fuse.lockSerial));
 }
 void drawRemoteMeters(GameState *gs) {
     Board *b = gs->boards->rightBoard;
@@ -124,6 +203,9 @@ void drawRemoteMeters(GameState *gs) {
                        (float)s->BlockSize, known);
     drawStaminaCandle(staminaMeterRect((float)b->startX, (float)b->startY, b->yBlocks, s),
                       known ? gs->remoteStamina : 1.0f);
+    if (gs->fuse.remoteKnown)
+        drawFuseStick(fuseStickRect((float)b->startX, (float)b->startY, b->yBlocks, s), gs->fuse.remoteFrac,
+                      (float)GetTime() + 0.37f, 0.0f);
 }
 // ---- comets ----
 #define MAX_COMETS 12

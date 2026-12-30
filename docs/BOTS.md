@@ -19,6 +19,17 @@ evaluator).
 - The bot plays by the player's rules: its own board, the same stamina, the
   same garbage timer, and its character's abilities, cast by a per-character
   policy in `data/characters.txt`.
+- **The incense fuse** (W-360, SPEC §1): a bot's pieces have the same 6 s
+  fuse as the player's. A bot (and the online autoplayer) places at once,
+  ahead of its pace timer, when 1 s of fuse is left (`FUSE_BOT_MARGIN`,
+  `fuseUrgent`); a banking LST Master spends its stamina then too. The pace
+  steps never get that far in normal play: `botduel` counts the fuse locks
+  and they are 0 at every step (Apprentice to Godmode). Only a bot slowed
+  with `/speed` under 0.2 PPS ever leans on the margin, and it still places
+  in time. `/bot pause` holds the bot's fuse with it.
+- **The festival finale** (W-361, SPEC §5a) applies to bots like to the
+  player: the climbing multiplier and the rising rows. Their search does not
+  know about either; the rows are ordinary garbage rows to it.
 - **No A abilities** (W-350): bots never cast Jiawei's Undo or Lisa's
   Foresight. Both are no help to a search that already sees the queue, so
   `botUseAbilities` skips slot A for every character (the policy's `useA` and
@@ -72,12 +83,16 @@ the trainer use it. See `tools/TUNE63.md`.
   Jiawei's 0.8 damage on top cut its attack per piece from 0.18 to 0.12 in
   `botduel chars 6 3 24` (Lisa's 0.5 defence doubles what it has to dig and it
   topped out 19% of the time). Zen did not make up for it.
-- At Adept (`roundrobin 3 10`): average stack 4.7 rows against 8.8-12.5 for
-  the others, 1.6 garbage rows on the board against 3.0-7.0, and 29% of its
-  clears take garbage against 14-27%. That share is capped by the garbage
-  that actually lands, because its own attack cancels much of it. It tops
-  out in about 1 game in 10, under spikes of 10+ lines, and loses most
-  timeouts on raw attack.
+- At Adept (`roundrobin 3 10`, with the finale): average stack 5.3 rows
+  against 8.7-12.6 for the others, 2.1 garbage rows on the board against
+  3.1-7.3, and 33% of its clears take garbage against 15-27%. That share is
+  capped by the garbage that actually lands, because its own attack cancels
+  much of it. It tops out in 1 game in 5, under spikes of 10+ lines.
+- The finale suits it. Before W-361 it lost most of its long games on the
+  300 s timeout's raw-attack count (37% overall at Adept); now those games
+  run into the rising rows, which it digs while the stackers drown, and it
+  wins 80% overall, the best of the seven (All-rounder 78%, Opener Kid
+  77%). Its attack per piece rose from 0.17 to 0.22 with the multiplier.
 
 **Opener book.**
 - `data/openers/*.txt` holds the verified opener and PC setups (TKI, PCO,
@@ -133,8 +148,11 @@ Difficulty is skill and speed. It comes from `design-refs/FOUR_LOL_GUIDE.md`
 - **Godmode** is the only step that cheats.
 
 The Bot screen shows the playstyle, a difficulty stepper ("3/8 Duelist -
-1.00 PPS"), the character it plays as, and every weight with a slider and a
-number field. The playstyle and difficulty are saved to `settings.txt`.
+1.00 PPS"), the character it plays as, every weight with a slider and a
+number field, and a Series stepper (Single game, Best of 3 / 5 / 7; SPEC §7).
+The playstyle, difficulty and series are saved to `settings.txt`. In a series
+the bot keeps its playstyle and settings every round; like the player it
+restarts each round with its base multipliers and 90 % of its ability charge.
 
 ## Harness: `tools/botduel`
 
@@ -154,8 +172,16 @@ tools/botduel.sh stamina                           # sustained PPS per character
 - Presets are numbered 0-7 in the table order above (7 = 6-3 Learned).
   `roundrobin` plays the seven menu playstyles.
   Difficulties are 0-7.
-- A game ends on a top-out, or after 300 s of game time, which goes to the
-  side with more raw attack.
+- Games are versus games: the incense fuse and the festival finale (SPEC §1,
+  §5a) are on, so from 3:00 rows rise and almost every game ends by a
+  top-out. A game that is still going at 480 s (the backstop) goes to the
+  side with more raw attack. `BOTDUEL_NOFINALE=1` plays without the finale.
+- The round robin prints how many games ended by a top-out before 300 s,
+  the old timeout, and the total fuse locks. At Adept (`roundrobin 3 10 12`):
+  172 of 210 before the finale (38 timeouts), 209 of 210 with it (no
+  timeouts, mean length 121 s to 105 s, 0 fuse locks). Without the finale
+  (fuse only), 30 games still reach the 480 s backstop.
+- `solo` and `stamina` play one bot alone with the finale off.
 - Seats swap for half the games.
 - Each table also prints attack per piece and per minute, charge per minute,
   T-spins, PCs and openers completed.

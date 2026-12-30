@@ -1,5 +1,6 @@
 // PPT-style cut-in bands, their volley and the results figure (see
 // include/view/duelFx.h, design-refs/CUTIN_SPEC.md).
+#include "model/botSeries.h"
 #include "view/duelFx.h"
 #include "view/meters.h"
 #include "view/preview.h"
@@ -746,6 +747,11 @@ void duelFxDrawResults(const GameState *gs) {
     if (gs->menuState->whichMenu != gamingMenu || !resultsCardVisible(gs) || !charArtHasSprites(s->character)) return;
     Rectangle box = resultsFigureBox(gs);
     if (box.height <= 0) return;
+    if (botSeriesActive(gs)) {  // W-370: never under the centred series card, strip or buttons
+        Rectangle card = botSeriesCardRect(gs), btn = resultsButtonRect(gs, 1);
+        Rectangle all = { card.x, card.y, card.width, btn.y + btn.height - card.y };
+        if (CheckCollisionRecs(box, all)) return;
+    }
     float in = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
     float ease = 1.0f - (1.0f - in) * (1.0f - in);
     box.y += (1.0f - ease) * 16.0f;

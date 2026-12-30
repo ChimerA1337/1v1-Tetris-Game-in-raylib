@@ -44,10 +44,14 @@
 #include "view/results.h"
 #include "view/chatView.h"
 #include "model/cheats.h"
+#include "model/botSeries.h"
 #include "view/ui.h"
 #include "shared/definitions.h"
 #include "model/combat.h"
 #include "model/surge.h"
+#include "model/fuse.h"
+#include "model/finale.h"
+#include "view/finaleFx.h"
 #include <math.h>
 #ifndef WEB_BUILD
 #include <signal.h>
@@ -281,6 +285,13 @@ static void frameBody(void) {
             if (gameState->stamina > gameState->staminaMax) gameState->stamina = gameState->staminaMax;
             tickCharacterAbilities(gameState, dt);
             tickCombat(gameState, dt);
+            // W-360/361: the incense fuse and the festival finale run on game time;
+            // online the finale waits for a peer that has it, on the host's clock
+            fuseTick(gameState, dt, true);
+            if (gameState->menuState->whichMenu == gamingMenu)
+                finaleAdvance(gameState, gameState->elapsedTime, true);
+            else if (gameState->finale.peerKnown)
+                finaleAdvance(gameState, netFinaleClock(gameState), true);
             if (gameState->botState != NULL) {
                 tickCharacterAbilities(gameState->botState, botDt);
                 tickCombat(gameState->botState, botDt);
@@ -313,6 +324,7 @@ static void frameBody(void) {
         duelFxFrame(gameState, GetFrameTime());
         zenFxFrame(gameState, GetFrameTime());
         surgeFxFrame(gameState, GetFrameTime());   // W-332: the B2B lanterns
+        finaleFxFrame(gameState, GetFrameTime());  // W-361: the finale's heat
         // each well knows whose it is: its tint and watermark (W-296)
         gameState->boards->leftBoard->character = gameState->characterId;
         if (gameState->botState != NULL)
@@ -348,6 +360,7 @@ static void frameBody(void) {
                     int nk = lanternKeepOut(gameState, keep, FESTIVAL_MAX_AVOID);
                     for (int i = 0; i < nk; i++) festivalAvoid(keep[i]);
                 }
+                festivalSetHeat(finaleFxHeat());   // W-361: the lanterns burn down
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
                 // W-271: fireworks go off behind the boards
                 if (now == gamingMenu || now == multiplayerMenu) {
@@ -367,10 +380,11 @@ static void frameBody(void) {
                     bool frozen = pausedAtStart || gameState->paused;
                     if (!frozen) cheatTick(gameState);  // W-322: /nostamina, /godmode
                     if(bot != NULL && settings->BotEnabled && !frozen && !gameState->cheats.botPaused
-                       && botTimer >= botInterval && !bot->dead && !gameState->dead
+                       && (botTimer >= botInterval || fuseUrgent(bot)) && !bot->dead && !gameState->dead
                        && gameState->countdown <= 0 && bot->countdown <= 0 && botHasStamina(bot)
                        && !placementStalled(bot)) {
-                        botTimer -= botInterval;
+                        // W-360: a low fuse makes the bot place ahead of its pace
+                        botTimer = botTimer >= botInterval ? botTimer - botInterval : 0.0f;
                         botTickAuto(bot);
                     }
                     if(gameState->dead || (bot != NULL && bot->dead)) {
@@ -379,14 +393,7 @@ static void frameBody(void) {
                         if(gm->rematchRequested) {
                             gm->rematchRequested = false;
                             gm->resultsFocus = 0;
-                            resetGame(gameState);
-                            if(bot != NULL) resetGame(bot);
-                            gameState->countdown = 3.0f;
-                            gameState->countdownStage = 0;
-                            if(bot != NULL) {
-                                bot->countdown = 3.0f;
-                                bot->countdownStage = 0;
-                            }
+                            botSeriesRematch(gameState);  // W-370: a fresh game, or a fresh series
                         }
                     } else {
                         if (!frozen) {
@@ -401,6 +408,8 @@ static void frameBody(void) {
                         }
                     }
                     holdActionStep(gameState, GetFrameTime());
+                    // W-370: a series scores the KO, then starts the next round
+                    botSeriesTick(gameState, frozen ? 0.0f : GetFrameTime());
                     if(bot != NULL) {
                         if (matchLive(gameState) && bot->countdown <= 0) {  // the match is over once either side is out
                             bot->stamina += bot->staminaRegen * botDt;
@@ -411,6 +420,10 @@ static void frameBody(void) {
                                 bot->garbageTimer = bot->garbageInterval;
                                 recieveLines(bot);
                             }
+                            // W-360/361: the bot's fuse (held with /bot pause) and the
+                            // finale on the player's round clock
+                            if (!gameState->cheats.botPaused) fuseTick(bot, botDt, false);
+                            finaleAdvance(bot, gameState->elapsedTime, false);
                         }
                         int dPlayer = gameState->linesSent - lastPlayerSent;
                         int dBot = bot->linesSent - lastBotSent;
@@ -460,6 +473,7 @@ static void frameBody(void) {
                         drawLockFx(gameState);
                         if (bot != NULL) drawTheoryFx(bot);
                     }
+                    finaleFxDrawTint(gameState);   // W-361
                     drawPreviewCol(gameState->previewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
                     drawMino(gameState->mino, settings);
@@ -482,6 +496,8 @@ static void frameBody(void) {
                     drawClearCallout(gameState, settings->StartX);
                     if (bot != NULL) drawClearCallout(bot, bot->settings->StartX);
                     drawGameTimer(gameState);
+                    finaleFxDrawChip(gameState);
+                    drawBotSeriesRecord(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
                     if(bot != NULL && bot->dead)
@@ -538,6 +554,7 @@ static void frameBody(void) {
                     drawTheoryFx(gameState);
                     drawClearFx(gameState);
                     drawLockFx(gameState);
+                    finaleFxDrawTint(gameState);   // W-361
                     drawPreviewCol(gameState->previewCol, settings);
                     drawRightPreviewCol(gameState->rightPreviewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
@@ -556,6 +573,7 @@ static void frameBody(void) {
                     drawStatsPanel(gameState, gameState->boards->rightBoard->startX, "OPPONENT", false);
                     drawClearCallout(gameState, settings->StartX);
                     drawGameTimer(gameState);
+                    finaleFxDrawChip(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
                     if (network->series.phase == MATCH_ROUND_OVER || network->series.phase == MATCH_SERIES_OVER) {

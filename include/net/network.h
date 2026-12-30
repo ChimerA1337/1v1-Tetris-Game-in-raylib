@@ -128,6 +128,14 @@ typedef struct StateUpdate {
     uint8_t b2bQ;          // displayed B2B count + 1 (0 = no streak), clamped to 255
     uint8_t surgeSerial;   // the sender's surge release count, mod 256
     uint8_t surgeSeg[3];   // that release's three segments after cancelling
+    // W-360/361: the sender's incense fuse and its finale clock. Trailing and
+    // optional like the bytes above: a packet that ends before fuseQ comes
+    // from an older build (fuse unknown, no stick drawn), one that ends
+    // before finaleClockQ has no finale (and turns the finale off on this
+    // side, so a mixed-version round stays fair).
+    uint8_t fuseQ;           // fuse left x 254 (FUSE_WIRE_NONE: no fuse running)
+    uint8_t finaleStep;      // the sender's heat steps reached, clamped to 255
+    uint8_t finaleClockQ[2]; // the sender's round clock in 0.1 s, little-endian
 } StateUpdate;
 #define ZEN_FLAG_ACTIVE 1
 #define ZEN_FLAG_TIER 2    // 8+ zen lines: the effects' second tier
@@ -135,6 +143,12 @@ typedef struct StateUpdate {
 #define STATE_UPDATE_SEED_END (offsetof(StateUpdate, roundSeed) + sizeof(uint32_t))
 #define STATE_UPDATE_ZEN_END (offsetof(StateUpdate, zenTimeQ) + 1)
 #define STATE_UPDATE_SURGE_END (offsetof(StateUpdate, surgeSeg) + 3)
+#define STATE_UPDATE_FUSE_END (offsetof(StateUpdate, fuseQ) + 1)
+#define STATE_UPDATE_FINALE_END (offsetof(StateUpdate, finaleClockQ) + 2)
+_Static_assert(offsetof(StateUpdate, fuseQ) == STATE_UPDATE_SURGE_END,
+               "StateUpdate wire layout: the W-360 fuse byte follows the surge bytes");
+_Static_assert(sizeof(StateUpdate) == STATE_UPDATE_FINALE_END,
+               "StateUpdate wire layout: no padding after the finale clock");
 _Static_assert(offsetof(StateUpdate, b2bQ) == STATE_UPDATE_ZEN_END,
                "StateUpdate wire layout: the W-330 surge bytes follow the Zen bytes");
 _Static_assert(offsetof(StateUpdate, zenFlags) == STATE_UPDATE_SEED_END,
@@ -149,6 +163,12 @@ void netEncodeSurge(const GameState *gameState, StateUpdate *state);
 // release lands as its segment packets (model/surge.h); without, all of it
 // is plain garbage and the streak is unknown.
 void applyRemoteAttack(GameState *gameState, const StateUpdate *state, bool hasSurge);
+// W-360/361 wire helpers for the fuse and finale bytes.
+void netEncodeStall(const GameState *gameState, StateUpdate *state);
+void netDecodeStall(GameState *gameState, const StateUpdate *state, bool hasFuse, bool hasFinale);
+// The round clock the finale runs on: the host's own, and on the joiner its
+// own plus the offset its host's packets give.
+float netFinaleClock(const GameState *gameState);
 #define STATE_UPDATE_V1_SIZE 60
 #define STATE_UPDATE_V1_MIN offsetof(StateUpdate, incoming)
 _Static_assert(offsetof(StateUpdate, incoming) == 57 && sizeof(StateUpdate) > STATE_UPDATE_V1_SIZE,

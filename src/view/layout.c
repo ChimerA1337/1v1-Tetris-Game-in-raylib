@@ -14,6 +14,9 @@
 #include "view/zenFx.h"
 #include "net/network.h"
 #include "view/chatView.h"
+#include "view/finaleFx.h"
+#include "view/scoreCard.h"
+#include "model/botSeries.h"
 #include <stdio.h>
 static int addElement(LayoutElement *out, int count, int max, Rectangle rect, const char *name) {
     if (count >= max) {
@@ -107,6 +110,12 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addElement(out, count, maxElements, botDifficultyMinusRect(), "bot: difficulty -");
             count = addElement(out, count, maxElements, botDifficultyLabelRect(), "bot: difficulty");
             count = addElement(out, count, maxElements, botDifficultyPlusRect(), "bot: difficulty +");
+            count = addTextElement(out, count, maxElements, botSeriesTitleRect(), "bot: series", "Series", TYPE_BODY);
+            out[count - 1].face = FACE_UI_BOLD;
+            count = addElement(out, count, maxElements, botSeriesMinusRect(), "bot: series -");
+            count = addTextElement(out, count, maxElements, botSeriesLabelRect(), "bot: series value",
+                                   "Best of 7  -  first to 4", TYPE_BODY);
+            count = addElement(out, count, maxElements, botSeriesPlusRect(), "bot: series +");
             for (int c = 0; c < menu->botMenu->charButtonCount; c++)
                 count = addButton(out, count, maxElements, menu->botMenu->charButtons[c], "bot: character");
             return count;
@@ -264,6 +273,9 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             (Rectangle){ dial.x - METER_DIAL_R, dial.y - METER_DIAL_R, 2 * METER_DIAL_R, 2 * METER_DIAL_R }, "garbage dial");
         count = addElement(out, count, maxElements, staminaMeterRect(settings->StartX, settings->StartY, rows, settings),
             "stamina candle");
+        if (gameState->fuse.enabled)
+            count = addElement(out, count, maxElements, fuseStickRect(settings->StartX, settings->StartY, rows, settings),
+                "fuse stick");
     }
     count = addElement(out, count, maxElements, statsPanelRect(settings->StartX, settings),
         "player stats");
@@ -279,6 +291,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
     }
     count = addElement(out, count, maxElements,
         (Rectangle){ settings->ScreenWidth / 2.0f - 70, 8, 140, 50 }, "timer");
+    if (finaleChipVisible(gameState))
+        count = addElement(out, count, maxElements, finaleChipRect(settings), "finale chip");
     if (vsMode) {
         GameState *bot = gameState->botState;
         int botStartX = bot->settings->StartX;
@@ -296,9 +310,17 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 "bot garbage lantern");
             count = addElement(out, count, maxElements, staminaMeterRect(botStartX, settings->StartY, rows, settings),
                 "bot stamina candle");
+            if (bot->fuse.enabled)
+                count = addElement(out, count, maxElements, fuseStickRect(botStartX, settings->StartY, rows, settings),
+                    "bot fuse stick");
         }
         for (int i = 0; i < bot->previewCol->size; i++)
             count = addElement(out, count, maxElements, bot->previewCol->previews[i].rect, "bot preview");
+        if (botSeriesActive(gameState)) {  // W-370: "2 - 1  Bo5" right of the timer
+            count = addTextElement(out, count, maxElements, botSeriesRecordRect(settings), "bot series record",
+                                   "9 - 9  Bo7", TYPE_BODY);
+            out[count - 1].face = FACE_UI_BOLD;
+        }
     }
     if (multiplayer) {
         int rightX = gameState->boards->rightBoard->startX;
@@ -319,6 +341,8 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
                 "opponent garbage lantern");
             count = addElement(out, count, maxElements, staminaMeterRect(rightX, settings->StartY, rows, settings),
                 "opponent stamina candle");
+            count = addElement(out, count, maxElements, fuseStickRect(rightX, settings->StartY, rows, settings),
+                "opponent fuse stick");
         }
         const char *tickText = gameState->combatTickerCount > 0 ? gameState->combatTicker[0]
                                                                 : "WWWWWWWWWWWWWWWWWWWWWWWW";

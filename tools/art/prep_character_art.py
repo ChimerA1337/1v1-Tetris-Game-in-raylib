@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds a character's in-game art set from the artist's export folder.
 
-    python3 tools/art/prep_character_art.py <export-dir> <name> [--id N]
+    python3 tools/art/prep_character_art.py <export-dir> <name> [--id N] [--launch X Y] [--face X Y]
 
 <export-dir> is a design-refs export such as
 design-refs/sprites/lisa-export/ (sheets/ and cutin/ inside). Writes
@@ -53,6 +53,9 @@ def main():
         sys.exit(__doc__)
     export, name = args[0], args[1]
     char_id = int(args[args.index("--id") + 1]) if "--id" in args else 0
+    # where the volley leaves the attack bust / the hurt bust's face, as image fractions
+    launch = " ".join(args[args.index("--launch") + 1:args.index("--launch") + 3]) if "--launch" in args else "0.86 0.56"
+    face_xy = " ".join(args[args.index("--face") + 1:args.index("--face") + 3]) if "--face" in args else "0.50 0.38"
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     out_dir = os.path.normpath(os.path.join(root, "data", "art", "characters", name))
     os.makedirs(out_dir, exist_ok=True)
@@ -89,8 +92,8 @@ def main():
             lines.append(f"cutin_{pose}=cutin-{pose}.png")
         # Where the volley leaves the attack pose (the open book) and where the
         # hurt pose's face is (the impact stars), as fractions of the image.
-        lines.append("cutin_launch=0.86 0.56")
-        lines.append("cutin_face=0.50 0.38")
+        lines.append(f"cutin_launch={launch}")
+        lines.append(f"cutin_face={face_xy}")
         # CUTIN_SPEC band fill (top -> bottom); without these keys the game
         # shades the character colour the same way.
         if name == "lisa":

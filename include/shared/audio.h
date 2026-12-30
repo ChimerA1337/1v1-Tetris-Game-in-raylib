@@ -45,6 +45,8 @@ typedef enum SfxId {
     SFX_SURGE_FIZZLE,   // a streak of x1-x3 breaks (no surge)
     SFX_LINE_DOUBLE,    // W-331: plain doubles and triples (SFX_LINE is the single)
     SFX_LINE_TRIPLE,
+    SFX_FUSE_TICK,      // W-360: the incense fuse's last 2 s, a soft tick each half second
+    SFX_TAIKO_ROLL,     // W-361: each finale step ("the lanterns burn down")
     SFX_NUM
 } SfxId;
 void initAudio(void);

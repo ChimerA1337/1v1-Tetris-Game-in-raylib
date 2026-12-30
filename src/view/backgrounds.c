@@ -173,21 +173,30 @@ Color festivalLanternBody(int tone) {
 Color festivalLanternGlow(int tone) {
     return tone == 0 ? THEME_VERMILION : THEME_GOLD;
 }
+static float g_heat = 0.0f;
+void festivalSetHeat(float heat) { g_heat = heat < 0 ? 0 : (heat > 1 ? 1 : heat); }
+float festivalHeat(void) { return g_heat; }
 static void drawLantern(const FestivalLantern *l, int detail, float t, int seed) {
     Color base = festivalLanternBody(l->tone);
     Color glow = festivalLanternGlow(l->tone);
     float flicker = 0.85f + 0.15f * sinf(t * (1.7f + hash01(seed) * 1.3f) + seed);
+    // W-361: in the finale the flames grow, warmer and more restless
+    float heat = g_heat;
+    if (heat > 0) {
+        glow = ColorLerp(glow, THEME_VERMILION, 0.5f * heat);
+        flicker *= 1.0f + 0.12f * heat * sinf(t * 7.3f + seed * 1.7f);
+    }
     Color ink = (Color){ 0x10, 0x10, 0x22, 0xD0 };
     DrawLineEx(l->hang, (Vector2){ l->center.x, l->center.y - l->ry }, 1.0f, ColorAlpha(THEME_CREAM_DIM, 0.35f));
     if (detail >= 1) {
         BeginBlendMode(BLEND_ADDITIVE);
-        DrawCircleGradient(l->center, l->ry * 2.0f,
-                           ColorAlpha(glow, 0.25f * flicker), ColorAlpha(glow, 0.0f));
+        DrawCircleGradient(l->center, l->ry * (2.0f + 1.2f * heat),
+                           ColorAlpha(glow, (0.25f + 0.2f * heat) * flicker), ColorAlpha(glow, 0.0f));
         EndBlendMode();
     }
     DrawEllipseV(l->center, l->rx, l->ry, base);
-    DrawEllipseV((Vector2){ l->center.x, l->center.y + l->ry * 0.08f }, l->rx * 0.6f, l->ry * 0.68f,
-                ColorAlpha(themeLighten(base, 0.35f), 0.85f * flicker));
+    DrawEllipseV((Vector2){ l->center.x, l->center.y + l->ry * 0.08f }, l->rx * (0.6f + 0.15f * heat),
+                 l->ry * (0.68f + 0.14f * heat), ColorAlpha(themeLighten(base, 0.35f + 0.2f * heat), 0.85f * flicker));
     for (int r = -1; r <= 1; r += 2) {
         float yy = l->center.y + r * l->ry * 0.45f;
         float hw = l->rx * 0.89f;

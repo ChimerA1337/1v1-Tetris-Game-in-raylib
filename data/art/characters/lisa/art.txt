@@ -1,5 +1,5 @@
 # lisa: in-game art, built by tools/art/prep_character_art.py from
-# design-refs/sprites/lisa-export/. Frames are row-major in the order
+# design-refs/sprites/lisa-export-v2/. Frames are row-major in the order
 # neutral attack hurt danger ko win.
 character=2
 full=full.png
@@ -9,7 +9,7 @@ full_top=19
 full_feet=529
 cutin_attack=cutin-attack.png
 cutin_hurt=cutin-hurt.png
-cutin_launch=0.86 0.56
+cutin_launch=0.83 0.56
 cutin_face=0.50 0.38
 band_top=5C3A96
 band_bottom=281A48

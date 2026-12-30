@@ -1,5 +1,6 @@
 // W-350: Jiawei's Undo history (model/undo.h).
 #include "model/undo.h"
+#include "model/fuse.h"
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
@@ -209,6 +210,7 @@ bool undoStep(GameState *gs) {
     gs->mino = spawnType(board, st->pieceType);
     gs->mino->color = getMinoColor(gs->mino->minoType);
     if (gs->settings != NULL) spawnGhostMino(gs);   // a ghost of the returned piece
+    fuseNewPiece(gs);   // W-360: the returned piece gets a fresh fuse
     gs->pendingSpinType = -1;
     gs->spinTier = 0;
     gs->lastActionWasRotation = false;

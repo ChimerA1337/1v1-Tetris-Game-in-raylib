@@ -20,6 +20,7 @@ EM_JS(void, webSaveFileStr, (const char *path, const char *data), {
 #include "shared/definitions.h"
 #include "model/minos.h"
 #include "model/bot.h"
+#include "net/series.h"
 typedef struct Settings Settings;
 Settings *createSettingsStruct() {
     Settings *settings = malloc(sizeof(Settings));
@@ -98,6 +99,7 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "Parry") == 0) { /* W-180: legacy parry key from old settings files, ignored */ }
         else if(strcmp(key, "BotDifficulty") == 0) settings->BotDifficulty = (int)value;
         else if(strcmp(key, "BotPreset") == 0) settings->BotPreset = (int)value;
+        else if(strcmp(key, "BotSeries") == 0) settings->BotSeries = (int)value;
         else if(strcmp(key, "BotRoster") == 0) sawRoster = (int)value >= BOT_ROSTER_VERSION;
     }
     // W-181: a file without BotRoster indexes the old six-style roster.
@@ -131,6 +133,7 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->BlockSize = fitBlockSize(settings);
     settings->BotDifficulty = clampi(settings->BotDifficulty, 0, BOT_DIFFICULTY_COUNT - 1);
     settings->BotPreset = clampi(settings->BotPreset, 0, BOT_PRESET_COUNT - 1);
+    if (!seriesValidLocalFormat(settings->BotSeries)) settings->BotSeries = 1;
     printf("\nSettings loaded from %s\n", filename);
 }
 void saveBotChoice(const char *filename, int difficulty, int preset) {
@@ -138,6 +141,13 @@ void saveBotChoice(const char *filename, int difficulty, int preset) {
     loadSettings(saved, filename);
     saved->BotDifficulty = difficulty;
     saved->BotPreset = preset;
+    saveSettings(saved, filename);
+    freeSettings(saved);
+}
+void saveBotSeries(const char *filename, int format) {
+    Settings *saved = createSettingsStruct();
+    loadSettings(saved, filename);
+    saved->BotSeries = seriesValidLocalFormat(format) ? format : 1;
     saveSettings(saved, filename);
     freeSettings(saved);
 }
@@ -198,6 +208,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "BotDifficulty=%d\n", settings->BotDifficulty);
     fprintf(file, "BotPreset=%d\n", settings->BotPreset);
     fprintf(file, "BotRoster=%d\n", BOT_ROSTER_VERSION);
+    fprintf(file, "BotSeries=%d\n", settings->BotSeries);
     fclose(file);
 #ifdef WEB_BUILD
     webSaveFileStr(filename, memBuf);
@@ -250,6 +261,7 @@ void setDefaultSettings(Settings *settings) {
     settings->ChatMuted = 0;
     settings->BotDifficulty = BOT_DIFFICULTY_DEFAULT;
     settings->BotPreset = 0;
+    settings->BotSeries = 1;
 }
 void applyGraphicsPreset(Settings *settings, int preset) {
     settings->GraphicsPreset = preset;

@@ -1,5 +1,8 @@
+#include "model/botSeries.h"
+#include "view/scoreCard.h"
 #include "raylib.h"
 #include "view/stats.h"
+#include "view/finaleFx.h"
 #include "view/results.h"
 #include "view/charSelect.h"
 #include "model/board.h"
@@ -529,10 +532,13 @@ int lanternKeepOut(GameState *gs, Rectangle *out, int max) {
     if (w == gamingMenu || w == multiplayerMenu) {
         float tw = 140.0f;  // the match timer, centred on the screen
         if (n < max) out[n++] = (Rectangle){ s->ScreenWidth / 2.0f - tw / 2, 18, tw, uiCapHeight(FACE_DISPLAY, TYPE_HEADING) };
+        // W-361: the finale chip's place stays clear all match, so no lantern pops out when it appears
+        if (n < max) out[n++] = finaleChipRect(s);
         n = boardColumn(gs->boards->leftBoard, s->BlockSize, gs->hold, gs->previewCol, out, n, max);
         if (w == gamingMenu && gs->botState != NULL) {
             GameState *bot = gs->botState;
             n = boardColumn(bot->boards->leftBoard, bot->settings->BlockSize, bot->hold, bot->previewCol, out, n, max);
+            if (botSeriesActive(gs) && n < max) out[n++] = botSeriesRecordRect(s);  // W-370
         }
         if (w == multiplayerMenu) {
             n = boardColumn(gs->boards->rightBoard, s->BlockSize, gs->rightHold, gs->rightPreviewCol, out, n, max);

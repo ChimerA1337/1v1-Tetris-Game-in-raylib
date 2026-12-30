@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include "view/theme.h"
 #include "view/ui.h"
+#include "model/fuse.h"
 Hold *createHold(Settings *settings) {
     Hold *hold = malloc(sizeof(Hold));
     int blockSize = settings->BlockSize;
@@ -64,6 +65,7 @@ void hold(GameState *gameState) {
     Hold *hold = gameState->hold;
     if (gameState->mino == NULL || gameState->bags == NULL) return;
     gameState->holdFxTimer = 0.2f;
+    fuseOnHold(gameState);   // W-360: the first hold since the lock refreshes the fuse
     if(!hold->hasMino) {
         holdNoMino(gameState);
         return;

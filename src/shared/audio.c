@@ -58,6 +58,8 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/surge_fizzle.wav",
     "data/sounds/line_double.wav",
     "data/sounds/line_triple.wav",
+    "data/sounds/fuse_tick.wav",
+    "data/sounds/taiko_roll.wav",
 };
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).

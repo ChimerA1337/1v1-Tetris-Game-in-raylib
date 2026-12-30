@@ -1,4 +1,5 @@
 #include "model/bot.h"
+#include "model/fuse.h"
 #include "model/tetorisuLogic.h"
 #include "model/rotation.h"
 #include "model/minos.h"
@@ -16,6 +17,7 @@
 #include "model/feat63.h"
 #include "model/garbageClear.h"
 #include "model/surge.h"
+#include "model/botSeries.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1337,6 +1339,7 @@ bool botHasStamina(GameState *gameState) {
     if (w->ignoreStamina) return true;
     if (gameState->stamina < STAMINA_COST) return false;
     if (!w->staminaPace) return true;
+    if (fuseUrgent(gameState)) return true;   // W-360: a banking bot still beats its fuse
     if (gameState->stamina >= gameState->staminaMax - 0.5f * STAMINA_COST) return true;
     if (gameState->combo > 0) return true;
     return gameState->linesToRecieve > 0 && gameState->garbageTimer <= 1.0f;
@@ -1369,6 +1372,9 @@ void configureBotState(GameState *bot, const BotWeights *weights, int characterI
     bot->botInterval = 0;
     bot->stamina = bot->staminaMax;
     bot->garbageTimer = bot->garbageInterval;
+    // W-360/361: a bot always plays a versus game, with the fuse and the finale
+    bot->fuse.enabled = true;
+    bot->finale.enabled = true;
 }
 void startVsAiGame(GameState *gameState) {
     Settings *settings = gameState->settings;
@@ -1384,6 +1390,8 @@ void startVsAiGame(GameState *gameState) {
     setBoardStartX(gameState->boards->leftBoard, playerX, settings->BlockSize);
     layoutPreviewCol(gameState->previewCol, settings);
     layoutHold(gameState->hold, settings);
+    gameState->fuse.enabled = true;     // W-360: versus has the incense fuse
+    gameState->finale.enabled = true;   // W-361: ...and the festival finale
     resetGame(gameState);
     if (gameState->botState != NULL) freeGameState(gameState->botState);
     gameState->botState = createGameState();
@@ -1407,8 +1415,13 @@ void startVsAiGame(GameState *gameState) {
     gameState->countdownStage = 0;
     gameState->botState->countdown = 3.0f;
     gameState->botState->countdownStage = 0;
+    botSeriesBegin(gameState, settings->BotSeries);  // W-370: Single, Bo3, Bo5 or Bo7
 }
 void stopVsAiGame(GameState *gameState) {
+    // W-360/361: Just me is free practice, with no fuse and no finale
+    gameState->fuse.enabled = false;
+    gameState->finale.enabled = false;
+    botSeriesCancel(gameState);  // leaving abandons a series
     if (gameState->botState != NULL) {
         freeGameState(gameState->botState);
         gameState->botState = NULL;

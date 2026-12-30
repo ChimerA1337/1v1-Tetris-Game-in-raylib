@@ -38,6 +38,8 @@ EM_JS(void, webRandomBytes, (uint8_t *out, int len), {
 #include <string.h>
 #include <math.h>
 #include "net/network.h"
+#include "model/fuse.h"
+#include "model/finale.h"
 #include "model/abilities.h"
 #include "model/gameState.h"
 #include "view/menu.h"
@@ -214,6 +216,7 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     state->meterFlags = gameState->garbageEdgeGlow ? 1 : 0;
     netEncodeZen(gameState, state);
     netEncodeSurge(gameState, state);
+    netEncodeStall(gameState, state);
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -307,9 +310,38 @@ void netDecodeZen(GameState *gameState, const StateUpdate *state, bool hasZen) {
     gameState->remoteZenLines = active ? state->zenLines : 0;
     gameState->remoteZenFrac = active ? state->zenTimeQ / 255.0f : 0.0f;
 }
+void netEncodeStall(const GameState *gameState, StateUpdate *state) {
+    state->fuseQ = fuseEncode(gameState);
+    int step = gameState->finale.step;
+    state->finaleStep = (uint8_t)(step < 0 ? 0 : (step > 255 ? 255 : step));
+    long q = lroundf(gameState->elapsedTime * 10.0f);
+    if (q < 0) q = 0;
+    if (q > 65535) q = 65535;
+    state->finaleClockQ[0] = (uint8_t)(q & 0xff);
+    state->finaleClockQ[1] = (uint8_t)(q >> 8);
+}
+void netDecodeStall(GameState *gameState, const StateUpdate *state, bool hasFuse, bool hasFinale) {
+    gameState->fuse.remoteKnown = hasFuse;
+    gameState->fuse.remoteFrac = hasFuse ? fuseDecode(state->fuseQ) : -1.0f;
+    gameState->finale.peerKnown = hasFinale;
+    if (!hasFinale) return;
+    // the joiner runs the finale on the host's clock
+    NetworkState *network = gameState->networkState;
+    if (network != NULL && network->player == client && gameState->countdown <= 0) {
+        float host = (state->finaleClockQ[0] | (state->finaleClockQ[1] << 8)) / 10.0f;
+        gameState->finale.hostOffset = host - gameState->elapsedTime;
+    }
+}
+float netFinaleClock(const GameState *gameState) {
+    const NetworkState *network = gameState->networkState;
+    float clock = gameState->elapsedTime;
+    if (network != NULL && network->player == client) clock += gameState->finale.hostOffset;
+    return clock;
+}
 static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters, bool hasZen,
-                             bool hasSurge) {
+                             bool hasSurge, bool hasFuse, bool hasFinale) {
     applyRemoteAttack(gameState, state, hasSurge);
+    netDecodeStall(gameState, state, hasFuse, hasFinale);
     netDecodeZen(gameState, state, hasZen);
     gameState->remoteMeterKnown = hasMeters;
     if (hasMeters) {
@@ -437,6 +469,9 @@ void netApplyStart(GameState *gameState, uint32_t seed, uint8_t format, uint8_t 
     CharacterDef cd;
     getPredefinedCharacter(menu->mpCharMenu->selfChar, &cd);
     applyCharacter(gameState, &cd);
+    gameState->fuse.enabled = true;     // W-360: online is versus: the incense fuse
+    gameState->finale.enabled = true;   // W-361: and the finale (once the peer's packets show it has one)
+    if (round == 1) gameState->finale.peerKnown = false;
     resetGameSeeded(gameState, seed);
     if (round > 1) {
         gameState->abilityCharge = fminf(ABILITY_CHARGE_MAX, charge * 0.9f);
@@ -734,12 +769,14 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             bool hasMeters = payloadLen >= STATE_UPDATE_METERS_END;
             bool hasZen = payloadLen >= STATE_UPDATE_ZEN_END;
             bool hasSurge = payloadLen >= STATE_UPDATE_SURGE_END;
+            bool hasFuse = payloadLen >= STATE_UPDATE_FUSE_END;
+            bool hasFinale = payloadLen >= STATE_UPDATE_FINALE_END;
             if (inMatch && state.round != series->round) break;
             if (inMatch && payloadLen >= STATE_UPDATE_SEED_END && state.roundSeed != network->roundSeed) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
-            applyStateUpdate(gameState, &state, hasMeters, hasZen, hasSurge);
+            applyStateUpdate(gameState, &state, hasMeters, hasZen, hasSurge, hasFuse, hasFinale);
             break;
         }
         case MSG_SNAPSHOT: {

@@ -469,13 +469,37 @@ def theory_crash_sounds():
     return s
 
 
+# ---------------------------------------------------------------------------
+# W-360/361: the incense fuse and the festival finale.
+# fuse_tick: the fuse's last 2 s, one tick per half second (the game plays
+#   the last one 3 semitones up). A pp woodblock click up a fourth with a
+#   faint high bell, 21 dB under the hard drop: it warns without competing
+#   with the clears, and it repeats.
+# taiko_roll: each finale step ("the lanterns burn down"). Nine taiko
+#   strokes that speed up and swell over 0.55 s, the odd ones a semitone
+#   lower like a second hand, closed by the big drum and a hand drum, at
+#   -10 dB (the B2B tier cues' level: an event, not a clear).
+# ---------------------------------------------------------------------------
+def finale_sounds():
+    roll, t, n = [], 0.0, 9
+    for i in range(n):
+        roll.append((t, hit("taiko", 0.25 + 0.45 * i / (n - 1), 0.22, -1.0 if i % 2 else 0.0)))
+        t += 0.085 - 0.006 * i
+    roll += [(t + 0.02, hit("taiko_big", 0.85, 0.8)), (t + 0.02, hit("hand_drum", 0.3, 0.25, -3))]
+    return {
+        "fuse_tick": (-21, mix((0, hit("tick", 0.9, 0.05, 5)), (0.002, hit("bell", 0.08, 0.12, 24)))),
+        "taiko_roll": (-10, mix(*roll)),
+    }
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(fetch, SAMPLES))
     drop, rate = sf.read(os.path.join(OUT, "place.wav"))
     reference = loudness(drop, rate)
-    sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference), **theory_crash_sounds()}
+    sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference), **theory_crash_sounds(),
+              **finale_sounds()}
     for name, spec in sorted(sounds.items()):
         if spec[0] == "L":
             # a momentary-loudness target in LUFS; the peak ceiling keeps

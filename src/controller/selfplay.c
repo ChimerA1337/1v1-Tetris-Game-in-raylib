@@ -1,5 +1,6 @@
 #include "controller/selfplay.h"
 #include "model/abilities.h"
+#include "model/fuse.h"
 #include "raylib.h"
 #include "model/bot.h"
 #include "net/network.h"
@@ -64,7 +65,9 @@ void selfplayTick(GameState *gameState, float dt) {
     float interval = 1.0f / g_pps;
     g_timer += dt;
     if (g_timer > interval * 2.0f) g_timer = interval * 2.0f;
-    if (g_timer < interval || !botHasStamina(gameState) || placementStalled(gameState)) return;
+    // W-360: the autoplayer places ahead of its pace when its fuse runs low
+    if ((g_timer < interval && !fuseUrgent(gameState)) || !botHasStamina(gameState) ||
+        placementStalled(gameState)) return;
     g_timer -= interval;
     gameState->botWeights.pps = g_pps;
     gameState->botWeights.thinkJitter = 0;

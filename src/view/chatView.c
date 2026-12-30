@@ -147,6 +147,7 @@ bool chatColumnRect(const GameState *gs, Rectangle *out) {
     Rectangle garbage = garbageMeterRect(bx, by, rows, s);
     Vector2 dial = garbageDialCenter(garbage);
     float right = fminf(stamina.x, dial.x - METER_DIAL_R);
+    right = fminf(right, fuseStickRect(bx, by, rows, s).x - 4.0f);   // W-360: and the ember's halo
     if (gs->hold != NULL) right = fminf(right, holdPanelRect(gs->hold->rect).x);
     right -= 12.0f;
     Rectangle stats = statsPanelRect(bx, s);

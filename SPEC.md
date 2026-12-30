@@ -19,9 +19,25 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 - SRS rotation with the guideline JLSTZ and I kick tables, and a one-step
   180° rotation with its own kick tables (`KICKS_180_*`, `src/model/rotation.c`).
 - **No gravity and no lock delay.** A piece moves only when the player moves
-  it and locks only on hard drop.
+  it and locks on hard drop, or when its incense fuse burns out.
   - Soft drop moves the piece straight to the floor without locking.
   - Shift + soft drop moves down at 12 cells/s.
+- **Incense fuse** (the minimum speed, `model/fuse.c`): in versus (vs bot and
+  online) each new active piece gets a 6 s fuse of game time. It does not run
+  during the countdown, a pause, the menus or Forget the Theory's placement
+  stall (§6).
+  - Hold refreshes it once per piece: the first hold after a lock gives the
+    piece from hold or queue a fresh 6 s; swapping back does not. An undo
+    (§6) hands its piece back with a fresh fuse.
+  - At 0 the piece hard-drops where it is, the same lock as a hard drop. A
+    stamina refusal (§3) does not stop it: the fuse lock still happens and
+    costs the usual 20 stamina, floored at 0.
+  - Applies to the player, bots and the online autoplayer alike. Bots place
+    ahead of their pace when 1 s is left, so they are never fuse-locked in
+    normal play (`docs/BOTS.md`).
+  - No setting. Just me and the Settings preview have no fuse (they are free
+    practice with no opponent to stall against); the offline cheat
+    `/nofuse` turns it off (§7a).
 - **Top-out:** a side is out when a locked piece has a cell in the buffer
   rows, or when incoming garbage pushes a block into them.
 
@@ -51,7 +67,9 @@ Stamina enforces it, not delays. Characters vary the pace a little.
   step. A press that comes too early (during the countdown, or with no active
   piece) is buffered for 100 ms instead of dropped.
 - **Hold R:** a bar fills over 2 s, with a tick sound every 0.5 s. Solo
-  restarts the game. Vs bot and online forfeit the round. Releasing early cancels.
+  restarts the game. Vs bot and online forfeit the round; in a series that is
+  one round, not the whole series (online and vs bot alike). Releasing early
+  cancels.
 - **Finesse:** a placement that took more inputs than needed counts as a
   finesse error. The count shows in the F3 overlay; the whistle is off unless
   Settings → Handling → Finesse sound is on.
@@ -59,7 +77,8 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 ## 3. Stamina (the pace limit)
 
 - Every locked piece costs 20 stamina (`STAMINA_COST`). Stamina regenerates
-  continuously. A hard drop with less than 20 stamina is refused.
+  continuously. A hard drop with less than 20 stamina is refused; a fuse lock
+  (§1) is not, and takes stamina down to 0 at worst.
 - Sustained pace = regen / 20. The burst size = max / 20.
 
 | | Max | Regen/s | Sustained PPS | Burst |
@@ -154,6 +173,9 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
   timer refills over the character's drain interval (2.5-5 s), so a quick
   second attack lands sooner.
 - Incoming lines are divided by the receiver's defence multiplier (rounded).
+- When garbage lands (or a finale row rises), the falling piece moves up by
+  the same number of rows, stopping at the top, so a soft-dropped piece never
+  ends up inside the stack (`liftActiveMino`).
 - The queue is kept as packets, each with one hole column chosen at random
   when it lands: plain attacks share one packet (so a batch of them has one
   hole), each surge segment is a packet of its own. Cancelling takes the
@@ -161,6 +183,39 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
 - In the last second before garbage lands a siren plays and the garbage
   lantern pulses. The optional "Garbage blink" setting also blinks the cells
   above the landing zone.
+
+## 5a. Festival finale (overtime)
+
+"The lanterns burn down": every versus round must end. The clock is the
+round's game time from GO; it restarts every round (`resetGame`), also
+between the rounds of a series. Code: `model/finale.c`.
+
+- **Heat, from 2:00:** both sides' attack multiplier rises ×1.1 every 15 s,
+  compounding: ×1.10 at 2:00, ×1.21 at 2:15, ×1.61 at 3:00, ×2.14 at 3:45,
+  capped at ×3.00 from 4:45. It is one more factor of the clear's product
+  (base × combo × character × Spike × garbage penalty × finale, floored
+  once), and it also multiplies a surge release and a Zen release.
+  - Why compounding: each step feels the same size as the last. Why the
+    cap: at ×3 a tetorisu or a T-spin double already sends 12, so a bigger
+    number would only add noise, and the rising rows end the round anyway.
+- **Rising rows, from 3:00:** both sides get one garbage row at 3:00, then
+  another after 10 s, each gap 0.5 s shorter than the last, down to every
+  4 s (from 4:27).
+  - The rows are their own stream: they rise at once from the bottom (above
+    the zen lines during Zen, like garbage), are never queued and cannot be
+    cancelled. An active piece they push into rides up with them.
+  - Each has one hole. The column comes from the round's seed and the row's
+    number, so both sides get the same holes, online too.
+  - They are garbage rows (slate cells), so the garbage-clear penalty (§5)
+    applies to a clear that takes one, and landing empties the undo history.
+  - A row that pushes a block into the buffer rows tops the side out.
+- **Announcements:** every step (2:00, then every 15 s) plays a taiko roll
+  and warms the scene a step (§9).
+- **Modes:** vs bot both sides read the player's round clock. Online the
+  host's clock is the round clock: it rides in the state packets (§8) and
+  the joiner runs on it. The finale runs online only once the peer's packets
+  carry the clock, so a round against an older build has no finale for
+  either side. Just me has none.
 
 ## 6. Characters
 
@@ -227,7 +282,8 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
     fill the field (20), every zen line clears at once and the stack drops.
     The release is one attack of `round(zen lines × damage multiplier)`
     (Jiawei: 0.8 per line, so 10 lines send 8). Like any attack it cancels
-    pending garbage first and charges abilities before cancelling. It shows
+    pending garbage first. It adds **no ability charge**, and neither do
+    clears during Zen, so a Zen can never pay for the next one. It shows
     as a "ZEN N LINES" callout and can be the match's best clear.
   - The line check runs at once when Zen starts and after the release, so a
     full row never waits for the next piece.
@@ -254,7 +310,8 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 exists (§10). Lisa has it. Jiawei and Blank have none yet and show their crest
 seal wherever art would go; dropping a folder in for them needs no code change.
 
-- **Charge** comes from attack (raw lines, before cancelling) and from Zen sends.
+- **Charge** comes from attack (raw lines, before cancelling). Zen sends, the
+  clears during Zen and the release, add none.
 - The ability bar under the board shows A/S/D with key letters, cost and
   cooldown (Jiawei's A: its undo charges).
 - **Spell callouts:** each clear and ult of Jiawei and Lisa has a spell entry in
@@ -271,7 +328,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   the full body (neutral) standing on the right, beside the ability rows, with
   the crest as a small badge by the name. Without art the crest is the hero.
 - **Play Solo → Just me:** character select, then one centred board with no
-  countdown and no garbage.
+  countdown and no garbage. Free practice: no incense fuse and no finale.
 - **Play Solo → Vs Bot:**
   - The Bot screen (playstyle, difficulty and the full weight list), then
     character select, then a 3-2-1 countdown. The seven playstyles are
@@ -279,6 +336,29 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     and Downstacker (`docs/BOTS.md`).
   - The bot plays on its own board to the right.
   - The match stops for both sides when either tops out.
+  - Versus rules: the incense fuse (§1) and the festival finale (§5a).
+  - **Series** (Bot screen stepper under the rules column: Single game /
+    Best of 3 / 5 / 7, saved as `BotSeries`; default Single, which plays one
+    game exactly as before). A Bo3/5/7 runs on the online series machine
+    (`net/series.c`, `model/botSeries.c`):
+    - A "2 - 1  Bo5" record sits right of the match timer, as online.
+    - A KO decides the round (a double KO goes to the bot). The boards freeze
+      under the KO / WIN seals and the online score card (score, names "you" /
+      "bot", one pip per needed win, "next round in N", led by "you forfeited"
+      after a hold-R forfeit) shows for 3 s with that round's results strip.
+    - Each round then restarts both boards as an online round does: fresh
+      boards, stats, garbage and B2B, the 3-2-1 countdown, round-start effects
+      (Forget the Theory, all Undo charges), the base damage and defence
+      multipliers back (Jiawei's passive grows them only within a round),
+      ability charge carried ×0.9 and cooldowns as they are.
+      The finale clock starts again from 0:00 and each side gets a fresh fuse.
+    - The first side to the needed wins (2 / 3 / 4) takes the series: the
+      card turns VICTORY / DEFEAT with the last round's strip and Rematch
+      (Enter, the same settings, 0-0) and Menu (Esc) under it. It stays until
+      one is chosen. The results card under the seal is not used in a series.
+    - Esc during a round or between rounds pauses (the score card's clock
+      stops too); Quit to menu abandons the series, and the next vs-bot match
+      starts at 0-0. Esc on the final card leaves straight away.
 - **Play Online:**
   - Login or guest first (§8). Then Host (a 4-letter room code with a copy
     button) or Join (type the code). The lobby keeps the code on a chip with
@@ -293,12 +373,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 - **Match end:**
   - The loser's board greys out under a vermilion KO seal, and the winner
     gets a gold WIN seal.
-  - Solo and vs bot: after 0.45 s a results card slides up under the seal
+  - Solo and vs bot (Single): after 0.45 s a results card slides up under the seal
     with time, PPS, APM, sent, max combo and best clear, plus Rematch (Enter)
     and Menu (Esc). The player's character stands full-body beside it, in the
     win or KO pose; the clear callout is hidden while the card shows.
-  - Online uses the series score card instead (§8), with a one-row strip of
-    the same numbers.
+  - Online and a vs-bot series use the series score card instead (§8, §7),
+    with a one-row strip of the same numbers.
 
 ## 7a. Chat and cheat commands
 
@@ -337,6 +417,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   | `/give N [charge]` | N (1–1000) ability charge, capped at 100 |
   | `/stamina full` | stamina to max |
   | `/nostamina` | toggle: stamina stays full |
+  | `/nofuse` | toggle: no incense fuse, yours and the bot's |
   | `/godmode` | toggle: a top-out clears the board instead (hold-R still forfeits) |
   | `/clear` | empties the board, the falling piece stays |
   | `/piece T` | next piece (I O T S Z J L); the bag after it is untouched |
@@ -352,7 +433,14 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   on the stats panel and the results card, saves no replay (`replaySave`
   refuses; `replayDump` notes `cheats=1 (not replayable)`) and, being
   offline, never counts toward ELO or profile stats. The next game (rematch,
-  restart) is clean again, and `/speed` is undone.
+  restart) is clean again, and `/speed` is undone. In a vs-bot series the
+  toggles and `/speed` still end with the round, but the CHEATS tag stays on
+  every later round and the final card (so no round of it saves a replay);
+  a rematch starts a clean series.
+- **Replays and stats, vs bot:** the game never writes a replay or profile
+  stats for a vs-bot game, single or series. The in-memory replay (F3 dump,
+  `replayDump`) is per game, so in a series per round: each round starts a new
+  one with that round's seed.
 
 ## 8. Online
 
@@ -379,6 +467,13 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     release's segments out of the next increase and queues them as their
     own packets. Also optional: an older packet reads as "streak unknown" and
     its lines land as plain garbage.
+  - Then the sender's incense fuse (the fraction left, one byte, 255 = no
+    fuse running) and its finale: the heat step and its round clock (2 bytes,
+    0.1 s). The joiner runs the finale on the host's clock (§5a); both sides
+    raise their own rows (the snapshots carry them) and compute the same
+    holes from the round seed. Optional too: a packet without the fuse byte
+    draws no opponent stick, and one without the clock turns the finale off
+    for the round.
 - **Series (host-authoritative):**
   - Bo1, Bo3 or Bo5, chosen by either player in character select. The last
     click wins, and the choice locks once a round starts.
@@ -418,6 +513,13 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - A stamina candle and a garbage lantern beside the field: one segment per
     incoming line, coloured gold to vermilion by the timer, with a fuse dial
     showing the count.
+  - The incense fuse (§1), left of the stamina candle, in versus: a thin
+    incense stick on a little ash foot, the visible field's height. It burns
+    down from the top with a gold ember and three wisps of smoke rising in the
+    part it has burnt. In the last 2 s the ember and the stick glow and pulse,
+    gold to vermilion, and a soft woodblock tick (`fuse_tick.wav`) plays every
+    half second (the last one higher; only for your own fuse). A fuse lock
+    flares the foot. The online opponent's stick follows its state packets.
   - The ability bar below the board; the match timer at top centre.
 - **Effects ladder:**
   - Every clear gets a callout beside the board ("T-SPIN DOUBLE",
@@ -427,6 +529,18 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     flares the sky.
   - Sent attacks fly as comets in the sender's colour to the receiver's lantern,
     except when the clear starts an attack cut-in: its volley replaces the comet.
+- **Festival finale** (§5a, `src/view/finaleFx.c`), vs bot and online:
+  - Each step warms the playfields: a bottom-heavy amber wash that turns
+    vermilion as the steps climb, over each visible field and the meters'
+    gutter on its left, and an ember line along each floor. It stays inside
+    those rects; there is no full-screen flash. Zen's paper softens it.
+  - A step pulses a warm rim around each well for about a second, with the
+    taiko roll (`taiko_roll.wav`).
+  - The background lanterns' flames grow with the heat: a wider, warmer
+    glow, a bigger and brighter flame, a more restless flicker.
+  - A small FINALE chip left of the match timer shows the multiplier
+    ("FINALE ×1.61") with a lantern flame that grows; its place is kept clear
+    of the hanging lanterns all match.
 - **Graphics presets** (Minimal / Low / Medium / High / Custom; default High):
   - Presets set bloom, vignette, screen shake, particles and frame rate.
   - Moving any slider switches to Custom. Minimal is a plain render at
@@ -616,7 +730,7 @@ window. The web canvas is fixed at 1600×900.
 
 | File | Contents |
 |---|---|
-| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
+| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
 | `data/characters.txt` | `[character]` blocks: stats and bot ability policy. Read-only in game. |
 | `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu`, `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
 | `data/openers/*.txt` | The bots' opener book (format: `design-refs/openers/FORMAT.md`; built by `tools/openers_ship.py`). |

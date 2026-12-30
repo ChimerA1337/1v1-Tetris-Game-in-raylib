@@ -1,3 +1,4 @@
+#include "model/botSeries.h"
 #include "raylib.h"
 #include "rlgl.h"
 #include "view/menu.h"
@@ -1818,7 +1819,8 @@ bool gamingMenuInput(MenuState *menuState, bool escBack) {
     GamingMenu *gm = menuState->gamingMenu;
     if (!gs->paused) {
         if (!escBack) return false;
-        bool live = !gs->dead && (gs->botState == NULL || !gs->botState->dead);
+        // W-370: between series rounds Esc pauses too (the score card's clock stops)
+        bool live = (!gs->dead && (gs->botState == NULL || !gs->botState->dead)) || botSeriesBetweenRounds(gs);
         if (!live) {  // game over: Back / Esc leave straight away
             gamingQuit(menuState);
             return false;
@@ -1999,6 +2001,34 @@ void freeBotMenu(BotMenu *menu) {
 Rectangle botDifficultyMinusRect(void) { return (Rectangle){ BOTMENU_COL2, 256, 40, 40 }; }
 Rectangle botDifficultyPlusRect(void) { return (Rectangle){ BOTMENU_RIGHT - 40, 256, 40, 40 }; }
 Rectangle botDifficultyLabelRect(void) { return (Rectangle){ BOTMENU_COL2 + 48, 256, BOTMENU_RIGHT - BOTMENU_COL2 - 96, 40 }; }
+// W-370: the Series stepper, under the speed/stamina/rules column
+#define BOTMENU_SERIES_Y (BOTMENU_TOP + (21 - BOTMENU_WEIGHT_ROWS) * BOTMENU_ROW_H + 16.0f)
+#define BOTMENU_SERIES_X (BOTMENU_COL2 + 96.0f)
+Rectangle botSeriesMinusRect(void) { return (Rectangle){ BOTMENU_SERIES_X, BOTMENU_SERIES_Y, 40, 40 }; }
+Rectangle botSeriesPlusRect(void) { return (Rectangle){ BOTMENU_RIGHT - 40, BOTMENU_SERIES_Y, 40, 40 }; }
+Rectangle botSeriesLabelRect(void) {
+    return (Rectangle){ BOTMENU_SERIES_X + 48, BOTMENU_SERIES_Y, BOTMENU_RIGHT - BOTMENU_SERIES_X - 96, 40 };
+}
+Rectangle botSeriesTitleRect(void) { return (Rectangle){ BOTMENU_COL2, BOTMENU_SERIES_Y, 88, 40 }; }
+void botMenuSetSeries(BotMenu *menu, int format) {
+    if (!seriesValidLocalFormat(format)) return;
+    menu->settings->BotSeries = format;
+    saveBotSeries(menu->settingsPath, format);
+}
+static void drawBotSeriesStepper(const BotMenu *menu) {
+    int f = menu->settings->BotSeries;
+    uiDrawText(FACE_UI_BOLD, "Series", (Vector2){ BOTMENU_COL2, uiCenteredY(FACE_UI_BOLD, botSeriesTitleRect(), TYPE_BODY) },
+               TYPE_BODY, THEME_GOLD);
+    char text[48];
+    if (f > 1) snprintf(text, sizeof(text), "%s  -  first to %d", botSeriesFormatName(f), seriesWinsNeeded(f));
+    else snprintf(text, sizeof(text), "%s", botSeriesFormatName(f));
+    Rectangle minus = botSeriesMinusRect(), plus = botSeriesPlusRect();
+    drawChoiceBox(minus, false);
+    uiDrawTextCentered(FACE_UI_BOLD, "-", minus, TYPE_BODY, botSeriesStep(f, -1) != f ? THEME_CREAM : THEME_MUTED);
+    uiDrawTextCentered(FACE_UI, text, botSeriesLabelRect(), TYPE_BODY, THEME_GOLD);
+    drawChoiceBox(plus, false);
+    uiDrawTextCentered(FACE_UI_BOLD, "+", plus, TYPE_BODY, botSeriesStep(f, 1) != f ? THEME_CREAM : THEME_MUTED);
+}
 void botMenuSetDifficulty(BotMenu *menu, int level) {
     if (level < 0 || level >= botDifficultyCount()) return;
     menu->difficulty = level;
@@ -2087,6 +2117,7 @@ void handleBotMenu(BotMenu *menu) {
         uiDrawTextCentered(FACE_UI_BOLD, "+", plus,
                            TYPE_BODY, menu->difficulty < botDifficultyCount() - 1 ? THEME_CREAM : THEME_MUTED);
     }
+    drawBotSeriesStepper(menu);
     for (int c = 0; c < menu->charButtonCount; c++) {
         int sel = c == 0 ? -1 : c - 1;
         menu->charButtons[c]->selected = sel == menu->selectedChar;
@@ -2219,6 +2250,14 @@ void handleBotMenuInput(MenuState *menuState) {
         }
         if (CheckCollisionPointRec(mouse, botDifficultyPlusRect())) {
             botMenuSetDifficulty(menu, menu->difficulty + 1);
+            return;
+        }
+        if (CheckCollisionPointRec(mouse, botSeriesMinusRect())) {
+            botMenuSetSeries(menu, botSeriesStep(menu->settings->BotSeries, -1));
+            return;
+        }
+        if (CheckCollisionPointRec(mouse, botSeriesPlusRect())) {
+            botMenuSetSeries(menu, botSeriesStep(menu->settings->BotSeries, 1));
             return;
         }
         // W-181: the "Plays as" buttons only show the playstyle's fixed character.

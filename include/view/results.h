@@ -28,6 +28,10 @@ const char *resultsLabel(int cell);    // PPS, APM, SENT, MAX COMBO, BEST CLEAR
 Rectangle resultsCardRect(const GameState *gs);
 Rectangle resultsButtonRect(const GameState *gs, int i);   // 0 Rematch, 1 Menu
 Rectangle resultsStripRect(void);
+// W-370: vs bot series, the score card and strip centred on the screen; the
+// results buttons (resultsButtonRect) sit under the strip while a series runs.
+Rectangle botSeriesCardRect(const GameState *gs);
+Rectangle botSeriesStripRect(const GameState *gs);
 bool resultsCardVisible(const GameState *gs);
 void drawResultsCard(GameState *gs, int focus);
 void drawResultsStrip(GameState *gs);

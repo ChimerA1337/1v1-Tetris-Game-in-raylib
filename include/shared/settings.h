@@ -48,6 +48,7 @@ typedef struct Settings {
     int ChatMuted; // W-321: hide the opponent's chat messages
     int BotDifficulty;
     int BotPreset;
+    int BotSeries; // W-370: vs bot 1 (single game), 3, 5 or 7 (best of)
 }Settings;
 #define ZEN_STYLE_CLASSIC 0
 #define ZEN_STYLE_INK 1
@@ -63,4 +64,6 @@ void applyGraphicsPreset(Settings *settings, int preset);
 // Writes only BotDifficulty/BotPreset into the file, keeping every other saved
 // value (unsaved settings-menu edits in memory are not written).
 void saveBotChoice(const char *filename, int difficulty, int preset);
+// W-370: the same for BotSeries.
+void saveBotSeries(const char *filename, int format);
 #endif
