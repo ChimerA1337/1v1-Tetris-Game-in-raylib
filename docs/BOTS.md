@@ -71,10 +71,10 @@ the trainer use it. See `tools/TUNE63.md`.
 - Character: none. Its clears are mostly dig clears, already halved, and
   Jiawei's 0.8 damage on top cut its attack per piece from 0.18 to 0.12 in
   `botduel chars 6 3 24` (Lisa's 0.5 defence doubles what it has to dig and it
-  topped out 19% of the time). Neither Undo nor Zen made up for it.
-- At Adept (`roundrobin 3 10`): average stack 4.7 rows against 8.9-12.7 for
-  the others, 1.6 garbage rows on the board against 3.0-7.3, and 28% of its
-  clears take garbage against 14-26%. That share is capped by the garbage
+  topped out 19% of the time). Zen did not make up for it.
+- At Adept (`roundrobin 3 10`): average stack 4.7 rows against 8.8-12.5 for
+  the others, 1.6 garbage rows on the board against 3.0-7.0, and 29% of its
+  clears take garbage against 14-27%. That share is capped by the garbage
   that actually lands, because its own attack cancels much of it. It tops
   out in about 1 game in 10, under spikes of 10+ lines, and loses most
   timeouts on raw attack.
