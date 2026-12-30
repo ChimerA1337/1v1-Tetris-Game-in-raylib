@@ -11,9 +11,14 @@
 #include "model/bot.h"
 #include "model/board.h"
 #include "view/block.h"
+#include "view/theme.h"
 #include "view/backgrounds.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
+#include "model/lineSends.h"
+#include "model/surge.h"
+#include "model/finale.h"
+#include "net/network.h"
 #include "shared/audio.h"
 #include "shared/characters.h"
 #include "shared/definitions.h"
@@ -291,7 +296,10 @@ static int clearRows(GameState *gs, int rows) {
     Board *b = gs->boards->leftBoard;
     int h = b->yBlocks;
     for (int y = 0; y < h; y++)
-        for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = false;
+        for (int x = 0; x < b->xBlocks; x++) {
+            getBlock(b, x, y)->occupied = false;
+            getBlock(b, x, y)->color = THEME_PIECE_I;   // no garbage cells: no garbage-clear halving
+        }
     for (int y = h - rows; y < h; y++)
         for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = true;
     getBlock(b, 0, h - rows - 1)->occupied = true;
@@ -301,6 +309,22 @@ static int clearRows(GameState *gs, int rows) {
     int before = gs->linesSent;
     clearLines(gs);
     return gs->linesSent - before;
+}
+// A tetorisu that keeps the queue (clearRows empties it): its attack cancels.
+static void clearRows4Keep(GameState *gs) {
+    Board *b = gs->boards->leftBoard;
+    int h = b->yBlocks;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < b->xBlocks; x++) {
+            getBlock(b, x, y)->occupied = false;
+            getBlock(b, x, y)->color = THEME_PIECE_I;   // no garbage cells: no garbage-clear halving
+        }
+    for (int y = h - 4; y < h; y++)
+        for (int x = 0; x < b->xBlocks; x++) getBlock(b, x, y)->occupied = true;
+    getBlock(b, 0, h - 5)->occupied = true;
+    gs->piecesPlaced = 1;
+    gs->pendingSpinType = -1;
+    clearLines(gs);
 }
 // W-295: an attack cut-in's volley replaces that clear's comet; smaller clears
 // keep the comet and get no band. Both sides, vs bot; online's remote side
@@ -328,6 +352,12 @@ void test_cutin_volley_replaces_comet(void) {
     duelFxSend(0, d, carried & 1, pb, bb, d, gs->characterId, gs->settings);
     CHECK(activeCometCount() == 0);
     CHECK(duelFxBandKind(0) == CUTIN_ATTACK && duelFxVolleyTarget(0) == 1);
+    // W-390: sent is only queued: no hurt band yet
+    CHECK(duelFxBandKind(1) == CUTIN_NONE && !duelFxHurtPending(1));
+    // it lands at once (a drained timer): the hurt band waits for the volley
+    garbageAdd(bot, d);
+    recieveLines(bot);
+    duelFxFrame(gs, 0.0f);
     CHECK(duelFxBandKind(1) == CUTIN_NONE && duelFxHurtPending(1));
     int maxVolley = 0;
     float hurtAt = -1.0f;
@@ -358,7 +388,7 @@ void test_cutin_volley_replaces_comet(void) {
     carried = duelFxPollAttacks(gs);
     CHECK(carried == 2);
     duelFxSend(1, d, carried & 2, bb, pb, d, bot->characterId, gs->settings);
-    CHECK(activeCometCount() == 0 && duelFxBandKind(1) == CUTIN_ATTACK && duelFxHurtPending(0));
+    CHECK(activeCometCount() == 0 && duelFxBandKind(1) == CUTIN_ATTACK && !duelFxHurtPending(0));
     runFrames(gs, 2.0f);
     d = clearRows(bot, 2);
     carried = duelFxPollAttacks(gs);
@@ -381,6 +411,142 @@ void test_cutin_volley_replaces_comet(void) {
     CHECK(activeCometCount() == 1 && duelFxBandKind(0) == CUTIN_NONE);
     clearComets();
     duelFxReset();
+    freeGameState(gs);
+}
+// W-390: the hurt band fires when garbage really lands on that side's board:
+// never on sending or queueing, never for a fully cancelled attack or the
+// finale's rising rows; 4+ rows landed after the defence divide. Both sides
+// vs bot, and online from the peer's landing bytes (never its queue).
+static void settleBands(GameState *gs) {
+    runFrames(gs, 1.5f);
+    duelFxReset();
+    duelFxFrame(gs, 0.0f);
+}
+void test_hurt_cutin_fires_only_when_garbage_lands(void) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    startVsAiGame(gs);
+    gs->menuState->whichMenu = gamingMenu;
+    gs->countdown = 0;
+    gs->characterId = CHARACTER_LISA;
+    gs->botState->characterId = CHARACTER_LISA;
+    gs->settings->CutinsEnabled = 1;
+    GameState *bot = gs->botState;
+    gs->defenceMultiplier = bot->defenceMultiplier = 1.0f;
+    duelFxReset();
+    duelFxFrame(gs, 0.0f);   // the first poll only reads the counters
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxBandKind(1) == CUTIN_NONE);
+    // queued, the timer still running: nothing, however long it waits
+    garbageAdd(gs, 6);
+    int serial = gs->garbageLandSerial;
+    runFrames(gs, 0.5f);
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && !duelFxHurtPending(0));
+    // it lands: the band, the frame it lands
+    recieveLines(gs);
+    CHECK(gs->garbageLandSerial == serial + 1 && gs->garbageLandLines == 6);
+    duelFxFrame(gs, 0.0f);
+    CHECK(duelFxBandKind(0) == CUTIN_HURT);
+    CHECK(duelFxBandKind(1) == CUTIN_NONE);
+    settleBands(gs);
+    // 3 rows land: under the threshold
+    garbageAdd(gs, 3);
+    recieveLines(gs);
+    duelFxFrame(gs, 0.0f);
+    CHECK(gs->garbageLandLines == 3 && duelFxBandKind(0) == CUTIN_NONE);
+    settleBands(gs);
+    // fully cancelled: the queue never lands, so no band and no landing
+    resetGame(gs);
+    gs->countdown = 0;
+    duelFxReset();
+    duelFxFrame(gs, 0.0f);
+    garbageAdd(gs, 4);
+    serial = gs->garbageLandSerial;
+    clearRows4Keep(gs);
+    CHECK(gs->linesToRecieve == 0);
+    recieveLines(gs);
+    runFrames(gs, 0.2f);
+    CHECK(gs->garbageLandSerial == serial && duelFxBandKind(0) == CUTIN_NONE);
+    // partly cancelled: what is left lands, and counts as landed
+    garbageAdd(gs, 9);
+    clearRows4Keep(gs);
+    CHECK(gs->linesToRecieve > 0 && gs->linesToRecieve < 9);
+    int left = gs->linesToRecieve;
+    recieveLines(gs);
+    CHECK(gs->garbageLandLines == left);
+    duelFxFrame(gs, 0.0f);
+    CHECK(duelFxBandKind(0) == (left >= CUTIN_HURT_LINES ? CUTIN_HURT : CUTIN_NONE));
+    settleBands(gs);
+    resetGame(gs);
+    gs->countdown = 0;
+    duelFxReset();
+    duelFxFrame(gs, 0.0f);
+    // the defence divides what lands: 6 queued at x2 is 3 rows, no band
+    gs->defenceMultiplier = 2.0f;
+    garbageAdd(gs, 6);
+    recieveLines(gs);
+    duelFxFrame(gs, 0.0f);
+    CHECK(gs->garbageLandLines == 3 && duelFxBandKind(0) == CUTIN_NONE);
+    gs->defenceMultiplier = 1.0f;
+    settleBands(gs);
+    // the finale's rising rows, one at a time, never count
+    serial = gs->garbageLandSerial;
+    for (int i = 0; i < 6; i++) {
+        finaleRiseRow(gs);
+        duelFxFrame(gs, 1.0f / 60.0f);
+    }
+    CHECK(gs->garbageLandSerial == serial && duelFxBandKind(0) == CUTIN_NONE);
+    resetGame(gs);
+    gs->countdown = 0;
+    duelFxReset();
+    duelFxFrame(gs, 0.0f);
+    // the bot's side the same way
+    garbageAdd(bot, 5);
+    runFrames(gs, 0.3f);
+    CHECK(duelFxBandKind(1) == CUTIN_NONE);
+    recieveLines(bot);
+    duelFxFrame(gs, 0.0f);
+    CHECK(duelFxBandKind(1) == CUTIN_HURT && duelFxBandKind(0) == CUTIN_NONE);
+    settleBands(gs);
+    stopVsAiGame(gs);
+    // online: the peer's queue (its meter) never fires it; its landing bytes do
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->menuState->mpCharMenu->peerChar = CHARACTER_LISA;
+    gs->countdown = 0;
+    duelFxReset();
+    StateUpdate st;
+    memset(&st, 0, sizeof(st));
+    GameState *peer = createGameState();
+    peer->garbageLandSerial = 250;   // wraps mod 256 on the wire
+    netEncodeLand(peer, &st);
+    netDecodeLand(gs, &st, true);
+    duelFxFrame(gs, 0.0f);   // reads it
+    gs->remoteMeterKnown = true;
+    gs->remoteIncoming = 12;
+    runFrames(gs, 0.3f);
+    CHECK(duelFxBandKind(1) == CUTIN_NONE && !duelFxHurtPending(1));
+    for (int k = 0; k < 8; k++) {   // across the wrap
+        garbageAdd(peer, k == 7 ? 8 : 2);
+        recieveLines(peer);
+        netEncodeLand(peer, &st);
+        netDecodeLand(gs, &st, true);
+        duelFxFrame(gs, 0.0f);
+        CHECK(duelFxBandKind(1) == (k == 7 ? CUTIN_HURT : CUTIN_NONE));
+    }
+    CHECK(st.landLines == 8);
+    settleBands(gs);
+    // an older build sends no landing bytes: no hurt band for its side at all
+    garbageAdd(peer, 8);
+    recieveLines(peer);
+    netEncodeLand(peer, &st);
+    netDecodeLand(gs, &st, false);
+    runFrames(gs, 0.3f);
+    CHECK(!gs->remoteLandKnown && duelFxBandKind(1) == CUTIN_NONE);
+    // and the bytes coming back resync without firing on the old landing
+    netDecodeLand(gs, &st, true);
+    duelFxFrame(gs, 0.0f);
+    CHECK(duelFxBandKind(1) == CUTIN_NONE);
+    duelFxReset();
+    freeGameState(peer);
     freeGameState(gs);
 }
 void test_clear_sfx_per_clear_type(void) {

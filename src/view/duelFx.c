@@ -241,6 +241,8 @@ typedef struct Side {
     float noVolley;    // W-332: a surge release carries this side's attack: no volley for this long
     float surgeHold;   // W-332: surge comets are on their way here: a hurt band waits for them
     int lastSeq;
+    bool landSynced;   // W-390: lastLand holds this side's landing serial
+    int lastLand;
     DuelGeom geom;
     Vector2 land;      // where a piece lands on this side's lantern: the top of its lit stack
     RenderTexture2D rt;
@@ -269,6 +271,7 @@ void duelFxReset(void) {
         s->hurtWait = 0.0f;
         s->noVolley = 0.0f;
         s->surgeHold = 0.0f;
+        s->landSynced = false;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) g_proj[i].active = false;
     for (int i = 0; i < MAX_IMPACTS; i++) g_impact[i].active = false;
@@ -330,7 +333,8 @@ int duelFxPollAttacks(const GameState *gs) {
 void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const Board *toBoard, int toIncoming,
                 int character, const Settings *s) {
     if (from < 0 || from >= DUEL_SIDES || lines <= 0) return;
-    duelFxHit(1 - from, lines);
+    // W-390: no hurt band here: these lines are only queued, and may still be
+    // cancelled. duelFxPollLandings fires it when they land.
     if (!carried) spawnAttackComet(fromBoard, toBoard, toIncoming, lines, character, s);
 }
 void duelFxHit(int side, int lines) {
@@ -350,6 +354,34 @@ void duelFxHit(int side, int lines) {
     } else {
         bandStart(side, CUTIN_HURT);
     }
+}
+bool duelFxLanding(int side, bool known, int serial, int lines) {
+    if (side < 0 || side >= DUEL_SIDES) return false;
+    Side *s = &g_side[side];
+    if (!known) {
+        s->landSynced = false;
+        return false;
+    }
+    bool landed = s->landSynced && serial != s->lastLand;
+    s->lastLand = serial;
+    s->landSynced = true;
+    if (landed) duelFxHit(side, lines);
+    return landed;
+}
+int duelFxPollLandings(const GameState *gs) {
+    if (gs == NULL || gs->menuState == NULL) return 0;
+    WhichMenu m = gs->menuState->whichMenu;
+    int landed = 0;
+    if (duelFxLanding(0, m == gamingMenu || m == multiplayerMenu, gs->garbageLandSerial, gs->garbageLandLines))
+        landed |= 1;
+    const GameState *bot = m == gamingMenu ? gs->botState : NULL;
+    bool ok;
+    if (bot != NULL)
+        ok = duelFxLanding(1, true, bot->garbageLandSerial, bot->garbageLandLines);
+    else  // online: the peer's own landing, from its state packets (never its queue)
+        ok = duelFxLanding(1, m == multiplayerMenu && gs->remoteLandKnown, gs->remoteLandSerial, gs->remoteLandLines);
+    if (ok) landed |= 2;
+    return landed;
 }
 void duelFxSurgeRelease(int side) {
     if (side < 0 || side >= DUEL_SIDES) return;
@@ -577,6 +609,7 @@ void duelFxFrame(GameState *gs, float dt) {
         duelGeom(gs, i, &s->geom);
         if (s->geom.valid) s->land = garbageMeterImpact(s->geom.meter, incoming[i], (float)st->BlockSize);
     }
+    duelFxPollLandings(gs);   // W-390: the hurt bands, when garbage really lands
     // results: KO and WIN stick until the next match or round
     if (m == gamingMenu) {
         if (gs->dead) {

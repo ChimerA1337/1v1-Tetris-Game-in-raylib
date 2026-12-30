@@ -309,7 +309,7 @@ void test_state_packet_carries_fuse_and_finale(void) {
     netSetSendHook(captureStall);
     sendState(a);
     netSetSendHook(NULL);
-    CHECK(g_stallLen == sizeof(StateUpdate) && g_stallLen == STATE_UPDATE_FINALE_END);
+    CHECK(g_stallLen == sizeof(StateUpdate) && g_stallLen >= STATE_UPDATE_LAND_END);
     StateUpdate s;
     memcpy(&s, g_stallBuf, sizeof(s));
     CHECK(s.fuseQ == 127 && s.finaleStep == 3);

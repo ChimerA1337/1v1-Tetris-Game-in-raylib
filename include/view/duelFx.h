@@ -13,7 +13,9 @@
 #define DUEL_SIDES 2
 // --- cut-in rules --------------------------------------------------------------
 // ATTACK: a clear whose attack before cancelling is 4+ lines (a perfect clear
-// always is). HURT: 4+ garbage lines land on that side after cancelling.
+// always is). HURT: 4+ garbage rows land on that side's board at once (W-390:
+// the moment the queue lands, never when lines are sent or queued; a fully
+// cancelled attack never lands, and the finale's rising rows never count).
 #define CUTIN_ATTACK_LINES 4
 #define CUTIN_HURT_LINES 4
 enum { CUTIN_NONE = 0, CUTIN_ATTACK, CUTIN_HURT };
@@ -85,13 +87,20 @@ bool duelFxAttack(int side, int rawAttack, int sent);
 // bot (GameState.attackSeq). Call before the frame's duelFxSend / duelFxHit
 // calls. Returns a bit per side (1 << side) whose volley carries its attack.
 int duelFxPollAttacks(const GameState *gs);
-// W-295: `lines` that side `from` got through its cancelling this frame. The
-// receiver's hurt band (which waits for an incoming volley), and the W-272
-// comet unless `carried` (that side's attack cut-in volley stands in for it).
+// W-295: `lines` that side `from` got through its cancelling this frame: the
+// W-272 comet unless `carried` (that side's attack cut-in volley stands in for
+// it). W-390: no hurt band; that waits for the lines to land.
 void duelFxSend(int from, int lines, bool carried, const Board *fromBoard, const Board *toBoard, int toIncoming,
                 int character, const Settings *s);
-// Garbage that landed on `side` (lines added to its queue after cancelling).
+// `lines` garbage rows landed on `side`'s board: 4+ start its hurt band (it
+// waits for an incoming volley or surge comet to land first).
 void duelFxHit(int side, int lines);
+// W-390: one side's landing counter (GameState.garbageLandSerial, or online
+// the peer's from its state packets). The first call after a reset, or after
+// `known` was false, only reads it. True when it changed: duelFxHit(lines).
+bool duelFxLanding(int side, bool known, int serial, int lines);
+// Polls both sides (duelFxFrame calls it). Returns a bit per side that landed.
+int duelFxPollLandings(const GameState *gs);
 // W-332: a surge release on `side` (view/surgeFx.c). Its three comets are the
 // projectiles: an attack band that plays for this clear flies no volley, and
 // the other side's hurt band waits for the first comet (duelFxSurgeLanded),

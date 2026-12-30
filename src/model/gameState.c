@@ -33,6 +33,9 @@ GameState *createGameState() {
     gameState->attackSeq = 0;
     gameState->lastAttackRaw = 0;
     gameState->lastAttackSent = 0;
+    gameState->garbageLandSerial = gameState->garbageLandLines = 0;
+    gameState->remoteLandKnown = false;
+    gameState->remoteLandSerial = gameState->remoteLandLines = 0;
     gameState->zenBankSerial = gameState->zenBankCount = 0;
     gameState->zenReleaseSerial = gameState->zenReleaseLines = gameState->zenReleaseSent = 0;
     gameState->remoteZenKnown = gameState->remoteZenActive = false;

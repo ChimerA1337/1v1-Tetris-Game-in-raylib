@@ -474,6 +474,10 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     holes from the round seed. Optional too: a packet without the fuse byte
     draws no opponent stick, and one without the clock turns the finale off
     for the round.
+  - Last, the sender's garbage landings: a serial (mod 256) and the rows the
+    last landing pushed up, then two zero bytes. The receiver plays the
+    sender's hurt cut-in when the serial changes (§9). Optional too: an
+    older packet plays no hurt band for that side.
 - **Series (host-authoritative):**
   - Bo1, Bo3 or Bo5, chosen by either player in character select. The last
     click wins, and the choice locks once a round starts.
@@ -579,7 +583,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Cut-ins: the release is one attack event (raw = sent before cancelling),
     so it follows the usual rules: an attack band with volley for a sender
     with cut-in art and 4+ raw lines, otherwise a comet, and the receiver's
-    hurt band for 4+ lines. Jiawei has no cut-in art yet, so his release
+    hurt band when 4+ of them land. Jiawei has no cut-in art yet, so his release
     flies as a comet. Clears during Zen send nothing and fire no cut-in.
   - Settings: Particles off drops the fragments, droplets, sparks and ink
     washes (Particles amount scales them). Screen shake off drops the pop and
@@ -697,9 +701,15 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     off) to pass under them. A piece shrinks again as it lands.
   - Blocked: when cancelling ate the whole attack, the volley makes a short
     hop onto the sender's own meter and sparkles there.
-  - Hurt (1.08 s): 4+ garbage lines land on that side (after cancelling). If
-    an attack volley is flying at it, the band waits for the first piece to
+  - Hurt (1.08 s): 4+ garbage rows land on that side's board at once, at the
+    moment the queue lands (after cancelling and the defence divide). Lines
+    that are only sent or queued never trigger it, so a fully cancelled
+    attack never does, and neither do the finale's rising rows. Online the
+    opponent's band follows its landing bytes (§8), never its queue. If an
+    attack volley is flying at it, the band waits for the first piece to
     land, then flashes and knocks the pose back with impact stars.
+    (Before W-390 it fired when 4+ lines were sent at that side, at
+    queueing, even if they were then cancelled.)
   - A band never covers either live well: it lives only in its slot, which is
     checked at every resolution and block size; so is every volley path. A
     repeat trigger restarts the hold without a new wipe.

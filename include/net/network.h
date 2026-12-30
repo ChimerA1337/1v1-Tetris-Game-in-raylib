@@ -136,6 +136,12 @@ typedef struct StateUpdate {
     uint8_t fuseQ;           // fuse left x 254 (FUSE_WIRE_NONE: no fuse running)
     uint8_t finaleStep;      // the sender's heat steps reached, clamped to 255
     uint8_t finaleClockQ[2]; // the sender's round clock in 0.1 s, little-endian
+    // W-390: the sender's last garbage landing, so the other side's hurt
+    // cut-in fires when garbage really lands on it, not when it is queued.
+    // Trailing and optional: a shorter packet (older build) plays no hurt band.
+    uint8_t landSerial;      // the sender's garbage landings, mod 256
+    uint8_t landLines;       // rows the last landing pushed up, clamped to 255
+    uint8_t reserved[2];     // zero; keeps the struct free of tail padding
 } StateUpdate;
 #define ZEN_FLAG_ACTIVE 1
 #define ZEN_FLAG_TIER 2    // 8+ zen lines: the effects' second tier
@@ -145,10 +151,13 @@ typedef struct StateUpdate {
 #define STATE_UPDATE_SURGE_END (offsetof(StateUpdate, surgeSeg) + 3)
 #define STATE_UPDATE_FUSE_END (offsetof(StateUpdate, fuseQ) + 1)
 #define STATE_UPDATE_FINALE_END (offsetof(StateUpdate, finaleClockQ) + 2)
+#define STATE_UPDATE_LAND_END (offsetof(StateUpdate, landLines) + 1)
 _Static_assert(offsetof(StateUpdate, fuseQ) == STATE_UPDATE_SURGE_END,
                "StateUpdate wire layout: the W-360 fuse byte follows the surge bytes");
-_Static_assert(sizeof(StateUpdate) == STATE_UPDATE_FINALE_END,
-               "StateUpdate wire layout: no padding after the finale clock");
+_Static_assert(offsetof(StateUpdate, landSerial) == STATE_UPDATE_FINALE_END,
+               "StateUpdate wire layout: the W-390 landing bytes follow the finale clock");
+_Static_assert(sizeof(StateUpdate) == offsetof(StateUpdate, reserved) + 2,
+               "StateUpdate wire layout: no padding after the reserved bytes");
 _Static_assert(offsetof(StateUpdate, b2bQ) == STATE_UPDATE_ZEN_END,
                "StateUpdate wire layout: the W-330 surge bytes follow the Zen bytes");
 _Static_assert(offsetof(StateUpdate, zenFlags) == STATE_UPDATE_SEED_END,
@@ -166,6 +175,9 @@ void applyRemoteAttack(GameState *gameState, const StateUpdate *state, bool hasS
 // W-360/361 wire helpers for the fuse and finale bytes.
 void netEncodeStall(const GameState *gameState, StateUpdate *state);
 void netDecodeStall(GameState *gameState, const StateUpdate *state, bool hasFuse, bool hasFinale);
+// W-390: the landing bytes (tests use them directly).
+void netEncodeLand(const GameState *gameState, StateUpdate *state);
+void netDecodeLand(GameState *gameState, const StateUpdate *state, bool hasLand);
 // The round clock the finale runs on: the host's own, and on the joiner its
 // own plus the offset its host's packets give.
 float netFinaleClock(const GameState *gameState);

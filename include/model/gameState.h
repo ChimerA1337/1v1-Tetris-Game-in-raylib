@@ -229,6 +229,11 @@ typedef struct GameState {
     float remoteGarbageFrac;
     float remoteStamina;
     bool remoteFinalSecond;
+    // W-390: the opponent's last garbage landing, from its state packets
+    // (remoteLandKnown false: an older build that does not send it)
+    bool remoteLandKnown;
+    int remoteLandSerial;
+    int remoteLandLines;
     bool garbageSiren;
     char combatTicker[4][72];
     float combatTickerAge[4];
@@ -241,6 +246,12 @@ typedef struct GameState {
     int attackSeq;
     int lastAttackRaw;
     int lastAttackSent;
+    // W-390: garbage that really landed on this board (the hurt cut-in reads
+    // it). garbageLandSerial counts landings of the queue, never reset;
+    // garbageLandLines is the rows the last one pushed up. Finale rows and
+    // fully cancelled attacks never count.
+    int garbageLandSerial;
+    int garbageLandLines;
     // W-300 Zen presentation events (never reset; view/zenFx.c reacts to the
     // serials): the rows the last bank threw down, with their colours from
     // before the move, and the last release (lines banked, attack sent).
