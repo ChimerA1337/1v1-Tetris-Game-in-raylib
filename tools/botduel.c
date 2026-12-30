@@ -245,6 +245,7 @@ static bool isFullTSpinText(const GameState *s) {
 static int g_evfd = -1;
 static char g_evTag[96] = "-";
 static int g_probe = 0;
+static long g_bagFixes = 0;   // per worker: Clean Stacking casts held back (see stepSide)
 static int g_focus = BOT_PRESET_PERFECTIONIST;
 static void ev(const char *fmt, ...) {
     if (g_evfd < 0) return;
@@ -430,7 +431,20 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
         float tNow = s->elapsedTime, timer0 = s->garbageTimer, chargeTick = s->abilityCharge;
         int h0 = st != NULL ? stackHeight(s) : 0;
         if (hunter && g_probe) probeBefore(s, st, state0);
+        // Workaround for a crash in src/model/abilities.c (tryCleanStack): Clean
+        // Stacking frees the piece and respawns it with spawnMinoNoDelete, which
+        // has no REFRESH_BAG case, so a cast once this tick's spawns (a lock, maybe
+        // a hold) have emptied bag 1 reads the freed piece and segfaults. When
+        // the cast is possible and bag 1 has 2 or fewer pieces left, hold
+        // Clean Stacking back for this piece (a cooldown of one frame).
+        bool heldBack = false;
+        if (s->characterId == CHARACTER_LISA && s->cooldownD <= 0 && s->abilityCharge >= CLEANSTACK_COST) {
+            int left = 0;
+            for (int i = 0; i < s->bags->size; i++) left += s->bags->bag1[i] != 0;
+            if (left <= 2) { s->cooldownD = 1e-6f; heldBack = true; g_bagFixes++; }
+        }
         botTickAuto(s);
+        if (heldBack && s->cooldownD == 1e-6f) s->cooldownD = 0;
         if (st != NULL && s->piecesPlaced > piecesBefore) {
             st->stackSum += stackHeight(s);
             st->garbageSum += garbageRowsOnBoard(s);
@@ -642,7 +656,9 @@ static void forkWork(int total, int jobs, size_t recSize, WorkFn work, TakeFn ta
         pids[j] = fork();
         if (pids[j] == 0) {
             close(fds[j][0]);
+            const char *only = getenv("BOTDUEL_ONLY");   // replay one game/seed by its index (debugging)
             for (int k = j; k < total; k += jobs) {
+                if (only != NULL && atoi(only) != k) continue;
                 memset(rec, 0, recSize);
                 work(k, rec, ctx);
                 size_t off = 0;
