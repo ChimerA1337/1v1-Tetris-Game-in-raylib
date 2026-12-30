@@ -24,6 +24,7 @@
 //     hunts on: the bot's own call, a bigger node budget, every height up to 6,
 //     and the whole known queue instead of the preview (costly);
 //   BOTDUEL_GARBAGE_INTERVAL=<s> sets every bot's garbage timer (counterfactual);
+//   BOTDUEL_NOABILITIES=1 stops every bot casting (counterfactual);
 //   BOTDUEL_W*/BOTDUEL_ALL also take lookahead=<n> and pps=<x>.
 // Every pairing plays half its games with the seats swapped. A game ends when a
 // board tops out, or at MAX_GAME_SECONDS of game time: a timeout goes to the side
@@ -164,6 +165,8 @@ static GameState *makeBot(BotSpec spec) {
     applyOverrides(&gs->botWeights, spec.preset);
     BotWeights w = gs->botWeights;
     configureBotState(gs, &w, spec.character >= 0 ? spec.character : botPresetCharacter(spec.preset));
+    // counterfactual: the bot never casts (the game's own self-play switch)
+    if (getenv("BOTDUEL_NOABILITIES") != NULL) gs->abilitiesManual = true;
     const char *gi = getenv("BOTDUEL_GARBAGE_INTERVAL");
     if (gi != NULL && atof(gi) > 0) {
         gs->garbageInterval = (float)atof(gi);
@@ -1038,10 +1041,11 @@ static void solo(BotSpec spec, int pieces, int seeds, int jobs) {
     forkWork(seeds, jobs, sizeof(SoloResult), soloWork, soloTake, &c);
     SideTally *tot = &c.tot;
     fprintf(g_out, "%s@%s%s alone, %d seeds x %d pieces: attack/piece %.3f, T-spins/100 pieces %.2f, "
-                   "tetrises/100 %.2f, PCs/100 %.2f, openers done/game %.2f, deaths %d\n",
+                   "tetrises/100 %.2f, PCs/100 %.2f, openers done/game %.2f, deaths %d, ability casts %ld, avg stack %.1f\n",
             botPresetName(spec.preset), specLevelName(spec), spec.character >= 0 ? " (character swapped)" : "", seeds, pieces,
             tot->pieces ? (double)tot->attack / tot->pieces : 0.0, 100.0 * tot->tspins / tot->pieces,
-            100.0 * c.tetrises / tot->pieces, 100.0 * tot->pcs / tot->pieces, (double)tot->openers / seeds, c.deaths);
+            100.0 * c.tetrises / tot->pieces, 100.0 * tot->pcs / tot->pieces, (double)tot->openers / seeds, c.deaths,
+            tot->casts, tot->pieces ? (double)tot->stackSum / tot->pieces : 0.0);
     printPcHeader();
     printPc(botPresetName(spec.preset), tot, c.secs, seeds);
     if (spec.preset == g_focus) printHunt(botPresetName(spec.preset), tot);
