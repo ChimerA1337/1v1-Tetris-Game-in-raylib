@@ -19,9 +19,25 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 - SRS rotation with the guideline JLSTZ and I kick tables, and a one-step
   180° rotation with its own kick tables (`KICKS_180_*`, `src/model/rotation.c`).
 - **No gravity and no lock delay.** A piece moves only when the player moves
-  it and locks only on hard drop.
+  it and locks on hard drop, or when its incense fuse burns out.
   - Soft drop moves the piece straight to the floor without locking.
   - Shift + soft drop moves down at 12 cells/s.
+- **Incense fuse** (the minimum speed, `model/fuse.c`): in versus (vs bot and
+  online) each new active piece gets a 6 s fuse of game time. It does not run
+  during the countdown, a pause, the menus or Forget the Theory's placement
+  stall (§6).
+  - Hold refreshes it once per piece: the first hold after a lock gives the
+    piece from hold or queue a fresh 6 s; swapping back does not. An undo
+    (§6) hands its piece back with a fresh fuse.
+  - At 0 the piece hard-drops where it is, the same lock as a hard drop. A
+    stamina refusal (§3) does not stop it: the fuse lock still happens and
+    costs the usual 20 stamina, floored at 0.
+  - Applies to the player, bots and the online autoplayer alike. Bots place
+    ahead of their pace when 1 s is left, so they are never fuse-locked in
+    normal play (`docs/BOTS.md`).
+  - No setting. Just me and the Settings preview have no fuse (they are free
+    practice with no opponent to stall against); the offline cheat
+    `/nofuse` turns it off (§7a).
 - **Top-out:** a side is out when a locked piece has a cell in the buffer
   rows, or when incoming garbage pushes a block into them.
 
@@ -59,7 +75,8 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 ## 3. Stamina (the pace limit)
 
 - Every locked piece costs 20 stamina (`STAMINA_COST`). Stamina regenerates
-  continuously. A hard drop with less than 20 stamina is refused.
+  continuously. A hard drop with less than 20 stamina is refused; a fuse lock
+  (§1) is not, and takes stamina down to 0 at worst.
 - Sustained pace = regen / 20. The burst size = max / 20.
 
 | | Max | Regen/s | Sustained PPS | Burst |
@@ -161,6 +178,39 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
 - In the last second before garbage lands a siren plays and the garbage
   lantern pulses. The optional "Garbage blink" setting also blinks the cells
   above the landing zone.
+
+## 5a. Festival finale (overtime)
+
+"The lanterns burn down": every versus round must end. The clock is the
+round's game time from GO; it restarts every round (`resetGame`), also
+between the rounds of a series. Code: `model/finale.c`.
+
+- **Heat, from 2:00:** both sides' attack multiplier rises ×1.1 every 15 s,
+  compounding: ×1.10 at 2:00, ×1.21 at 2:15, ×1.61 at 3:00, ×2.14 at 3:45,
+  capped at ×3.00 from 4:45. It is one more factor of the clear's product
+  (base × combo × character × Spike × garbage penalty × finale, floored
+  once), and it also multiplies a surge release and a Zen release.
+  - Why compounding: each step feels the same size as the last. Why the
+    cap: at ×3 a tetorisu or a T-spin double already sends 12, so a bigger
+    number would only add noise, and the rising rows end the round anyway.
+- **Rising rows, from 3:00:** both sides get one garbage row at 3:00, then
+  another after 10 s, each gap 0.5 s shorter than the last, down to every
+  4 s (from 4:27).
+  - The rows are their own stream: they rise at once from the bottom (above
+    the zen lines during Zen, like garbage), are never queued and cannot be
+    cancelled. An active piece they push into rides up with them.
+  - Each has one hole. The column comes from the round's seed and the row's
+    number, so both sides get the same holes, online too.
+  - They are garbage rows (slate cells), so the garbage-clear penalty (§5)
+    applies to a clear that takes one, and landing empties the undo history.
+  - A row that pushes a block into the buffer rows tops the side out.
+- **Announcements:** every step (2:00, then every 15 s) plays a taiko roll
+  and warms the scene a step (§9).
+- **Modes:** vs bot both sides read the player's round clock. Online the
+  host's clock is the round clock: it rides in the state packets (§8) and
+  the joiner runs on it. The finale runs online only once the peer's packets
+  carry the clock, so a round against an older build has no finale for
+  either side. Just me has none.
 
 ## 6. Characters
 
@@ -271,7 +321,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   the full body (neutral) standing on the right, beside the ability rows, with
   the crest as a small badge by the name. Without art the crest is the hero.
 - **Play Solo → Just me:** character select, then one centred board with no
-  countdown and no garbage.
+  countdown and no garbage. Free practice: no incense fuse and no finale.
 - **Play Solo → Vs Bot:**
   - The Bot screen (playstyle, difficulty and the full weight list), then
     character select, then a 3-2-1 countdown. The seven playstyles are
@@ -279,6 +329,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     and Downstacker (`docs/BOTS.md`).
   - The bot plays on its own board to the right.
   - The match stops for both sides when either tops out.
+  - Versus rules: the incense fuse (§1) and the festival finale (§5a).
 - **Play Online:**
   - Login or guest first (§8). Then Host (a 4-letter room code with a copy
     button) or Join (type the code). The lobby keeps the code on a chip with
@@ -337,6 +388,7 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   | `/give N [charge]` | N (1–1000) ability charge, capped at 100 |
   | `/stamina full` | stamina to max |
   | `/nostamina` | toggle: stamina stays full |
+  | `/nofuse` | toggle: no incense fuse, yours and the bot's |
   | `/godmode` | toggle: a top-out clears the board instead (hold-R still forfeits) |
   | `/clear` | empties the board, the falling piece stays |
   | `/piece T` | next piece (I O T S Z J L); the bag after it is untouched |
@@ -379,6 +431,13 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     release's segments out of the next increase and queues them as their
     own packets. Also optional: an older packet reads as "streak unknown" and
     its lines land as plain garbage.
+  - Then the sender's incense fuse (the fraction left, one byte, 255 = no
+    fuse running) and its finale: the heat step and its round clock (2 bytes,
+    0.1 s). The joiner runs the finale on the host's clock (§5a); both sides
+    raise their own rows (the snapshots carry them) and compute the same
+    holes from the round seed. Optional too: a packet without the fuse byte
+    draws no opponent stick, and one without the clock turns the finale off
+    for the round.
 - **Series (host-authoritative):**
   - Bo1, Bo3 or Bo5, chosen by either player in character select. The last
     click wins, and the choice locks once a round starts.
@@ -418,6 +477,13 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - A stamina candle and a garbage lantern beside the field: one segment per
     incoming line, coloured gold to vermilion by the timer, with a fuse dial
     showing the count.
+  - The incense fuse (§1), left of the stamina candle, in versus: a thin
+    incense stick on a little ash foot, the visible field's height. It burns
+    down from the top with a gold ember and three wisps of smoke rising in the
+    part it has burnt. In the last 2 s the ember and the stick glow and pulse,
+    gold to vermilion, and a soft woodblock tick (`fuse_tick.wav`) plays every
+    half second (the last one higher; only for your own fuse). A fuse lock
+    flares the foot. The online opponent's stick follows its state packets.
   - The ability bar below the board; the match timer at top centre.
 - **Effects ladder:**
   - Every clear gets a callout beside the board ("T-SPIN DOUBLE",
@@ -427,6 +493,18 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     flares the sky.
   - Sent attacks fly as comets in the sender's colour to the receiver's lantern,
     except when the clear starts an attack cut-in: its volley replaces the comet.
+- **Festival finale** (§5a, `src/view/finaleFx.c`), vs bot and online:
+  - Each step warms the playfields: a bottom-heavy amber wash that turns
+    vermilion as the steps climb, over each visible field and the meters'
+    gutter on its left, and an ember line along each floor. It stays inside
+    those rects; there is no full-screen flash. Zen's paper softens it.
+  - A step pulses a warm rim around each well for about a second, with the
+    taiko roll (`taiko_roll.wav`).
+  - The background lanterns' flames grow with the heat: a wider, warmer
+    glow, a bigger and brighter flame, a more restless flicker.
+  - A small FINALE chip left of the match timer shows the multiplier
+    ("FINALE ×1.61") with a lantern flame that grows; its place is kept clear
+    of the hanging lanterns all match.
 - **Graphics presets** (Minimal / Low / Medium / High / Custom; default High):
   - Presets set bloom, vignette, screen shake, particles and frame rate.
   - Moving any slider switches to Custom. Minimal is a plain render at

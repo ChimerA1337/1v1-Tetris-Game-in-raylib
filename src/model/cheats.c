@@ -105,14 +105,15 @@ bool cheatParse(const char *line, CheatCmd *out, char *err, size_t errCap) {
         out->id = CHEAT_STAMINA;
         return true;
     }
-    if (!strcmp(c, "nostamina") || !strcmp(c, "godmode") || !strcmp(c, "clear") || !strcmp(c, "zen")) {
+    if (!strcmp(c, "nostamina") || !strcmp(c, "godmode") || !strcmp(c, "clear") || !strcmp(c, "zen") ||
+        !strcmp(c, "nofuse")) {
         if (n != 1) {
             char msg[48];
             snprintf(msg, sizeof(msg), "usage: /%s  (no arguments)", c);
             return fail(err, errCap, msg);
         }
         out->id = !strcmp(c, "nostamina") ? CHEAT_NOSTAMINA : !strcmp(c, "godmode") ? CHEAT_GODMODE
-                : !strcmp(c, "clear") ? CHEAT_CLEAR : CHEAT_ZEN;
+                : !strcmp(c, "clear") ? CHEAT_CLEAR : !strcmp(c, "nofuse") ? CHEAT_NOFUSE : CHEAT_ZEN;
         return true;
     }
     if (!strcmp(c, "piece")) {
@@ -195,7 +196,7 @@ CheatOutcome cheatApply(GameState *gs, const CheatCmd *cmd, char *reply, size_t 
         case CHEAT_HELP:
             say(reply, cap, "%s",
                 "/send N  /garbage N  /give N [charge]  /clear\n"
-                "/stamina full  /nostamina  /godmode  /cd reset (+undos)\n"
+                "/stamina full  /nostamina  /nofuse  /godmode  /cd reset (+undos)\n"
                 "/piece T  /zen (Jiawei)  /bot pause, /bot resume  /speed X\n"
                 "offline only; a game with cheats shows CHEATS");
             return CHEAT_OK;  // reading the list is not a cheat
@@ -227,6 +228,11 @@ CheatOutcome cheatApply(GameState *gs, const CheatCmd *cmd, char *reply, size_t 
             gs->cheats.noStamina = !gs->cheats.noStamina;
             if (gs->cheats.noStamina) gs->stamina = gs->staminaMax;
             snprintf(buf, sizeof(buf), "infinite stamina %s", gs->cheats.noStamina ? "on" : "off");
+            break;
+        case CHEAT_NOFUSE:   // W-360: the incense fuse stays out, yours and the bot's
+            gs->cheats.noFuse = !gs->cheats.noFuse;
+            if (bot != NULL) bot->cheats.noFuse = gs->cheats.noFuse;
+            snprintf(buf, sizeof(buf), "incense fuse %s", gs->cheats.noFuse ? "off" : "on");
             break;
         case CHEAT_GODMODE:
             gs->cheats.godmode = !gs->cheats.godmode;

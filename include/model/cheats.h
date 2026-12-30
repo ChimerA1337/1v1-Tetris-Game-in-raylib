@@ -22,7 +22,8 @@ typedef enum CheatId {
     CHEAT_ZEN,         // /zen          Jiawei: charge enough for Zen
     CHEAT_BOT_PAUSE,   // /bot pause
     CHEAT_BOT_RESUME,  // /bot resume
-    CHEAT_SPEED        // /speed X      the bot's pieces per second
+    CHEAT_SPEED,       // /speed X      the bot's pieces per second
+    CHEAT_NOFUSE       // /nofuse       toggle: no incense fuse (W-360)
 } CheatId;
 typedef struct CheatCmd {
     CheatId id;

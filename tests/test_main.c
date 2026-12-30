@@ -4,6 +4,16 @@
 int tests_run = 0;
 int tests_failed = 0;
 void test_char_art_manifest_and_frame_rects(void);
+void test_fuse_counts_down_and_locks(void);
+void test_fuse_lock_ignores_the_stamina_refusal(void);
+void test_fuse_hold_refreshes_once_per_piece(void);
+void test_fuse_waits_for_the_countdown_and_the_stall(void);
+void test_bots_never_get_fuse_locked(void);
+void test_finale_steps_and_multiplier(void);
+void test_finale_rows_rise_on_time(void);
+void test_finale_rows_lift_the_active_piece(void);
+void test_state_packet_carries_fuse_and_finale(void);
+void test_fuse_and_finale_layout_every_resolution(void);
 void test_char_art_parse(void);
 void test_cutin_triggers(void);
 void test_clear_records_raw_and_sent_attack(void);
@@ -839,5 +849,15 @@ int main(int argc, char **argv) {
     RUN_TEST(test_lobby_code_chip_survives_the_popup);
     RUN_TEST(test_chat_layout_never_overlaps);
     RUN_TEST(test_chat_settings);
+    RUN_TEST(test_fuse_counts_down_and_locks);
+    RUN_TEST(test_fuse_lock_ignores_the_stamina_refusal);
+    RUN_TEST(test_fuse_hold_refreshes_once_per_piece);
+    RUN_TEST(test_fuse_waits_for_the_countdown_and_the_stall);
+    RUN_TEST(test_bots_never_get_fuse_locked);
+    RUN_TEST(test_finale_steps_and_multiplier);
+    RUN_TEST(test_finale_rows_rise_on_time);
+    RUN_TEST(test_finale_rows_lift_the_active_piece);
+    RUN_TEST(test_state_packet_carries_fuse_and_finale);
+    RUN_TEST(test_fuse_and_finale_layout_every_resolution);
     TEST_SUMMARY();
 }

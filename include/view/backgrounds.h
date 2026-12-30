@@ -25,6 +25,9 @@ Rectangle festivalLanternReach(const FestivalLantern *rest);
 // W-146: lit-lantern colours (pure, testable without a window).
 Color festivalLanternBody(int tone);  // cream paper; vermilion keeps its red
 Color festivalLanternGlow(int tone);  // gold glow; vermilion for red lanterns
+// W-361: the finale's heat (0..1): the lanterns' flames and glow grow with it.
+void festivalSetHeat(float heat);
+float festivalHeat(void);
 #define FESTIVAL_MAX_AVOID 16
 void festivalAvoidReset(void);
 void festivalAvoid(Rectangle r);

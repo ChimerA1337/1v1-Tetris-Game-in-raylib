@@ -14,6 +14,12 @@
 // Every pairing plays half its games with the seats swapped. A game ends when a
 // board tops out, or at MAX_GAME_SECONDS of game time: a timeout goes to the side
 // with more raw attack (an equal count is a draw, half a win each).
+// W-361: games are versus games, with the incense fuse and the festival finale
+// (from 2:00 the attack multiplier climbs, from 3:00 rows rise), so nearly
+// every game ends by a top-out. The timeout is now a backstop at 8:00; the
+// tables also count the games that ended by a top-out before 5:00 (the old
+// timeout) and the fuse locks (0 in normal play: the bots beat their fuse).
+// BOTDUEL_NOFINALE=1 plays without the finale, the rules before W-361.
 #include "model/gameState.h"
 #include "model/bot.h"
 #include "model/botplan.h"
@@ -23,6 +29,8 @@
 #include "model/surge.h"
 #include "model/garbageClear.h"
 #include "model/abilities.h"
+#include "model/fuse.h"
+#include "model/finale.h"
 #include "model/replay.h"
 #include "model/minos.h"
 #include "view/preview.h"
@@ -37,7 +45,8 @@
 #include <sys/wait.h>
 
 #define FRAME_DT (1.0f / 60.0f)
-#define MAX_GAME_SECONDS 300.0f
+#define MAX_GAME_SECONDS 480.0f
+#define OLD_TIMEOUT_SECONDS 300.0f   // the timeout before the finale (W-361)
 #define MAX_JOBS 32
 
 // character -1 = the playstyle's own fixed character (W-181)
@@ -49,12 +58,14 @@ typedef struct {
     long stackSum;   // W-341: the stack height (rows) after each placement, summed
     long garbageSum; // W-341: the garbage rows on the board after each placement, summed
     int deaths;      // W-341: 1 when this side topped out
+    int fuseLocks;   // W-360: pieces the incense fuse locked
 } SideStats;
 typedef struct {
     int task;       // index of the pairing
     int winner;     // 0 = first spec of the pairing, 1 = second, 2 = draw
     float seconds;
     int timeout;
+    int earlyTopOut; // W-361: a top-out before OLD_TIMEOUT_SECONDS
     SideStats side[2];
 } GameResult;
 
@@ -104,6 +115,7 @@ static GameState *makeBot(BotSpec spec) {
     applyOverrides(&gs->botWeights, spec.preset);
     BotWeights w = gs->botWeights;
     configureBotState(gs, &w, spec.character >= 0 ? spec.character : botPresetCharacter(spec.preset));
+    if (getenv("BOTDUEL_NOFINALE")) gs->finale.enabled = false;
     return gs;
 }
 
@@ -167,8 +179,9 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
     float interval = botPaceInterval(s);
     *timer += dt;
     if (*timer > interval) *timer = interval;
-    if (bothAlive && *timer >= interval && botHasStamina(s)) {
-        *timer -= interval;
+    // W-360: as in main.c, a low fuse makes the bot place ahead of its pace
+    if (bothAlive && (*timer >= interval || fuseUrgent(s)) && botHasStamina(s)) {
+        *timer = *timer >= interval ? *timer - interval : 0.0f;
         int cleared = s->linesCleared, sentBefore = s->linesSent, pendingBefore = s->linesToRecieve;
         int piecesBefore = s->piecesPlaced;
         botTickAuto(s);
@@ -203,6 +216,11 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
     if (pending && s->garbageTimer <= 0) {
         s->garbageTimer = s->garbageInterval;
         recieveLines(s);
+    }
+    if (bothAlive) {
+        fuseTick(s, dt, false);
+        // both sides' clocks run together, so each reads its own
+        finaleAdvance(s, s->elapsedTime, false);
     }
     s->elapsedTime += dt;
 }
@@ -248,12 +266,14 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         r.side[spec].digAttack = g[i]->garbageClearAttack;
         r.side[spec].attackTotal = g[i]->attackTotal;
         r.side[spec].deaths = g[i]->dead ? 1 : 0;
+        r.side[spec].fuseLocks = g[i]->fuse.locks;
         BotPlanStats ps = botPlanStats(g[i]);
         r.side[spec].openers = ps.openersDone + ps.dpcDone;   // book openers + DPC loops completed
         if (getenv("BOTDUEL_PLANDEBUG")) fprintf(stderr, "seat %d: started %d done %d dpc %d planned %d pcs %d fallbacks %d\n", i, ps.openersStarted, ps.openersDone, ps.dpcDone, ps.plannedPieces, ps.pcSolved, ps.fallbacks);
     }
     r.winner = seatWinner == 2 ? 2 : (swapSeats ? 1 - seatWinner : seatWinner);
     r.timeout = timeout;
+    r.earlyTopOut = !timeout && t < OLD_TIMEOUT_SECONDS;
     freeGameState(g[0]);
     freeGameState(g[1]);
     return r;
@@ -268,11 +288,11 @@ typedef struct {
     int maxCombo;
     double charge;
     long clears, digClears, digAttack, attackTotal;
-    long stackSum, garbageSum, deaths;
+    long stackSum, garbageSum, deaths, fuseLocks;
 } SideTally;
 typedef struct {
     double winsA, winsB;
-    int draws, games, timeouts;
+    int draws, games, timeouts, earlyTopOuts;
     double seconds;
     SideTally side[2];
 } Tally;
@@ -286,6 +306,7 @@ static void addSide(SideTally *t, const SideStats *s) {
     t->stackSum += s->stackSum;
     t->garbageSum += s->garbageSum;
     t->deaths += s->deaths;
+    t->fuseLocks += s->fuseLocks;
     if (s->maxCombo > t->maxCombo) t->maxCombo = s->maxCombo;
 }
 
@@ -318,6 +339,7 @@ static void runPairings(const Pairing *pairs, int nPairs, int gamesPerPair, int 
             Tally *t = &tally[r.task];
             t->games++;
             t->timeouts += r.timeout;
+            t->earlyTopOuts += r.earlyTopOut;
             t->seconds += r.seconds;
             addSide(&t->side[0], &r.side[0]);
             addSide(&t->side[1], &r.side[1]);
@@ -356,6 +378,7 @@ static void mergeSide(SideTally *into, const SideTally *t) {
     into->stackSum += t->stackSum;
     into->garbageSum += t->garbageSum;
     into->deaths += t->deaths;
+    into->fuseLocks += t->fuseLocks;
     if (t->maxCombo > into->maxCombo) into->maxCombo = t->maxCombo;
 }
 static void roundRobin(int difficulty, int games, int jobs) {
@@ -390,7 +413,8 @@ static void roundRobin(int difficulty, int games, int jobs) {
         }
         fprintf(g_out, " %.0f |\n", overall[i]);
     }
-    int draws = 0, totalGames = 0, timeouts = 0;
+    int draws = 0, totalGames = 0, timeouts = 0, early = 0;
+    long fuseLocks = 0;
     double secs = 0, presetSecs[16] = {0};
     int presetGames[16] = {0};
     SideTally per[16];
@@ -398,6 +422,8 @@ static void roundRobin(int difficulty, int games, int jobs) {
     for (int k = 0; k < np; k++) {
         draws += tally[k].draws;
         timeouts += tally[k].timeouts;
+        early += tally[k].earlyTopOuts;
+        fuseLocks += tally[k].side[0].fuseLocks + tally[k].side[1].fuseLocks;
         totalGames += tally[k].games;
         secs += tally[k].seconds;
         int a = pairs[k].a.preset, b = pairs[k].b.preset;
@@ -406,8 +432,10 @@ static void roundRobin(int difficulty, int games, int jobs) {
         presetSecs[a] += tally[k].seconds; presetSecs[b] += tally[k].seconds;
         presetGames[a] += tally[k].games; presetGames[b] += tally[k].games;
     }
-    fprintf(g_out, "games %d, timeouts %d (decided by raw attack), draws %d, mean length %.1f s\n\n",
-            totalGames, timeouts, draws, secs / totalGames);
+    fprintf(g_out, "games %d, timeouts %d at %.0f s (decided by raw attack), draws %d, mean length %.1f s\n",
+            totalGames, timeouts, MAX_GAME_SECONDS, draws, secs / totalGames);
+    fprintf(g_out, "ended by a top-out before %.0f s: %d of %d (%.0f%%); fuse locks: %ld\n\n",
+            OLD_TIMEOUT_SECONDS, early, totalGames, 100.0 * early / totalGames, fuseLocks);
     printStatsHeader();
     for (int i = 0; i < n; i++) printStats(botPresetName(i), &per[i], presetSecs[i], presetGames[i]);
 }
@@ -501,6 +529,7 @@ static void solo(int preset, int difficulty, int pieces, int seeds) {
     int tetrises = 0, deaths = 0;
     for (int k = 0; k < seeds; k++) {
         GameState *gs = makeBot((BotSpec){ preset, difficulty, -1 });
+        gs->finale.enabled = false;   // clean-board efficiency: no rising rows
         seedGame(gs, 777u + (unsigned)k * 31u);
         srand(4242u + (unsigned)k);
         SideStats st;
@@ -539,6 +568,7 @@ static void staminaCaps(void) {
         GameState *gs = makeBot((BotSpec){ 0, 6, c });
         gs->botWeights.pps = 50.0f;
         gs->botWeights.staminaPace = 0;
+        gs->finale.enabled = false;
         seedGame(gs, 42);
         float timer = 0, t = 0;
         int at10 = 0;

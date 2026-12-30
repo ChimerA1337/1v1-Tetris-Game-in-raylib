@@ -1,6 +1,7 @@
 #include "model/abilities.h"
 #include "view/theme.h"
 #include "model/foresight.h"
+#include "model/finale.h"
 #include "model/tetorisuLogic.h"
 #include "model/minos.h"
 #include "model/board.h"
@@ -183,7 +184,8 @@ void detonateZone(GameState *gameState) {
             }
         }
     applyBufferTint(board, gameState->settings);
-    int sent = lines > 0 ? (int)lround(lines * gameState->damageMultiplier) : 0;
+    // W-361: the finale's multiplier applies to the release like any attack
+    int sent = lines > 0 ? (int)lround(lines * gameState->damageMultiplier * finaleAttackMult(gameState)) : 0;
     gameState->zenReleaseLines = lines;
     gameState->zenReleaseSent = sent;
     gameState->zenReleaseSerial++;

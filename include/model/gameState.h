@@ -24,6 +24,7 @@ typedef struct CheatState {
     bool noStamina;         // stamina stays full
     bool botPaused;         // vs bot: the bot makes no moves
     bool botSpeedSet;       // vs bot: /speed changed the bot's pace (restored on reset)
+    bool noFuse;            // W-360: the incense fuse stays out (yours and the bot's)
     float botPpsOrig;
     int botIgnoreStaminaOrig;
     int botStaminaPaceOrig;
@@ -59,6 +60,28 @@ typedef struct BotWeights {
     double tSlot;
 } BotWeights;
 #define GARBAGE_PACKETS_MAX 8
+// W-360 incense fuse (model/fuse.h): the minimum speed. Each new active piece
+// gets FUSE_SECONDS of game time; at 0 it hard-drops where it is.
+typedef struct FuseState {
+    bool enabled;       // the mode has a fuse (vs bot, online); off in Just me and Settings
+    float timer;        // seconds left on the active piece
+    bool holdUsed;      // this piece's one hold refresh is spent
+    int tickStage;      // the last warning tick played (half seconds left)
+    int locks;          // fuse locks this round
+    int lockSerial;     // fuse locks ever (never reset; the view flares on a change)
+    bool remoteKnown;   // online: the peer's packets carry its fuse
+    float remoteFrac;   // online: the peer's fuse left, 1..0 (-1: no fuse)
+} FuseState;
+// W-361 festival finale (model/finale.h): the overtime that makes a round end.
+typedef struct FinaleState {
+    bool enabled;       // the mode has a finale (vs bot, online with a peer that has it)
+    float clock;        // the round time it has reached (never goes back in a round)
+    int step;           // heat steps reached (the attack multiplier is 1.1^step)
+    int rowsRisen;      // rising rows so far
+    int announceSerial; // steps announced ever (never reset; the view reacts)
+    bool peerKnown;     // online: the peer's packets carry the finale clock
+    float hostOffset;   // online joiner: host clock minus own elapsed time
+} FinaleState;
 typedef struct GameState {
     struct GameState *botState;
     BotPlan *botPlan;       // scripted bot play (model/botplan.c), NULL until used
@@ -250,6 +273,8 @@ typedef struct GameState {
     int lastClearGarbageRows;
     int garbageClears;
     int garbageClearAttack;
+    FuseState fuse;         // W-360
+    FinaleState finale;     // W-361
     CheatState cheats;      // W-322
     ChatState *chat;        // W-321: lobby + match chat log and input (net/chat.c)
 } GameState;

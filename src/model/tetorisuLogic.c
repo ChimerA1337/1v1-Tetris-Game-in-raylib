@@ -17,6 +17,8 @@
 #include "model/garbageClear.h"
 #include "model/replay.h"
 #include "model/cheats.h"
+#include "model/fuse.h"
+#include "model/finale.h"
 #include "net/network.h"
 #include "shared/characters.h"
 #include "shared/audio.h"
@@ -52,6 +54,7 @@ void spawnMinoNoDelete(GameState *gameState) {
     if (gameState->mino != NULL)
         gameState->mino->color = getMinoColor(gameState->mino->minoType);
     beginMinoTracking(gameState);
+    fuseNewPiece(gameState);   // W-360: every new piece, a fresh incense fuse
 }
 void setActionText(GameState *gameState, const char *text) {
     snprintf(gameState->actionText, sizeof(gameState->actionText), "%s", text);
@@ -95,6 +98,7 @@ void spawnMino(GameState *gameState) {
         gameState->mino->color = getMinoColor(gameState->mino->minoType);
     updatePreviewCol(gameState->previewCol, gameState->bags);
     spawnGhostMino(gameState);
+    fuseNewPiece(gameState);
 }
 void spawnGhostMinoNoDelete(GameState *gameState) {
     Mino *ghostMino = copyMino(gameState->mino);
@@ -357,6 +361,10 @@ void resetGameSeeded(GameState *gameState, unsigned seed) {
     gameState->lastKickTest = -1;
     gameState->spinTier = 0;
     surgeReset(gameState);
+    finaleReset(gameState);   // W-361: the finale is per round
+    gameState->fuse.locks = 0;
+    gameState->fuse.remoteKnown = false;
+    gameState->fuse.remoteFrac = -1.0f;
     gameState->hold->hasMino = false;
     gameState->rightHold->hasMino = false;
     spawnMinoNoDelete(gameState);
@@ -723,7 +731,9 @@ int clearLines(GameState *gameState) {
         if (gameState->zoneActive) {
             cancel = zenCancel;
         } else {
-            double dmgMult = gameState->damageMultiplier;
+            // W-361: the finale's multiplier is one more factor of the same product
+            double finaleMult = finaleAttackMult(gameState);
+            double dmgMult = gameState->damageMultiplier * finaleMult;
             if (gameState->spikeTimer > 0 && gameState->pendingSpinType == MinoT)
                 dmgMult *= SPIKE_MULT;
             // All-mini: only a full T-spin is a spin for damage; S/Z/L/J/I spins
@@ -739,7 +749,7 @@ int clearLines(GameState *gameState) {
             // W-330 Surge: a broken streak of 4+ sends its surge with this clear,
             // in three segments, through the character's damage multiplier and
             // the same 1:1 cancelling (the clear's own attack cancels first)
-            int surge = surgeBase > 0 ? (int)floor(surgeBase * gameState->damageMultiplier + 1e-9) : 0;
+            int surge = surgeBase > 0 ? (int)floor(surgeBase * gameState->damageMultiplier * finaleMult + 1e-9) : 0;
             int seg[SURGE_SEGMENTS], segLeft[SURGE_SEGMENTS], attackLeft = 0;
             surgeSplit(surge, seg);
             cancel = surgeCancel(attack, seg, gameState->linesToRecieve, &attackLeft, segLeft);

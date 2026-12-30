@@ -109,3 +109,12 @@ many "royalty-free" licences forbid redistributing the files.
   the big drum. They overlap, so each peaks at 0.55 at most (all three
   together reach 0.7), at -5, -4.5 and -2.5 dB. They load outside
   `soundFiles[]` (`playTheoryCrashSfx`).
+- The incense fuse and the festival finale (W-360/361, `finale_sounds()`):
+  `fuse_tick` is the fuse's last 2 s, one tick per half second, only for
+  your own fuse: a pp woodblock click up a fourth with a faint high bell, 21
+  dB under the hard drop so it warns without competing with the clears (the
+  game plays the last tick 3 semitones up). `taiko_roll` announces each
+  finale step every 15 s: nine taiko strokes that speed up and swell over
+  0.55 s, the odd ones a semitone lower like a second hand, closed by the
+  big drum and a hand drum, at -10 dB, the B2B tier cues' level. Both are in
+  `soundFiles[]`.
