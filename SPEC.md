@@ -229,7 +229,8 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
     fill the field (20), every zen line clears at once and the stack drops.
     The release is one attack of `round(zen lines × damage multiplier)`
     (Jiawei: 0.8 per line, so 10 lines send 8). Like any attack it cancels
-    pending garbage first and charges abilities before cancelling. It shows
+    pending garbage first. It adds **no ability charge**, and neither do
+    clears during Zen, so a Zen can never pay for the next one. It shows
     as a "ZEN N LINES" callout and can be the match's best clear.
   - The line check runs at once when Zen starts and after the release, so a
     full row never waits for the next piece.
@@ -256,7 +257,8 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 exists (§10). Lisa has it. Jiawei and Blank have none yet and show their crest
 seal wherever art would go; dropping a folder in for them needs no code change.
 
-- **Charge** comes from attack (raw lines, before cancelling) and from Zen sends.
+- **Charge** comes from attack (raw lines, before cancelling). Zen sends, the
+  clears during Zen and the release, add none.
 - The ability bar under the board shows A/S/D with key letters, cost and
   cooldown (Jiawei's A: its undo charges).
 - **Spell callouts:** each clear and ult of Jiawei and Lisa has a spell entry in
