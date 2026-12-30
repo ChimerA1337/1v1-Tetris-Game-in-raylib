@@ -2406,3 +2406,24 @@ void test_forget_the_theory_stall_holds_every_placement(void) {
     freeGame(l);
     freeGame(gs);
 }
+// A soft-dropped piece rides up with landed garbage, by exactly the rows that
+// landed, instead of ending up inside the stack (and never above row 0).
+void test_garbage_lifts_soft_dropped_piece(void) {
+    GameState *gs = makeGame();
+    setupO(gs);
+    gs->defenceMultiplier = 1.0f;
+    softDrop(gs);   // to the floor, not locked
+    int y0 = gs->mino->anchor->y, y3 = gs->mino->block3->y;
+    gs->linesToRecieve = 6;
+    recieveLines(gs);
+    CHECK(gs->mino->anchor->y == y0 - 6);
+    CHECK(gs->mino->block3->y == y3 - 6);
+    CHECK(isLocationLegal(gs));
+    CHECK(gs->ghostMino->anchor->y == gs->mino->anchor->y);   // the ghost rests under it again
+    // near the top it stops at row 0
+    gs->mino->anchor->y = 1; gs->mino->block1->y = 1;
+    gs->mino->block2->y = 2; gs->mino->block3->y = 2;
+    liftActiveMino(gs, 5);
+    CHECK(gs->mino->anchor->y == 0 && gs->mino->block2->y == 1);
+    freeGame(gs);
+}

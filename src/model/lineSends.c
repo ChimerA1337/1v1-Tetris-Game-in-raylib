@@ -1,6 +1,8 @@
 #include "raylib.h"
 #include "view/theme.h"
 #include "model/lineSends.h"
+#include "model/tetorisuLogic.h"
+#include "model/minos.h"
 #include "model/combat.h"
 #include "model/surge.h"
 #include "view/particles.h"
@@ -31,6 +33,7 @@ void recieveLines(GameState *gameState) {
         total += count;
     }
     gameState->garbagePacketCount = 0;
+    liftActiveMino(gameState, total);
     playSfx(SFX_GARBAGE);
     spawnGarbagePuff(gameState);
     gameState->boards->leftBoard->pushAnim = GARBAGE_PUSH_DURATION;
@@ -40,6 +43,20 @@ void recieveLines(GameState *gameState) {
     for (int x = 0; x < board->xBlocks && !gameState->dead; x++)
         for (int y = 0; y < BUFFER_ROWS; y++)
             if (getBlock(board, x, y)->occupied) { gameState->dead = true; break; }
+}
+void liftActiveMino(GameState *gameState, int rows) {
+    Mino *m = gameState->mino;
+    if (m == NULL || rows <= 0) return;
+    int top = m->anchor->y;
+    if (m->block1->y < top) top = m->block1->y;
+    if (m->block2->y < top) top = m->block2->y;
+    if (m->block3->y < top) top = m->block3->y;
+    if (rows > top) rows = top;   // never above row 0
+    if (rows > 0) moveMinoY(m, -rows);
+    if (gameState->ghostMino != NULL) {
+        copyMinoPosition(m, gameState->ghostMino);
+        softDropGhost(gameState);
+    }
 }
 void recieveLine(GameState *gameState, int ignoredColumn) {
     Board *board = gameState->boards->leftBoard;

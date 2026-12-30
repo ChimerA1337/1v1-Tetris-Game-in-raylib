@@ -173,6 +173,9 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
   timer refills over the character's drain interval (2.5-5 s), so a quick
   second attack lands sooner.
 - Incoming lines are divided by the receiver's defence multiplier (rounded).
+- When garbage lands (or a finale row rises), the falling piece moves up by
+  the same number of rows, stopping at the top, so a soft-dropped piece never
+  ends up inside the stack (`liftActiveMino`).
 - The queue is kept as packets, each with one hole column chosen at random
   when it lands: plain attacks share one packet (so a batch of them has one
   hole), each surge segment is a packet of its own. Cancelling takes the

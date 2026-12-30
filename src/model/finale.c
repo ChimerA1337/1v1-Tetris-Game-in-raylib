@@ -65,14 +65,7 @@ void finaleRiseRow(GameState *gs) {
     recieveLine(gs, hole);
     board->pushAnim = GARBAGE_PUSH_DURATION;
     undoClear(gs);   // like landed garbage: the rows it pushed cannot be lifted out
-    // the active piece rides up out of the new row
-    if (gs->mino != NULL) {
-        for (int up = 0; up < BUFFER_ROWS && !isLocationLegal(gs); up++) moveMinoY(gs->mino, -1);
-        if (gs->ghostMino != NULL) {
-            copyMinoPosition(gs->mino, gs->ghostMino);
-            softDropGhost(gs);
-        }
-    }
+    liftActiveMino(gs, 1);   // the active piece rides up with the stack
     for (int x = 0; x < board->xBlocks && !gs->dead; x++)
         for (int y = 0; y < BUFFER_ROWS; y++)
             if (getBlock(board, x, y)->occupied) { gs->dead = true; break; }
