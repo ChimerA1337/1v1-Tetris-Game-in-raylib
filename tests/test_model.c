@@ -2427,3 +2427,17 @@ void test_garbage_lifts_soft_dropped_piece(void) {
     CHECK(gs->mino->anchor->y == 0 && gs->mino->block2->y == 1);
     freeGame(gs);
 }
+// Clean Stacking cast again and again crosses bag boundaries: the spawn must
+// refill the bag itself instead of reading the freed piece (ASan catches it).
+void test_lisa_clean_stacking_across_bag_refills(void) {
+    GameState *gs = makeGame();
+    gs->characterId = CHARACTER_LISA;
+    for (int i = 0; i < 40; i++) {
+        gs->abilityCharge = CLEANSTACK_COST;
+        gs->cooldownD = 0;
+        CHECK(tryAbility(gs, 2));
+        CHECK(gs->mino != NULL);
+        CHECK(gs->mino->minoType >= 0 && gs->mino->minoType <= 6);
+    }
+    freeGame(gs);
+}

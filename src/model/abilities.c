@@ -11,6 +11,7 @@
 #include "shared/audio.h"
 #include "shared/spells.h"
 #include "view/particles.h"
+#include "view/preview.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -380,8 +381,10 @@ static bool tryCleanStack(GameState *gameState) {
                                          : THEME_WELL;
         }
     if (gameState->mino != NULL) freeMino(gameState->mino);
+    gameState->mino = NULL;
     undoClear(gameState);
-    spawnMinoNoDelete(gameState);
+    spawnMinoNoDelete(gameState);   // refills the bag itself if it ran out
+    updatePreviewCol(gameState->previewCol, gameState->bags);
     if (gameState->ghostMino != NULL) {
         copyMinoPosition(gameState->mino, gameState->ghostMino);
         softDropGhost(gameState);

@@ -26,6 +26,7 @@
 #include "view/particles.h"
 #include <math.h>
 void spawnMinoNoDelete(GameState *gameState) {
+    gameState->mino = NULL;   // callers free the old piece first: never read it again
     switch(getNextMino(gameState->bags->bag1, gameState->bags->size)) {
         case I_MINO:
             gameState->mino = spawnI(gameState->boards->leftBoard);
@@ -48,6 +49,10 @@ void spawnMinoNoDelete(GameState *gameState) {
         case Z_MINO:
             gameState->mino = spawnZ(gameState->boards->leftBoard);
             break;
+        case REFRESH_BAG:   // the bag ran out (Clean Stacking, Undo...): refill, then spawn
+            refreshBags(gameState->bags);
+            spawnMinoNoDelete(gameState);
+            return;
         default:
             printf("\nbag gave a mino out of scope. ");
     }

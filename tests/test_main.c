@@ -233,6 +233,7 @@ void test_lisa_bag_switch_keeps_preview_queue(void);
 void test_lisa_spike_boosts_tspin_only(void);
 void test_lisa_clean_stacking_passive_and_ultimate(void);
 void test_lisa_clean_stacking_keeps_queue(void);
+void test_lisa_clean_stacking_across_bag_refills(void);
 void test_autolose_when_garbage_reaches_top_buffer_rows(void);
 void test_combo_action_text(void);
 void test_bot_weights_survive_double_slider_writes(void);
@@ -597,6 +598,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_lisa_spike_boosts_tspin_only);
     RUN_TEST(test_lisa_clean_stacking_passive_and_ultimate);
     RUN_TEST(test_lisa_clean_stacking_keeps_queue);
+    RUN_TEST(test_lisa_clean_stacking_across_bag_refills);
     RUN_TEST(test_autolose_when_garbage_reaches_top_buffer_rows);
     RUN_TEST(test_combo_action_text);
     RUN_TEST(test_bot_weights_survive_double_slider_writes);
