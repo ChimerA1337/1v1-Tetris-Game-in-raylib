@@ -33,13 +33,13 @@ void test_series_bo3_round_flow(void) {
     CHECK(!seriesRoundOver(&s, 1, SERIES_SIDE_CLIENT));
     CHECK(!seriesRoundOver(&s, 1, SERIES_SIDE_HOST));
     CHECK(s.wins[0] == 1 && s.wins[1] == 0);
-    CHECK(seriesTick(&s, 2.9f) == SERIES_STEP_NONE);
+    CHECK(seriesTick(&s, SERIES_SCORE_HOLD - 0.1f) == SERIES_STEP_NONE);
     CHECK(seriesTick(&s, 0.2f) == SERIES_STEP_NEXT_ROUND);
     seriesStartRound(&s, 2);
     CHECK(!seriesRoundOver(&s, 1, SERIES_SIDE_CLIENT));  // stale round number
     CHECK(seriesRoundOver(&s, 2, SERIES_SIDE_CLIENT));
     CHECK(s.phase == MATCH_ROUND_OVER && seriesLeader(&s) == -1);
-    CHECK(seriesTick(&s, 3.0f) == SERIES_STEP_NEXT_ROUND);
+    CHECK(seriesTick(&s, SERIES_SCORE_HOLD) == SERIES_STEP_NEXT_ROUND);
     seriesStartRound(&s, 3);
     CHECK(seriesRoundOver(&s, 3, SERIES_SIDE_HOST));
     CHECK(seriesDecided(&s));

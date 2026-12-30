@@ -45,6 +45,9 @@ Color seriesViewDigitColor(const SeriesView *v, bool self);
 void drawSeriesScoreCard(GameState *gameState);
 // The card for `v` in rect `r` on a screen of sw x sh.
 void drawSeriesViewCard(const SeriesView *v, Rectangle r, float sw, float sh);
+// W-391: the card growing from rect `from` (the round chip; zero: in place)
+// to `r`, grow 0..1; the sky dims with it.
+void drawSeriesViewCardGrow(const SeriesView *v, Rectangle from, Rectangle r, float sw, float sh, float grow);
 // Small "1 - 0  Bo3" record at the top during a series.
 void drawSeriesRecord(GameState *gameState);
 // W-370: vs bot, right of the match timer at any resolution ("2 - 1  Bo5").

@@ -217,6 +217,7 @@ static void fillStateUpdate(GameState *gameState, uint32_t tick, StateUpdate *st
     netEncodeZen(gameState, state);
     netEncodeSurge(gameState, state);
     netEncodeStall(gameState, state);
+    netEncodeLand(gameState, state);
     Hold *hold = gameState->hold;
     state->holdHasMino = hold->hasMino ? 1 : 0;
     state->holdMinoType = (uint8_t)hold->minoType;
@@ -332,6 +333,17 @@ void netDecodeStall(GameState *gameState, const StateUpdate *state, bool hasFuse
         gameState->finale.hostOffset = host - gameState->elapsedTime;
     }
 }
+void netEncodeLand(const GameState *gameState, StateUpdate *state) {
+    state->landSerial = (uint8_t)(gameState->garbageLandSerial & 0xff);
+    int n = gameState->garbageLandLines;
+    state->landLines = (uint8_t)(n < 0 ? 0 : (n > 255 ? 255 : n));
+}
+void netDecodeLand(GameState *gameState, const StateUpdate *state, bool hasLand) {
+    gameState->remoteLandKnown = hasLand;
+    if (!hasLand) return;
+    gameState->remoteLandSerial = state->landSerial;
+    gameState->remoteLandLines = state->landLines;
+}
 float netFinaleClock(const GameState *gameState) {
     const NetworkState *network = gameState->networkState;
     float clock = gameState->elapsedTime;
@@ -339,9 +351,10 @@ float netFinaleClock(const GameState *gameState) {
     return clock;
 }
 static void applyStateUpdate(GameState *gameState, const StateUpdate *state, bool hasMeters, bool hasZen,
-                             bool hasSurge, bool hasFuse, bool hasFinale) {
+                             bool hasSurge, bool hasFuse, bool hasFinale, bool hasLand) {
     applyRemoteAttack(gameState, state, hasSurge);
     netDecodeStall(gameState, state, hasFuse, hasFinale);
+    netDecodeLand(gameState, state, hasLand);
     netDecodeZen(gameState, state, hasZen);
     gameState->remoteMeterKnown = hasMeters;
     if (hasMeters) {
@@ -771,12 +784,13 @@ void handleNetMessage(GameState *gameState, NetMessage *message, char *payload, 
             bool hasSurge = payloadLen >= STATE_UPDATE_SURGE_END;
             bool hasFuse = payloadLen >= STATE_UPDATE_FUSE_END;
             bool hasFinale = payloadLen >= STATE_UPDATE_FINALE_END;
+            bool hasLand = payloadLen >= STATE_UPDATE_LAND_END;
             if (inMatch && state.round != series->round) break;
             if (inMatch && payloadLen >= STATE_UPDATE_SEED_END && state.roundSeed != network->roundSeed) break;
             if (state.tick <= network->lastRemoteTick) break;
             network->lastRemoteTick = state.tick;
             if (!netRoundLive(network)) state.linesSent = network->lastRemoteLinesSent;
-            applyStateUpdate(gameState, &state, hasMeters, hasZen, hasSurge, hasFuse, hasFinale);
+            applyStateUpdate(gameState, &state, hasMeters, hasZen, hasSurge, hasFuse, hasFinale, hasLand);
             break;
         }
         case MSG_SNAPSHOT: {

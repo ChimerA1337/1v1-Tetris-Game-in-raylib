@@ -47,6 +47,14 @@ typedef enum SfxId {
     SFX_LINE_TRIPLE,
     SFX_FUSE_TICK,      // W-360: the incense fuse's last 2 s, a soft tick each half second
     SFX_TAIKO_ROLL,     // W-361: each finale step ("the lanterns burn down")
+    SFX_ROUNDEND_DON,   // W-391 the round end (view/roundEnd.c): the KO moment
+    SFX_ROUNDEND_LAUNCH,  // the loser's stack goes up as a firework shell
+    SFX_ROUNDEND_BURST,   // ... and bursts (its boom lands ZEN_SEAL_HIT into the file)
+    SFX_ROUNDEND_SWEEP,   // the winner's field is swept
+    SFX_ROUNDEND_KO,      // the KO pose falls in
+    SFX_ROUNDEND_STAMP,   // the hanko lands
+    SFX_ROUNDEND_WIN,     // the banner drops
+    SFX_ROUNDEND_POP,     // a speech bubble pops
     SFX_NUM
 } SfxId;
 void initAudio(void);

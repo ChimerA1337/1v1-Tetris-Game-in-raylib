@@ -32,6 +32,9 @@ EFFECTS = {"projectile": "fx-tpiece.png", "trail": "fx-thread.png",
            "impact": "fx-impact.png", "sparkle": "fx-sparkle.png"}
 
 
+# The round end's bubble lines (line_win / line_ko in art.txt).
+ROUND_END_LINES = {"lisa": ("Textbook!", "Not in the book\u2026")}
+
 def resize_sheet(src, src_frame, dst_frame, out):
     im = Image.open(src).convert("RGBA")
     cols, rows = im.width // src_frame[0], im.height // src_frame[1]
@@ -102,7 +105,12 @@ def main():
         for key, fname in EFFECTS.items():
             shutil.copyfile(os.path.join(cutin, fname), os.path.join(out_dir, fname))
             lines.append(f"{key}={fname}")
-    with open(os.path.join(out_dir, "art.txt"), "w") as f:
+    # ROUND_END_SPEC D4: the round end's speech-bubble lines
+    if name in ROUND_END_LINES:
+        win, ko = ROUND_END_LINES[name]
+        lines.append(f"line_win={win}")
+        lines.append(f"line_ko={ko}")
+    with open(os.path.join(out_dir, "art.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print(f"wrote {out_dir}")
 

@@ -2,6 +2,7 @@
 #include "view/theme.h"
 #include "view/block.h"
 #include "model/board.h"
+#include "view/roundEnd.h"
 #include <stdlib.h>
 #include "shared/settings.h"
 #include "shared/definitions.h"
@@ -108,7 +109,8 @@ static void drawBoardFramedInner(Board *board, Settings *settings, Color frame, 
         DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);
     for (int j = bufferRows + 1; j < board->yBlocks; j++)
         DrawRectangleRec((Rectangle){ x, top + j * bs, w, 1 }, grid);
-    for (int i = 0; i < board->xBlocks; i++)
+    bool cells = !roundEndHidesCells(board);   // W-391: the round-end beat draws them from its copy
+    for (int i = 0; i < board->xBlocks && cells; i++)
         for (int j = 0; j < board->yBlocks; j++) {
             Block *b = getBlock(board, i, j);
             if (!b->occupied) continue;

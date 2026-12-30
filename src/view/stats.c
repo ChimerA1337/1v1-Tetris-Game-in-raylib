@@ -1,3 +1,4 @@
+#include "view/roundEnd.h"
 #include "model/botSeries.h"
 #include "view/scoreCard.h"
 #include "raylib.h"
@@ -275,6 +276,7 @@ void drawClearFx(GameState *gameState) {
     }
 }
 void drawLockFx(GameState *gameState) {
+    if (roundEndHidesPiece(0)) return;   // W-391: the round-end beat owns the boards
     if (!gameState->lockFxActive) return;
     Settings *settings = gameState->settings;
     Board *board = gameState->boards->leftBoard;
@@ -402,6 +404,7 @@ void drawHoldActionBar(GameState *gameState) {
                holdActionProgress(&gameState->holdAction), accent);
 }
 void drawGarbageWarning(GameState *gameState) {
+    if (roundEndHidesPiece(0)) return;   // W-391
     if (gameState->linesToRecieve <= 0) return;
     Board *board = gameState->boards->leftBoard;
     Settings *settings = gameState->settings;

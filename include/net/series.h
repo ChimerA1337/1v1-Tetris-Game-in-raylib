@@ -7,9 +7,10 @@
 // the joiner applies it. Sides are fixed: 0 = host, 1 = joiner.
 #define SERIES_SIDE_HOST 0
 #define SERIES_SIDE_CLIENT 1
-// Seconds the score card stays up before the next round starts by itself,
-// and before the final result returns both players to the lobby.
-#define SERIES_SCORE_HOLD 3.0f
+// Seconds from a round's decision to the next round (the W-391 round-end
+// beat and its round chip; the host starts the next round, so both clients
+// follow its clock), and before the final result returns both to the lobby.
+#define SERIES_SCORE_HOLD 3.2f
 #define SERIES_FINAL_HOLD 5.0f
 typedef enum MatchPhase {
     MATCH_IDLE = 0,       // lobby / character select: no round running

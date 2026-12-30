@@ -4,12 +4,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "model/gameState.h"
-// W-273: the results card. Vs bot and solo it sits under the KO / WIN seal on
-// the player's board with Rematch / Menu; online it is a compact strip under
+// W-273: the results card. Vs bot and solo it sits on the player's board with
+// Rematch / Menu (vs bot after the W-391 round-end beat, at roundEndCardDelay); online it is a compact strip under
 // the series score card (no buttons: the next round starts by itself).
 #define RESULTS_CARD_W 340.0f
 #define RESULTS_CARD_H 262.0f
-#define RESULTS_DELAY 0.45f      // the seal lands first
+#define RESULTS_DELAY 0.45f      // solo: the KO stamp lands first (vs bot: roundEndCardDelay)
 #define RESULTS_STRIP_H 66.0f
 typedef struct ResultsStats {
     float pps;

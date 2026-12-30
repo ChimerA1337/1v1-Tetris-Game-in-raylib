@@ -6,6 +6,7 @@
 #include "view/menu.h"
 #include "net/series.h"
 #include "model/botSeries.h"
+#include "view/roundEnd.h"
 #include <math.h>
 #include <stdio.h>
 Rectangle scoreCardRectIn(float sw, float sh) {
@@ -103,22 +104,37 @@ static void drawPips(float cx, float y, int won, int need, bool rightAlign) {
         else DrawRing(c, r - 2, r, 0, 360, 24, THEME_PANEL_LINE);
     }
 }
+// W-391: online the card is the final round's only (between rounds the round
+// chip shows); it grows out of the chip at ROUND_END_FINAL_CARD_AT.
 void drawSeriesScoreCard(GameState *gameState) {
     if (!scoreCardVisible(gameState) || !IsWindowReady()) return;
+    const Series *s = &gameState->networkState->series;
+    if (s->phase != MATCH_SERIES_OVER || s->phaseTime < ROUND_END_FINAL_CARD_AT) return;
     SeriesView v = seriesViewOnline(gameState->networkState);
-    drawSeriesViewCard(&v, scoreCardRect(), 1600, 900);
+    drawSeriesViewCardGrow(&v, roundEndChipRect(gameState), scoreCardRect(), 1600, 900,
+                           roundEndFinalCardGrow(s->phaseTime));
 }
 void drawSeriesViewCard(const SeriesView *v, Rectangle r, float sw, float sh) {
+    drawSeriesViewCardGrow(v, r, r, sw, sh, 1.0f);
+}
+void drawSeriesViewCardGrow(const SeriesView *v, Rectangle from, Rectangle r, float sw, float sh, float grow) {
     if (!IsWindowReady()) return;
     const Series *s = v->series;
-    float in = fminf(1.0f, s->phaseTime / 0.25f);
-    float ease = in * in * (3.0f - 2.0f * in);
-    DrawRectangle(0, 0, (int)sw, (int)sh, ColorAlpha(THEME_SKY_LOW, 0.55f * ease));
-    r.y += (1.0f - ease) * 24.0f;
+    grow = grow < 0 ? 0 : (grow > 1 ? 1 : grow);
+    // the sky dims with the final card only, as it grows
+    DrawRectangle(0, 0, (int)sw, (int)sh, ColorAlpha(THEME_SKY_LOW, 0.55f * grow));
+    if (from.width > 0 && grow < 1.0f) {
+        r = (Rectangle){ from.x + (r.x - from.x) * grow, from.y + (r.y - from.y) * grow,
+                         from.width + (r.width - from.width) * grow, from.height + (r.height - from.height) * grow };
+    }
+    // the panel grows; what is written in it comes in over the last 40 %
+    float ease = grow < 0.6f ? 0.0f : (grow - 0.6f) / 0.4f;
+    float panel = from.width > 0 ? 1.0f : grow;
     bool final = s->phase == MATCH_SERIES_OVER;
     bool won = winsSelf(v) > winsPeer(v);
     Color edge = final ? (won ? THEME_GOLD : THEME_VERMILION) : THEME_PANEL_LINE;
-    uiPanel(r, 22, ColorAlpha(THEME_PANEL, 0.97f * ease), ColorAlpha(edge, ease), final ? 3.0f : 2.0f);
+    uiPanel(r, 22, ColorAlpha(THEME_PANEL, 0.97f * panel), ColorAlpha(edge, panel), final ? 3.0f : 2.0f);
+    if (ease <= 0.0f) return;
     char title[48], footer[128];
     seriesViewTitle(v, title, sizeof(title));
     seriesViewFooter(v, footer, sizeof(footer));

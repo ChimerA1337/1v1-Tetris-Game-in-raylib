@@ -33,6 +33,10 @@ void recieveLines(GameState *gameState) {
         total += count;
     }
     gameState->garbagePacketCount = 0;
+    if (total > 0) {   // W-390: the hurt cut-in fires on this, not on the queueing
+        gameState->garbageLandSerial++;
+        gameState->garbageLandLines = total;
+    }
     liftActiveMino(gameState, total);
     playSfx(SFX_GARBAGE);
     spawnGarbagePuff(gameState);
