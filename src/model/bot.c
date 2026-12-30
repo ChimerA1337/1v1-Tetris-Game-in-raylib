@@ -24,12 +24,16 @@
 // Speed, search depth, mistakes and garbage reaction come from the difficulty
 // step (DIFFICULTIES below), and the multipliers stay at 1.0.
 static const char *const PRESET_NAMES[BOT_PRESET_COUNT_ALL] = {
-    "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid", "6-3 Learned"
+    "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid", "Downstacker",
+    "6-3 Learned"
 };
 // W-181/W-230: every playstyle but the All-rounder and the Opener Kid always
 // plays one character; those two play none (the bot menu's own stamina values).
+// W-341: the Downstacker plays none. Its clears are mostly dig clears, already
+// sent at half (W-331), and Jiawei's 0.8 damage on top left it far behind on
+// attack in botduel (Lisa's 0.5 defence doubles what it has to dig).
 static const int PRESET_CHARACTERS[BOT_PRESET_COUNT_ALL] = {
-    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, 0, 0
+    0, CHARACTER_LISA, CHARACTER_JIAWEI, CHARACTER_LISA, CHARACTER_LISA, 0, 0, 0
 };
 #define ALLROUNDER_WEIGHTS \
     .landingHeight = -3.5, .linesCleared = -1.0, .rowTransitions = -3.2, \
@@ -58,6 +62,12 @@ static const BotWeights PRESETS[BOT_PRESET_COUNT_ALL] = {
       .attack = 3.0, .tSlot = 3.0, .strategy = BOT_STRATEGY_SIX_THREE },
     // Opener Kid: SDPC or MS2, then DPC; All-rounder once garbage lands.
     { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_OPENER_KID },
+    // Downstacker (W-341): low stack, digs garbage and the lowest hole first,
+    // takes any clear; no Tetris well, T-slot or combo bonus (downstackTerm).
+    { .landingHeight = -5.0, .linesCleared = 3.0, .rowTransitions = -3.0,
+      .colTransitions = -9.0, .holes = -12.0, .wellSums = -2.0,
+      .bumpiness = -0.8, .tSpin = 0.0, .tetorisu = 0.0, .perfectClear = 5.0, .combo = 0.0,
+      .attack = 1.0, .tSlot = 0.0, .strategy = BOT_STRATEGY_DOWNSTACK },
     // 6-3 Learned (W-251): its own search and feature weights (feat63.c); the
     // fields here only keep the generic code paths sane.
     { ALLROUNDER_WEIGHTS, .strategy = BOT_STRATEGY_SIX_THREE_LEARNED },
@@ -381,6 +391,30 @@ static double tSlotTerm(bool occ[10][24], int width, int height, const int heigh
     if (lines < 0) return 0.0;
     return wt->tSlot * (1 + lines) - wt->holes - 2.0 * wt->colTransitions;
 }
+// Downstacker (W-341): the stack's total height costs, every filled cell over
+// a hole (its cover) costs, the cover over the lowest hole costs twice, and
+// each row with a hole in it costs, so the cheapest boards are low and dug out.
+#define DS_HEIGHT_W 0.4
+#define DS_COVER_W 1.5
+#define DS_LOWEST_COVER_W 1.5
+#define DS_HOLE_ROW_W 3.0
+static double downstackTerm(bool occ[10][24], int width, int height, const int heights[10], int strategy) {
+    if (strategy != BOT_STRATEGY_DOWNSTACK) return 0.0;
+    int total = 0, cover = 0, holeRows = 0, lowestRow = -1, lowestCover = 0;
+    bool rowHole[24] = { false };
+    for (int x = 0; x < width; x++) {
+        total += heights[x];
+        int above = 0;
+        for (int y = height - heights[x]; y < height; y++) {
+            if (occ[x][y]) { above++; continue; }
+            cover += above;
+            rowHole[y] = true;
+            if (y > lowestRow || (y == lowestRow && above > lowestCover)) { lowestRow = y; lowestCover = above; }
+        }
+    }
+    for (int y = 0; y < height && y < 24; y++) holeRows += rowHole[y];
+    return -DS_HEIGHT_W * total - DS_COVER_W * cover - DS_LOWEST_COVER_W * lowestCover - DS_HOLE_ROW_W * holeRows;
+}
 double botEvaluateGrid(bool occ[10][24], int width, int height,
                        int linesCleared, int landingHeight, bool tSpin,
                        int combo, const BotWeights *wt) {
@@ -464,6 +498,7 @@ double botEvaluateGrid(bool occ[10][24], int width, int height,
            + fourWideTerm(occ, width, height, heights, combo, wt->strategy)
            + sixThreeTerm(width, heights, wt->strategy)
            + lstGridTerm(width, heights, wt->strategy)
+           + downstackTerm(occ, width, height, heights, wt->strategy)
            + tSlotTerm(occ, width, height, heights, wt);
 }
 bool botSimulatePlacement(bool occ[10][24], int width, int height,
@@ -693,7 +728,33 @@ typedef struct {
     int width, height;
     const BotWeights *wt;
 } BotSearch;
-static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int combo) {
+// The rows the placement just simulated from `occ` (g_placed) clears among
+// the rows marked in rows24 (NULL: the bottom `band` rows).
+static int placedRowsCleared(bool occ[10][24], int width, int height, const bool *rows24, int band) {
+    int rows = 0;
+    for (int i = 0; i < 4; i++) {
+        int y = g_placed[i][1];
+        if (y < 0 || y >= height || y >= 24) continue;
+        if (rows24 != NULL ? !rows24[y] : y < height - band) continue;
+        bool seen = false;
+        for (int j = 0; j < i; j++) seen |= g_placed[j][1] == y;
+        if (seen) continue;
+        bool full = true;
+        for (int x = 0; x < width && full; x++) {
+            bool placed = false;
+            for (int j = 0; j < 4; j++) placed |= g_placed[j][0] == x && g_placed[j][1] == y;
+            full = occ[x][y] || placed;
+        }
+        rows += full;
+    }
+    return rows;
+}
+// W-341: what the Downstacker gets for each garbage row it clears. Garbage
+// rises from the floor and no own row ever goes under it, so on every board of
+// the search the garbage is the bottom `garbage` rows: the lookahead counts
+// its digs too.
+#define DS_DIG_BONUS 6.0
+static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int combo, int garbage) {
     if (depth >= s->depth) return 0.0;
     int type = s->queue[depth];
     BotMove moves[BOT_MAX_MOVES];
@@ -701,7 +762,8 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
     int tops[10];
     columnTops(occ, s->width, s->height, tops);
     double keptScore[BEAM_WIDTH];
-    int keptMove[BEAM_WIDTH], keptCombo[BEAM_WIDTH], kept = 0;
+    int keptMove[BEAM_WIDTH], keptCombo[BEAM_WIDTH], keptGarbage[BEAM_WIDTH], kept = 0;
+    bool dig = s->wt->strategy == BOT_STRATEGY_DOWNSTACK && garbage > 0;
     for (int i = 0; i < n; i++) {
         bool sim[10][24];
         memcpy(sim, occ, sizeof(sim));
@@ -712,6 +774,8 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
         double score = botEvaluateGrid(sim, s->width, s->height, lines, landing, spin == SPIN_FULL,
                                        comboAfter, s->wt)
                      + placementTerm(s->wt->strategy, type, false);
+        int dug = dig && lines > 0 ? placedRowsCleared(occ, s->width, s->height, NULL, garbage) : 0;
+        score += DS_DIG_BONUS * dug;
         int slot;
         if (kept < BEAM_WIDTH) slot = kept++;
         else if (score > keptScore[BEAM_WIDTH - 1]) slot = BEAM_WIDTH - 1;
@@ -719,10 +783,12 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
         keptScore[slot] = score;
         keptMove[slot] = i;
         keptCombo[slot] = comboAfter;
+        keptGarbage[slot] = garbage - dug;
         for (int k = slot; k > 0 && keptScore[k] > keptScore[k - 1]; k--) {
             double ts = keptScore[k]; keptScore[k] = keptScore[k - 1]; keptScore[k - 1] = ts;
             int tm = keptMove[k]; keptMove[k] = keptMove[k - 1]; keptMove[k - 1] = tm;
             int tc = keptCombo[k]; keptCombo[k] = keptCombo[k - 1]; keptCombo[k - 1] = tc;
+            int tg = keptGarbage[k]; keptGarbage[k] = keptGarbage[k - 1]; keptGarbage[k - 1] = tg;
         }
     }
     if (kept == 0) return -1e9;
@@ -733,7 +799,7 @@ static double beamValue(const BotSearch *s, bool occ[10][24], int depth, int com
         int lines = 0, landing = 0;
         int spin = SPIN_NONE;
         simulateMove(sim, tops, s->width, s->height, type, moves[keptMove[k]], &lines, &landing, &spin);
-        double total = keptScore[k] + beamValue(s, sim, depth + 1, keptCombo[k]);
+        double total = keptScore[k] + beamValue(s, sim, depth + 1, keptCombo[k], keptGarbage[k]);
         if (total > best) best = total;
     }
     return best;
@@ -763,21 +829,10 @@ static double garbageTerm(const GameState *gameState, const BotWeights *wt, bool
     return wt->garbageReaction * (2.0 * cancel - 8.0 * danger);
 }
 // W-331 garbage-clear penalty, at the root only (the lookahead keeps no row
-// history): does the placement just simulated from `occ` (g_placed) clear a
-// garbage row of the live board?
-static bool rootClearsGarbage(bool occ[10][24], int width, int height) {
-    for (int i = 0; i < 4; i++) {
-        int y = g_placed[i][1];
-        if (y < 0 || y >= height || y >= 24 || !g_ctx.garbageRow[y]) continue;
-        bool full = true;
-        for (int x = 0; x < width && full; x++) {
-            bool placed = false;
-            for (int j = 0; j < 4; j++) placed |= g_placed[j][0] == x && g_placed[j][1] == y;
-            full = occ[x][y] || placed;
-        }
-        if (full) return true;
-    }
-    return false;
+// history): how many garbage rows of the live board does the placement just
+// simulated from `occ` (g_placed) clear?
+static int rootGarbageRowsCleared(bool occ[10][24], int width, int height) {
+    return placedRowsCleared(occ, width, height, g_ctx.garbageRow, 0);
 }
 // What the penalty takes off the attack term botEvaluateGrid gave the clear.
 static double garbageClearLoss(const BotWeights *wt, bool sim[10][24], int width, int height,
@@ -804,6 +859,12 @@ static double b2bTerm(const GameState *gameState, const BotWeights *wt, int line
     bool broke = false;
     int b2b = gameState->b2b;
     int after = b2bAfterClear(b2b, lines, spinKind != SPIN_NONE, pc, &broke);
+    // W-341: the Downstacker never plays for the streak; a single that breaks
+    // it is as good as any other (the released surge still counts as a cancel).
+    if (wt->strategy == BOT_STRATEGY_DOWNSTACK) {
+        if (broke) *surgeOut = surgePower(b2b);
+        return 0.0;
+    }
     if (!broke) return after > b2b ? 0.5 * wt->attack : 0.0;
     int surge = surgePower(b2b);
     *surgeOut = surge;
@@ -832,6 +893,9 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
     s.wt = wt;
     s.depth = wt->lookahead < 1 ? 1 : (wt->lookahead > BOT_MAX_DEPTH ? BOT_MAX_DEPTH : wt->lookahead);
     int next = holdMode == 2 ? 1 : 0;
+    int garbageBand = 0;   // the live board's garbage rows, counted up from the floor
+    while (garbageBand < height && height - 1 - garbageBand < 24 && g_ctx.garbageRow[height - 1 - garbageBand])
+        garbageBand++;
     s.queue[0] = holdMode == 0 ? (int)gameState->mino->minoType
                : holdMode == 1 ? (int)gameState->hold->minoType : peekType(gameState, 0);
     for (int d = 1; d < s.depth; d++) s.queue[d] = peekType(gameState, next + d - 1);
@@ -853,7 +917,8 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
         int spin = SPIN_NONE;
         if (!simulateMove(sim, tops, width, height, s.queue[0], moves[i], &lines, &landing, &spin)) continue;
         int comboAfter = lines > 0 ? gameState->combo + 1 : 0;
-        bool dig = lines > 0 && !gameState->zoneActive && rootClearsGarbage(occ, width, height);   // Zen banks at full value
+        int dugRows = lines > 0 ? rootGarbageRowsCleared(occ, width, height) : 0;
+        bool dig = dugRows > 0 && !gameState->zoneActive;   // Zen banks at full value
         double sendMult = dig ? GARBAGE_CLEAR_MULT : 1.0;
         bool pcAfter = lines > 0;
         for (int x = 0; x < width && pcAfter; x++) pcAfter = !sim[x][height - 1];
@@ -863,6 +928,7 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
                      + garbageTerm(gameState, wt, sim, width, height, lines, spin, comboAfter, sendMult, surge)
                      + placementTerm(wt->strategy, s.queue[0], true) + streak;
         if (dig) score -= garbageClearLoss(wt, sim, width, height, lines, spin, comboAfter);
+        if (wt->strategy == BOT_STRATEGY_DOWNSTACK) score += DS_DIG_BONUS * dugRows;
         lstOk[count] = false;
         if (lstRule) {
             bool left = true;
@@ -889,7 +955,8 @@ static int rootCandidates(GameState *gameState, bool occ[10][24], int width, int
             int lines = 0, landing = 0;
             int spin = SPIN_NONE;
             simulateMove(sim, tops, width, height, s.queue[0], out[i].move, &lines, &landing, &spin);
-            out[i].score += beamValue(&s, sim, 1, lines > 0 ? gameState->combo + 1 : 0);
+            int dug = lines > 0 ? rootGarbageRowsCleared(occ, width, height) : 0;
+            out[i].score += beamValue(&s, sim, 1, lines > 0 ? gameState->combo + 1 : 0, garbageBand - dug);
         }
         for (int i = expand; i < count; i++) out[i].score -= 1e6;
     }

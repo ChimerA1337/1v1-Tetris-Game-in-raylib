@@ -17,6 +17,8 @@
 #include "view/hold.h"
 #include "view/menu.h"
 #include "view/theme.h"
+#include "view/fonts.h"
+#include "model/garbageClear.h"
 static int countOccupied(Board *board) {
     int n = 0;
     for (int x = 0; x < board->xBlocks; x++)
@@ -37,9 +39,10 @@ static void stackHigh(GameState *gs) {
 }
 void test_bot_presets_are_playstyles_with_equal_multipliers(void) {
     GameState *gs = createGameState();
-    CHECK(botPresetCount() == 6);
-    const char *names[6] = { "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid" };
-    for (int p = 0; p < 6; p++) CHECK(strcmp(botPresetName(p), names[p]) == 0);
+    CHECK(botPresetCount() == 7);
+    const char *names[7] = { "All-rounder", "LST Stacker", "4-Wide", "Perfectionist", "6-3 Stacker", "Opener Kid",
+                             "Downstacker" };
+    for (int p = 0; p < 7; p++) CHECK(strcmp(botPresetName(p), names[p]) == 0);
     for (int p = 0; p < botPresetCount(); p++) {
         gs->botWeights.damageMultiplier = 2.5;
         gs->botWeights.defenceMultiplier = 0.6;
@@ -648,20 +651,21 @@ void test_opener_kid_plays_no_character(void) {
     stopVsAiGame(gs);
     freeGameState(gs);
 }
-// W-181: exactly six playstyles, each with the character it always plays, and
-// old saved BotPreset indexes migrate to the new roster.
+// W-181: the menu playstyles (seven since W-341), each with the character it
+// always plays, and old saved BotPreset indexes migrate to the new roster.
 void test_bot_roster_and_character_mapping(void) {
-    CHECK(botPresetCount() == 6);
-    const struct { int preset; const char *name; int character; int strategy; } roster[6] = {
+    CHECK(botPresetCount() == 7);
+    const struct { int preset; const char *name; int character; int strategy; } roster[7] = {
         { BOT_PRESET_ALLROUNDER, "All-rounder", 0, BOT_STRATEGY_STANDARD },
         { BOT_PRESET_LST, "LST Stacker", CHARACTER_LISA, BOT_STRATEGY_LST },
         { BOT_PRESET_4WIDE, "4-Wide", CHARACTER_JIAWEI, BOT_STRATEGY_4WIDE_SIDE },
         { BOT_PRESET_PERFECTIONIST, "Perfectionist", CHARACTER_LISA, BOT_STRATEGY_PC },
         { BOT_PRESET_SIX_THREE, "6-3 Stacker", CHARACTER_LISA, BOT_STRATEGY_SIX_THREE },
         { BOT_PRESET_OPENER_KID, "Opener Kid", 0, BOT_STRATEGY_OPENER_KID },
+        { BOT_PRESET_DOWNSTACKER, "Downstacker", 0, BOT_STRATEGY_DOWNSTACK },
     };
     GameState *gs = createGameState();
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         CHECK(strcmp(botPresetName(roster[i].preset), roster[i].name) == 0);
         CHECK(botPresetCharacter(roster[i].preset) == roster[i].character);
         gs->botCharacterId = 99;
@@ -673,7 +677,7 @@ void test_bot_roster_and_character_mapping(void) {
         CHECK(strstr(botPresetName(p), "Combo Rusher") == NULL);
         CHECK(strstr(botPresetName(p), "Cheese Tank") == NULL);
     }
-    CHECK(botPresetCharacter(-1) == 0 && botPresetCharacter(6) == 0);
+    CHECK(botPresetCharacter(-1) == 0 && botPresetCharacter(BOT_PRESET_COUNT_ALL) == 0);
     // old roster: 0 All-rounder, 1 LST Spinner, 2 Combo Rusher, 3 Cheese Tank, 4 Perfectionist, 5 4-Wide
     CHECK(botPresetFromLegacy(0) == BOT_PRESET_ALLROUNDER);
     CHECK(botPresetFromLegacy(1) == BOT_PRESET_LST);
@@ -712,5 +716,150 @@ void test_bot_roster_and_character_mapping(void) {
     botMenuSetPreset(menu, BOT_PRESET_ALLROUNDER);
     CHECK(gs->botCharacterId == 0 && menu->selectedChar == -1);
     remove("/tmp/tetorisu_test_roster_menu.txt");
+    freeGameState(gs);
+}
+// W-341 Downstacker. A board from text rows, the last row on the floor: '#' an
+// own cell, 'G' a garbage cell, '.' empty. The bot judges the current piece
+// alone (lookahead 1, no hold, no misdrops).
+static GameState *dsBoard(int preset, const char *const *rows, int n, MinoType type) {
+    GameState *gs = createGameState();
+    resetGame(gs);
+    applyBotPreset(gs, preset);
+    applyBotDifficulty(gs, 3);
+    gs->botWeights.allowHold = 0;
+    gs->botWeights.lookahead = 1;
+    gs->botWeights.mistakeRate = 0;
+    gs->linesToRecieve = 0;
+    gs->garbagePacketCount = 0;
+    Board *b = gs->boards->leftBoard;
+    for (int y = 0; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++) {
+            getBlock(b, x, y)->occupied = false;
+            getBlock(b, x, y)->color = THEME_WELL;
+        }
+    for (int i = 0; i < n; i++) {
+        int y = b->yBlocks - n + i;
+        for (int x = 0; x < b->xBlocks && rows[i][x] != '\0'; x++) {
+            if (rows[i][x] == '.') continue;
+            getBlock(b, x, y)->occupied = true;
+            getBlock(b, x, y)->color = rows[i][x] == 'G' ? THEME_GARBAGE : getMinoColor(MinoL);
+        }
+    }
+    Mino *(*spawn[7])(Board *) = { spawnI, spawnO, spawnT, spawnL, spawnJ, spawnS, spawnZ };
+    setCurrentMino(gs, spawn[type](b));
+    return gs;
+}
+// Empty cells under a column's top block.
+static int dsHoles(Board *b) {
+    int holes = 0;
+    for (int x = 0; x < b->xBlocks; x++) {
+        bool covered = false;
+        for (int y = 0; y < b->yBlocks; y++) {
+            if (getBlock(b, x, y)->occupied) covered = true;
+            else holes += covered;
+        }
+    }
+    return holes;
+}
+static int dsStackHeight(Board *b) {
+    for (int y = 0; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++)
+            if (getBlock(b, x, y)->occupied) return b->yBlocks - y;
+    return 0;
+}
+void test_downstacker_preset_is_on_the_menu(void) {
+    CHECK(botPresetCount() == 7 && BOT_PRESET_COUNT == 7);
+    CHECK(BOT_PRESET_DOWNSTACKER == 6 && BOT_PRESET_DOWNSTACKER < botPresetCount());
+    CHECK(strcmp(botPresetName(BOT_PRESET_DOWNSTACKER), "Downstacker") == 0);
+    CHECK(botPresetCharacter(BOT_PRESET_DOWNSTACKER) == 0);
+    GameState *gs = createGameState();
+    applyBotPreset(gs, BOT_PRESET_DOWNSTACKER);
+    const BotWeights *w = &gs->botWeights;
+    CHECK(w->strategy == BOT_STRATEGY_DOWNSTACK);
+    // never builds for a Tetris, a T-spin or a combo, and takes any clear
+    CHECK(w->tetorisu == 0 && w->tSpin == 0 && w->tSlot == 0 && w->combo == 0);
+    CHECK(w->linesCleared > 0 && w->holes < 0);
+    // the hidden 6-3 Learned moved to the index after the menu roster
+    applyBotPreset(gs, BOT_PRESET_SIX_THREE_LEARNED);
+    CHECK(BOT_PRESET_SIX_THREE_LEARNED == botPresetCount());
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED);
+    // selectable from the Bot screen: applies, saves and loads back
+    const char *path = "/tmp/tetorisu_test_downstacker.txt";
+    BotMenu *menu = gs->menuState->botMenu;
+    menu->settingsPath = path;
+    botMenuSetPreset(menu, BOT_PRESET_DOWNSTACKER);
+    CHECK(menu->activePreset == BOT_PRESET_DOWNSTACKER);
+    CHECK(gs->botWeights.strategy == BOT_STRATEGY_DOWNSTACK && gs->botCharacterId == 0);
+    CHECK(menu->selectedChar == -1);
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    loadSettings(s, path);
+    CHECK(s->BotPreset == BOT_PRESET_DOWNSTACKER);
+    freeSettings(s);
+    remove(path);
+    // its button sits inside the panel row, the name and the "none" tag fit
+    MenuButton *btn = menu->presetButtons[BOT_PRESET_DOWNSTACKER];
+    CHECK(btn->rect.x + btn->rect.width <= 1456.0f + 0.5f);
+    for (int p = 0; p < botPresetCount(); p++) {
+        Rectangle r = menu->presetButtons[p]->rect;
+        const char *who = botPresetCharacter(p) == CHARACTER_LISA ? "Lisa"
+                        : botPresetCharacter(p) == CHARACTER_JIAWEI ? "Jiawei" : "none";
+        float need = 12 + uiTextWidth(FACE_UI, botPresetName(p), TYPE_BODY) + 6 + uiTextWidth(FACE_UI, who, TYPE_CAPTION) + 8;
+        if (need > r.width) printf("preset %d '%s' needs %.1f of %.1f\n", p, botPresetName(p), need, r.width);
+        CHECK(need <= r.width);
+        if (p > 0) CHECK(r.x >= menu->presetButtons[p - 1]->rect.x + menu->presetButtons[p - 1]->rect.width);
+    }
+    freeGameState(gs);
+}
+// A garbage row's hole (column 3) sits under four own rows, with a 4-deep
+// well at column 9 and a ragged top row. The All-rounder keeps the well for a
+// Tetris and puts the I elsewhere; the Downstacker drops it down the well for
+// the triple, which digs the garbage hole's cover from 4 cells to 1.
+void test_downstacker_digs_instead_of_building_a_tetris(void) {
+    const char *rows[] = {
+        "#####..##.",
+        "#########.",
+        "#########.",
+        "#########.",
+        "GGG.GGGGGG",
+    };
+    GameState *gs = dsBoard(BOT_PRESET_ALLROUNDER, rows, 5, MinoI);
+    heuristicBotTick(gs);
+    CHECK(gs->linesCleared == 0);   // the tetris-building placement exists, and a stacker takes it
+    CHECK(!getBlock(gs->boards->leftBoard, 9, gs->boards->leftBoard->yBlocks - 2)->occupied);
+    freeGameState(gs);
+    gs = dsBoard(BOT_PRESET_DOWNSTACKER, rows, 5, MinoI);
+    Board *b = gs->boards->leftBoard;
+    int bottom = b->yBlocks - 1;
+    CHECK(dsStackHeight(b) == 5);
+    heuristicBotTick(gs);
+    CHECK(gs->linesCleared == 3);
+    CHECK(rowIsGarbage(b, bottom) && !getBlock(b, 3, bottom)->occupied);   // the hole is still there
+    int cover = 0;
+    for (int y = 0; y < bottom; y++) cover += getBlock(b, 3, y)->occupied;
+    CHECK(cover == 1);
+    CHECK(dsStackHeight(b) <= 3);
+    freeGameState(gs);
+}
+// An O on columns 8-9 would clear a garbage row (a dig) but leave a covered
+// hole at column 9; flat ground on the left takes it cleanly.
+void test_downstacker_never_trades_a_new_hole_for_a_clear(void) {
+    const char *rows[] = {
+        "GGGGGGGG..",
+        "GGGGGGGGG.",
+    };
+    GameState *gs = dsBoard(BOT_PRESET_DOWNSTACKER, rows, 2, MinoO);
+    heuristicBotTick(gs);
+    CHECK(dsHoles(gs->boards->leftBoard) == 0);
+    freeGameState(gs);
+    // the same for a plain clear: an O on columns 8-9 would finish the upper
+    // row but cover column 9; it goes to the clean spot on the left
+    const char *own[] = {
+        "########..",
+        "#########.",
+    };
+    gs = dsBoard(BOT_PRESET_DOWNSTACKER, own, 2, MinoO);
+    heuristicBotTick(gs);
+    CHECK(dsHoles(gs->boards->leftBoard) == 0);
     freeGameState(gs);
 }

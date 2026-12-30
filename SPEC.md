@@ -136,7 +136,8 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
   - Why: in guideline games digging through garbage is almost always the
     right play, because a dig clear both removes the threat and attacks. With
     the penalty, building on top of the garbage and attacking from your own
-    clean stack is a real alternative.
+    clean stack is a real alternative. The Downstacker bot (`docs/BOTS.md`)
+    takes the other road on purpose: it digs anyway and plays defence.
   - Zen: full rows bank as zen lines whatever they were, and the release
     sends every zen line at full value. Once banked they are Jiawei's own
     rows, and while Zen is on a clear sends nothing by itself.
@@ -243,7 +244,9 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   countdown and no garbage.
 - **Play Solo → Vs Bot:**
   - The Bot screen (playstyle, difficulty and the full weight list), then
-    character select, then a 3-2-1 countdown.
+    character select, then a 3-2-1 countdown. The seven playstyles are
+    All-rounder, LST Stacker, 4-Wide, Perfectionist, 6-3 Stacker, Opener Kid
+    and Downstacker (`docs/BOTS.md`).
   - The bot plays on its own board to the right.
   - The match stops for both sides when either tops out.
 - **Play Online:**

@@ -8,7 +8,9 @@
 //   botduel stamina                                           sustained PPS under stamina, per character
 // Every table also prints per-bot stats: attack per piece and per minute (sent
 // after cancelling, and raw attack before it), ability charge gained per minute,
-// T-spins, perfect clears and perfect clears at displayed combo PC_BLOWUP_COMBO+.
+// T-spins, perfect clears and perfect clears at displayed combo PC_BLOWUP_COMBO+,
+// dig clears, and (W-341) the average stack height and garbage rows on the board
+// after each piece and the share of games topped out.
 // Every pairing plays half its games with the seats swapped. A game ends when a
 // board tops out, or at MAX_GAME_SECONDS of game time: a timeout goes to the side
 // with more raw attack (an equal count is a draw, half a win each).
@@ -19,6 +21,7 @@
 #include "model/lineSends.h"
 #include "model/combat.h"
 #include "model/surge.h"
+#include "model/garbageClear.h"
 #include "model/abilities.h"
 #include "model/replay.h"
 #include "model/minos.h"
@@ -43,6 +46,9 @@ typedef struct {
     int pieces, sent, attack, openers, tspins, pcs, pcsBlowup, maxCombo, casts;
     float charge;
     int clears, digClears, digAttack, attackTotal;   // W-331: clears that took garbage rows
+    long stackSum;   // W-341: the stack height (rows) after each placement, summed
+    long garbageSum; // W-341: the garbage rows on the board after each placement, summed
+    int deaths;      // W-341: 1 when this side topped out
 } SideStats;
 typedef struct {
     int task;       // index of the pairing
@@ -121,6 +127,20 @@ static void seedGame(GameState *gs, unsigned seed) {
     gs->countdown = 0;
 }
 
+// Rows from the floor to the highest filled cell.
+static int stackHeight(GameState *s) {
+    Board *b = s->boards->leftBoard;
+    for (int y = 0; y < b->yBlocks; y++)
+        for (int x = 0; x < b->xBlocks; x++)
+            if (getBlock(b, x, y)->occupied) return b->yBlocks - y;
+    return 0;
+}
+static int garbageRowsOnBoard(GameState *s) {
+    Board *b = s->boards->leftBoard;
+    int n = 0;
+    for (int y = 0; y < b->yBlocks; y++) n += rowIsGarbage(b, y);
+    return n;
+}
 static bool boardEmpty(GameState *s) {
     Board *b = s->boards->leftBoard;
     for (int x = 0; x < b->xBlocks; x++)
@@ -150,7 +170,12 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
     if (bothAlive && *timer >= interval && botHasStamina(s)) {
         *timer -= interval;
         int cleared = s->linesCleared, sentBefore = s->linesSent, pendingBefore = s->linesToRecieve;
+        int piecesBefore = s->piecesPlaced;
         botTickAuto(s);
+        if (st != NULL && s->piecesPlaced > piecesBefore) {
+            st->stackSum += stackHeight(s);
+            st->garbageSum += garbageRowsOnBoard(s);
+        }
         if (st != NULL) {
             int cancelled = pendingBefore - s->linesToRecieve;
             st->attack += (s->linesSent - sentBefore) + (cancelled > 0 ? cancelled : 0);
@@ -222,6 +247,7 @@ static GameResult playGame(BotSpec first, BotSpec second, bool swapSeats, unsign
         r.side[spec].digClears = g[i]->garbageClears;
         r.side[spec].digAttack = g[i]->garbageClearAttack;
         r.side[spec].attackTotal = g[i]->attackTotal;
+        r.side[spec].deaths = g[i]->dead ? 1 : 0;
         BotPlanStats ps = botPlanStats(g[i]);
         r.side[spec].openers = ps.openersDone + ps.dpcDone;   // book openers + DPC loops completed
         if (getenv("BOTDUEL_PLANDEBUG")) fprintf(stderr, "seat %d: started %d done %d dpc %d planned %d pcs %d fallbacks %d\n", i, ps.openersStarted, ps.openersDone, ps.dpcDone, ps.plannedPieces, ps.pcSolved, ps.fallbacks);
@@ -242,6 +268,7 @@ typedef struct {
     int maxCombo;
     double charge;
     long clears, digClears, digAttack, attackTotal;
+    long stackSum, garbageSum, deaths;
 } SideTally;
 typedef struct {
     double winsA, winsB;
@@ -256,6 +283,9 @@ static void addSide(SideTally *t, const SideStats *s) {
     t->charge += s->charge;
     t->clears += s->clears; t->digClears += s->digClears;
     t->digAttack += s->digAttack; t->attackTotal += s->attackTotal;
+    t->stackSum += s->stackSum;
+    t->garbageSum += s->garbageSum;
+    t->deaths += s->deaths;
     if (s->maxCombo > t->maxCombo) t->maxCombo = s->maxCombo;
 }
 
@@ -303,16 +333,18 @@ static void runPairings(const Pairing *pairs, int nPairs, int gamesPerPair, int 
 // Per-bot totals over every game it played; seconds = summed game length.
 static void printStats(const char *name, const SideTally *t, double seconds, int games) {
     double minutes = seconds / 60.0;
-    fprintf(g_out, "| %s | %.2f | %.3f | %.3f | %.1f | %.1f | %.2f | %.2f | %ld | %ld | %ld | %d | %.1f | %.1f |\n", name,
+    fprintf(g_out, "| %s | %.2f | %.3f | %.3f | %.1f | %.1f | %.2f | %.2f | %ld | %ld | %ld | %d | %.1f | %.1f | %.1f | %.1f | %.0f |\n", name,
             t->pieces / seconds, t->pieces ? (double)t->attack / t->pieces : 0.0,
             t->pieces ? (double)t->sent / t->pieces : 0.0, t->attack / minutes, t->charge / minutes,
             (double)t->tspins / games, (double)t->openers / games, t->pcs, t->pcsBlowup, t->casts, t->maxCombo,
             t->clears ? 100.0 * t->digClears / t->clears : 0.0,
-            t->attackTotal ? 100.0 * t->digAttack / t->attackTotal : 0.0);
+            t->attackTotal ? 100.0 * t->digAttack / t->attackTotal : 0.0,
+            t->pieces ? (double)t->stackSum / t->pieces : 0.0,
+            t->pieces ? (double)t->garbageSum / t->pieces : 0.0, games ? 100.0 * t->deaths / games : 0.0);
 }
 static void printStatsHeader(void) {
-    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | openers done/game | PCs | PCs at combo %d+ | casts | max combo | dig clears %% | attack from dig %% |\n"
-                   "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n", PC_BLOWUP_COMBO);
+    fprintf(g_out, "| bot | PPS | attack/piece | sent/piece | attack/min | charge/min | T-spins/game | openers done/game | PCs | PCs at combo %d+ | casts | max combo | dig clears %% | attack from dig %% | avg stack | avg garbage rows | top-outs %% |\n"
+                   "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n", PC_BLOWUP_COMBO);
 }
 static void mergeSide(SideTally *into, const SideTally *t) {
     into->pieces += t->pieces; into->sent += t->sent; into->tspins += t->tspins;
@@ -321,6 +353,9 @@ static void mergeSide(SideTally *into, const SideTally *t) {
     into->charge += t->charge;
     into->clears += t->clears; into->digClears += t->digClears;
     into->digAttack += t->digAttack; into->attackTotal += t->attackTotal;
+    into->stackSum += t->stackSum;
+    into->garbageSum += t->garbageSum;
+    into->deaths += t->deaths;
     if (t->maxCombo > into->maxCombo) into->maxCombo = t->maxCombo;
 }
 static void roundRobin(int difficulty, int games, int jobs) {

@@ -27,7 +27,7 @@ evaluator).
   4-wide combo, the scripted plans hand over to the beam) treats the top of
   the zen lines as the floor, and the 4-Wide runs its combo at once.
 
-## Playstyles (the Bot screen's six buttons)
+## Playstyles (the Bot screen's seven buttons)
 
 A playstyle sets only the evaluation weights and a strategy. It does not
 change speed or the multipliers. Each always plays the same character.
@@ -40,11 +40,38 @@ change speed or the multipliers. Each always plays the same character.
 | Perfectionist | Lisa | PCO opener, then perfect clears found by the solver; All-rounder play in between. |
 | 6-3 Stacker | Lisa | Well at column 7, a 6-wide left block and a 3-wide right block of 3×4 boxes (STACKING_RULES.md §2). |
 | Opener Kid | none | SDPC or MS2 opener, then DPC; All-rounder once garbage lands. |
+| Downstacker | none | Keeps the stack low and digs: garbage rows and the lowest hole first, any clear over building. Defensive. |
 
-A seventh, hidden playstyle, **6-3 Learned** (index 6, no character), plays
+An eighth, hidden playstyle, **6-3 Learned** (index 7, no character; it was
+index 6 before the Downstacker), plays
 tetris-only 6-3 stacking scored by learned feature weights
 (`data/weights/sixthree.txt`). It is not on the Bot screen; the harness and
 the trainer use it. See `tools/TUNE63.md`.
+
+**Downstacker** (W-341).
+- Weights: no Tetris, T-spin, T-slot or combo bonus, so it never builds a
+  well, a T-slot or a combo on purpose. It still takes a Tetris or a T-spin
+  when a placement clears that way anyway (the attack term counts it).
+  Lines cleared count for it (+3 a line), so singles and doubles are welcome.
+- Its own board term (`downstackTerm`): every row of stack costs (0.4 a column
+  cell), every filled cell over a hole costs 1.5, the cover over the lowest
+  hole costs 1.5 more, and each row with a hole in it costs 3. Holes cost 12,
+  more than any other playstyle, so it never trades a new hole for a clear.
+- Each garbage row it clears earns 6. Garbage always fills the bottom rows,
+  so the lookahead tracks how many are left and counts its digs too.
+- It accepts the 0.5x garbage-clear penalty (SPEC §5): it digs anyway.
+- It ignores the back-to-back streak (a single that breaks it is fine); a
+  released surge still counts toward cancelling.
+- Character: none. Its clears are mostly dig clears, already halved, and
+  Jiawei's 0.8 damage on top cut its attack per piece from 0.18 to 0.12 in
+  `botduel chars 6 3 24` (Lisa's 0.5 defence doubles what it has to dig and it
+  topped out 19% of the time). Neither Undo nor Zen made up for it.
+- At Adept (`roundrobin 3 10`): average stack 4.7 rows against 8.9-12.7 for
+  the others, 1.6 garbage rows on the board against 3.0-7.3, and 28% of its
+  clears take garbage against 14-26%. That share is capped by the garbage
+  that actually lands, because its own attack cancels much of it. It tops
+  out in about 1 game in 10, under spikes of 10+ lines, and loses most
+  timeouts on raw attack.
 
 **Opener book.**
 - `data/openers/*.txt` holds the verified opener and PC setups (TKI, PCO,
@@ -84,14 +111,16 @@ Difficulty is skill and speed. It comes from `design-refs/FOUR_LOL_GUIDE.md`
   that much, and breaking it at ×4+ trades it for the surge it releases.
   The released surge also counts toward cancelling queued garbage. The
   4-wides are exempt, because their combos break the streak by design, and
-  so is Zen.
+  so are Zen and the Downstacker.
 - **Garbage-clear penalty** (SPEC §5): for each placement it plays now, the
   bot checks whether the clear takes a garbage row of the live board. If it
   does, the bot counts the clear's attack (and what it cancels) at half. The
   lookahead keeps no row history, so deeper placements use the full value.
   In Zen the check is off, because banked rows keep their full value.
-  `botduel` reports "dig clears %" (clears that took a garbage row) and
-  "attack from dig %" (their share of all attack, before cancelling).
+  `botduel` reports "dig clears %" (clears that took a garbage row),
+  "attack from dig %" (their share of all attack, before cancelling), and,
+  sampled after every piece, "avg stack" (rows) and "avg garbage rows" on
+  the board, plus "top-outs %" of the games played.
 - **LST Master** plays at its character's stamina cap (2.0 PPS, 3.0 for
   Jiawei): it banks stamina and bursts during combos or just before garbage
   lands.
@@ -116,7 +145,8 @@ tools/botduel.sh solo <preset> <diff> <pieces> <seeds> # one bot, no garbage
 tools/botduel.sh stamina                           # sustained PPS per character
 ```
 
-- Presets are numbered 0-6 in the table order above (6 = 6-3 Learned).
+- Presets are numbered 0-7 in the table order above (7 = 6-3 Learned).
+  `roundrobin` plays the seven menu playstyles.
   Difficulties are 0-7.
 - A game ends on a top-out, or after 300 s of game time, which goes to the
   side with more raw attack.

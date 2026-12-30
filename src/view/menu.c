@@ -1907,6 +1907,9 @@ MenuButtonExtend *createVsBotButton() {
 #define BOTMENU_WEIGHT_ROWS 12
 #define BOTMENU_COL_W 560.0f
 #define BOTMENU_COL2 (BOTMENU_LEFT + BOTMENU_COL_W + BOTMENU_GUTTER)
+#define BOTMENU_PRESET_GAP 12.0f
+#define BOTMENU_PRESET_W ((BOTMENU_RIGHT - BOTMENU_LEFT - (BOT_PRESET_COUNT - 1) * BOTMENU_PRESET_GAP) / BOT_PRESET_COUNT)
+#define BOTMENU_PRESET_PITCH (BOTMENU_PRESET_W + BOTMENU_PRESET_GAP)
 #define BOTMENU_TOP 344.0f
 #define BOTMENU_ROW_H 40.0f
 #define BOTMENU_LABEL_W 216.0f
@@ -1966,8 +1969,10 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Garbage drain (s)", &w->garbageDrainInterval, BOTFIELD_DOUBLE, 1, 30, true);
     addBotField(menu, i++, "Damage mult", &w->damageMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
     addBotField(menu, i++, "Defence mult", &w->defenceMultiplier, BOTFIELD_DOUBLE, 0, 3, true);
+    // W-341: seven playstyles share the row from BOTMENU_LEFT to BOTMENU_RIGHT
     for (int p = 0; p < BOT_PRESET_COUNT; p++)
-        menu->presetButtons[p] = createCharButton(botPresetName(p), BOTMENU_LEFT + p * 192.0f, 168.0f, 176.0f, 40.0f);
+        menu->presetButtons[p] = createCharButton(botPresetName(p), BOTMENU_LEFT + p * BOTMENU_PRESET_PITCH, 168.0f,
+                                                  BOTMENU_PRESET_W, 40.0f);
     CharacterDef loaded[MAX_CHARACTERS];
     int loadedCount = loadCharacters(loaded, MAX_CHARACTERS);
     menu->charCount = 0;

@@ -303,7 +303,8 @@ void test_feat63_learned_bot_plays_by_the_well_rule(void) {
     CHECK(gs->botWeights.strategy == BOT_STRATEGY_SIX_THREE_LEARNED);
     CHECK(gs->botCharacterId == 0);
     CHECK(strcmp(botPresetName(BOT_PRESET_SIX_THREE_LEARNED), "6-3 Learned") == 0);
-    CHECK(botPresetCount() == 6);   // not in the menu roster
+    CHECK(botPresetCount() == 7);   // not in the menu roster
+    CHECK(BOT_PRESET_SIX_THREE_LEARNED >= botPresetCount());
     applyBotDifficulty(gs, 4);
     gs->botWeights.mistakeRate = 0;
     double w[F63_COUNT];

@@ -68,7 +68,7 @@
 #define PC_ATTACK 8
 #define PC_BLOWUP_COMBO 6
 #define PC_BLOWUP_STEP 0.5
-#define BOT_PRESET_COUNT 6
+#define BOT_PRESET_COUNT 7
 // Settings key BotRoster: 2 = the W-181 roster (BotPreset indexes botPresetName).
 #define BOT_ROSTER_VERSION 2
 #define BOT_DIFFICULTY_COUNT 8
