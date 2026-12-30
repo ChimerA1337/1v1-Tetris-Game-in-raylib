@@ -11,6 +11,7 @@
 #define CHAR_ART_ROOT "data/art/characters"
 #define CHAR_ART_MAX_ID 16
 #define CHAR_ART_FILE 48
+#define CHAR_ART_LINE 48
 // Faces, in the sheet's row-major frame order.
 typedef enum CharExpr {
     EXPR_NEUTRAL = 0,
@@ -39,6 +40,9 @@ typedef struct CharArtInfo {
     char sparkle[CHAR_ART_FILE];
     bool hasBandColors;
     Color bandTop, bandBottom;
+    // W-391: the round end's speech bubbles (empty: the code's default)
+    char lineWin[CHAR_ART_LINE];
+    char lineKo[CHAR_ART_LINE];
 } CharArtInfo;
 typedef struct CharArtTextures {
     Texture2D watermark;   // the neutral frame, hat to feet, baked to a white silhouette (alpha only)
@@ -64,6 +68,16 @@ void charArtUnloadAll(void);
 Rectangle charArtDrawFull(int characterId, int expr, Rectangle box, Color tint);
 // The frame rect charArtDrawFull would use, without drawing.
 Rectangle charArtFullDest(int characterId, Rectangle box);
+// W-391: the full body with its feet line centred on `feet`, hat to feet
+// bodyH tall, stretched by sx / sy, turned by rotation degrees about the
+// body's middle and mirrored when flipX. Writes the drawn frame's axis-aligned
+// bounds (rotation included) to bounds when not NULL; draws only with a window.
+// False without art.
+bool charArtDrawFigure(int characterId, int expr, Vector2 feet, float bodyH, float sx, float sy, float rotation,
+                       bool flipX, Color tint, Rectangle *bounds);
+// W-391: a character's round-end line, from art.txt (line_win / line_ko),
+// else the built-in one, else "Yes!" / "Aww…".
+const char *charArtLine(int characterId, bool win);
 // The well behind a character's board (W-296): a faint wash of their colour,
 // and their watermark when they have art. None and Blank keep the plain well.
 #define WELL_TINT_ALPHA 0.07f

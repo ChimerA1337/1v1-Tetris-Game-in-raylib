@@ -342,10 +342,11 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     game exactly as before). A Bo3/5/7 runs on the online series machine
     (`net/series.c`, `model/botSeries.c`):
     - A "2 - 1  Bo5" record sits right of the match timer, as online.
-    - A KO decides the round (a double KO goes to the bot). The boards freeze
-      under the KO / WIN seals and the online score card (score, names "you" /
-      "bot", one pip per needed win, "next round in N", led by "you forfeited"
-      after a hold-R forfeit) shows for 3 s with that round's results strip.
+    - A KO decides the round (a double KO goes to the bot). The round end
+      plays (§9 Round end) and a round chip between the boards (ROUND n,
+      the score, one pip per needed win, "next round in N", led by "you
+      forfeited" after a hold-R forfeit) shows until the next round starts
+      at 3.2 s.
     - Each round then restarts both boards as an online round does: fresh
       boards, stats, garbage and B2B, the 3-2-1 countdown, round-start effects
       (Forget the Theory, all Undo charges), the base damage and defence
@@ -355,7 +356,8 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     - The first side to the needed wins (2 / 3 / 4) takes the series: the
       card turns VICTORY / DEFEAT with the last round's strip and Rematch
       (Enter, the same settings, 0-0) and Menu (Esc) under it. It stays until
-      one is chosen. The results card under the seal is not used in a series.
+      one is chosen. The final card grows out of the chip at 2.4 s; the
+      single game's results card is not used in a series.
     - Esc during a round or between rounds pauses (the score card's clock
       stops too); Quit to menu abandons the series, and the next vs-bot match
       starts at 0-0. Esc on the final card leaves straight away.
@@ -371,12 +373,12 @@ seal wherever art would go; dropping a folder in for them needs no code change.
 - **Pause:** Esc or Back in a solo or vs-bot match freezes everything and
   shows Resume / Quit to menu. Online has no pause: Esc leaves the match.
 - **Match end:**
-  - The loser's board greys out under a vermilion KO seal, and the winner
-    gets a gold WIN seal.
-  - Solo and vs bot (Single): after 0.45 s a results card slides up under the seal
+  - Vs bot and online: the round end (§9) plays on the boards; nothing greys
+    out or dims. Solo: the KO hanko lands on the board (no grey, no ring).
+  - Solo after 0.45 s, vs bot (Single) after 1.6 s, a results card slides up
     with time, PPS, APM, sent, max combo and best clear, plus Rematch (Enter)
-    and Menu (Esc). The player's character stands full-body beside it, in the
-    win or KO pose; the clear callout is hidden while the card shows.
+    and Menu (Esc). When the player lost vs the bot, the KO hanko moves onto
+    the card's top edge. The clear callout is hidden while the card shows.
   - Online and a vs-bot series use the series score card instead (§8, §7),
     with a one-row strip of the same numbers.
 
@@ -483,8 +485,11 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     click wins, and the choice locks once a round starts.
   - When a side tops out, the host decides the round and broadcasts the score.
     A double or repeated KO counts once.
-  - Between rounds a score card shows for 3 s, then the host starts the next
-    round; the final result shows for 5 s, then both return to the lobby.
+  - Between rounds the round end and its chip (§9) play for 3.2 s
+    (`SERIES_SCORE_HOLD`), then the host starts the next round; both clients
+    run the beat from the series phase clock, so nothing new is sent. The
+    final result card grows out of the chip at 2.4 s and shows until 5 s,
+    then both return to the lobby.
   - Ability charge carries ×0.9 into the next round; cooldowns carry as they are.
 - **Leaving:**
   - Back/Esc, closing the tab or a dropped connection cancels the match for
@@ -720,6 +725,40 @@ seal wherever art would go; dropping a folder in for them needs no code change.
     the Minimal preset) drops the speed lines and trails; screen shake off
     drops the band shakes.
 
+- **Round end** (vs bot and online; W-391, `view/roundEnd.c`, design
+  `ROUND_END_SPEC.md` "The last firework"). One beat from the KO, on the
+  boards, with no dimming. Clock: vs bot the time since the KO (it stops
+  while paused), online the series phase clock. All of it is cosmetic: the
+  boards' model cells stay as they are; the beat draws a copy of them.
+  - 0 s: a don and a small shake; the cut-in bands end; the active pieces,
+    ghost, lock flash and garbage warning go.
+  - The loser's stack tips (to 0.18 s), launches up its well as one shell
+    (to 0.62 s) and bursts at the top of the board in a ring, paper cells
+    and confetti, which stay in a column 3 blocks either side of the well.
+    Particles off: it slides up and fades, the burst at 0.48 s. The burst
+    sound starts 0.27 s early so its boom lands on the burst.
+  - The winner's field clears with a sweep from the bottom (0.56-0.88 s).
+  - KO pose (or medallion) falls into the loser's well at 0.70 s, the
+    vermilion KO hanko stamps at 0.98 s with a small shake; win pose (or
+    medallion) rises in the winner's well at 0.82 s (mirrored on the right
+    board), the WIN tenugui drops over the winner's board at 1.06 s, kept
+    within the board so it never covers the meter, hold or next queue.
+    Speech bubbles at 1.00 / 1.18 s from art.txt `line_win` / `line_ko`
+    (Jiawei "Breathe." / "…Again.", others "Yes!" / "Aww…"; a forfeit's
+    loser says "Next time!"). A character without art gets a medallion.
+  - Fireworks behind the winner at 1.06, 1.5 and 2.1 s (and the final round
+    of a series at 2.4 s); confetti rains on the banner.
+  - "Character in board" off: no poses, medallions or bubbles. Reduced
+    effects: no particles (plain launch), Minimal: no banner breeze.
+  - Series between rounds: the 280×150 round chip in the gap between the
+    boards (the nearest free spot to the spec's, smaller if it must be) from
+    1.15 s; the beat fades out from 2.95 s; the next round at 3.2 s. Final
+    round: the VICTORY / DEFEAT card grows out of the chip at 2.4 s.
+  - Single game vs bot: the results card at 1.6 s; the hanko presses onto
+    it when the player lost. Solo keeps its card at 0.45 s.
+  - Sounds: `roundend_don`, `_launch`, `_burst`, `_sweep`, `_ko`, `_stamp`,
+    `_win`, `_pop` (`tools/audio/gen_festival.py`); each plays once.
+
 ## 10. Settings and data files
 
 **Settings tabs** (all fields always visible, each in exactly one tab):
@@ -748,7 +787,8 @@ window. The web canvas is fixed at 1600×900.
 | `data/sounds/*.wav` | Generated sound effects. |
 | `data/shaders/*.fs` | Bloom blur and grade passes (`*_es.fs` for the web). |
 | `data/fonts/` | Subset OFL fonts and their licences (`tools/subset_fonts.sh`). |
-| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours and the effect sprites. Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. |
+| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours, the effect sprites and the round end's bubble lines (`line_win`, `line_ko`). Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. |
+| `data/art/fx/roundend-*.png` | The round end's KO hanko, WIN tenugui, confetti and medallions (from `design-refs/sprites/roundend/`). |
 | `data/config.json` | Supabase URL and publishable key. Gitignored, never committed. |
 | `data/session.txt` | The saved login session (native). Gitignored. |
 

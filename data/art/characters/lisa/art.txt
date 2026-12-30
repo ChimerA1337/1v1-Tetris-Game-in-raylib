@@ -17,3 +17,5 @@ projectile=fx-tpiece.png
 trail=fx-thread.png
 impact=fx-impact.png
 sparkle=fx-sparkle.png
+line_win=Textbook!
+line_ko=Not in the book…

@@ -58,6 +58,8 @@ bool charArtParse(const char *text, CharArtInfo *out) {
         else if (strcmp(key, "sparkle") == 0) copyField(out->sparkle, val);
         else if (strcmp(key, "band_top") == 0) out->hasBandColors = parseHex(val, &out->bandTop);
         else if (strcmp(key, "band_bottom") == 0) out->hasBandColors = out->hasBandColors && parseHex(val, &out->bandBottom);
+        else if (strcmp(key, "line_win") == 0) snprintf(out->lineWin, sizeof(out->lineWin), "%s", val);
+        else if (strcmp(key, "line_ko") == 0) snprintf(out->lineKo, sizeof(out->lineKo), "%s", val);
     }
     const CharArtSheet *s = &out->full;
     if (s->file[0] == '\0' || s->frameW <= 0 || s->frameH <= 0 || s->cols <= 0) return false;
@@ -199,6 +201,43 @@ Rectangle charArtDrawFull(int characterId, int expr, Rectangle box, Color tint) 
     if (t == NULL || dest.width <= 0) return (Rectangle){ 0 };
     DrawTexturePro(t->full, charArtFrameRect(&charArtInfo(characterId)->full, expr), dest, (Vector2){ 0, 0 }, 0.0f, tint);
     return dest;
+}
+bool charArtDrawFigure(int characterId, int expr, Vector2 feet, float bodyH, float sx, float sy, float rotation,
+                       bool flipX, Color tint, Rectangle *bounds) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    if (bounds != NULL) *bounds = (Rectangle){ 0 };
+    if (a == NULL || bodyH <= 0) return false;
+    const CharArtSheet *s = &a->full;
+    float k = bodyH / (float)(s->feet - s->top);
+    float w = s->frameW * k * sx, h = s->frameH * k * sy;
+    // the pivot: the body's middle, half the body above the feet
+    Vector2 pivot = { feet.x, feet.y - bodyH * sy / 2 };
+    Vector2 origin = { w / 2, s->feet * k * sy - bodyH * sy / 2 };
+    if (bounds != NULL) {
+        float c = cosf(rotation * DEG2RAD), sn = sinf(rotation * DEG2RAD);
+        float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
+        const float cx[4] = { 0, w, w, 0 }, cy[4] = { 0, 0, h, h };
+        for (int i = 0; i < 4; i++) {
+            float lx = cx[i] - origin.x, ly = cy[i] - origin.y;
+            float x = pivot.x + lx * c - ly * sn, y = pivot.y + lx * sn + ly * c;
+            minX = fminf(minX, x); maxX = fmaxf(maxX, x);
+            minY = fminf(minY, y); maxY = fmaxf(maxY, y);
+        }
+        *bounds = (Rectangle){ minX, minY, maxX - minX, maxY - minY };
+    }
+    const CharArtTextures *t = charArtTextures(characterId);
+    if (t == NULL || t->full.id == 0) return true;
+    Rectangle src = charArtFrameRect(s, expr);
+    if (flipX) src.width = -src.width;
+    DrawTexturePro(t->full, src, (Rectangle){ pivot.x, pivot.y, w, h }, origin, rotation, tint);
+    return true;
+}
+const char *charArtLine(int characterId, bool win) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    if (a != NULL && (win ? a->lineWin[0] : a->lineKo[0])) return win ? a->lineWin : a->lineKo;
+    // characters with no art.txt yet (decision D4: the code's fallback)
+    if (characterId == CHARACTER_JIAWEI) return win ? "Breathe." : "\u2026Again.";
+    return win ? "Yes!" : "Aww\u2026";
 }
 Color wellTint(const Settings *s, int characterId) {
     if (s == NULL || !s->CharacterInBoard || characterId <= 0 || characterId == CHARACTER_BLANK) return BLANK;

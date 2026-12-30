@@ -355,6 +355,15 @@ void duelFxHit(int side, int lines) {
         bandStart(side, CUTIN_HURT);
     }
 }
+void duelFxEndBands(void) {
+    for (int i = 0; i < DUEL_SIDES; i++) {
+        Side *s = &g_side[i];
+        Band *b = &s->band;
+        if (b->kind != CUTIN_NONE && b->t < bandCloseStart(b->kind)) b->t = bandCloseStart(b->kind);
+        if (b->kind == CUTIN_ATTACK) s->launched = CUTIN_VOLLEY_COUNT;
+        s->hurtPending = false;
+    }
+}
 bool duelFxLanding(int side, bool known, int serial, int lines) {
     if (side < 0 || side >= DUEL_SIDES) return false;
     Side *s = &g_side[side];
@@ -778,6 +787,7 @@ void duelFxDrawResults(const GameState *gs) {
     if (!IsWindowReady() || gs == NULL || gs->menuState == NULL) return;
     const Side *s = &g_side[0];
     if (gs->menuState->whichMenu != gamingMenu || !resultsCardVisible(gs) || !charArtHasSprites(s->character)) return;
+    if (gs->botState != NULL) return;   // W-391 (D3): vs bot the pose stands in the well instead
     Rectangle box = resultsFigureBox(gs);
     if (box.height <= 0) return;
     if (botSeriesActive(gs)) {  // W-370: never under the centred series card, strip or buttons

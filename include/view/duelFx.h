@@ -106,6 +106,9 @@ int duelFxPollLandings(const GameState *gs);
 // the other side's hurt band waits for the first comet (duelFxSurgeLanded),
 // at most ~1.2 s.
 void duelFxSurgeRelease(int side);
+// W-391: the round is over: every open band goes into its normal exit now,
+// no more volley pieces leave and no hurt band waits.
+void duelFxEndBands(void);
 void duelFxSurgeLanded(int side);
 // Advances the animations only (the screenshot harness poses them with this).
 void duelFxAdvance(float dt);

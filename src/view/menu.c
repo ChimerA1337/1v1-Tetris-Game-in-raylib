@@ -2,6 +2,7 @@
 #include "raylib.h"
 #include "rlgl.h"
 #include "view/menu.h"
+#include "view/roundEnd.h"
 #include "view/zenFx.h"
 #include "net/chat.h"
 #include "view/chatView.h"
@@ -2390,9 +2391,7 @@ void drawActionText(GameState *gameState) {
         (Vector2){ settings->StartX - 260 - 15 * (scale - 1.0f), settings->StartY + 160 - 15 * (scale - 1.0f) },
         TYPE_HEADING * scale, color);
 }
-// W-151: game over is a seal stamped over the board, not a modal box. The
-// loser's board is desaturated/dimmed to ~40% and gets a vermilion KO ring in
-// Dela Gothic One rotated -8 deg; the winner's side gets a gold WIN ring.
+// W-151: game over is a seal stamped over the board, not a modal box.
 Rectangle endSealRectAt(float boardX, float boardY, const Settings *s) {
     float bw = s->GridWidth * s->BlockSize, bh = s->GridHeight * s->BlockSize;
     float side = (bw < bh ? bw : bh) * 0.46f;
@@ -2404,24 +2403,12 @@ Rectangle endSealRectAt(float boardX, float boardY, const Settings *s) {
     return (Rectangle){ x, y, side, side };
 }
 Color endSealColor(bool loser) { return loser ? THEME_VERMILION : THEME_GOLD; }
+// W-391: no grey wash and no ring seals any more (decision D2). Vs bot and
+// online the round-end beat (view/roundEnd.c) stamps the loser and hangs the
+// winner's banner; solo keeps a still KO hanko on the board.
 static void drawSealOnBoard(Rectangle board, const Settings *s, bool loser) {
-    if (!IsWindowReady()) return;
-    if (loser)
-        DrawRectangleRec(board, ColorAlpha((Color){ 0x8E, 0x8E, 0x9C, 0xFF }, 0.60f));
-    Color col = endSealColor(loser);
-    const char *txt = loser ? "KO" : "WIN";
-    Rectangle sr = endSealRectAt(board.x, board.y, s);
-    Vector2 c = { sr.x + sr.width / 2.0f, sr.y + sr.height / 2.0f };
-    float fontSize = uiFitSize(FACE_DISPLAY, txt, sr.width * 0.72f, sr.height * 0.40f, 10.0f);
-    float tw = uiTextWidth(FACE_DISPLAY, txt, fontSize);
-    float cap = uiCapHeight(FACE_DISPLAY, fontSize);
-    rlPushMatrix();
-    rlTranslatef(c.x, c.y, 0.0f);
-    rlRotatef(-8.0f, 0.0f, 0.0f, 1.0f);
-    DrawRing((Vector2){ 0, 0 }, sr.width * 0.34f, sr.width * 0.44f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.92f));
-    DrawRing((Vector2){ 0, 0 }, sr.width * 0.27f, sr.width * 0.30f, 0.0f, 360.0f, 48, ColorAlpha(col, 0.55f));
-    uiDrawText(FACE_DISPLAY, txt, (Vector2){ -tw / 2.0f, -cap / 2.0f }, fontSize, ColorAlpha(col, 0.97f));
-    rlPopMatrix();
+    if (!IsWindowReady() || !loser) return;
+    roundEndDrawStampIn(endSealRectAt(board.x, board.y, s), -8.0f, 1.0f);
 }
 static Rectangle leftBoardRect(GameState *gs) {
     Board *b = gs->boards->leftBoard;

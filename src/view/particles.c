@@ -127,14 +127,15 @@ int fireworkSparkBudget(const Settings *s, int tier) {
     return n < 6 ? 6 : (n > 60 ? 60 : n);
 }
 void spawnClearFireworks(GameState *gameState, int tier, int kind) {
-    if (tier <= 0) return;
+    spawnBoardFireworks(gameState->boards->leftBoard, gameState->settings, gameState->characterId, tier, kind);
+}
+void spawnBoardFireworks(const Board *board, const Settings *s, int characterId, int tier, int kind) {
+    if (tier <= 0 || board == NULL || s == NULL) return;
     if (tier > 3) tier = 3;
-    Board *board = gameState->boards->leftBoard;
-    Settings *s = gameState->settings;
     float bs = (float)s->BlockSize;
     float bw = board->xBlocks * bs;
     float top = board->startY + BUFFER_ROWS * bs, bottom = board->startY + board->yBlocks * bs;
-    Color identity = uiCharacterColor(gameState->characterId, THEME_GOLD);
+    Color identity = uiCharacterColor(characterId, THEME_GOLD);
     Color kindColor = kind == CALLOUT_PC ? THEME_GOLD : kind == CALLOUT_TSPIN ? THEME_PIECE_T
                     : kind == CALLOUT_TETORISU ? THEME_PIECE_I : THEME_CREAM;
     int n = fireworkSparkBudget(s, tier);

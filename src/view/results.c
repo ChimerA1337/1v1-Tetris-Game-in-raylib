@@ -11,6 +11,7 @@
 #include "model/tetorisuLogic.h"
 #include "net/network.h"
 #include "model/botSeries.h"
+#include "view/roundEnd.h"
 #include <stdio.h>
 #include <math.h>
 void resultsStats(const GameState *gs, ResultsStats *out) {
@@ -82,9 +83,10 @@ Rectangle resultsStripRect(void) {
 bool resultsCardVisible(const GameState *gs) {
     if (gs->menuState == NULL || gs->menuState->whichMenu != gamingMenu) return false;
     bool over = gs->dead || (gs->botState != NULL && gs->botState->dead);
-    // a series round ends on the score card alone: the next round starts by itself
+    // a series round ends on the round chip alone: the next round starts by itself
     if (botSeriesActive(gs) && !botSeriesOver(gs)) return false;
-    return over && gs->resultsAge >= RESULTS_DELAY;
+    // W-391: after the round-end beat (solo as before)
+    return over && gs->resultsAge >= roundEndCardDelay(gs);
 }
 static Color bestColor(int kind) { return calloutColor(kind); }
 static void drawStripIn(GameState *gs, Rectangle r, float ease);
@@ -97,21 +99,23 @@ static void drawResultsButton(Rectangle b, const char *label, bool focused, floa
 }
 // W-370: between rounds the score card and that round's strip; at the end the
 // final card, the strip, CHEATS when any round used a command, and the buttons.
+// W-391: between rounds only the round chip shows (view/roundEnd.c); the
+// final card grows out of it at ROUND_END_FINAL_CARD_AT.
 static void drawBotSeriesResults(GameState *gs, int focus) {
     const Series *s = &gs->botSeries.series;
-    if (s->phase != MATCH_ROUND_OVER && s->phase != MATCH_SERIES_OVER) return;
+    if (s->phase != MATCH_SERIES_OVER || gs->resultsAge < ROUND_END_FINAL_CARD_AT) return;
     SeriesView v = seriesViewBot(gs);
     float sw = (float)gs->settings->ScreenWidth, sh = (float)gs->settings->ScreenHeight;
     Rectangle card = botSeriesCardRect(gs);
-    drawSeriesViewCard(&v, card, sw, sh);
-    float in = fminf(1.0f, s->phaseTime / 0.25f);
-    float ease = in * in * (3.0f - 2.0f * in);
+    float grow = roundEndFinalCardGrow(gs->resultsAge);
+    drawSeriesViewCardGrow(&v, roundEndChipRect(gs), card, sw, sh, grow);
+    float ease = fminf(1.0f, fmaxf(0.0f, (grow - 0.6f) / 0.4f));
     if (gs->cheats.used || gs->botSeries.cheated) drawCheatsTag(card.x + 22, card.y + 22 + (1.0f - ease) * 24.0f, ease);
     Rectangle strip = botSeriesStripRect(gs);
     strip.y += (1.0f - ease) * 24.0f;
     drawStripIn(gs, strip, ease);
     if (!resultsCardVisible(gs)) return;
-    float bin = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
+    float bin = fminf(1.0f, (gs->resultsAge - roundEndCardDelay(gs)) / 0.18f);
     float bease = 1.0f - (1.0f - bin) * (1.0f - bin);
     const char *labels[2] = { "Rematch", "Menu" };
     for (int i = 0; i < 2; i++) {
@@ -127,7 +131,7 @@ void drawResultsCard(GameState *gs, int focus) {
         return;
     }
     if (!resultsCardVisible(gs)) return;
-    float in = fminf(1.0f, (gs->resultsAge - RESULTS_DELAY) / 0.18f);
+    float in = fminf(1.0f, (gs->resultsAge - roundEndCardDelay(gs)) / 0.18f);
     float ease = 1.0f - (1.0f - in) * (1.0f - in);
     Rectangle r = resultsCardRect(gs);
     r.y += (1.0f - ease) * 16.0f;
@@ -168,8 +172,9 @@ void drawResultsCard(GameState *gs, int focus) {
 void drawResultsStrip(GameState *gs) {
     if (!scoreCardVisible(gs) || !IsWindowReady()) return;
     const Series *s = &gs->networkState->series;
-    float in = fminf(1.0f, s->phaseTime / 0.25f);
-    float ease = in * in * (3.0f - 2.0f * in);
+    // W-391: with the final card only, once it has grown out of the chip
+    if (s->phase != MATCH_SERIES_OVER || s->phaseTime < ROUND_END_FINAL_CARD_AT) return;
+    float ease = fminf(1.0f, fmaxf(0.0f, (roundEndFinalCardGrow(s->phaseTime) - 0.6f) / 0.4f));
     Rectangle r = resultsStripRect();
     r.y += (1.0f - ease) * 24.0f;
     drawStripIn(gs, r, ease);

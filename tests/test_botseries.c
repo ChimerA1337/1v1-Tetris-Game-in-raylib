@@ -5,6 +5,7 @@
 #include "model/board.h"
 #include "view/block.h"
 #include "view/stats.h"
+#include "view/roundEnd.h"
 #include "model/surge.h"
 #include "model/cheats.h"
 #include "model/replay.h"
@@ -18,6 +19,7 @@
 #include "view/menu.h"
 #include "view/layout.h"
 #include "view/results.h"
+#include "view/roundEnd.h"
 #include "view/scoreCard.h"
 #include "view/fonts.h"
 #include <math.h>
@@ -76,7 +78,10 @@ void test_bot_series_formats(void) {
     gs->botState->dead = true;
     botSeriesTick(gs, 10.0f);
     CHECK(!botSeriesActive(gs) && gs->botSeries.series.wins[0] == 0);
-    gs->resultsAge = RESULTS_DELAY + 0.1f;
+    CHECK(roundEndCardDelay(gs) > RESULTS_DELAY);   // W-391: the beat plays first
+    gs->resultsAge = roundEndCardDelay(gs) - 0.05f;
+    CHECK(!resultsCardVisible(gs));
+    gs->resultsAge = roundEndCardDelay(gs) + 0.1f;
     CHECK(resultsCardVisible(gs));
     freeGameState(gs);
 }
@@ -245,7 +250,7 @@ void test_bot_series_forfeit(void) {
     seriesViewFooter(&v, buf, sizeof(buf));
     CHECK(strstr(buf, "Enter") != NULL && strstr(buf, "lobby") == NULL);
     // the final card offers Rematch / Menu, under the strip
-    gs->resultsAge = RESULTS_DELAY + 0.1f;
+    gs->resultsAge = roundEndCardDelay(gs) + 0.1f;
     CHECK(resultsCardVisible(gs));
     Rectangle strip = botSeriesStripRect(gs);
     CHECK(resultsButtonRect(gs, 0).y >= strip.y + strip.height);

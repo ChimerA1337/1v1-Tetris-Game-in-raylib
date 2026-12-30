@@ -60,6 +60,14 @@ static const char *soundFiles[SFX_NUM] = {
     "data/sounds/line_triple.wav",
     "data/sounds/fuse_tick.wav",
     "data/sounds/taiko_roll.wav",
+    "data/sounds/roundend_don.wav",
+    "data/sounds/roundend_launch.wav",
+    "data/sounds/roundend_burst.wav",
+    "data/sounds/roundend_sweep.wav",
+    "data/sounds/roundend_ko.wav",
+    "data/sounds/roundend_stamp.wav",
+    "data/sounds/roundend_win.wav",
+    "data/sounds/roundend_pop.wav",
 };
 // W-300: the zen-line notes, one zither pluck per step of the zither's own
 // pentatonic scale (tools/audio/gen_festival.py renders zenbank0..7.wav).

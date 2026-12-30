@@ -492,6 +492,45 @@ def finale_sounds():
     }
 
 
+# ---------------------------------------------------------------------------
+# W-391 the round end, "The last firework" (design-refs/ROUND_END_SPEC.md §10).
+# roundend_burst is built on _boom, whose hit lands ZEN_SEAL_HIT into the
+# file: the game starts it that much before the burst (ROUND_END_BURST_SFX_LEAD).
+# ---------------------------------------------------------------------------
+def roundend_sounds():
+    s = {}
+    # the KO moment: a big drum, a sub drop, a woodblock crack on top
+    s["roundend_don"] = (1.5, mix((0, hit("taiko_big", 1.0, 0.9, -3)),
+                                   (0, sub_drop(90, 45, 0.5, 0.6)),
+                                   (0, hit("crack", 0.35, 0.06, 2))))
+    # the shell going up: a firework whistle with a soft hiss under it
+    hiss = _filt(np.random.default_rng(5).standard_normal(int(0.44 * SR)) * 0.08, lo=3000, hi=9000)
+    s["roundend_launch"] = (-3, mix((0, whistle(700, 2600, 0.44, 0.5)), (0, hiss * np.linspace(0.3, 1, len(hiss)))))
+    # the burst: the zen firework boom (size 2), paper flutter and a crackle tail
+    n = int(0.9 * SR)
+    tt = np.arange(n) / SR
+    flutter = _filt(np.random.default_rng(9).standard_normal(n), lo=2500, hi=6500) \
+        * (0.6 + 0.4 * np.sin(2 * np.pi * 25 * tt)) * np.exp(-tt / 0.35) * 0.18
+    s["roundend_burst"] = (2, mix((0, _boom(2)), (ZEN_SEAL_HIT + 0.03, flutter),
+                                  (ZEN_SEAL_HIT + 0.05, crackle(30, 0.8, 8, 20, 0.25, 21))))
+    # the winner's sweep: a fast zither gliss up, light
+    s["roundend_sweep"] = (-6, _filt(hit("gliss_up", 0.8, 0.5, 2), lo=300))
+    # the KO pose falling in: four zither notes down the pentatonic, soft
+    s["roundend_ko"] = (-5, mix(*run([7, 5, 3, 0], 0.07, 0.5, 0.35)))
+    # the hanko: drier and heavier than zenstamp
+    s["roundend_stamp"] = (-2, _filt(mix((0, hit("hand_drum_muted", 1.0, 0.2, -6)),
+                                         (0.002, hit("log", 0.5, 0.15, -9)),
+                                         (0, hit("clap", 0.25, 0.05, -4))), lo=70, hi=1400))
+    # the banner: don-don and a bell arpeggio up, chimes, a soft cymbal
+    bells = [(0.12 + i * 0.08, hit("bell", 0.5, 0.9, sem)) for i, sem in enumerate((0, 5, 7, 12))]
+    s["roundend_win"] = (1, mix((0, hit("taiko", 0.9, 0.5, -2)), (0.12, hit("taiko", 0.7, 0.5, 0)),
+                                *bells, (0.35, hit("chimes_up", 0.35, 1.0)),
+                                (0.12, _filt(hit("cymbal", 0.2, 1.0, 0), lo=2000))))
+    # bubble pop: a tiny high claves tick
+    s["roundend_pop"] = (-12, hit("claves", 0.6, 0.05, 7))
+    return s
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     with ThreadPoolExecutor(8) as pool:
@@ -499,7 +538,7 @@ def main():
     drop, rate = sf.read(os.path.join(OUT, "place.wav"))
     reference = loudness(drop, rate)
     sounds = {**game_sounds(), **spell_sounds(), **zen_release_sounds(reference), **theory_crash_sounds(),
-              **finale_sounds()}
+              **finale_sounds(), **roundend_sounds()}
     for name, spec in sorted(sounds.items()):
         if spec[0] == "L":
             # a momentary-loudness target in LUFS; the peak ceiling keeps

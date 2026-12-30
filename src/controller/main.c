@@ -39,6 +39,7 @@
 #include "view/particles.h"
 #include "view/meters.h"
 #include "view/duelFx.h"
+#include "view/roundEnd.h"
 #include "view/zenFx.h"
 #include "view/surgeFx.h"
 #include "view/results.h"
@@ -86,6 +87,19 @@ EMSCRIPTEN_KEEPALIVE const char *tetorisuTestState(void) {
 EMSCRIPTEN_KEEPALIVE void tetorisuTestTopOut(void) {
     GameState *gs = g_gameState;
     if (gs->menuState->whichMenu == multiplayerMenu && gs->countdown <= 0) gs->dead = true;
+}
+// W-391: round-end screenshots vs the bot. what: 0 the bot tops out, 1 the
+// player, 2 both (a double KO); 11..17 before the match: a Bo<what-10> series
+// (1 is a single game).
+EMSCRIPTEN_KEEPALIVE void tetorisuTestRoundEnd(int what) {
+    GameState *gs = g_gameState;
+    if (what >= 11 && what <= 17) {
+        gs->settings->BotSeries = what - 10;
+        return;
+    }
+    if (gs->menuState->whichMenu != gamingMenu || gs->botState == NULL || gs->countdown > 0 || !matchLive(gs)) return;
+    if (what == 0 || what == 2) gs->botState->dead = true;
+    if (what == 1 || what == 2) gs->dead = true;
 }
 // W-271: screenshot harness for the festival effects. what: 0 graphics preset
 // High, 1 T-spin double, 2 tetorisu, 3 perfect clear (each through the real
@@ -322,6 +336,7 @@ static void frameBody(void) {
         updateParticles(GetFrameTime());
         updateComets(GetFrameTime());
         duelFxFrame(gameState, GetFrameTime());
+        roundEndFrame(gameState);                  // W-391: the round-end beat's clock, sounds and copies
         zenFxFrame(gameState, GetFrameTime());
         surgeFxFrame(gameState, GetFrameTime());   // W-332: the B2B lanterns
         finaleFxFrame(gameState, GetFrameTime());  // W-361: the finale's heat
@@ -461,6 +476,7 @@ static void frameBody(void) {
                         drawLockFx(bot);
                         drawGarbageWarning(bot);
                         drawBoardMeters(bot);
+                        roundEndDrawField(gameState);   // W-391: the sweep, the stack winding up
                     } else {
                         drawBoardFramed(gameState->boards->leftBoard, settings, uiCharacterColor(gameState->characterId, THEME_FRAME));
                         drawGarbageWarning(gameState);
@@ -476,14 +492,18 @@ static void frameBody(void) {
                     finaleFxDrawTint(gameState);   // W-361
                     drawPreviewCol(gameState->previewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
-                    drawMino(gameState->mino, settings);
-                    drawActiveMinoFx(gameState);
-                    drawGhostMinoPulsing(gameState);
-                    if (gameState->foresightActive) drawForesightOutline(gameState);
+                    if (!roundEndHidesPiece(0)) {
+                        drawMino(gameState->mino, settings);
+                        drawActiveMinoFx(gameState);
+                        drawGhostMinoPulsing(gameState);
+                        if (gameState->foresightActive) drawForesightOutline(gameState);
+                    }
                     if(bot != NULL) {
-                        drawMino(bot->mino, bot->settings);
-                        drawActiveMinoFx(bot);
-                        drawGhostMinoPulsing(bot);
+                        if (!roundEndHidesPiece(1)) {
+                            drawMino(bot->mino, bot->settings);
+                            drawActiveMinoFx(bot);
+                            drawGhostMinoPulsing(bot);
+                        }
                         if (bot->botWeights.allowHold) drawHold(bot);
                         drawPreviewCol(bot->previewCol, bot->settings);
                     }
@@ -500,10 +520,14 @@ static void frameBody(void) {
                     drawBotSeriesRecord(gameState);
                     if (gameState->countdown > 0) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
-                    if(bot != NULL && bot->dead)
-                        drawWinPopup(gameState, bot);
-                    if(gameState->dead) drawDeathPopup(gameState);
+                    if (bot != NULL) {
+                        roundEndDraw(gameState);       // W-391: poses, stamp, banner, the last firework
+                        roundEndDrawChip(gameState);
+                    } else if (gameState->dead) {
+                        drawDeathPopup(gameState);     // solo: the KO hanko, as before
+                    }
                     drawResultsCard(gameState, gameState->menuState->gamingMenu->resultsFocus);
+                    roundEndDrawOverCard(gameState);   // single game: the hanko pressed on the card
                     chatDrawMatch(gameState);
                     if (gameState->paused) drawPauseOverlay(gameState->menuState);
                 }
@@ -554,15 +578,18 @@ static void frameBody(void) {
                     drawTheoryFx(gameState);
                     drawClearFx(gameState);
                     drawLockFx(gameState);
+                    roundEndDrawField(gameState);   // W-391
                     finaleFxDrawTint(gameState);   // W-361
                     drawPreviewCol(gameState->previewCol, settings);
                     drawRightPreviewCol(gameState->rightPreviewCol, settings);
                     if (gameState->allowHold) drawHold(gameState);
                     drawRightHold(gameState);
-                    drawMino(gameState->mino, settings);
-                    drawActiveMinoFx(gameState);
-                    drawGhostMinoPulsing(gameState);
-                    if (gameState->foresightActive) drawForesightOutline(gameState);
+                    if (!roundEndHidesPiece(0)) {
+                        drawMino(gameState->mino, settings);
+                        drawActiveMinoFx(gameState);
+                        drawGhostMinoPulsing(gameState);
+                        if (gameState->foresightActive) drawForesightOutline(gameState);
+                    }
                     if (netRoundLive(network)) drawRemoteMino(gameState, settings);
                     zenFxDrawOverlay(gameState);
                     surgeFxDrawLanterns(gameState);
@@ -576,15 +603,11 @@ static void frameBody(void) {
                     finaleFxDrawChip(gameState);
                     if (gameState->countdown > 0 && netRoundLive(network)) drawCountdown(gameState);
                     drawHoldActionBar(gameState);
-                    if (network->series.phase == MATCH_ROUND_OVER || network->series.phase == MATCH_SERIES_OVER) {
-                        bool selfWon = network->series.lastWinner == netSelfSide(network);
-                        drawEndSeal(gameState, !selfWon);
-                        drawRightEndSeal(gameState, selfWon);
-                        drawSeriesScoreCard(gameState);
-                        drawResultsStrip(gameState);
-                    } else if (gameState->dead) {
-                        drawEndSeal(gameState, true);
-                    }
+                    // W-391: the round-end beat, then (final round) the card grows out of its chip
+                    roundEndDraw(gameState);
+                    roundEndDrawChip(gameState);
+                    drawSeriesScoreCard(gameState);
+                    drawResultsStrip(gameState);
                     chatDrawMatch(gameState);
                 }
             if (gameState->menuState->whichMenu == gamingMenu || gameState->menuState->whichMenu == multiplayerMenu) {
@@ -766,6 +789,7 @@ int main(void) {
     while (!WindowShouldClose()) frameBody();
 #endif
     duelFxUnload();
+    roundEndUnload();
     UnloadRenderTexture(g_target);
     UnloadRenderTexture(g_bloomTex);
     UnloadShader(g_postShader);
