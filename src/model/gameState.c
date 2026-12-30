@@ -15,7 +15,7 @@
 #include "net/profile.h"
 #include "net/chat.h"
 GameState *createGameState() {
-    GameState *gameState = malloc(sizeof(GameState));
+    GameState *gameState = calloc(1, sizeof(GameState));   // every field starts at zero (abilityCharge was read unset)
     gameState->botState = NULL;
     memset(&gameState->cheats, 0, sizeof(gameState->cheats));
     memset(&gameState->fuse, 0, sizeof(gameState->fuse));
