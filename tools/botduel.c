@@ -436,9 +436,10 @@ static void stepSide(GameState *s, float *timer, bool bothAlive, SideStats *st) 
         // has no REFRESH_BAG case, so a cast once this tick's spawns (a lock, maybe
         // a hold) have emptied bag 1 reads the freed piece and segfaults. When
         // the cast is possible and bag 1 has 2 or fewer pieces left, hold
-        // Clean Stacking back for this piece (a cooldown of one frame).
+        // Clean Stacking back for this piece (a cooldown of one frame). The charge
+        // is not checked: the tick's own clear can lift it to the cost.
         bool heldBack = false;
-        if (s->characterId == CHARACTER_LISA && s->cooldownD <= 0 && s->abilityCharge >= CLEANSTACK_COST) {
+        if (s->characterId == CHARACTER_LISA && s->cooldownD <= 0) {
             int left = 0;
             for (int i = 0; i < s->bags->size; i++) left += s->bags->bag1[i] != 0;
             if (left <= 2) { s->cooldownD = 1e-6f; heldBack = true; g_bagFixes++; }
@@ -822,7 +823,8 @@ static void roundRobin(int difficulty, float pps, int games, int jobs) {
     int np = 0;
     for (int i = 0; i < n; i++)
         for (int j = i + 1; j < n; j++)
-            pairs[np++] = (Pairing){ { i, difficulty, -1, pps }, { j, difficulty, -1, pps } };
+            if (getenv("BOTDUEL_RR_ONLY") == NULL || i == atoi(getenv("BOTDUEL_RR_ONLY")) || j == atoi(getenv("BOTDUEL_RR_ONLY")))
+                pairs[np++] = (Pairing){ { i, difficulty, -1, pps }, { j, difficulty, -1, pps } };
     Tally tally[64];
     runPairings(pairs, np, games, jobs, 1000u + (unsigned)difficulty, tally);
     double win[16][16] = {{0}}, overall[16] = {0};
