@@ -35,7 +35,7 @@ typedef enum SfxId {
     SFX_TSPIN_SINGLE,   // full T-spin clears; SFX_TSPIN is any other spin clear
     SFX_TSPIN_DOUBLE,
     SFX_TSPIN_TRIPLE,
-    SFX_BIG_ATTACK,     // W-330: the accent on any clear worth 4+ lines (layers on the clear)
+    SFX_BIG_ATTACK,     // the gong: a combo that sent more than 10 lines breaks
     SFX_SURGE_TIER1,    // the B2B lantern reaches a tier (x4 / x8 / x12 / x24)
     SFX_SURGE_TIER2,
     SFX_SURGE_TIER3,

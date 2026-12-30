@@ -32,7 +32,7 @@
 // Ability costs: x0.6 of the pre-W-130 values (70/8/20/50), because the TETR.IO
 // table and 1:1 cancel cut charge gained per minute by 30-46% (W-163).
 #define ZEN_COST 42.0f
-#define ZONE_DURATION 20.0f
+#define ZONE_DURATION 12.0f
 #define ZONE_MAX_LINES 20
 // W-300: from this many banked zen lines the Zen effects step up a tier.
 #define ZEN_TIER_LINES 8

@@ -1,5 +1,5 @@
-// W-330 back-to-back and Surge, W-331 the clear-sound ladder and the
-// big-attack accent.
+// W-330 back-to-back and Surge, W-331 the clear-sound ladder, and the
+// gong when a combo that sent 10+ breaks.
 #include "test.h"
 #include "model/surge.h"
 #include "model/tetorisuLogic.h"
@@ -201,53 +201,40 @@ void test_zen_leaves_the_streak_alone(void) {
     freeGameState(gs);
 }
 
+// replaces the falling piece (and its ghost) with a fresh O at the spawn
+static void respawnO(GameState *gs) {
+    if (gs->mino) freeMino(gs->mino);
+    if (gs->ghostMino) freeMino(gs->ghostMino);
+    gs->mino = spawnO(gs->boards->leftBoard);
+    gs->ghostMino = copyMino(gs->mino);
+}
 void test_big_attack_accent_selection(void) {
-    CHECK(bigAttackAccent(4, false) && bigAttackAccent(6, false) && bigAttackAccent(8, false));
-    CHECK(!bigAttackAccent(3, false) && !bigAttackAccent(2, false) && !bigAttackAccent(0, false));
-    CHECK(!bigAttackAccent(10, true));   // Zen plays its own notes
+    // the gong closes a combo of 2+ that sent more than 10 raw lines
+    CHECK(comboBreakGong(2, 11) && comboBreakGong(5, 30));
+    CHECK(!comboBreakGong(3, 10) && !comboBreakGong(1, 12) && !comboBreakGong(0, 0));
     GameState *gs = surgeGame();
     int n = sfxRequestCount(SFX_BIG_ATTACK);
-    clearWith(gs, 4, -1, 0, false);          // tetorisu: 4
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 1);
-    gs->combo = 0;
-    clearWith(gs, 2, MinoT, 2, false);       // TSD: 4
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 2);
-    gs->combo = 0;
-    clearWith(gs, 3, MinoT, 2, false);       // TST: 6
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 3);
-    gs->combo = 0;
-    clearWith(gs, 1, MinoT, 2, false);       // TSS: 2, no accent
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 3);
-    gs->combo = 0;
-    clearWith(gs, 2, MinoT, 1, false);       // mini double: 1
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 3);
-    // the clear keeps its own sound under the accent
-    int tsd = sfxRequestCount(SFX_TSPIN_DOUBLE), quad = sfxRequestCount(SFX_TETORISU);
-    gs->combo = 0;
-    clearWith(gs, 2, MinoT, 2, false);
-    CHECK(sfxRequestCount(SFX_TSPIN_DOUBLE) == tsd + 1);
-    gs->combo = 0;
+    // clears never play it themselves: tetorisu, TSD, TST, perfect clear
     clearWith(gs, 4, -1, 0, false);
-    CHECK(sfxRequestCount(SFX_TETORISU) == quad + 1);
-    n = sfxRequestCount(SFX_BIG_ATTACK);
-    // Jiawei's 0.8 multiplier makes a tetorisu send 3, but it is still a 4-line clear
-    gs->damageMultiplier = 0.8f;
-    gs->combo = 0;
-    CHECK(clearWith(gs, 4, -1, 0, false) == 3);
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 1);
-    gs->damageMultiplier = 1.0f;
-    // a perfect clear (8) and a surge release on a plain single
-    gs->combo = 0;
+    clearWith(gs, 2, MinoT, 2, false);
+    clearWith(gs, 3, MinoT, 2, false);
     clearWith(gs, 1, -1, 0, true);
-    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 2);
-    while (gs->b2b < 5) { gs->combo = 0; clearWith(gs, 4, -1, 0, false); }
-    n = sfxRequestCount(SFX_BIG_ATTACK);
-    gs->combo = 0;
-    clearWith(gs, 1, -1, 0, false);          // 0 + surge 5
+    CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n);
+    // a combo that sent 11 breaks: gong (and the thunder under it)
+    clearWith(gs, 1, -1, 0, true);   // leave the board empty
+    int thunder = sfxRequestCount(SFX_THUNDER);
+    gs->combo = 4;
+    gs->comboSent = 11;
+    respawnO(gs);
+    hardDrop(gs);
+    CHECK(gs->combo == 0);
     CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 1);
-    // a plain double, combo 1: nothing
-    gs->combo = 0;
-    clearWith(gs, 2, -1, 0, false);
+    CHECK(sfxRequestCount(SFX_THUNDER) == thunder + 1);
+    // a combo that sent exactly 10 breaks quietly
+    gs->combo = 4;
+    gs->comboSent = 10;
+    respawnO(gs);
+    hardDrop(gs);
     CHECK(sfxRequestCount(SFX_BIG_ATTACK) == n + 1);
     freeGameState(gs);
 }

@@ -46,8 +46,8 @@ int surgeCancel(int clearAttack, const int seg[SURGE_SEGMENTS], int incoming,
     }
     return total;
 }
-bool bigAttackAccent(int rawAttack, bool zen) {
-    return !zen && rawAttack >= BIG_ATTACK_LINES;
+bool comboBreakGong(int combo, float comboSent) {
+    return combo >= 2 && comboSent > BIG_COMBO_LINES;
 }
 // ---- garbage packets ------------------------------------------------------------
 static int packetSum(const GameState *gs) {

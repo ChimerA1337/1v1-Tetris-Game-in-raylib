@@ -54,10 +54,9 @@ many "royalty-free" licences forbid redistributing the files.
   on the hit. No reverse swell: it would make the hit late.
 - **The gong** (`bigattack.wav`): VCSL Gong 1 struck forte, up 2 semitones,
   60 ms after a woodblock crack. It used to be inside `tetorisu.wav`; now it
-  plays on top of any clear that sends 4+ lines before cancelling and before
-  the character's multiplier (`bigAttackAccent`), so a tetorisu, T-spin
-  double, T-spin triple, perfect clear or surge release all ring it, and
-  nothing smaller does. It sits at −19.5 LUFS, under the clear, so it adds
+  plays only when a combo of 2+ clears that sent more than 10 raw lines
+  breaks (`comboBreakGong`), together with the thunder. No single clear rings
+  it. It sits at −19.5 LUFS, under the clear, so it adds
   weight (about 1 dB) rather than doubling the level. Never in Zen.
 - **B2B lantern** (`design-refs/SURGE_HUD.md` §7): `surge_tick0`–`12` (a
   woodblock click a semitone up per B2B step, 14 dB under the old line

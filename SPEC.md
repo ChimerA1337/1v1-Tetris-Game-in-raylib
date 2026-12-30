@@ -184,7 +184,7 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
   For 0.5 s from GO he cannot place: hard and soft drops wait in the input
   buffer, and his bot or autoplayer (online too) does not move. Moving,
   rotating and holding still work. All three pieces are down by 0.38 s.
-- D **Zen** (42 charge): 20 s in which full rows do not clear. Each one
+- D **Zen** (42 charge): 12 s in which full rows do not clear. Each one
   sinks to the bottom of the board as a **zen line**; the zen lines stack
   there and the rest of the stack sits on them, so the field shrinks from
   below. Rows above a cleared row stay put, rows below it move up.
@@ -193,7 +193,7 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
   - Garbage that lands during Zen rises from above the zen lines.
   - Clears in Zen still build the combo, but send nothing and get no spin,
     perfect-clear or combo attack.
-  - **Release:** when the 20 s run out, D is pressed again, or the zen lines
+  - **Release:** when the 12 s run out, D is pressed again, or the zen lines
     fill the field (20), every zen line clears at once and the stack drops.
     The release is one attack of `round(zen lines × damage multiplier)`
     (Jiawei: 0.8 per line, so 10 lines send 8). Like any attack it cancels
@@ -480,11 +480,10 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   a crackle after it, in four sizes by the lines released (1-4, 5-7, 8-15,
   16+). It replaces the cancel chime. In Ink each 静 seal and the hanko land
   with a dull stamp thump.
-- **Big-attack accent:** any clear worth 4+ lines before cancelling and
-  before the character's multiplier, after the garbage-clear penalty (a
-  tetorisu, T-spin double and triple, a perfect clear, a surge release, a
-  long combo) also plays the gong
-  (`bigattack.wav`) over its own sound. Zen clears never do.
+- **Combo-break gong:** when a combo of 2+ clears that sent more than 10
+  raw lines (before cancelling) breaks, the placement that clears nothing
+  plays the gong (`bigattack.wav`) over the thunder. Single clears never play
+  it, however big.
 - **B2B lantern** (spec: `design-refs/SURGE_HUD.md`, `src/view/surgeFx.c`),
   vs bot and online, each side:
   - A paper lantern hangs from the bottom of the side's next queue on a 2 px

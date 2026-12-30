@@ -38,8 +38,10 @@ int surgeCancel(int clearAttack, const int seg[SURGE_SEGMENTS], int incoming,
 // True when a clear's attack, before cancelling and before the character's
 // damage multiplier, reaches the "big attack" accent (4+ lines). Zen clears
 // never do: they play the zen notes.
-#define BIG_ATTACK_LINES 4
-bool bigAttackAccent(int rawAttack, bool zen);
+// the gong: a combo of 2+ clears that sent more than this many raw lines,
+// played when the combo breaks (a placement that clears nothing)
+#define BIG_COMBO_LINES 10
+bool comboBreakGong(int combo, float comboSent);
 // The lantern's sound for a streak going from `before` to `after` (a
 // difficult clear): its tier (1..4) when it reaches 4, 8, 12 or 24, a tick
 // (SURGE_CUE_TICK) for any other step shown (x1 up), else SURGE_CUE_NONE.

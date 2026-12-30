@@ -123,7 +123,10 @@ void hardDrop(GameState *gameState) {
     clearLines(gameState);
     shakeScreen(6.0f);
     if (gameState->linesCleared == clearedBefore) {
-        if (gameState->combo >= 2 && gameState->comboSent > 10) playSfx(SFX_THUNDER);
+        if (comboBreakGong(gameState->combo, gameState->comboSent)) {
+            playSfx(SFX_THUNDER);
+            playSfx(SFX_BIG_ATTACK);   // the gong closes a combo that sent 10+
+        }
         gameState->combo = 0;
         gameState->comboSent = 0;
     }
@@ -651,8 +654,8 @@ static int zenBankFullRows(GameState *gs, int *cancelOut) {
 }
 // The sound a clear plays (W-293): a tetorisu (an I-spin one too), full
 // T-spins by lines, any other spin clear (T minis, S/Z/L/J/I spins), or a
-// plain single, double or triple (W-331). A clear worth 4+ lines also plays
-// the big-attack accent over it (bigAttackAccent).
+// plain single, double or triple (W-331). The gong (SFX_BIG_ATTACK) is not a
+// clear sound: it plays when a combo that sent 10+ breaks (comboBreakGong).
 int clearSfx(int lineCount, int spinType, int spinTier) {
     if (lineCount >= 4) return SFX_TETORISU;
     if (spinType == MinoT && spinTier != 1) {
@@ -764,11 +767,6 @@ int clearLines(GameState *gameState) {
                 gameState->lastAttackRaw = raw;
                 gameState->lastAttackSent = sent;
             }
-            // the "big attack" accent: 4+ lines before cancelling and before the
-            // character's multiplier (after the garbage-clear penalty, which is
-            // part of what the clear is worth), on top of the clear's own sound
-            int rawBase = attackLines(lineCount, spinKind, perfectClear, gameState->combo, garbageMult) + surgeBase;
-            if (bigAttackAccent(rawBase, false)) playSfx(SFX_BIG_ATTACK);
             if (b2bBroke && surgeBase == 0 && b2bBefore >= 1) playSfx(SFX_SURGE_FIZZLE);
             else if (!b2bBroke) playSurgeChargeSfx(b2bBefore, gameState->b2b);
         }
