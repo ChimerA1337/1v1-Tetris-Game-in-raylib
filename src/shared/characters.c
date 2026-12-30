@@ -233,12 +233,12 @@ void applyCharacter(GameState *gameState, const CharacterDef *c) {
     layoutHold(gameState->hold, gameState->settings);
 }
 static const char *JIAWEI_LORE =
-    "Jiawei, Archivist of Stillness - a battle-mage who weaponizes patience.";
+    "Jiawei, Archivist of Stillness - a wandering monk who weaponizes patience.";
 static const char *JIAWEI_ABILITY[4] = {
-    "A - Undo (free, 10 a round): rewinds time, taking back your placed pieces one by one.",
-    "S - Forget the Theory (passive): 3 random pieces crash onto your board; no placing for 0.5s.",
-    "D - Zen (42 charge): 20s of stillness - cleared lines sink to the bottom, then all release at once.",
-    "Passive: every 30s his grimoire grows - +0.05 damage & defence, forever."
+    "A - Undo (free, 10 a round): takes back your placed pieces, one by one.",
+    "S - Forget the Theory (passive): 3 pieces crash onto your board; a 0.5s stall.",
+    "D - Zen (42 charge): 12s - cleared lines sink, then all release at once.",
+    "Passive: every 30s his stillness deepens - +0.05 damage & defence, forever."
 };
 static const char *LISA_LORE =
     "Lisa, Librarian of Last Chances - a battle-mage who duels with foresight.";

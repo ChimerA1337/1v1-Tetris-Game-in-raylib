@@ -46,8 +46,8 @@ void test_char_art_manifest_and_frame_rects(void) {
     CHECK(charArtHasSprites(CHARACTER_LISA));
     CHECK(charArtHasCutins(CHARACTER_LISA));
     // no art yet: the crest stays (and the cut-ins never fire)
-    int bare[] = { 0, CHARACTER_JIAWEI, CHARACTER_BLANK, -1, CHAR_ART_MAX_ID + 3 };
-    for (int i = 0; i < 5; i++) {
+    int bare[] = { 0, CHARACTER_BLANK, -1, CHAR_ART_MAX_ID + 3 };
+    for (int i = 0; i < (int)(sizeof(bare) / sizeof(bare[0])); i++) {
         CHECK(charArtInfo(bare[i]) == NULL);
         CHECK(!charArtHasSprites(bare[i]));
         CHECK(!charArtHasCutins(bare[i]));
@@ -93,7 +93,7 @@ void test_char_art_manifest_and_frame_rects(void) {
     CHECK(fabsf((a->full.feet - a->full.top) * scale - box.height) < 0.5f);
     CHECK(fabsf(d.x + d.width / 2 - (box.x + box.width / 2)) < 0.5f);
     charArtDrawFull(CHARACTER_LISA, EXPR_WIN, box, WHITE);
-    CHECK(charArtFullDest(CHARACTER_JIAWEI, box).width == 0);
+    CHECK(charArtFullDest(CHARACTER_BLANK, box).width == 0);
 }
 void test_char_art_parse(void) {
     CharArtInfo info;
@@ -135,8 +135,8 @@ void test_cutin_triggers(void) {
     CHECK(attackLines(1, SPIN_NONE, true, 1, 1.0) >= CUTIN_ATTACK_LINES);
     CHECK(attackLines(3, SPIN_NONE, false, 1, 1.0) < CUTIN_ATTACK_LINES);  // a plain triple does not
     // no cut-in assets: never
-    int bare[] = { 0, CHARACTER_JIAWEI, CHARACTER_BLANK };
-    for (int i = 0; i < 3; i++) {
+    int bare[] = { 0, CHARACTER_BLANK };
+    for (int i = 0; i < (int)(sizeof(bare) / sizeof(bare[0])); i++) {
         CHECK(!cutinAttackTriggered(bare[i], 10));
         CHECK(!cutinHurtTriggered(bare[i], 10));
     }
@@ -228,7 +228,7 @@ void test_cutin_triggers(void) {
     CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxBandKind(1) == CUTIN_NONE && !duelFxHurtPending(1));
     gs->settings->CutinsEnabled = 1;
     // characters without cut-in assets: nothing
-    int bareIds[] = { CHARACTER_JIAWEI, CHARACTER_BLANK };
+    int bareIds[] = { 0, CHARACTER_BLANK };
     for (int k = 0; k < 2; k++) {
         gs->characterId = bareIds[k];
         gs->botState->characterId = bareIds[k];
@@ -239,9 +239,9 @@ void test_cutin_triggers(void) {
         CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxBandKind(1) == CUTIN_NONE);
         CHECK(!duelFxHurtPending(1) && duelFxProjectiles() == 0);
     }
-    // Lisa against Jiawei: her attack band fires, his hurt band does not
+    // Lisa against Blank: her attack band fires, Blank (no art) has no hurt band
     gs->characterId = CHARACTER_LISA;
-    gs->botState->characterId = CHARACTER_JIAWEI;
+    gs->botState->characterId = CHARACTER_BLANK;
     runFrames(gs, 0.1f);
     attackEvent(gs, 4, 4);
     duelFxPollAttacks(gs);
@@ -824,10 +824,10 @@ void test_well_tint_and_watermark(void) {
     CHECK(lisa.r == 0xB3 && lisa.g == 0x6B && lisa.b == 0xE6);
     CHECK(lisa.a > 0 && abs((int)lisa.a - (int)a) <= 1 && lisa.a < 40);
     CHECK(wellHasWatermark(s, CHARACTER_LISA));
-    // Jiawei: his jade wash now, the watermark once his art lands
+    // Jiawei: his jade wash and, with his art, his watermark
     Color jw = wellTint(s, CHARACTER_JIAWEI);
     CHECK(jw.r == 0x3F && jw.g == 0xC1 && jw.b == 0xB0 && jw.a == lisa.a);
-    CHECK(!wellHasWatermark(s, CHARACTER_JIAWEI));
+    CHECK(wellHasWatermark(s, CHARACTER_JIAWEI));
     // None and Blank: the plain well
     int plain[] = { 0, CHARACTER_BLANK, -1, 99 };
     for (int i = 0; i < 4; i++) {
@@ -864,9 +864,11 @@ void test_char_card_art_layout(void) {
             CHECK(d.width > 0);
         }
     }
-    CharacterDef jiawei;
+    CharacterDef jiawei, blank;
     getPredefinedCharacter(CHARACTER_JIAWEI, &jiawei);
-    CHECK(!charCardHasArt(&jiawei, charCardRect(0, 3)));
+    getPredefinedCharacter(CHARACTER_BLANK, &blank);
+    CHECK(charCardHasArt(&jiawei, charCardRect(0, 3)));   // his art landed
+    CHECK(!charCardHasArt(&blank, charCardRect(0, 3)));
 }// The volley's lane under the lanterns: the bodies hang to ~y 83 at rest and
 // the holds start at ~97, so a full-size piece cannot pass under them. Shrunk
 // to VOLLEY_CRUISE_PX it clears every lantern body at rest and grazes at most

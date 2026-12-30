@@ -307,8 +307,9 @@ missing ids are appended on load. Id 0 means "no character". Only bots use it.
 **Blank, Keeper of the Plain Page:** no abilities, no passives.
 
 **Art.** A character has art when `data/art/characters/<lower-case name>/art.txt`
-exists (§10). Lisa has it. Jiawei and Blank have none yet and show their crest
-seal wherever art would go; dropping a folder in for them needs no code change.
+exists (§10). Lisa and Jiawei have it (Jiawei: the "Suizen Wanderer", ink-drop
+volley, jade band). Blank has none yet and shows its crest seal wherever art
+would go; dropping a folder in needs no code change.
 
 - **Charge** comes from attack (raw lines, before cancelling). Zen sends, the
   clears during Zen and the release, add none.
@@ -588,8 +589,9 @@ seal wherever art would go; dropping a folder in for them needs no code change.
   - Cut-ins: the release is one attack event (raw = sent before cancelling),
     so it follows the usual rules: an attack band with volley for a sender
     with cut-in art and 4+ raw lines, otherwise a comet, and the receiver's
-    hurt band when 4+ of them land. Jiawei has no cut-in art yet, so his release
-    flies as a comet. Clears during Zen send nothing and fire no cut-in.
+    hurt band when 4+ of them land. With 4+ raw lines Jiawei's release fires
+    his attack band and an ink-drop volley. Clears during Zen send nothing and
+    fire no cut-in.
   - Settings: Particles off drops the fragments, droplets, sparks and ink
     washes (Particles amount scales them). Screen shake off drops the pop and
     the landing shakes. Bloom dims under the paper so it does not wash out.

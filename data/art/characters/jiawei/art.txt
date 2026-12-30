@@ -1,0 +1,21 @@
+# jiawei: in-game art, built by tools/art/prep_character_art.py from
+# design-refs/sprites/jiawei-export/. Frames are row-major in the order
+# neutral attack hurt danger ko win.
+character=1
+full=full.png
+full_frame=384 576
+full_cols=3
+full_top=19
+full_feet=529
+cutin_attack=cutin-attack.png
+cutin_hurt=cutin-hurt.png
+cutin_launch=0.90 0.44
+cutin_face=0.50 0.38
+band_top=1E6B63
+band_bottom=0C2E2B
+projectile=fx-tpiece.png
+trail=fx-thread.png
+impact=fx-impact.png
+sparkle=fx-sparkle.png
+line_win=Breathe.
+line_ko=…Again.
