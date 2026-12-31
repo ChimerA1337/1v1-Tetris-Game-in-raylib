@@ -155,6 +155,7 @@ typedef struct GameState {
     bool leftHeld, rightHeld, softHeld, shiftHeld;
     float slowDropTimer;
     bool slowDropRested;   // W-366: the slow drop has played its landing pat for this rest
+    float noStaminaSfxTimer;  // W-401: gap before the next "no stamina" knock may play
     float moveSfxGap;
     int characterId;
     float abilityCharge;

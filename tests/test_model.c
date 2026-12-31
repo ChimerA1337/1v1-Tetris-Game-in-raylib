@@ -2469,3 +2469,24 @@ void test_slow_drop_beads_and_landing_pat(void) {
     CHECK(sfxRequestCount(SFX_SLOW_LAND) == pats + 1); // one pat, however long it is held
     freeGame(gs);
 }
+// W-401: a hard drop refused for lack of stamina knocks once, spaced by
+// NO_STAMINA_SFX_GAP; a refusal for any other reason (countdown) stays silent.
+void test_no_stamina_knock(void) {
+    GameState *gs = makeGame();
+    setupO(gs);
+    gs->countdown = 0;
+    gs->stamina = 0;
+    int knocks = sfxRequestCount(SFX_NO_STAMINA);
+    applyInputAction(gs, INPUT_HARD_DROP);
+    CHECK(sfxRequestCount(SFX_NO_STAMINA) == knocks + 1);
+    applyInputAction(gs, INPUT_HARD_DROP);              // mashed: inside the gap
+    CHECK(sfxRequestCount(SFX_NO_STAMINA) == knocks + 1);
+    tickCharacterAbilities(gs, NO_STAMINA_SFX_GAP + 0.01f);
+    applyInputAction(gs, INPUT_HARD_DROP);
+    CHECK(sfxRequestCount(SFX_NO_STAMINA) == knocks + 2);
+    tickCharacterAbilities(gs, NO_STAMINA_SFX_GAP + 0.01f);
+    gs->countdown = 1.0f;                               // the countdown: no knock
+    applyInputAction(gs, INPUT_HARD_DROP);
+    CHECK(sfxRequestCount(SFX_NO_STAMINA) == knocks + 2);
+    freeGame(gs);
+}

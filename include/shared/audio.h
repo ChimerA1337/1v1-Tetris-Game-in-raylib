@@ -56,6 +56,7 @@ typedef enum SfxId {
     SFX_ROUNDEND_WIN,     // the banner drops
     SFX_ROUNDEND_POP,     // a speech bubble pops
     SFX_SLOW_LAND,        // W-366: the Shift + down slow drop reaches the floor
+    SFX_NO_STAMINA,       // W-401: a hard drop refused for lack of stamina
     SFX_NUM
 } SfxId;
 void initAudio(void);

@@ -81,6 +81,9 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 - Every locked piece costs 20 stamina (`STAMINA_COST`). Stamina regenerates
   continuously. A hard drop with less than 20 stamina is refused; a fuse lock
   (§1) is not, and takes stamina down to 0 at worst.
+- A refused hard drop plays a soft two-knock "nuh-uh" (`nostamina`), at most
+  once per 0.25 s (`NO_STAMINA_SFX_GAP`) so mashing stays quiet. Refusals for
+  other reasons (countdown, the placement stall) stay silent.
 - Sustained pace = regen / 20. The burst size = max / 20.
 
 | | Max | Regen/s | Sustained PPS | Burst |

@@ -42,6 +42,14 @@ static bool pressBlocked(GameState *gameState, InputAction ev) {
 static void applyPress(GameState *gameState, InputAction ev) {
     replayRecord(gameState, gameState->frameIndex, (int)ev);
     if (pressBlocked(gameState, ev)) {
+        // W-401: a hard drop refused only for lack of stamina gets a soft knock
+        // (at most one per NO_STAMINA_SFX_GAP, so mashing stays quiet)
+        if (ev == INPUT_HARD_DROP && gameState->countdown <= 0 && !gameState->dead &&
+            !placementStalled(gameState) && gameState->stamina < STAMINA_COST &&
+            gameState->noStaminaSfxTimer <= 0) {
+            playSfx(SFX_NO_STAMINA);
+            gameState->noStaminaSfxTimer = NO_STAMINA_SFX_GAP;
+        }
         bufferPress(gameState, ev);
         return;
     }

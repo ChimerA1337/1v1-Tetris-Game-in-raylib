@@ -316,6 +316,11 @@ def game_sounds():
     # the slow drop reaching the floor: a soft muted frame-drum pat (it does
     # not lock, so nothing like the hard drop)
     s["slowland"] = (-16, mix((0, hit("hand_drum_muted", 0.8, 0.12, -3)), (0.004, hit("tick", 0.3, 0.04, -9))))
+    # W-401: a hard drop refused for lack of stamina. Two dry, muted
+    # woodblock knocks a whole tone apart going down ("nuh-uh"), short and
+    # quiet so mashing the key stays tolerable (audio.c also spaces them).
+    s["nostamina"] = (-20, mix((0, hit("tick", 0.6, 0.05, -10)), (0, hit("hand_drum_muted", 0.25, 0.06, -6)),
+                               (0.075, hit("tick", 0.6, 0.06, -12)), (0.075, hit("hand_drum_muted", 0.25, 0.07, -8))))
     for i in range(16):
         s[f"combo{i}"] = (-3 + i * 0.15, mix((0, note(i, 0.7, 0.75)), (0, hit("crack", 0.25, 0.08, i / 3))))
     return s

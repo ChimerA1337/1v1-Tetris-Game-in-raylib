@@ -27,6 +27,7 @@
 #define STAMINA_MAX 100.0f
 #define STAMINA_REGEN 40.0f
 #define STAMINA_COST 20.0f
+#define NO_STAMINA_SFX_GAP 0.25f   // W-401: min seconds between "no stamina" knocks
 #define SLOW_DROP_RATE 12.0f
 // Ability costs: x0.6 of the pre-W-130 values (70/8/20/50), because the TETR.IO
 // table and 1:1 cancel cut charge gained per minute by 30-46% (W-163).
