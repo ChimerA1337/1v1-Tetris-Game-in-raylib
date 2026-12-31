@@ -4,7 +4,7 @@
 with [raylib](https://www.raylib.com/). Play alone, against bots, or online
 against a friend, natively or right in your browser.
 
-▶ **[Play it in the browser](https://timsergelstam.dev/tetorisu/)** (no install)
+▶ **[Play it in the browser](https://timsergelstam.dev/yomiya/)** (no install)
 
 *Yomiya* is the festival eve before a shrine festival: lanterns, fireworks
 and a full moon over the lake. Clear four lines at once and the crowd shouts
@@ -132,7 +132,7 @@ To try it locally, serve `web/out/` with any static server and open
 
 ## Deploy
 
-The live build is hosted on [timsergelstam.dev/tetorisu](https://timsergelstam.dev/tetorisu/):
+The live build is hosted on [timsergelstam.dev/yomiya](https://timsergelstam.dev/yomiya/):
 build with `web/build-wasm.sh` and serve `web/out/` from any static host.
 Never commit `data/config.json`.
 
