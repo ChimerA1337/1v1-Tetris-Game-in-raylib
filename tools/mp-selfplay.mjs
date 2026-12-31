@@ -733,7 +733,7 @@ async function scenarioChatLobby(A, B) {
   await A.chatShot('lobby-chip-host');
   await A.click('copy');
   sa = await A.waitFor(s => s.chat.copied, 3000, 'copied toast');
-  const wantInvite = new RegExp(`^tetorisu room ${A.code}: http.*\\?room=${A.code}$`);
+  const wantInvite = new RegExp(`^Yomiya room ${A.code}: http.*\\?room=${A.code}$`);
   check('chat: copy button copies the invite link', wantInvite.test(sa.chat.lastCopy), `"${sa.chat.lastCopy}"`);
   const page = await A.eval('window.tetorisuLastCopy || ""');
   check('chat: the page clipboard path got the same text', page === sa.chat.lastCopy, `"${page}"`);
