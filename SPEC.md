@@ -692,8 +692,8 @@ would go; dropping a folder in needs no code change.
   - A match starting fades it out over 0.6 s, then the stream stops. Back on
     any menu it starts again from 0 and fades in over 1.0 s. Moving between
     menu screens never restarts or ducks it.
-  - Its gain is 0.35 × Music volume / 100 (the SFX run at 1.0), so the
-    default 60 (gain 0.21) sits well under the hover and click sounds. At 0
+  - Its gain is 0.50 × Music volume / 100 (the SFX run at 1.0), so the
+    default 60 (gain 0.30) sits under the hover and click sounds. At 0
     nothing streams.
   - Web: the browser holds audio until the first gesture. miniaudio unlocks
     on the first click or tap, `web/shell.html` on the first key; the fade-in

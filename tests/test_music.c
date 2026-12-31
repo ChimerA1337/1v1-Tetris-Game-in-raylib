@@ -27,15 +27,15 @@ void test_music_plays_on_menus_only(void) {
                           charMenu, createMenu, mpCharMenu, loginMenu, profileMenu };
     for (size_t i = 0; i < sizeof(menus) / sizeof(menus[0]); i++) {
         CHECK(musicScreenIsMenu(menus[i]));
-        CHECK(near(musicTargetGain(menus[i], 60), 0.35f * 0.60f));
+        CHECK(near(musicTargetGain(menus[i], 60), 0.50f * 0.60f));
     }
     // the match screens hold the countdown, the round end and the results card
     CHECK(!musicScreenIsMenu(gamingMenu) && !musicScreenIsMenu(multiplayerMenu));
     CHECK(musicTargetGain(gamingMenu, 100) == 0.0f);
     CHECK(musicTargetGain(multiplayerMenu, 60) == 0.0f);
-    // the gain scale: 0.35 x level/100, so 60 sits well under the 1.0 SFX
+    // the gain scale: 0.50 x level/100, so 60 (0.30) still sits under the 1.0 SFX
     CHECK(near(musicLevelGain(100), MUSIC_GAIN_SCALE));
-    CHECK(near(musicLevelGain(60), 0.21f));
+    CHECK(near(musicLevelGain(60), 0.30f));
     CHECK(musicLevelGain(60) < 0.5f);
     CHECK(musicLevelGain(0) == 0.0f && musicLevelGain(-5) == 0.0f);
     CHECK(near(musicLevelGain(400), MUSIC_GAIN_SCALE));
@@ -58,7 +58,7 @@ void test_music_fade_durations(void) {
     CHECK(f.streaming && f.envelope > 0.45f && f.envelope < 0.55f);
     runFader(&f, mainMenu, 60, 0.5f, NULL);
     CHECK(near(f.envelope, 1.0f));
-    CHECK(near(musicFaderGain(&f, 60), 0.21f));
+    CHECK(near(musicFaderGain(&f, 60), 0.30f));
     // the match starts: silent 0.6 s later, and the stream stops there
     last = MUSIC_CMD_NONE;
     runFader(&f, gamingMenu, 60, 0.3f, &last);

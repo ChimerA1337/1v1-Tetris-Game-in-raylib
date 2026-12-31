@@ -7,13 +7,13 @@
 // match restarts it from 0. Moving between menu screens leaves it alone.
 #define MUSIC_FILE "data/music/menu.ogg"
 #define MUSIC_LEVEL_DEFAULT 60        // Settings -> Music volume, 0..100
-#define MUSIC_GAIN_SCALE 0.35f        // gain at level 100; the SFX run at 1.0
+#define MUSIC_GAIN_SCALE 0.50f        // gain at level 100; the SFX run at 1.0
 #define MUSIC_FADE_OUT_S 0.6f
 #define MUSIC_FADE_IN_S 1.0f
 
 // The pure part: no audio device needed.
 bool musicScreenIsMenu(int whichMenu);           // a WhichMenu: not gamingMenu / multiplayerMenu
-float musicLevelGain(float level);               // 0.35 x level/100, clamped
+float musicLevelGain(float level);               // 0.50 x level/100, clamped
 float musicTargetGain(int whichMenu, float level);  // what the fades head for: 0 in a match
 float musicFadeStep(float envelope, bool up, float dt);  // 0..1, in over 1.0 s, out over 0.6 s
 

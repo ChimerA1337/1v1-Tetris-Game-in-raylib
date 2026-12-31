@@ -6,8 +6,8 @@ sounds and chose to keep the old hard drop.
 
 The only music is the menu theme, `data/music/menu.ogg` (W-410: an approved
 87.8 s seamless loop, levelled to −16 LUFS with peaks at −2 dBFS before it
-shipped). It is not generated here. It streams at 0.35 × Music volume / 100
-against the SFX's 1.0, so the default 60 (0.21, about −13.6 dB) sits under
+shipped). It is not generated here. It streams at 0.50 × Music volume / 100
+against the SFX's 1.0, so the default 60 (0.30, about −10.5 dB) sits under
 the hover and click. It plays on the menus only and fades out over 0.6 s
 when a match starts (SPEC §9, Music).
 
