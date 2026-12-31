@@ -25,6 +25,7 @@
 #endif
 #include "view/block.h"
 #include "view/backgrounds.h"
+#include "view/menuScene.h"
 #include "view/ui.h"
 #include "view/preview.h"
 #include "view/hold.h"
@@ -181,6 +182,14 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     gs->spinTier = 0;
     if (gs->piecesPlaced < 1) gs->piecesPlaced = 1;
     clearLines(gs);
+}
+// W-420: the menu scene for screenshots: pins its clocks at ms (< 0 lets them
+// run), so a capture shows a chosen moment of the 87.8 s schedule.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestMenuScene(int ms) { menuScenePin(ms < 0 ? -1.0f : ms / 1000.0f); }
+// ...and its graphics preset (0..3) and window size, to check every layout.
+EMSCRIPTEN_KEEPALIVE void tetorisuTestMenuSceneSetup(int preset, int w, int h) {
+    if (preset >= 0 && preset <= 3) applyGraphicsPreset(g_gameState->settings, preset);
+    if (w > 0 && h > 0) SetWindowSize(w, h);
 }
 // W-300: Zen poses for screenshots and the online self-play check; see zenFxTestHook.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestZen(int what) { zenFxTestHook(g_gameState, what); }
@@ -379,6 +388,7 @@ static void frameBody(void) {
                     for (int i = 0; i < nk; i++) festivalAvoid(keep[i]);
                 }
                 festivalSetHeat(finaleFxHeat());   // W-361: the lanterns burn down
+                festivalSetMenuScene(musicScreenIsMenu(now));   // W-420: the summer night over the river
                 drawBackgroundIfEnabled(settings, GetScreenWidth(), GetScreenHeight(), lanterns);
                 // W-271: fireworks go off behind the boards
                 if (now == gamingMenu || now == multiplayerMenu) {

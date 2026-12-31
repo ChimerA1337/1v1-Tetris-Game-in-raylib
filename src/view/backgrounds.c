@@ -1,5 +1,6 @@
 #include "view/backgrounds.h"
 #include "view/theme.h"
+#include "view/menuScene.h"
 #include <math.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -65,6 +66,7 @@ static float hash01(unsigned i) {
     i ^= i >> 13;
     return (float)(i & 0xFFFFFFu) / 16777216.0f;
 }
+float festivalHash01(unsigned i) { return hash01(i); }
 // Strings of paper lanterns across the top band of the screen. Positions are
 // pure functions of (screen, time) so tests can check where they go.
 typedef struct LanternString { float x0, y0, x1, y1, sag; int count; } LanternString;
@@ -176,7 +178,8 @@ Color festivalLanternGlow(int tone) {
 static float g_heat = 0.0f;
 void festivalSetHeat(float heat) { g_heat = heat < 0 ? 0 : (heat > 1 ? 1 : heat); }
 float festivalHeat(void) { return g_heat; }
-static void drawLantern(const FestivalLantern *l, int detail, float t, int seed) {
+static Color fadeC(Color c, float a) { c.a = (unsigned char)(c.a * a); return c; }
+static void drawLantern(const FestivalLantern *l, int detail, float t, int seed, float alpha) {
     Color base = festivalLanternBody(l->tone);
     Color glow = festivalLanternGlow(l->tone);
     float flicker = 0.85f + 0.15f * sinf(t * (1.7f + hash01(seed) * 1.3f) + seed);
@@ -187,38 +190,39 @@ static void drawLantern(const FestivalLantern *l, int detail, float t, int seed)
         flicker *= 1.0f + 0.12f * heat * sinf(t * 7.3f + seed * 1.7f);
     }
     Color ink = (Color){ 0x10, 0x10, 0x22, 0xD0 };
-    DrawLineEx(l->hang, (Vector2){ l->center.x, l->center.y - l->ry }, 1.0f, ColorAlpha(THEME_CREAM_DIM, 0.35f));
+    if (l->hang.y < l->center.y - l->ry - 0.5f)
+        DrawLineEx(l->hang, (Vector2){ l->center.x, l->center.y - l->ry }, 1.0f, ColorAlpha(THEME_CREAM_DIM, 0.35f * alpha));
     if (detail >= 1) {
         BeginBlendMode(BLEND_ADDITIVE);
         DrawCircleGradient(l->center, l->ry * (2.0f + 1.2f * heat),
-                           ColorAlpha(glow, (0.25f + 0.2f * heat) * flicker), ColorAlpha(glow, 0.0f));
+                           ColorAlpha(glow, (0.25f + 0.2f * heat) * flicker * alpha), ColorAlpha(glow, 0.0f));
         EndBlendMode();
     }
-    DrawEllipseV(l->center, l->rx, l->ry, base);
+    DrawEllipseV(l->center, l->rx, l->ry, fadeC(base, alpha));
     DrawEllipseV((Vector2){ l->center.x, l->center.y + l->ry * 0.08f }, l->rx * (0.6f + 0.15f * heat),
-                 l->ry * (0.68f + 0.14f * heat), ColorAlpha(themeLighten(base, 0.35f + 0.2f * heat), 0.85f * flicker));
+                 l->ry * (0.68f + 0.14f * heat), ColorAlpha(themeLighten(base, 0.35f + 0.2f * heat), 0.85f * flicker * alpha));
     for (int r = -1; r <= 1; r += 2) {
         float yy = l->center.y + r * l->ry * 0.45f;
         float hw = l->rx * 0.89f;
         DrawLineEx((Vector2){ l->center.x - hw, yy }, (Vector2){ l->center.x + hw, yy }, 1.0f,
-                   ColorAlpha(themeScale(base, 0.55f), 0.60f));
+                   ColorAlpha(themeScale(base, 0.55f), 0.60f * alpha));
     }
-    DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y - l->ry - 2.0f, l->rx * 1.1f, 3.0f }, ink);
-    DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y + l->ry - 1.0f, l->rx * 1.1f, 3.0f }, ink);
+    DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y - l->ry - 2.0f, l->rx * 1.1f, 3.0f }, fadeC(ink, alpha));
+    DrawRectangleRec((Rectangle){ l->center.x - l->rx * 0.55f, l->center.y + l->ry - 1.0f, l->rx * 1.1f, 3.0f }, fadeC(ink, alpha));
     if (detail >= 1)
         DrawLineEx((Vector2){ l->center.x, l->center.y + l->ry + 2.0f },
-                   (Vector2){ l->center.x, l->center.y + l->ry + 8.0f }, 1.5f, ColorAlpha(base, 0.5f));
+                   (Vector2){ l->center.x, l->center.y + l->ry + 8.0f }, 1.5f, ColorAlpha(base, 0.5f * alpha));
+}
+void festivalDrawLantern(const FestivalLantern *l, int detail, float t, int seed, float alpha) {
+    if (alpha > 0.0f) drawLantern(l, detail, t, seed, alpha > 1.0f ? 1.0f : alpha);
 }
 void drawFestivalSky(int w, int h) {
     if (!IsWindowReady()) return;
     // W-147: the top of the gradient is the spec sky #0E1430, darkening toward the horizon
     DrawRectangleGradientV(0, 0, w, h, THEME_SKY, THEME_SKY_LOW);
 }
-void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
-    if (!IsWindowReady()) return;
-    int detail = backgroundDetail(settings);
-    float scale = h / 900.0f;
-    // stars, denser near the top
+// stars, denser near the top
+void festivalDrawStars(int w, int h, float t, int detail) {
     int stars = 40 + 30 * detail;
     for (int i = 0; i < stars; i++) {
         float sx = hash01(i * 7u + 1u) * w;
@@ -229,6 +233,14 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
         float sz = hash01(i * 11u + 2u) > 0.85f ? 2.0f : 1.0f;
         DrawRectangleRec((Rectangle){ sx, sy, sz, sz }, ColorAlpha(THEME_CREAM, a));
     }
+}
+static bool g_menuScene = false;
+void festivalSetMenuScene(bool on) { g_menuScene = on; }
+bool festivalMenuScene(void) { return g_menuScene; }
+// The match screens: stars, the horizon glows and the academy roofline.
+static void drawMatchScene(int detail, int w, int h, float t) {
+    float scale = h / 900.0f;
+    festivalDrawStars(w, h, t, detail);
     // warm festival glow rising from the horizon
     int gy = (int)(h * 0.62f);
     DrawRectangleGradientV(0, gy, w, h - gy, ColorAlpha(THEME_VERMILION, 0.0f), ColorAlpha(THEME_VERMILION, 0.10f));
@@ -257,6 +269,13 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
         }
         x += bw + (6.0f + 30.0f * hash01(i * 29u + 1u)) * scale;
     }
+}
+void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
+    if (!IsWindowReady()) return;
+    int detail = backgroundDetail(settings);
+    // W-420: the menu screens get the summer night over the river
+    if (g_menuScene) menuSceneDraw(detail, w, h, t);
+    else drawMatchScene(detail, w, h, t);
     if (!lanterns) return;
     // lantern strings
     LanternString strings[FESTIVAL_MAX_STRINGS];
@@ -273,7 +292,7 @@ void drawFestivalBackground(const Settings *settings, int w, int h, float t, boo
     }
     FestivalLantern ls[FESTIVAL_MAX_LANTERNS];
     int n = festivalLanterns(w, h, t, g_avoid, g_avoidCount, ls, FESTIVAL_MAX_LANTERNS);
-    for (int i = 0; i < n; i++) drawLantern(&ls[i], detail, t, i);
+    for (int i = 0; i < n; i++) drawLantern(&ls[i], detail, t, i, 1.0f);
 }
 // The sky is always drawn; the Backgrounds setting adds the festival scene (or
 // a custom data/backgrounds/*.png when one is installed).
