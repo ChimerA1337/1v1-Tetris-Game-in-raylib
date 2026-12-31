@@ -8,6 +8,8 @@
 #include "view/block.h"
 #include "view/preview.h"
 #include "view/theme.h"
+#include "view/menu.h"
+#include "shared/settings.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,7 +269,9 @@ CheatOutcome cheatApply(GameState *gs, const CheatCmd *cmd, char *reply, size_t 
             }
             if (gs->abilityCharge < ZEN_COST) gs->abilityCharge = ZEN_COST;
             gs->cooldownD = 0;
-            snprintf(buf, sizeof(buf), "Zen ready - press D");
+            // W-460: the key the player bound for ability 3 (D by default)
+            snprintf(buf, sizeof(buf), "Zen ready - press %s",
+                     gs->settings != NULL ? keyDisplayName(gs->settings->Ability3) : "D");
             break;
         case CHEAT_BOT_PAUSE:
         case CHEAT_BOT_RESUME:

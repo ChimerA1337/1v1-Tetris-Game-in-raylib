@@ -44,6 +44,10 @@ typedef struct Settings {
     int RotateRight;
     int Rotate180;
     int Hold;
+    int Ability1;  // W-460: the three ability keys (A / S / D by default)
+    int Ability2;
+    int Ability3;
+    int SlowDrop;  // W-460: held with Soft drop for the slow drop (Left Shift by default)
     int Restart;   // W-260: hold to restart (solo) / forfeit (vs bot, online)
     int ChatKey;   // W-321: opens the chat in a match (default T; "/" opens it in command mode)
     int ChatMuted; // W-321: hide the opponent's chat messages
@@ -61,6 +65,12 @@ void saveSettings(Settings *settings, const char *filename);
 void setDefaultSettings(Settings *settings);
 void freeSettings(Settings *settings);
 void editHardDropBind(Settings *settings, int binding);
+// W-460: every key bind in Settings, in the Controls order. settingsBind(s, i)
+// is the i-th bind's slot (NULL past the end).
+#define SETTINGS_BIND_COUNT 14
+int *settingsBind(Settings *settings, int i);
+// The ability key of slot 0..2 (Ability1..3).
+int abilityKey(const Settings *settings, int slot);
 void applyGraphicsPreset(Settings *settings, int preset);
 // Writes only BotDifficulty/BotPreset into the file, keeping every other saved
 // value (unsaved settings-menu edits in memory are not written).

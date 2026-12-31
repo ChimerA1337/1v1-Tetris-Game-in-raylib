@@ -202,6 +202,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->scroll = 0;
     menu->tab = SETTINGS_TAB_DISPLAY;
     for (int t = 0; t < SETTINGS_TAB_COUNT; t++) menu->tabScroll[t] = 0;
+    for (int f = 0; f < SETTINGS_FIELD_MAX; f++) menu->bindFlash[f] = 0;
     // Sections pick the tab (settingsFieldTab): Screen / Board -> Display,
     // Graphics / Scene -> Graphics, Sound, Handling, Colours, Controls.
     int i = 0;
@@ -238,11 +239,15 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     // Key bindings: one row each; they always open under Controls.
     addField(menu, i++, "Controls", "Hard drop", SETTING_KEY, &settings->HardDrop, 0, 0);
     addField(menu, i++, "Controls", "Soft drop", SETTING_KEY, &settings->SoftDrop, 0, 0);
+    addField(menu, i++, "Controls", "Slow soft drop", SETTING_KEY, &settings->SlowDrop, 0, 0);  // W-460
     addField(menu, i++, "Controls", "Move left", SETTING_KEY, &settings->MoveLeft, 0, 0);
     addField(menu, i++, "Controls", "Move right", SETTING_KEY, &settings->MoveRight, 0, 0);
     addField(menu, i++, "Controls", "Rotate left", SETTING_KEY, &settings->RotateLeft, 0, 0);
     addField(menu, i++, "Controls", "Rotate right", SETTING_KEY, &settings->RotateRight, 0, 0);
     addField(menu, i++, "Controls", "Rotate 180°", SETTING_KEY, &settings->Rotate180, 0, 0);
+    addField(menu, i++, "Controls", "Ability 1", SETTING_KEY, &settings->Ability1, 0, 0);  // W-460
+    addField(menu, i++, "Controls", "Ability 2", SETTING_KEY, &settings->Ability2, 0, 0);
+    addField(menu, i++, "Controls", "Ability 3", SETTING_KEY, &settings->Ability3, 0, 0);
     addField(menu, i++, "Controls", "Hold", SETTING_KEY, &settings->Hold, 0, 0);
     addField(menu, i++, "Controls", "Restart / forfeit (hold)", SETTING_KEY, &settings->Restart, 0, 0);
     addField(menu, i++, "Controls", "Chat (/ for commands)", SETTING_KEY, &settings->ChatKey, 0, 0);
@@ -436,7 +441,7 @@ void handleMpCharMenu(MenuState *menuState) {
         float e = m->lift[i] * m->lift[i] * (3.0f - 2.0f * m->lift[i]);
         Rectangle rest = mpCharCardRect(i);
         bool hover = !m->selfReady && CheckCollisionPointRec(mouse, rest);
-        drawCharCard(c, rest, e, mine, hover, (Texture2D){ 0 });
+        drawCharCard(c, rest, e, mine, hover, (Texture2D){ 0 }, menuState->settings);
         float chipY = rest.y - e * CHAR_CARD_LIFT - 14;
         float right = rest.x + rest.width - 24;
         if (mine) right = drawPickChip(right, chipY, m->selfReady ? "YOU \u00B7 READY" : "YOU", THEME_GOLD, THEME_GOLD);
@@ -606,7 +611,8 @@ void handleCharMenu(MenuState *menuState) {
         else if (cm->lift[i] > target) cm->lift[i] = cm->lift[i] - step < target ? target : cm->lift[i] - step;
         float e = cm->lift[i] * cm->lift[i] * (3.0f - 2.0f * cm->lift[i]);
         Rectangle rest = charCardRect(i, cm->charCount);
-        drawCharCard(&cm->chars[i], rest, e, i == cm->selected, CheckCollisionPointRec(mouse, rest), cm->charTex[i]);
+        drawCharCard(&cm->chars[i], rest, e, i == cm->selected, CheckCollisionPointRec(mouse, rest), cm->charTex[i],
+                     menuState->settings);
     }
     if (menuState->pendingAction != 0) {
         Rectangle pr = cm->play->rect;
@@ -1422,14 +1428,57 @@ const char *keyDisplayName(int key) {
         case KEY_X: return "X";
         case KEY_Y: return "Y";
         case KEY_Z: return "Z";
-        case KEY_LEFT_SHIFT:
-        case KEY_RIGHT_SHIFT: return "Shift";
-        case KEY_LEFT_CONTROL:
-        case KEY_RIGHT_CONTROL: return "Ctrl";
-        case KEY_LEFT_ALT:
-        case KEY_RIGHT_ALT: return "Alt";
-        default: return GetKeyName(key);
+        // W-460: left and right modifiers can hold different binds, so the
+        // right ones say so
+        case KEY_LEFT_SHIFT: return "Shift";
+        case KEY_RIGHT_SHIFT: return "R Shift";
+        case KEY_LEFT_CONTROL: return "Ctrl";
+        case KEY_RIGHT_CONTROL: return "R Ctrl";
+        case KEY_LEFT_ALT: return "Alt";
+        case KEY_RIGHT_ALT: return "R Alt";
+        case KEY_LEFT_SUPER: return "Super";
+        case KEY_RIGHT_SUPER: return "R Super";
+        case KEY_CAPS_LOCK: return "Caps";
+        case KEY_INSERT: return "Ins";
+        case KEY_DELETE: return "Del";
+        case KEY_HOME: return "Home";
+        case KEY_END: return "End";
+        case KEY_PAGE_UP: return "PgUp";
+        case KEY_PAGE_DOWN: return "PgDn";
+        case KEY_APOSTROPHE: return "'";
+        case KEY_COMMA: return ",";
+        case KEY_MINUS: return "-";
+        case KEY_PERIOD: return ".";
+        case KEY_SLASH: return "/";
+        case KEY_SEMICOLON: return ";";
+        case KEY_EQUAL: return "=";
+        case KEY_LEFT_BRACKET: return "[";
+        case KEY_BACKSLASH: return "\\";
+        case KEY_RIGHT_BRACKET: return "]";
+        case KEY_GRAVE: return "`";
+        case KEY_KP_DECIMAL: return "Num .";
+        case KEY_KP_DIVIDE: return "Num /";
+        case KEY_KP_MULTIPLY: return "Num *";
+        case KEY_KP_SUBTRACT: return "Num -";
+        case KEY_KP_ADD: return "Num +";
+        case KEY_KP_ENTER: return "Num Enter";
+        case KEY_KP_EQUAL: return "Num =";
+        default: break;
     }
+    // F1..F12 and the numpad digits, then whatever the platform names (the
+    // web build names nothing), then the code itself: never an empty label
+    static char buf[4][16];
+    static int next = 0;
+    char *out = buf[next];
+    next = (next + 1) % 4;
+    if (key >= KEY_F1 && key <= KEY_F12) snprintf(out, sizeof(buf[0]), "F%d", key - KEY_F1 + 1);
+    else if (key >= KEY_KP_0 && key <= KEY_KP_9) snprintf(out, sizeof(buf[0]), "Num %d", key - KEY_KP_0);
+    else {
+        const char *name = IsWindowReady() ? GetKeyName(key) : NULL;
+        if (name != NULL && name[0] != '\0') return name;
+        snprintf(out, sizeof(buf[0]), "Key %d", key);
+    }
+    return out;
 }
 static const char *PRESET_LABELS[5] = { "Minimal", "Low", "Medium", "High", "Custom" };
 static const char *ZEN_STYLE_LABELS[2] = { "Classic", "Ink" };
@@ -1492,7 +1541,29 @@ int settingsPreviewX(const Settings *s) {
     int holdW = 3 * s->BlockSize + (int)(2 * OUTLINE_THICKNESS);
     return 930 + holdW > 1050 ? 930 + holdW : 1050;
 }
+// W-460: the open tab's row height. A tab whose rows would overflow the list
+// packs them a little tighter (Controls, with its 15 binds), never below
+// SETTINGS_ROW_H_MIN; the other tabs keep SETTINGS_ROW_H.
+static float settingsTabRowHeight(const SettingsMenu *menu) {
+    float fixed = 12;   // the list's top and bottom padding
+    int rows = 0;
+    for (int i = 0; i < menu->fieldCount; i++) {
+        if (settingsFieldTab(&menu->fields[i]) != menu->tab) continue;
+        if (settingsFieldHasHeader(menu, i)) fixed += SETTINGS_HEADER_H;
+        if (menu->fields[i].type == SETTING_PRESET) fixed += SETTINGS_ROW_H * 2 + 6;
+        else rows++;
+    }
+    float avail = SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP - fixed;
+    if (rows == 0 || rows * SETTINGS_ROW_H <= avail) return SETTINGS_ROW_H;
+    float h = floorf(avail / rows);
+    return h < SETTINGS_ROW_H_MIN ? SETTINGS_ROW_H_MIN : h;
+}
+// A row's text baseline: centred in the row (8 px down in a 34 px row).
+static float settingsRowTextY(Rectangle row) {
+    return row.y + floorf((row.height - TYPE_BODY) / 2);
+}
 float layoutFields(SettingsMenu *menu) {
+    float rowH = settingsTabRowHeight(menu);
     float y = SETTINGS_LIST_TOP + 6 - menu->scroll;
     for (int i = 0; i < menu->fieldCount; i++) {
         SettingField *field = &menu->fields[i];
@@ -1504,7 +1575,7 @@ float layoutFields(SettingsMenu *menu) {
         field->rect.x = SETTINGS_LIST_X + 12;
         field->rect.y = y;
         field->rect.width = SETTINGS_PANEL_X + SETTINGS_PANEL_W - SETTINGS_LIST_X - 24;
-        field->rect.height = (field->type == SETTING_PRESET) ? SETTINGS_ROW_H * 2 + 6 : SETTINGS_ROW_H;
+        field->rect.height = (field->type == SETTING_PRESET) ? SETTINGS_ROW_H * 2 + 6 : rowH;
         y += field->rect.height;
     }
     float contentHeight = y - SETTINGS_LIST_TOP + menu->scroll + 6;
@@ -1538,6 +1609,7 @@ static void drawSliderTrack(Rectangle track, float frac) {
 }
 void handleSettingsMenu(SettingsMenu *menu) {
     layoutFields(menu);
+    settingsBindFlashStep(menu, GetFrameTime());
     uiPanel((Rectangle){SETTINGS_PANEL_X, SETTINGS_LIST_TOP - 6, SETTINGS_PANEL_W, SETTINGS_LIST_BOTTOM - SETTINGS_LIST_TOP + 12}, 12.0f,
             ColorAlpha(THEME_PANEL, 0.94f), THEME_PANEL_LINE, 1.5f);
     // the tab rail: the open tab is a lit slab with a gold edge
@@ -1567,21 +1639,29 @@ void handleSettingsMenu(SettingsMenu *menu) {
         }
         if (field->rect.y + field->rect.height < SETTINGS_LIST_TOP || field->rect.y > SETTINGS_LIST_BOTTOM) continue;
         drawFieldRow(field->rect, i == menu->editingField);
-        uiDrawText(FACE_UI, field->label, (Vector2){field->rect.x + 10, field->rect.y + 8}, TYPE_BODY, THEME_CREAM_DIM);
+        // the two-row preset keeps its label on the top row
+        float ty = field->type == SETTING_PRESET ? field->rect.y + 8 : settingsRowTextY(field->rect);
+        if (menu->bindFlash[i] > 0) {
+            // W-460: a swapped key row flashes gold, fading out
+            float k = menu->bindFlash[i] / BIND_SWAP_FLASH;
+            DrawRectangleRec(field->rect, ColorAlpha(THEME_GOLD, 0.35f * k));
+            DrawRectangleRec((Rectangle){ field->rect.x, field->rect.y + 4, 3, field->rect.height - 8 }, ColorAlpha(THEME_GOLD, k));
+        }
+        uiDrawText(FACE_UI, field->label, (Vector2){field->rect.x + 10, ty}, TYPE_BODY, THEME_CREAM_DIM);
         if (i == menu->editingField) {
-            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_GOLD);
+            uiDrawText(FACE_UI, menu->editBuffer, (Vector2){field->rect.x + SETTINGS_VALUE_DX, ty}, TYPE_BODY, THEME_GOLD);
         } else if (field->type == SETTING_SLIDER) {
             float value = *(float *)field->target;
             float trackX = field->rect.x + SETTINGS_VALUE_DX;
             float trackW = field->rect.width - SETTINGS_VALUE_DX - SETTINGS_SLIDER_TAIL;
-            Rectangle track = { trackX, field->rect.y + 12, trackW, 12 };
+            Rectangle track = { trackX, field->rect.y + floorf((field->rect.height - 12) / 2) + 1, trackW, 12 };
             float frac = (value - field->minValue) / (field->maxValue - field->minValue);
             drawSliderTrack(track, frac);
             snprintf(valueText, sizeof(valueText), sliderValueFormat(field), value);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, ty}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.2f", *(float *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, ty}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_RESOLUTION) {
 #ifdef WEB_BUILD
             uiDrawText(FACE_UI, "Fits the browser window", (Vector2){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 10 }, TYPE_BODY, THEME_MUTED);
@@ -1611,12 +1691,13 @@ void handleSettingsMenu(SettingsMenu *menu) {
                 uiDrawTextCentered(FACE_UI, ZEN_STYLE_LABELS[k], btn, TYPE_CAPTION, active ? THEME_INK : THEME_CREAM);
             }
         } else if (field->type == SETTING_BOOL) {
-            drawCheckbox((Rectangle){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 5, 26, 24 }, *(int *)field->target != 0);
+            drawCheckbox((Rectangle){ field->rect.x + SETTINGS_VALUE_DX, field->rect.y + floorf((field->rect.height - 24) / 2), 26, 24 }, *(int *)field->target != 0);
         } else if (field->type == SETTING_KEY) {
-            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawText(FACE_UI, keyDisplayName(*(int *)field->target), (Vector2){field->rect.x + SETTINGS_VALUE_DX, ty}, TYPE_BODY,
+                       menu->bindFlash[i] > 0 ? THEME_GOLD : THEME_CREAM);
         } else {
             snprintf(valueText, sizeof(valueText), "%d", *(int *)field->target);
-            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
+            uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + SETTINGS_VALUE_DX, ty}, TYPE_BODY, THEME_CREAM);
         }
     }
     EndScissorMode();
@@ -2456,15 +2537,48 @@ void promptBindingListen(MenuState *menuState) {
     Rectangle cap = { rec.x + rec.width / 2 - 34, rec.y + 84, 68, 52 };
     float blink = 0.55f + 0.45f * sinf((float)GetTime() * 5.0f);
     uiPanel(cap, 10.0f, THEME_WELL, ColorAlpha(THEME_GOLD, blink), 2.0f);
+    uiDrawTextCentered(FACE_UI, "A key in use swaps places", (Rectangle){ rec.x, rec.y + 150, rec.width, 14 }, TYPE_CAPTION, THEME_CREAM_DIM);
     uiDrawTextCentered(FACE_UI, "Esc  cancel", (Rectangle){ rec.x, rec.y + rec.height - 36, rec.width, 14 }, TYPE_CAPTION, THEME_MUTED);
     bindListenInput(menuState);
 }
-// Esc only cancels (it can never be bound); any other key is bound.
+// < 0: the flashes run; otherwise a swap's flash starts this old and holds
+// (tetorisuTestFxFreeze: the headless browser draws a few frames a second)
+static float g_bindFlashPose = -1.0f;
+void settingsBindFlashPose(int ms) {
+    g_bindFlashPose = ms < 0 ? -1.0f : fminf(ms / 1000.0f, BIND_SWAP_FLASH * 0.95f);
+}
+void settingsBindFlashStep(SettingsMenu *menu, float dt) {
+    if (g_bindFlashPose >= 0) return;
+    for (int i = 0; i < menu->fieldCount; i++)
+        if (menu->bindFlash[i] > 0) menu->bindFlash[i] = fmaxf(0.0f, menu->bindFlash[i] - dt);
+}
+int settingsBindKey(SettingsMenu *menu, int *target, int key) {
+    if (target == NULL) return 0;
+    int old = *target, self = -1, swapped = 0;
+    if (menu != NULL)
+        for (int i = 0; i < menu->fieldCount; i++)
+            if (menu->fields[i].type == SETTING_KEY && menu->fields[i].target == target) self = i;
+    if (menu != NULL && key != old) {
+        for (int i = 0; i < menu->fieldCount; i++) {
+            SettingField *f = &menu->fields[i];
+            if (f->type != SETTING_KEY || f->target == target || *(int *)f->target != key) continue;
+            *(int *)f->target = old;
+            menu->bindFlash[i] = BIND_SWAP_FLASH - fmaxf(g_bindFlashPose, 0.0f);
+            swapped++;
+        }
+        if (swapped > 0 && self >= 0) menu->bindFlash[self] = BIND_SWAP_FLASH - fmaxf(g_bindFlashPose, 0.0f);
+    }
+    *target = key;
+    return swapped;
+}
+// Esc only cancels (it can never be bound); any other key is bound, and a key
+// another row already holds swaps with it (W-460).
 void bindListenInput(MenuState *menuState) {
     if (!menuState->listeningForBind) return;
     int key = uiKeyPressedAny();
     if (key == 0) return;
-    if (key != KEY_ESCAPE && menuState->bindTarget != NULL) *menuState->bindTarget = key;
+    if (key != KEY_ESCAPE && menuState->bindTarget != NULL)
+        settingsBindKey(menuState->settingsMenu, menuState->bindTarget, key);
     menuState->listeningForBind = false;
     menuState->bindTarget = NULL;
 }

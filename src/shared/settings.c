@@ -98,6 +98,10 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "RotateRight") == 0) settings->RotateRight = (int)value;
         else if(strcmp(key, "Rotate180") == 0) settings->Rotate180 = (int)value;
         else if(strcmp(key, "Hold") == 0) settings->Hold = (int)value;
+        else if(strcmp(key, "Ability1") == 0) settings->Ability1 = (int)value;
+        else if(strcmp(key, "Ability2") == 0) settings->Ability2 = (int)value;
+        else if(strcmp(key, "Ability3") == 0) settings->Ability3 = (int)value;
+        else if(strcmp(key, "SlowDrop") == 0) settings->SlowDrop = (int)value;
         else if(strcmp(key, "Restart") == 0) settings->Restart = (int)value;
         else if(strcmp(key, "ChatKey") == 0) settings->ChatKey = (int)value;
         else if(strcmp(key, "ChatMuted") == 0) settings->ChatMuted = value != 0.0f;
@@ -141,6 +145,20 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->BotPreset = clampi(settings->BotPreset, 0, BOT_PRESET_COUNT - 1);
     if (!seriesValidLocalFormat(settings->BotSeries)) settings->BotSeries = 1;
     printf("\nSettings loaded from %s\n", filename);
+}
+int *settingsBind(Settings *settings, int i) {
+    int *slots[SETTINGS_BIND_COUNT] = {
+        &settings->HardDrop, &settings->SoftDrop, &settings->SlowDrop, &settings->MoveLeft,
+        &settings->MoveRight, &settings->RotateLeft, &settings->RotateRight, &settings->Rotate180,
+        &settings->Ability1, &settings->Ability2, &settings->Ability3, &settings->Hold,
+        &settings->Restart, &settings->ChatKey,
+    };
+    return (i >= 0 && i < SETTINGS_BIND_COUNT) ? slots[i] : NULL;
+}
+int abilityKey(const Settings *settings, int slot) {
+    if (slot == 1) return settings->Ability2;
+    if (slot == 2) return settings->Ability3;
+    return settings->Ability1;
 }
 void saveBotChoice(const char *filename, int difficulty, int preset) {
     Settings *saved = createSettingsStruct();
@@ -209,6 +227,10 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "RotateRight=%d\n", settings->RotateRight);
     fprintf(file, "Rotate180=%d\n", settings->Rotate180);
     fprintf(file, "Hold=%d\n", settings->Hold);
+    fprintf(file, "Ability1=%d\n", settings->Ability1);
+    fprintf(file, "Ability2=%d\n", settings->Ability2);
+    fprintf(file, "Ability3=%d\n", settings->Ability3);
+    fprintf(file, "SlowDrop=%d\n", settings->SlowDrop);
     fprintf(file, "Restart=%d\n", settings->Restart);
     fprintf(file, "ChatKey=%d\n", settings->ChatKey);
     fprintf(file, "ChatMuted=%d\n", settings->ChatMuted ? 1 : 0);
@@ -264,6 +286,10 @@ void setDefaultSettings(Settings *settings) {
     settings->RotateRight = KEY_X;
     settings->Rotate180 = KEY_V;
     settings->Hold = KEY_C;
+    settings->Ability1 = KEY_A;
+    settings->Ability2 = KEY_S;
+    settings->Ability3 = KEY_D;
+    settings->SlowDrop = KEY_LEFT_SHIFT;
     settings->Restart = KEY_R;
     settings->ChatKey = KEY_T;
     settings->ChatMuted = 0;

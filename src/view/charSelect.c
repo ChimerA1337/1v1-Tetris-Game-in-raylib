@@ -55,6 +55,7 @@ Rectangle charCardFigureBox(Rectangle r) {
 typedef struct CardPass {
     bool draw;
     int overflow;
+    const Settings *settings;   // the ability keys (NULL: A / S / D)
 } CardPass;
 static void capFirst(char *s) {
     if (s[0] >= 'a' && s[0] <= 'z') s[0] = (char)(s[0] - 'a' + 'A');
@@ -155,8 +156,7 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
     if (rest[0] != '\0')
         cardBlock(k, FACE_UI, rest, x0, r.y + CHAR_CARD_PAD + 2 * CREST_R + 18, TYPE_BODY, tcw, 2, BODY_LH, THEME_CREAM);
     if (k->draw) DrawRectangleRec((Rectangle){ x0, r.y + ROW_Y - 16, tcw, 1 }, THEME_PANEL_LINE);
-    // A / S / D rows
-    static const char *keys[3] = { "A", "S", "D" };
+    // the three ability rows, each with its bound key (A / S / D by default)
     for (int slot = 0; slot < 3; slot++) {
         char name[64], meta[64];
         const char *effect = NULL;
@@ -166,7 +166,10 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
         Rectangle box = { x0, rowY, ICON_BOX, ICON_BOX };
         if (k->draw) {
             uiPanel(box, 10, THEME_WELL_FADE, THEME_PANEL_LINE, 1.5f);
-            uiDrawText(FACE_UI_BOLD, keys[slot], (Vector2){ box.x + 5, box.y + 4 }, TYPE_CAPTION, THEME_MUTED);
+            const char *key = abilityKeyLabel(k->settings, slot);
+            float ks;
+            Rectangle kr = abilityKeyLabelRect(box, key, ABILITY_KEY_INSET_CARD, 0, &ks);
+            uiDrawText(FACE_UI_BOLD, key, (Vector2){ kr.x, kr.y }, ks, THEME_MUTED);
             drawAbilityIcon(c->characterId, slot, (Vector2){ box.x + ICON_BOX / 2, box.y + ICON_BOX / 2 + 4 },
                             ICON_BOX * 0.30f);
         }
@@ -223,11 +226,12 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
     if (py > r.y + r.height - 12) k->overflow++;
 }
 int charCardOverflow(const CharacterDef *c, Rectangle rest) {
-    CardPass k = { false, 0 };
+    CardPass k = { false, 0, NULL };
     layoutCard(&k, c, rest, true, (Texture2D){ 0 });
     return k.overflow;
 }
-void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool selected, bool hovered, Texture2D portrait) {
+void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool selected, bool hovered, Texture2D portrait,
+                  const Settings *settings) {
     Color accent = uiCharacterColor(c->characterId, THEME_GOLD);
     Rectangle r = rest;
     r.y -= lift * CHAR_CARD_LIFT;
@@ -244,7 +248,7 @@ void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool select
     if (lift > 0.0f)
         DrawRectangleGradientV((int)(r.x + CARD_RADIUS), (int)(r.y + 3), (int)(r.width - 2 * CARD_RADIUS), 70,
                                ColorAlpha(accent, 0.16f * lift), ColorAlpha(accent, 0.0f));
-    CardPass k = { true, 0 };
+    CardPass k = { true, 0, settings };
     layoutCard(&k, c, r, selected, portrait);
     if (lift < 1.0f)
         DrawRectangleRounded(r, uiRoundness(r, CARD_RADIUS), 8, ColorAlpha(THEME_SKY_LOW, 0.38f * (1.0f - lift)));

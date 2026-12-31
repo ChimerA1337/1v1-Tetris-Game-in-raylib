@@ -207,6 +207,38 @@ static void drawUndoCounter(Rectangle box, int charges, Color identity) {
         DrawRectangleRounded(pips[i], 0.5f, 4, left ? identity : ColorAlpha(THEME_MUTED, 0.45f));
     }
 }
+const char *abilityKeyLabel(const Settings *settings, int slot) {
+    static const char *DEFAULTS[3] = { "A", "S", "D" };
+    if (slot < 0 || slot > 2) return "";
+    if (settings == NULL) return DEFAULTS[slot];
+    // the few names too long for the box corner even at the smallest size
+    switch (abilityKey(settings, slot)) {
+        case KEY_BACKSPACE: return "Bksp";
+        case KEY_KP_ENTER: return "N Ent";
+        case KEY_LEFT_SUPER: return "Sup";
+        case KEY_RIGHT_SUPER: return "R Sup";
+        default: return keyDisplayName(abilityKey(settings, slot));
+    }
+}
+float abilityKeyLabelSize(const char *label, float maxW) {
+    return uiFitSize(FACE_UI_BOLD, label, maxW, TYPE_CAPTION, ABILITY_KEY_MIN_SIZE);
+}
+Rectangle abilityKeyLabelRect(Rectangle box, const char *label, Vector2 inset, float rightLimit, float *sizeOut) {
+    float room = (rightLimit > 0 ? rightLimit - 3 : box.width - inset.x) - inset.x;
+    float size = abilityKeyLabelSize(label, room);
+    float x = box.x + inset.x, y = box.y + inset.y + (TYPE_CAPTION - size) / 2;
+    float w = uiTextWidth(FACE_UI_BOLD, label, size);
+    if (x + w > box.x + box.width / 2 - 6) {
+        // a name wider than a letter reaches over the icon's top: it sits
+        // higher, small enough to stay clear of the icon
+        y = box.y + fminf(inset.y, 4.0f);
+        float iconTop = abilityIconBounds(box).y;
+        while (size > ABILITY_KEY_MIN_SIZE && y + uiCapHeight(FACE_UI_BOLD, size) > iconTop - 1) size -= 0.5f;
+        w = uiTextWidth(FACE_UI_BOLD, label, size);
+    }
+    if (sizeOut != NULL) *sizeOut = size;
+    return (Rectangle){ x, y, w, uiCapHeight(FACE_UI_BOLD, size) };
+}
 void drawAbilityBar(GameState *gameState) {
     if (!characterHasAbilities(gameState->characterId)) return;
     Settings *settings = gameState->settings;
@@ -216,7 +248,6 @@ void drawAbilityBar(GameState *gameState) {
     float totalW = 3 * box + 2 * gap;
     float x0 = board->startX + boardW / 2 - totalW / 2;
     float y0 = board->startY + board->yBlocks * settings->BlockSize + 10;
-    const char *keys[3] = { "A", "S", "D" };
     float fracs[3] = { 0, 0, 0 };
     bool idle[3] = { false, false, false };   // nothing to do yet, but no shade
     bool jiawei = gameState->characterId == CHARACTER_JIAWEI;
@@ -248,7 +279,16 @@ void drawAbilityBar(GameState *gameState) {
             float ga = 0.10f + 0.07f * sinf(t * 3.0f + (float)i);
             uiPanel(uiInset(r, 2, 2), 8.0f, ColorAlpha(identity, ga), BLANK, 0.0f);
         }
-        uiDrawText(FACE_UI_BOLD, keys[i], (Vector2){ r.x + 8, r.y + 7 }, TYPE_CAPTION, ready ? THEME_CREAM : THEME_MUTED);
+        const char *key = abilityKeyLabel(settings, i);
+        float limit = 0;
+        if (jiawei && i == 0) {   // clear of the undo count in the top-right corner
+            Rectangle label, pips[UNDO_CHARGES];
+            undoCounterLayout(r, undoCharges(gameState), &label, pips);
+            limit = label.x - r.x;
+        }
+        float ks;
+        Rectangle kr = abilityKeyLabelRect(r, key, ABILITY_KEY_INSET_BAR, limit, &ks);
+        uiDrawText(FACE_UI_BOLD, key, (Vector2){ kr.x, kr.y }, ks, ready ? THEME_CREAM : THEME_MUTED);
         drawAbilityIcon(gameState->characterId, i, (Vector2){ r.x + box / 2, r.y + box / 2 + 4 }, box * 0.30f);
         if (!ready) {
             Rectangle shade = uiInset(r, 2, 2);

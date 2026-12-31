@@ -12,6 +12,20 @@ int statsPanelFieldCount(void);
 const char *statsPanelFieldLabel(int i);
 Rectangle statsPanelRect(float boardStartX, const Settings *s);
 void drawAbilityBar(GameState *gameState);
+// W-460: an ability box's corner label is the bound key's name (Ability1..3
+// through keyDisplayName; "A" / "S" / "D" when settings is NULL), drawn at the
+// largest size up to TYPE_CAPTION that fits maxW, never under ABILITY_KEY_MIN_SIZE.
+#define ABILITY_KEY_MIN_SIZE 9.0f
+const char *abilityKeyLabel(const Settings *settings, int slot);
+float abilityKeyLabelSize(const char *label, float maxW);
+// Where the label sits in an ability box (caps top, width, cap height) and at
+// what size. `inset` is a letter's corner offset (ABILITY_KEY_INSET_BAR in the
+// match, ABILITY_KEY_INSET_CARD on the character cards); rightLimit > 0 ends
+// the label 3 px before that x offset (Jiawei's undo count). A name wider than
+// a letter sits higher, small enough to stay clear of the icon's top.
+#define ABILITY_KEY_INSET_BAR ((Vector2){ 8, 7 })
+#define ABILITY_KEY_INSET_CARD ((Vector2){ 5, 4 })
+Rectangle abilityKeyLabelRect(Rectangle box, const char *label, Vector2 inset, float rightLimit, float *size);
 // W-350: where Jiawei's undo count and its UNDO_CHARGES pips sit in the A box,
 // and the A icon's extent (the counter keeps clear of it).
 void undoCounterLayout(Rectangle box, int charges, Rectangle *label, Rectangle pips[UNDO_CHARGES]);

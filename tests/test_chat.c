@@ -293,7 +293,11 @@ void test_cheat_zen_for_jiawei(void) {
     GameState *gs = offlineVsBot(CHARACTER_JIAWEI);
     gs->abilityCharge = 5;
     gs->cooldownD = 3;
+    int ability3 = gs->settings->Ability3;
+    gs->settings->Ability3 = KEY_E;   // W-460: the reply names the bound key
     CHECK(run(gs, "/zen", reply, sizeof(reply)) == CHEAT_OK);
+    CHECK(strstr(reply, "press E") != NULL);
+    gs->settings->Ability3 = ability3;
     CHECK(gs->abilityCharge >= ZEN_COST && gs->cooldownD == 0);
     CHECK(tryZen(gs) && gs->zoneActive);
     CHECK(run(gs, "/zen", reply, sizeof(reply)) == CHEAT_ERROR);  // already in Zen

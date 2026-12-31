@@ -5,6 +5,8 @@
 #include "model/gameState.h"
 #include "net/network.h"
 void pollInputEvents(GameState *gameState);
+// W-460: is the slow-drop bind held? keyDown reads one key (uiKeyDown in play).
+bool slowDropBindHeld(Settings *settings, bool (*keyDown)(int key));
 void queuePress(GameState *gameState, InputAction action);
 void applyInputAction(GameState *gameState, InputAction action);
 void processInputsFixed(GameState *gameState, float dt);

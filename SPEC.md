@@ -26,7 +26,9 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 - **No gravity and no lock delay.** A piece moves only when the player moves
   it and locks on hard drop, or when its incense fuse burns out.
   - Soft drop moves the piece straight to the floor without locking.
-  - Shift + soft drop moves down at 12 cells/s. Each row clicks a "bead"
+  - Slow soft drop (hold the Slow soft drop key, Left Shift by default, with
+    Soft drop) moves down at 12 cells/s. A Shift bind takes either Shift
+    unless the other Shift is bound to something else. Each row clicks a "bead"
     (`slowdrop0..9`), lower in pitch the lower the piece is; the first step
     that cannot move plays one soft pat (`slowland`), re-armed once it falls again.
 - **Incense fuse** (the minimum speed, `model/fuse.c`): in versus (vs bot and
@@ -53,18 +55,25 @@ Stamina enforces it, not delays. Characters vary the pace a little.
 | Action | Default key |
 |---|---|
 | Move left / right | ← / → |
-| Soft drop | ↓ (Shift + ↓: slow drop) |
+| Soft drop | ↓ |
+| Slow soft drop (held with soft drop) | Left Shift |
 | Hard drop | Space |
 | Rotate left / right / 180° | Z / X / V |
 | Hold | C |
-| Abilities | A / S / D (fixed keys, only for characters with abilities) |
+| Abilities 1 / 2 / 3 | A / S / D (only for characters with abilities) |
 | Restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 | Pause (solo, vs bot) | Esc |
 | Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
-- Every game key except A/S/D is rebindable (Settings → Controls), the chat
-  key too. Esc cannot be bound.
+- Every game key is rebindable (Settings → Controls): moves, drops, the slow
+  soft drop, rotations, the three ability keys, hold, restart and the chat
+  key. Esc cannot be bound; it cancels the "Press a key" prompt. A key that
+  another bind already holds swaps: that bind takes the old key and both rows
+  flash gold for 0.9 s (W-460).
+- The ability bar, the character cards and the `/zen` reply name the bound
+  ability keys (the key's display name, shortened in the box corner where it
+  would not fit: Bksp, N Ent).
 - **Chat focus:** while a chat line has the keyboard (§7a), no game key, held
   key, hold-R or Esc-back reaches the game; the match keeps running. Enter
   sends, Esc closes the line (and only that, in that frame).
@@ -323,7 +332,8 @@ would go; dropping a folder in needs no code change.
 
 - **Charge** comes from attack (raw lines, before cancelling). Zen sends, the
   clears during Zen and the release, add none.
-- The ability bar under the board shows A/S/D with key letters, cost and
+- The ability bar under the board shows the three abilities with their bound
+  keys (A / S / D by default), cost and
   cooldown (Jiawei's A: its undo charges).
 - **Spell callouts:** each clear and ult of Jiawei and Lisa has a spell entry in
   `data/spells.txt` (§10).
@@ -901,7 +911,7 @@ would go; dropping a folder in needs no code change.
 | Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins, character in board |
 | Sound | voice volume, spell voices, sfx volume, music volume (0–100, default 60) |
 | Handling | DAS, ARR, finesse sound |
-| Controls | every key binding, including Restart / forfeit and Chat (default T) · Mute opponent chat |
+| Controls | every key binding: hard drop, soft drop, slow soft drop, moves, rotations, Ability 1 / 2 / 3, hold, Restart / forfeit and Chat (default T) · Mute opponent chat. Its 15 rows pack to 33 px (a tab that would overflow the list shrinks its rows, never below 28 px). |
 | Colours | ghost alpha, piece symbols, garbage blink |
 
 Tab / Shift+Tab switches tabs, unless Tab is bound to a game key. Block size
@@ -912,7 +922,7 @@ window. The web canvas is fixed at 1600×900.
 
 | File | Contents |
 |---|---|
-| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). `MusicLevel` is the music volume, 0–100 (default 60); the retired 0–1 `MusicVolume` of the old music is ignored. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
+| `data/settings.txt` | `Key=value` lines for every setting (key binds: `HardDrop`, `SoftDrop`, `SlowDrop`, `MoveLeft`, `MoveRight`, `RotateLeft`, `RotateRight`, `Rotate180`, `Ability1`, `Ability2`, `Ability3`, `Hold`, `Restart`, `ChatKey`, as raylib key codes), plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). `MusicLevel` is the music volume, 0–100 (default 60); the retired 0–1 `MusicVolume` of the old music is ignored. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
 | `data/characters.txt` | `[character]` blocks: stats and bot ability policy. Read-only in game. |
 | `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu` (the tamaya; key kept), `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
 | `data/openers/*.txt` | The bots' opener book (format: `design-refs/openers/FORMAT.md`; built by `tools/openers_ship.py`). |
