@@ -2,6 +2,7 @@
 #define CHAR_SELECT_H
 #include "raylib.h"
 #include "shared/characters.h"
+#include "shared/settings.h"
 #include <stdbool.h>
 // Character select duel cards: one large card per character, side by side.
 #define CHAR_CARD_W 560.0f
@@ -19,8 +20,9 @@ Rectangle charCardRect(int index, int count);
 // otherwise the name's first letter.
 const char *charCardCrest(const CharacterDef *c, char *buf, int bufSize);
 // Draws one card. lift is 0..1 (eased), hovered adds a soft outline.
+// W-460: the ability rows show the keys bound in settings (NULL: A / S / D).
 void drawCharCard(const CharacterDef *c, Rectangle rest, float lift, bool selected, bool hovered,
-                  Texture2D portrait);
+                  Texture2D portrait, const Settings *settings);
 // A character with art shows its full body on a card this wide; the box the
 // figure stands in (feet on its bottom edge).
 bool charCardHasArt(const CharacterDef *c, Rectangle rest);

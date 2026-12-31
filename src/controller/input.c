@@ -96,12 +96,29 @@ static void applyPress(GameState *gameState, InputAction ev) {
 void applyInputAction(GameState *gameState, InputAction action) {
     applyPress(gameState, action);
 }
+// W-460: the slow-drop key is a bind (Left Shift by default). A Shift bind
+// takes either Shift, as the hardcoded slow drop did (the row reads "Shift"),
+// unless the other Shift is bound to something else.
+static int shiftTwin(int key) {
+    if (key == KEY_LEFT_SHIFT) return KEY_RIGHT_SHIFT;
+    if (key == KEY_RIGHT_SHIFT) return KEY_LEFT_SHIFT;
+    return 0;
+}
+bool slowDropBindHeld(Settings *settings, bool (*keyDown)(int key)) {
+    int key = settings->SlowDrop;
+    if (keyDown(key)) return true;
+    int twin = shiftTwin(key);
+    if (twin == 0) return false;
+    for (int i = 0; i < SETTINGS_BIND_COUNT; i++)
+        if (*settingsBind(settings, i) == twin) return false;
+    return keyDown(twin);
+}
 void pollInputEvents(GameState *gameState) {
     Settings *settings = gameState->settings;
     gameState->leftHeld = uiKeyDown(settings->MoveLeft);
     gameState->rightHeld = uiKeyDown(settings->MoveRight);
     gameState->softHeld = uiKeyDown(settings->SoftDrop);
-    gameState->shiftHeld = uiKeyDown(KEY_LEFT_SHIFT) || uiKeyDown(KEY_RIGHT_SHIFT);
+    gameState->shiftHeld = slowDropBindHeld(settings, uiKeyDown);
     if (uiKeyPressed(settings->HardDrop)) queuePress(gameState, INPUT_HARD_DROP);
     if (uiKeyPressed(settings->SoftDrop) && !gameState->shiftHeld) queuePress(gameState, INPUT_SOFT_DROP);
     if (uiKeyPressed(settings->Hold) && gameState->allowHold) queuePress(gameState, INPUT_HOLD);
@@ -111,9 +128,9 @@ void pollInputEvents(GameState *gameState) {
     if (uiKeyPressed(settings->RotateRight)) queuePress(gameState, INPUT_ROTATE_RIGHT);
     if (uiKeyPressed(settings->Rotate180)) queuePress(gameState, INPUT_ROTATE_180);
     if (characterHasAbilities(gameState->characterId) && gameState->countdown <= 0 && !gameState->dead) {
-        if (uiKeyPressed(KEY_A)) queuePress(gameState, INPUT_ABILITY_A);
-        if (uiKeyPressed(KEY_S)) queuePress(gameState, INPUT_ABILITY_S);
-        if (uiKeyPressed(KEY_D)) queuePress(gameState, INPUT_ABILITY_D);
+        if (uiKeyPressed(settings->Ability1)) queuePress(gameState, INPUT_ABILITY_A);
+        if (uiKeyPressed(settings->Ability2)) queuePress(gameState, INPUT_ABILITY_S);
+        if (uiKeyPressed(settings->Ability3)) queuePress(gameState, INPUT_ABILITY_D);
     }
 }
 void processInputsFixed(GameState *gameState, float dt) {

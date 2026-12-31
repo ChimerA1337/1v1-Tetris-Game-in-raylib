@@ -40,6 +40,7 @@ static int keyFromName(const char *name) {
     if (!strcmp(name, "LEFT")) return KEY_LEFT;
     if (!strcmp(name, "RIGHT")) return KEY_RIGHT;
     if (!strcmp(name, "LSHIFT")) return KEY_LEFT_SHIFT;
+    if (!strcmp(name, "RSHIFT")) return KEY_RIGHT_SHIFT;
     if (!strcmp(name, "F3")) return KEY_F3;
     if (!strcmp(name, "SLASH")) return KEY_SLASH;
     if (!strcmp(name, "LCTRL")) return KEY_LEFT_CONTROL;
@@ -134,8 +135,8 @@ void apPoll(GameState *gs) {
         if (k == s->MoveLeft) gs->leftHeld = true;
         if (k == s->MoveRight) gs->rightHeld = true;
         if (k == s->SoftDrop) gs->softHeld = true;
-        if (k == KEY_LEFT_SHIFT || k == KEY_RIGHT_SHIFT) gs->shiftHeld = true;
     }
+    gs->shiftHeld = slowDropBindHeld(s, apHeld);
 }
 
 bool apHeld(int key) {
