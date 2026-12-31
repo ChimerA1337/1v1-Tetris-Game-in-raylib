@@ -29,7 +29,8 @@ const opt = (name, dflt) => {
   const v = args[i + 1];
   return v === undefined || v.startsWith('--') ? true : v;
 };
-const OUT = resolve(opt('out', '/home/chimera/Desktop/ProjectSpace/design-refs/mp-selfplay'));
+// Screenshots default to a temp folder so test runs never overwrite design-refs.
+const OUT = resolve(opt('out', join(tmpdir(), 'mp-selfplay')));
 const PPS = Number(opt('pps', 3));
 const ROUND_LIMIT = Number(opt('round-limit', 30));
 const ONLY = opt('only', '') ? String(opt('only')).split(',') : null;
@@ -38,7 +39,7 @@ const CHROME = process.env.CHROME || 'google-chrome';
 mkdirSync(OUT, { recursive: true });
 const LOG = join(OUT, 'selfplay.log');
 // W-320..W-322: the chat, room-code chip and cheat screenshots
-const CHAT_OUT = resolve(opt('chat-out', '/home/chimera/Desktop/ProjectSpace/design-refs/chat'));
+const CHAT_OUT = resolve(opt('chat-out', join(OUT, 'chat')));
 const CHAT = { peer: 0, self: 1, system: 2, error: 3, cheat: 4 };
 writeFileSync(LOG, '');
 const t0 = Date.now();
