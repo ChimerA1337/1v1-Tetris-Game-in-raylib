@@ -663,6 +663,9 @@ async function scenarioZen(A, B) {
   const zen = what => A.eval(`Module.ccall('tetorisuTestZen', null, ['number'], [${what}])`);
   const before = await B.state();
   check('zen: the joiner knows the host is not in Zen', before.zen.remoteKnown && !before.zen.remoteActive, JSON.stringify(before.zen));
+  // the host's release count so far: its autoplayer (Jiawei) may have used Zen
+  // in the earlier matches, and the count is never reset
+  const hostBefore = await A.state();
   await zen(1);
   const sa = await A.waitFor(s => s.zen.active, 5000, 'zen: host in Zen');
   const sb = await B.waitFor(s => s.zen.remoteActive, 5000, 'zen: joiner sees the host in Zen');
@@ -688,8 +691,9 @@ async function scenarioZen(A, B) {
   } else {
     log('zen: the host\'s bot released Zen itself before the harness did');
     ra = pre;
-    check('zen: the release clears every zen line', ra.zen.releases === 1 && ra.zen.released >= la.zen.lines,
-      `releases ${ra.zen.releases}, released ${ra.zen.released}, banked ${la.zen.lines}+`);
+    check('zen: the release clears every zen line',
+      ra.zen.releases === hostBefore.zen.releases + 1 && ra.zen.released >= la.zen.lines,
+      `releases ${hostBefore.zen.releases} -> ${ra.zen.releases}, released ${ra.zen.released}, banked ${la.zen.lines}+`);
   }
   check('zen: the release is one attack of round(lines x 0.8)',
     ra.zen.releaseSent === Math.round(ra.zen.released * 0.8) && ra.zen.releaseSent > 0,
