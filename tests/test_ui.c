@@ -29,7 +29,7 @@ void test_settings_menu_covers_all_sections(void) {
     Settings *s = createSettingsStruct();
     loadSettings(s, "data/settings.txt");
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 40);
+    CHECK(menu->fieldCount == 41);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     bool hasKey = false, hasSlider = false, hasInt = false, hasBool = false;
     for (int i = 0; i < menu->fieldCount; i++) {
@@ -312,7 +312,7 @@ void test_settings_menu_shows_every_field(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    CHECK(menu->fieldCount == 40);
+    CHECK(menu->fieldCount == 41);
     CHECK(menu->fields[0].type == SETTING_RESOLUTION);
     // W-274: every field opens in exactly one tab of the rail, and each tab
     // fits the list without scrolling.
@@ -1416,7 +1416,7 @@ void test_garbage_wash_is_subtle(void) {
     CHECK(GARBAGE_WASH_ALPHA > 0);      // still visible as a hint
 }
 
-// W-274: the settings tab rail. Display, Graphics, Handling, Controls,
+// W-274: the settings tab rail. Display, Graphics, Sound (W-410), Handling, Controls,
 // Colours down the left; any key binding opens under Controls, so a row
 // added to the bindings block shows up there with no tab code to touch.
 void test_settings_tab_rail(void) {
@@ -1424,7 +1424,7 @@ void test_settings_tab_rail(void) {
     Settings *s = createSettingsStruct();
     setDefaultSettings(s);
     SettingsMenu *menu = createSettingsMenu(s, NULL);
-    const char *want[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Handling", "Controls", "Colours" };
+    const char *want[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Sound", "Handling", "Controls", "Colours" };
     Rectangle list = settingsListRect();
     for (int t = 0; t < SETTINGS_TAB_COUNT; t++) {
         CHECK(strcmp(settingsTabName(t), want[t]) == 0);
@@ -1438,8 +1438,8 @@ void test_settings_tab_rail(void) {
     // which tab holds what
     struct { const char *label; int tab; } where[] = {
         { "Resolution", SETTINGS_TAB_DISPLAY }, { "Block size", SETTINGS_TAB_DISPLAY },
-        { "Voice volume", SETTINGS_TAB_DISPLAY }, { "Spell voices", SETTINGS_TAB_DISPLAY },
-        { "Sfx volume", SETTINGS_TAB_DISPLAY },
+        { "Voice volume", SETTINGS_TAB_SOUND }, { "Spell voices", SETTINGS_TAB_SOUND },
+        { "Sfx volume", SETTINGS_TAB_SOUND }, { "Music volume", SETTINGS_TAB_SOUND },
         { "Preset", SETTINGS_TAB_GRAPHICS }, { "Particle amount", SETTINGS_TAB_GRAPHICS },
         { "Backgrounds", SETTINGS_TAB_GRAPHICS },
         { "Das", SETTINGS_TAB_HANDLING }, { "Arr", SETTINGS_TAB_HANDLING }, { "Finesse sound", SETTINGS_TAB_HANDLING },
@@ -1479,11 +1479,12 @@ void test_settings_tab_rail(void) {
     for (int i = 0; i < menu->fieldCount; i++)
         if (settingsFieldHasHeader(menu, i)) {
             headers++;
-            CHECK(strcmp(menu->fields[i].label, "Resolution") == 0 || strcmp(menu->fields[i].label, "Start X") == 0 ||
-                  strcmp(menu->fields[i].label, "Voice volume") == 0);
+            CHECK(strcmp(menu->fields[i].label, "Resolution") == 0 || strcmp(menu->fields[i].label, "Start X") == 0);
         }
-    CHECK(headers == 3);
+    CHECK(headers == 2);
     settingsSelectTab(menu, SETTINGS_TAB_CONTROLS);
+    for (int i = 0; i < menu->fieldCount; i++) CHECK(!settingsFieldHasHeader(menu, i));
+    settingsSelectTab(menu, SETTINGS_TAB_SOUND);   // W-410: Sound under Sound needs no title
     for (int i = 0; i < menu->fieldCount; i++) CHECK(!settingsFieldHasHeader(menu, i));
     // Shift+Tab from Display wraps to Colours; each tab keeps its scroll
     settingsSelectTab(menu, SETTINGS_TAB_DISPLAY);

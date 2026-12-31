@@ -176,6 +176,10 @@ LobbyMenu *createLobbyMenu() {
     menu->handle = handleLobbyMenu;
     return menu;
 }
+// a 0..100 slider (Music volume) reads as a whole number, the 0..1 ones as 0.00
+static const char *sliderValueFormat(const SettingField *field) {
+    return field->type == SETTING_SLIDER && field->maxValue - field->minValue >= 10.0f ? "%.0f" : "%.2f";
+}
 static void addField(SettingsMenu *menu, int index, const char *section, const char *label, SettingType type, void *target, float minValue, float maxValue) {
     if (index >= SETTINGS_FIELD_MAX) return;  // raise SETTINGS_FIELD_MAX
     SettingField *field = &menu->fields[index];
@@ -198,8 +202,8 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     menu->scroll = 0;
     menu->tab = SETTINGS_TAB_DISPLAY;
     for (int t = 0; t < SETTINGS_TAB_COUNT; t++) menu->tabScroll[t] = 0;
-    // Sections pick the tab (settingsFieldTab): Screen / Board / Sound ->
-    // Display, Graphics / Scene -> Graphics, Handling, Colours, Controls.
+    // Sections pick the tab (settingsFieldTab): Screen / Board -> Display,
+    // Graphics / Scene -> Graphics, Sound, Handling, Colours, Controls.
     int i = 0;
     addField(menu, i++, "Screen", "Resolution", SETTING_RESOLUTION, NULL, 0, 0);
     addField(menu, i++, "Screen", "Frame rate", SETTING_INT, &settings->FrameRate, 10, 240);
@@ -212,6 +216,7 @@ SettingsMenu *createSettingsMenu(Settings *settings, GameState *gameState) {
     addField(menu, i++, "Sound", "Voice volume", SETTING_SLIDER, &settings->VoiceVolume, 0, 1);
     addField(menu, i++, "Sound", "Spell voices", SETTING_BOOL, &settings->SpellVoices, 0, 1);
     addField(menu, i++, "Sound", "Sfx volume", SETTING_SLIDER, &settings->SfxVolume, 0, 1);
+    addField(menu, i++, "Sound", "Music volume", SETTING_SLIDER, &settings->MusicLevel, 0, 100);  // W-410
     addField(menu, i++, "Graphics", "Preset", SETTING_PRESET, &settings->GraphicsPreset, 0, 4);
     addField(menu, i++, "Graphics", "Glow (bloom)", SETTING_BOOL, &settings->GlowEnabled, 0, 1);
     addField(menu, i++, "Graphics", "Bloom brightness", SETTING_SLIDER, &settings->BloomScale, 0, 2);
@@ -1440,14 +1445,14 @@ static Rectangle zenStyleButton(Rectangle row, int k) {
 #define SETTINGS_LIST_X 232.0f     // right of the tab rail
 #define SETTINGS_TAB_H 50.0f
 #define SETTINGS_SLIDER_TAIL 130.0f  // room right of a slider for its value
-static const char *SETTINGS_TAB_NAMES[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Handling", "Controls", "Colours" };
+static const char *SETTINGS_TAB_NAMES[SETTINGS_TAB_COUNT] = { "Display", "Graphics", "Sound", "Handling", "Controls", "Colours" };
 const char *settingsTabName(int tab) {
     return (tab >= 0 && tab < SETTINGS_TAB_COUNT) ? SETTINGS_TAB_NAMES[tab] : "";
 }
 int settingsFieldTab(const SettingField *field) {
     if (field->type == SETTING_KEY) return SETTINGS_TAB_CONTROLS;
     static const struct { const char *section; int tab; } MAP[] = {
-        { "Screen", SETTINGS_TAB_DISPLAY }, { "Board", SETTINGS_TAB_DISPLAY }, { "Sound", SETTINGS_TAB_DISPLAY },
+        { "Screen", SETTINGS_TAB_DISPLAY }, { "Board", SETTINGS_TAB_DISPLAY }, { "Sound", SETTINGS_TAB_SOUND },
         { "Graphics", SETTINGS_TAB_GRAPHICS }, { "Scene", SETTINGS_TAB_GRAPHICS },
         { "Handling", SETTINGS_TAB_HANDLING }, { "Controls", SETTINGS_TAB_CONTROLS },
         { "Colours", SETTINGS_TAB_COLOURS },
@@ -1572,7 +1577,7 @@ void handleSettingsMenu(SettingsMenu *menu) {
             Rectangle track = { trackX, field->rect.y + 12, trackW, 12 };
             float frac = (value - field->minValue) / (field->maxValue - field->minValue);
             drawSliderTrack(track, frac);
-            snprintf(valueText, sizeof(valueText), "%.2f", value);
+            snprintf(valueText, sizeof(valueText), sliderValueFormat(field), value);
             uiDrawTabular(FACE_UI, valueText, (Vector2){field->rect.x + field->rect.width - 120, field->rect.y + 8}, TYPE_BODY, THEME_CREAM);
         } else if (field->type == SETTING_FLOAT) {
             snprintf(valueText, sizeof(valueText), "%.2f", *(float *)field->target);
@@ -1756,7 +1761,7 @@ void handleSettingsMenuInput(MenuState *menuState) {
                     menuState->bindTarget = (int *)field->target;
                 } else {
                     if (field->type == SETTING_FLOAT || field->type == SETTING_SLIDER)
-                        snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%.2f", *(float *)field->target);
+                        snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), sliderValueFormat(field), *(float *)field->target);
                     else
                         snprintf(sMenu->editBuffer, sizeof(sMenu->editBuffer), "%d", *(int *)field->target);
                     sMenu->editingField = i;

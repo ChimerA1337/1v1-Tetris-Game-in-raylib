@@ -22,6 +22,7 @@ typedef struct Settings {
     float VoiceVolume;
     int SpellVoices;   // W-275: play the spell voice wavs (off by default); the callouts always show
     float SfxVolume;
+    float MusicLevel;  // W-410: the menu theme, 0..100 (MusicLevel=60); 0 streams nothing
     int GlowEnabled;
     float BloomScale;
     float VignetteStrength;

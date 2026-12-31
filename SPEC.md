@@ -323,7 +323,7 @@ would go; dropping a folder in needs no code change.
 - **Spell callouts:** each clear and ult of Jiawei and Lisa has a spell entry in
   `data/spells.txt` (§10).
   - The spell name always shows beside the board, coloured by rarity.
-  - Its voice wav plays only when Settings → Display → Spell voices is on
+  - Its voice wav plays only when Settings → Sound → Spell voices is on
     (off by default).
 
 ## 7. Modes and screens
@@ -629,10 +629,25 @@ would go; dropping a folder in needs no code change.
 - **Piece symbols** (Settings → Colours, off by default): a faint mark per
   piece type on every cell, as a colour-blind aid.
 - **Audio:** a Japanese festival palette rendered from CC0 recordings
-  (`tools/audio/SFX_DESIGN.md`). There is no music. Combo steps climb a
+  (`tools/audio/SFX_DESIGN.md`). Combo steps climb a
   pentatonic zither scale. Each banked zen line plays the next note of a
   pentatonic zither scale, capped 17 semitones up and a little quieter as it
   rises; a multi-line bank plays one chord.
+- **Music (W-410):** one track, the menu theme (`data/music/menu.ogg`,
+  OGG Vorbis, 87.8 s, levelled to −16 LUFS, peak −2 dBFS), streamed and
+  looped whole from 0 (`src/shared/music.c`).
+  - It plays on every menu screen: main, solo, vs bot, character select,
+    online, login, profile, the lobby, online character select and Settings.
+    Matches are silent, the countdown, round end and results card included.
+  - A match starting fades it out over 0.6 s, then the stream stops. Back on
+    any menu it starts again from 0 and fades in over 1.0 s. Moving between
+    menu screens never restarts or ducks it.
+  - Its gain is 0.35 × Music volume / 100 (the SFX run at 1.0), so the
+    default 60 (gain 0.21) sits well under the hover and click sounds. At 0
+    nothing streams.
+  - Web: the browser holds audio until the first gesture. miniaudio unlocks
+    on the first click or tap, `web/shell.html` on the first key; the fade-in
+    waits for that. Focus loss does not pause it (the SFX don't pause either).
 - **Clear sounds:** one sound per clear, by type (`clearSfx` in
   `src/model/tetorisuLogic.c`). A tetorisu (4+ lines, an I-spin quad
   included) has its own sound; a full T-spin single, double and triple each
@@ -804,8 +819,9 @@ would go; dropping a folder in needs no code change.
 
 | Tab | Fields |
 |---|---|
-| Display | Resolution, frame rate · board start X/Y, opponent X, grid width/height, block size · voice volume, spell voices, sfx volume |
+| Display | Resolution, frame rate · board start X/Y, opponent X, grid width/height, block size |
 | Graphics | preset, glow, bloom brightness, vignette, screen shake + strength, particles + amount · backgrounds, character cut-ins, character in board |
+| Sound | voice volume, spell voices, sfx volume, music volume (0–100, default 60) |
 | Handling | DAS, ARR, finesse sound |
 | Controls | every key binding, including Restart / forfeit and Chat (default T) · Mute opponent chat |
 | Colours | ghost alpha, piece symbols, garbage blink |
@@ -818,12 +834,13 @@ window. The web canvas is fixed at 1600×900.
 
 | File | Contents |
 |---|---|
-| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
+| `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). `MusicLevel` is the music volume, 0–100 (default 60); the retired 0–1 `MusicVolume` of the old music is ignored. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
 | `data/characters.txt` | `[character]` blocks: stats and bot ability policy. Read-only in game. |
 | `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu`, `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
 | `data/openers/*.txt` | The bots' opener book (format: `design-refs/openers/FORMAT.md`; built by `tools/openers_ship.py`). |
 | `data/weights/sixthree.txt` | Learned weights of the 6-3 Learned bot (`tools/TUNE63.md`). |
 | `data/sounds/*.wav` | Generated sound effects. |
+| `data/music/menu.ogg` | The menu theme (W-410), streamed. |
 | `data/shaders/*.fs` | Bloom blur and grade passes (`*_es.fs` for the web). |
 | `data/fonts/` | Subset OFL fonts and their licences (`tools/subset_fonts.sh`). |
 | `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours, the effect sprites and the round end's bubble lines (`line_win`, `line_ko`). Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. Optional (W-400): `cutin_ult` (1-3 bust files, space-separated, the ultimate cut-in's frames), `cutin_ult_face` (the face in them, image fractions; default 0.50 0.42), `ult_full` / `ult_full_top` / `ult_full_feet` (the standing ultimate pose, one frame the size of `full_frame`). The tool writes them when the export has an `ult/` or `zen/` folder with `<name>-<folder>N-bust.png` and `-full.png`. |

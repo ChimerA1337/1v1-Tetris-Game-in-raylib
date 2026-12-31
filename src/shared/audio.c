@@ -1,4 +1,5 @@
 #include "shared/audio.h"
+#include "shared/music.h"
 #include "shared/definitions.h"
 #include "raylib.h"
 #include <string.h>
@@ -125,6 +126,7 @@ void initAudio(void) {
         snprintf(path, sizeof(path), "data/sounds/theorycrash%d.wav", i + 1);
         theoryCrashes[i] = LoadSound(path);
     }
+    musicLoad();   // W-410: the menu theme's stream
     audioReady = true;
 }
 #define SPELL_SFX_CACHE 24
@@ -183,6 +185,7 @@ float getSfxVolume(void) { return sfxVolume; }
 float getVoiceVolume(void) { return voiceVolume; }
 void freeAudio(void) {
     if (!audioReady) return;
+    musicUnload();
     freeSpellSfx();
     for (int i = 0; i < SURGE_VOICES; i++) {
         if (IsSoundValid(surgeLaunchVoices[i])) UnloadSoundAlias(surgeLaunchVoices[i]);

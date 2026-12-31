@@ -35,6 +35,7 @@
 #include "view/fonts.h"
 #include "net/network.h"
 #include "shared/audio.h"
+#include "shared/music.h"
 #include "shared/spells.h"
 #include "view/particles.h"
 #include "view/meters.h"
@@ -265,6 +266,8 @@ static void frameBody(void) {
         setSfxVolume(settings->SfxVolume);
         setVoiceVolume(settings->VoiceVolume);
         setSpellVoices(settings->SpellVoices != 0);
+        // W-410: the menu theme, faded by the screen (silent in a match)
+        musicFrame(gameState->menuState->whichMenu, settings->MusicLevel, GetFrameTime());
         if (gameState->menuState->whichMenu == gamingMenu && !matchLive(gameState) && !gameState->paused)
             gameState->resultsAge += GetFrameTime();
         if (!particlesFrozen()) {

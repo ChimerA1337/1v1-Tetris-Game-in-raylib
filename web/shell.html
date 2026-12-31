@@ -95,6 +95,21 @@
     if (space && window.tetorisuChatTyping) return;
     if (space || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
   });
+  // W-410: miniaudio resumes its suspended AudioContext on the first click or
+  // tap only; a key is a user gesture too, so the first key starts the audio
+  // (the menu theme, the SFX). Resumed directly, so miniaudio's own click
+  // listeners stay in place if this one is refused (Esc is no gesture).
+  document.addEventListener('keydown', function unlockAudio() {
+    var m = window.miniaudio;
+    if (!m || !m.devices) return;
+    var live = false;
+    m.devices.forEach(function (d) {
+      if (!d || !d.webaudio) return;
+      if (d.webaudio.state === 'running') live = true;
+      else d.webaudio.resume().catch(function () {});
+    });
+    if (live) document.removeEventListener('keydown', unlockAudio, true);
+  }, true);
   var canvas = document.getElementById('canvas');
   document.addEventListener('pointerdown', function () { canvas.focus(); });
   window.addEventListener('load', function () { canvas.focus(); });

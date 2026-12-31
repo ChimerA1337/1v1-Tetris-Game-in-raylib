@@ -178,7 +178,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addExtendButton(out, count, maxElements, menu->settingsMenu->save, "settings: save");
             layoutFields(menu->settingsMenu);
             static const char *TAB_ELEMENTS[SETTINGS_TAB_COUNT] = {
-                "settings: tab Display", "settings: tab Graphics", "settings: tab Handling",
+                "settings: tab Display", "settings: tab Graphics", "settings: tab Sound", "settings: tab Handling",
                 "settings: tab Controls", "settings: tab Colours" };
             for (int t = 0; t < SETTINGS_TAB_COUNT; t++)
                 count = addTextElement(out, count, maxElements, settingsTabRect(t), TAB_ELEMENTS[t],

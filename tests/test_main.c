@@ -3,6 +3,14 @@
 #include "model/replay.h"
 int tests_run = 0;
 int tests_failed = 0;
+void test_music_plays_on_menus_only(void);
+void test_music_fade_durations(void);
+void test_music_menu_hops_never_restart_or_duck(void);
+void test_music_restarts_from_zero_after_a_match(void);
+void test_music_level_zero_streams_nothing(void);
+void test_music_setting_default_round_trip_and_clamp(void);
+void test_music_settings_row(void);
+void test_music_asset_decodes(void);
 void test_char_art_manifest_and_frame_rects(void);
 void test_fuse_counts_down_and_locks(void);
 void test_fuse_lock_ignores_the_stamina_refusal(void);
@@ -913,5 +921,13 @@ int main(int argc, char **argv) {
     RUN_TEST(test_state_packet_carries_fuse_and_finale);
     RUN_TEST(test_fuse_and_finale_layout_every_resolution);
     RUN_TEST(test_series_rounds_reset_fuse_and_finale);
+    RUN_TEST(test_music_plays_on_menus_only);
+    RUN_TEST(test_music_fade_durations);
+    RUN_TEST(test_music_menu_hops_never_restart_or_duck);
+    RUN_TEST(test_music_restarts_from_zero_after_a_match);
+    RUN_TEST(test_music_level_zero_streams_nothing);
+    RUN_TEST(test_music_setting_default_round_trip_and_clamp);
+    RUN_TEST(test_music_settings_row);
+    RUN_TEST(test_music_asset_decodes);
     TEST_SUMMARY();
 }

@@ -200,6 +200,7 @@ typedef enum SettingType {
 typedef enum SettingsTab {
     SETTINGS_TAB_DISPLAY,
     SETTINGS_TAB_GRAPHICS,
+    SETTINGS_TAB_SOUND,     // W-410: Voice / Spell voices / Sfx / Music (Display had no room)
     SETTINGS_TAB_HANDLING,
     SETTINGS_TAB_CONTROLS,
     SETTINGS_TAB_COLOURS,

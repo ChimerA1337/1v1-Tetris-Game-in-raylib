@@ -17,6 +17,8 @@ EM_JS(void, webSaveFileStr, (const char *path, const char *data), {
 #include <stdlib.h>
 #include "raylib.h"
 #include "shared/settings.h"
+#include "shared/music.h"
+#include <math.h>
 #include "shared/definitions.h"
 #include "model/minos.h"
 #include "model/bot.h"
@@ -72,6 +74,9 @@ void loadSettings(Settings *settings, const char *filename) {
         else if(strcmp(key, "VoiceVolume") == 0) settings->VoiceVolume = value;
         else if(strcmp(key, "SpellVoices") == 0) settings->SpellVoices = value != 0.0f;
         else if(strcmp(key, "SfxVolume") == 0) settings->SfxVolume = value;
+        // W-410: a new key; the MusicVolume of the old music (0..1, W-100
+        // removed it) still sits in old files and is ignored
+        else if(strcmp(key, "MusicLevel") == 0) settings->MusicLevel = value;
         else if(strcmp(key, "GlowEnabled") == 0) settings->GlowEnabled = (int)value;
         else if(strcmp(key, "BloomScale") == 0) settings->BloomScale = value;
         else if(strcmp(key, "Vignette") == 0) settings->VignetteStrength = value;
@@ -122,6 +127,7 @@ void loadSettings(Settings *settings, const char *filename) {
     settings->OpponentStartX = clampi(settings->OpponentStartX, 0, 2000);
     settings->VoiceVolume = clampf(settings->VoiceVolume, 0.0f, 1.0f);
     settings->SfxVolume = clampf(settings->SfxVolume, 0.0f, 1.0f);
+    settings->MusicLevel = clampf(settings->MusicLevel, 0.0f, 100.0f);
     settings->ShakeScale = clampf(settings->ShakeScale, 0.0f, 2.0f);
     settings->VignetteStrength = clampf(settings->VignetteStrength, 0.0f, 1.0f);
     settings->ParticleScale = clampf(settings->ParticleScale, 0.0f, 2.0f);
@@ -182,6 +188,7 @@ void saveSettings(Settings *settings, const char *filename) {
     fprintf(file, "VoiceVolume=%.4f\n", settings->VoiceVolume);
     fprintf(file, "SpellVoices=%d\n", settings->SpellVoices ? 1 : 0);
     fprintf(file, "SfxVolume=%.4f\n", settings->SfxVolume);
+    fprintf(file, "MusicLevel=%d\n", (int)lroundf(clampf(settings->MusicLevel, 0.0f, 100.0f)));
     fprintf(file, "GlowEnabled=%d\n", settings->GlowEnabled);
     fprintf(file, "BloomScale=%.4f\n", settings->BloomScale);
     fprintf(file, "Vignette=%.4f\n", settings->VignetteStrength);
@@ -235,6 +242,7 @@ void setDefaultSettings(Settings *settings) {
     settings->VoiceVolume = 1.0f;
     settings->SpellVoices = 0;
     settings->SfxVolume = 1.0f;
+    settings->MusicLevel = MUSIC_LEVEL_DEFAULT;
     settings->GlowEnabled = 1;
     settings->BloomScale = 1.0f;
     settings->VignetteStrength = 0.32f;

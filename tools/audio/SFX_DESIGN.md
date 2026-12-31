@@ -2,7 +2,14 @@
 
 The game uses a Japanese-festival palette: woodblock, claves, hand drum, big
 drum, gong, bells and plucked zither. The user picked it over synthesized
-sounds and chose to keep the old hard drop. There is no music.
+sounds and chose to keep the old hard drop.
+
+The only music is the menu theme, `data/music/menu.ogg` (W-410: an approved
+87.8 s seamless loop, levelled to −16 LUFS with peaks at −2 dBFS before it
+shipped). It is not generated here. It streams at 0.35 × Music volume / 100
+against the SFX's 1.0, so the default 60 (0.21, about −13.6 dB) sits under
+the hover and click. It plays on the menus only and fades out over 0.6 s
+when a match starts (SPEC §9, Music).
 
 | file | made by |
 |---|---|
@@ -27,7 +34,7 @@ many "royalty-free" licences forbid redistributing the files.
   and spell notes do not clash.
 - Spell sounds layer over the clear sound, so they are quieter. Jiawei is low
   with a hand drum; Lisa is an octave higher with a bell. They play only when
-  Settings → Display → Spell voices is on (off by default).
+  Settings → Sound → Spell voices is on (off by default).
 - Filenames must match `soundFiles[]` in `src/shared/audio.c` and the `sfx=`
   rows in `data/spells.txt`. Lisa's `tspin` and `ability` share one file.
 - Clears play one sound each, picked by type (`clearSfx`): `tetorisu.wav`
