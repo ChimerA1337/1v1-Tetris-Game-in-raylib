@@ -696,6 +696,13 @@ async function scenarioZen(A, B) {
     `${ra.zen.released} lines -> ${ra.zen.releaseSent}`);
   const rb = await B.waitFor(s => !s.zen.remoteActive, 5000, 'zen: joiner sees the release');
   check('zen: the joiner sees the host leave Zen', !rb.zen.remoteActive);
+  // W-400: Jiawei's Zen cut-in played once on each client: the host's own
+  // band, and the joiner's from the Zen bytes (the opponent's side). Read
+  // after the release so the polling never shifts the Zen timing above.
+  const ua = await A.state(), ub = await B.state();
+  check('zen: the host played his Zen cut-in once', ua.duel.ult[0] === 1 && ua.duel.ult[1] === 0, JSON.stringify(ua.duel));
+  check('zen: the joiner played the host\'s Zen cut-in once', ub.duel.ult[1] === 1 && ub.duel.ult[0] === 0,
+    JSON.stringify(ub.duel));
   await sleep(250);
   await A.shot('zen-release-host');
   await B.shot('zen-release-joiner');

@@ -245,10 +245,10 @@ int selfplayStateJson(GameState *gs, char *out, int outSize) {
          surgeFxShown(0), surgeFxShown(1), surgeFxComets());
     // W-290: the character portraits and cut-in bands (side 0 local, 1 opponent)
     jput(&j, "\"duel\":{\"char\":[%d,%d],\"face\":[%d,%d],\"band\":[%d,%d],\"bandT\":[%.3f,%.3f],\"volley\":%d,"
-             "\"impacts\":%d,\"target\":[%d,%d]},",
+             "\"impacts\":%d,\"target\":[%d,%d],\"ult\":[%d,%d]},",
          duelFxCharacter(0), duelFxCharacter(1), duelFxFace(0), duelFxFace(1), duelFxBandKind(0), duelFxBandKind(1),
          duelFxBandTime(0), duelFxBandTime(1), duelFxProjectiles(), duelFxImpacts(), duelFxVolleyTarget(0),
-         duelFxVolleyTarget(1));
+         duelFxVolleyTarget(1), duelFxUltStarts(0), duelFxUltStarts(1));
     jput(&j, "\"leftHash\":%u,\"rightHash\":%u,\"leftCells\":%d,\"rightCells\":%d,",
          boardOccupancyHash(gs->boards->leftBoard), boardOccupancyHash(gs->boards->rightBoard),
          boardOccupiedCount(gs->boards->leftBoard), boardOccupiedCount(gs->boards->rightBoard));

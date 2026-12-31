@@ -12,6 +12,8 @@
 #define CHAR_ART_MAX_ID 16
 #define CHAR_ART_FILE 48
 #define CHAR_ART_LINE 48
+// W-400: frames of the ultimate cut-in (Jiawei's Zen activation)
+#define CHAR_ART_ULT_FRAMES 3
 // Faces, in the sheet's row-major frame order.
 typedef enum CharExpr {
     EXPR_NEUTRAL = 0,
@@ -43,10 +45,21 @@ typedef struct CharArtInfo {
     // W-391: the round end's speech bubbles (empty: the code's default)
     char lineWin[CHAR_ART_LINE];
     char lineKo[CHAR_ART_LINE];
+    // W-400: the ultimate cut-in (art.txt `cutin_ult`, 1-3 busts played in
+    // order, the last one held) and its face (`cutin_ult_face`, image
+    // fractions: the bust is placed by it and the ensō circles it). ultFull
+    // (`ult_full`, `ult_full_top`, `ult_full_feet`) is the standing pose while
+    // the ultimate lasts: one frame the size of full_frame.
+    int ultFrames;
+    char cutinUlt[CHAR_ART_ULT_FRAMES][CHAR_ART_FILE];
+    Vector2 ultFace;
+    CharArtSheet ultFull;
 } CharArtInfo;
 typedef struct CharArtTextures {
     Texture2D watermark;   // the neutral frame, hat to feet, baked to a white silhouette (alpha only)
     Texture2D full, cutinAttack, cutinHurt, projectile, trail, impact, sparkle;
+    Texture2D cutinUlt[CHAR_ART_ULT_FRAMES];   // W-400 (id 0 when the character has none)
+    Texture2D ultMark;     // W-400: ult_full, hat to feet, baked to an ink silhouette (alpha only)
 } CharArtTextures;
 // Parses a manifest's text into out (dir left empty). False when the sheet
 // is missing or malformed.
@@ -56,6 +69,8 @@ const CharArtInfo *charArtInfo(int characterId);
 bool charArtHasSprites(int characterId);
 // Cut-ins need both poses and the projectile; never fire one without them.
 bool charArtHasCutins(int characterId);
+// W-400: the ultimate cut-in needs its busts (and the band's other art).
+bool charArtHasUltCutin(int characterId);
 // Source rect of a face in a sheet (row-major, sheet->cols columns).
 Rectangle charArtFrameRect(const CharArtSheet *sheet, int expr);
 // GPU textures, loaded on first use once a window exists (mipmapped, trilinear);
@@ -88,4 +103,11 @@ Color wellTint(const Settings *s, int characterId);
 bool wellHasWatermark(const Settings *s, int characterId);
 // Draws the wash and the watermark into a well rect (headless: nothing).
 void drawWellCharacter(Rectangle well, int characterId, const Settings *s);
+// W-400: while the character's ultimate (Zen) inks its well, its standing
+// pose (`ult_full`) as a faint ink watermark on the paper in the band's deep
+// colour, at `ink` (0..1) of WELL_ULT_MARK_ALPHA. Same gate as the watermark
+// (Character in board).
+#define WELL_ULT_MARK_ALPHA 0.24f
+bool wellHasUltMark(const Settings *s, int characterId);
+void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink);
 #endif

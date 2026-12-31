@@ -2,6 +2,7 @@
 """Builds a character's in-game art set from the artist's export folder.
 
     python3 tools/art/prep_character_art.py <export-dir> <name> [--id N] [--launch X Y] [--face X Y]
+                                            [--ult-face X Y]
 
 <export-dir> is a design-refs export such as
 design-refs/sprites/lisa-export/ (sheets/ and cutin/ inside). Writes
@@ -10,6 +11,14 @@ shrunk to a little above the largest size the game draws them at, the effect
 sprites as they are, and art.txt, the manifest the game reads
 (src/view/charArt.c). Nothing is drawn above 560 px, and the web build ships
 every byte of data/, so the @2x exports are never used.
+
+W-400, the ultimate cut-in: when the export has an ult/ or zen/ folder with
+<name>-<folder>1-bust.png, 2, 3 (1024 squares, played in order, the last one
+held), they become cutin-ult1..3.png (`cutin_ult`, `cutin_ult_face`, the face
+as image fractions, --ult-face). The last frame's <name>-<folder>N-full.png
+(1024x1536, the full-body layout) becomes ult-full.png, the standing pose
+while the ultimate lasts (`ult_full`, `ult_full_top`, `ult_full_feet`, read
+from its alpha).
 
 Frame order in the sheet: neutral attack hurt danger ko win, row-major,
 3 columns (the artist's lisa-sheets.json layout). The bust sheet is not
@@ -33,7 +42,12 @@ EFFECTS = {"projectile": "fx-tpiece.png", "trail": "fx-thread.png",
 
 
 # The round end's bubble lines (line_win / line_ko in art.txt).
-ROUND_END_LINES = {"lisa": ("Textbook!", "Not in the book\u2026")}
+ROUND_END_LINES = {"lisa": ("Textbook!", "Not in the book\u2026"), "jiawei": ("Breathe.", "\u2026Again.")}
+# CUTIN_SPEC band fill (top -> bottom); without these keys the game shades the
+# character colour the same way. Jiawei: jade, shaded like Lisa's purple.
+BAND_COLORS = {"lisa": ("5C3A96", "281A48"), "jiawei": ("1E6B63", "0C2E2B")}
+ULT_FOLDERS = ("ult", "zen")
+ULT_FRAMES = 3
 
 def resize_sheet(src, src_frame, dst_frame, out):
     im = Image.open(src).convert("RGBA")
@@ -50,6 +64,36 @@ def resize_sheet(src, src_frame, dst_frame, out):
     return cols, rows
 
 
+def ult_art(export, name, out_dir, face):
+    """W-400: the ultimate cut-in's busts and standing pose, when the export
+    has them; the art.txt lines for them."""
+    for folder in ULT_FOLDERS:
+        d = os.path.join(export, folder)
+        busts = []
+        for k in range(1, ULT_FRAMES + 1):
+            src = os.path.join(d, f"{name}-{folder}{k}-bust.png")
+            if not os.path.isfile(src):
+                break
+            busts.append(src)
+        if not busts:
+            continue
+        names = []
+        for k, src in enumerate(busts, 1):
+            Image.open(src).convert("RGBA").resize((CUTIN_SIZE, CUTIN_SIZE), Image.LANCZOS).save(
+                os.path.join(out_dir, f"cutin-ult{k}.png"), optimize=True)
+            names.append(f"cutin-ult{k}.png")
+        lines = [f"cutin_ult={' '.join(names)}", f"cutin_ult_face={face}"]
+        full = os.path.join(d, f"{name}-{folder}{len(busts)}-full.png")
+        if os.path.isfile(full):
+            im = Image.open(full).convert("RGBA")
+            box = im.getchannel("A").getbbox()
+            k = FULL_FRAME[1] / im.height
+            im.resize(FULL_FRAME, Image.LANCZOS).save(os.path.join(out_dir, "ult-full.png"), optimize=True)
+            lines += ["ult_full=ult-full.png", f"ult_full_top={round(box[1] * k)}", f"ult_full_feet={round(box[3] * k)}"]
+        return lines
+    return []
+
+
 def main():
     args = sys.argv[1:]
     if len(args) < 2:
@@ -59,6 +103,7 @@ def main():
     # where the volley leaves the attack bust / the hurt bust's face, as image fractions
     launch = " ".join(args[args.index("--launch") + 1:args.index("--launch") + 3]) if "--launch" in args else "0.86 0.56"
     face_xy = " ".join(args[args.index("--face") + 1:args.index("--face") + 3]) if "--face" in args else "0.50 0.38"
+    ult_face = " ".join(args[args.index("--ult-face") + 1:args.index("--ult-face") + 3]) if "--ult-face" in args else "0.50 0.42"
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     out_dir = os.path.normpath(os.path.join(root, "data", "art", "characters", name))
     os.makedirs(out_dir, exist_ok=True)
@@ -97,14 +142,14 @@ def main():
         # hurt pose's face is (the impact stars), as fractions of the image.
         lines.append(f"cutin_launch={launch}")
         lines.append(f"cutin_face={face_xy}")
-        # CUTIN_SPEC band fill (top -> bottom); without these keys the game
-        # shades the character colour the same way.
-        if name == "lisa":
-            lines.append("band_top=5C3A96")
-            lines.append("band_bottom=281A48")
+        if name in BAND_COLORS:
+            top, bottom = BAND_COLORS[name]
+            lines.append(f"band_top={top}")
+            lines.append(f"band_bottom={bottom}")
         for key, fname in EFFECTS.items():
             shutil.copyfile(os.path.join(cutin, fname), os.path.join(out_dir, fname))
             lines.append(f"{key}={fname}")
+    lines += ult_art(export, name, out_dir, ult_face)
     # ROUND_END_SPEC D4: the round end's speech-bubble lines
     if name in ROUND_END_LINES:
         win, ko = ROUND_END_LINES[name]

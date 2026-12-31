@@ -23,6 +23,18 @@ bool cutinAttackTriggered(int characterId, int rawAttack) {
 bool cutinHurtTriggered(int characterId, int linesHit) {
     return charArtHasCutins(characterId) && linesHit >= CUTIN_HURT_LINES;
 }
+bool cutinUltTriggered(int characterId) {
+    return charArtHasUltCutin(characterId);
+}
+int cutinUltFrame(float t, int frames) {
+    if (t < 0.0f || t >= CUTIN_ULT_LEN || frames <= 0) return -1;
+    int f = t < CUTIN_ULT_FRAME2 ? 0 : (t < CUTIN_ULT_FRAME3 ? 1 : 2);
+    return f < frames ? f : frames - 1;
+}
+float cutinUltFlash(float t, bool effects) {
+    if (!effects || t < CUTIN_ULT_FRAME3 || t >= CUTIN_ULT_FRAME3 + CUTIN_ULT_FLASH) return 0.0f;
+    return CUTIN_ULT_FLASH_ALPHA * (1.0f - (t - CUTIN_ULT_FRAME3) / CUTIN_ULT_FLASH);
+}
 // --- geometry -----------------------------------------------------------------
 static const Board *sideBoard(const GameState *gs, int side) {
     if (gs == NULL || gs->menuState == NULL || gs->boards == NULL) return NULL;
@@ -127,6 +139,33 @@ float volleyCruiseY(const DuelGeom *a, const DuelGeom *b) {
     return fmaxf(y, half + 2.0f);
 }
 static float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+static float easeOutCubic(float x) { x = clamp01(x); return 1 - powf(1 - x, 3); }
+static float easeInCubic(float x) { x = clamp01(x); return x * x * x; }
+#define BAND_POSE_SCALE 1.38f   // a pose is drawn this many band heights tall
+Rectangle cutinUltBust(float t, float w, float h, bool outerLeft, Vector2 face, bool squash) {
+    // a tall, narrow band (a big screen with small blocks) fits the bust to its width
+    float size = fminf(h * BAND_POSE_SCALE, w * 1.30f);
+    float restCx = outerLeft ? w * 0.40f : w * 0.60f;
+    float out = outerLeft ? -1.0f : 1.0f;            // towards the outer edge
+    float travel = w * 0.42f + size * 0.5f + 8.0f;   // fully off the band
+    float dx = out * (1.0f - easeOutCubic(t / CUTIN_ULT_SLIDE)) * travel;
+    if (t > CUTIN_ULT_CLOSE) dx += out * easeInCubic((t - CUTIN_ULT_CLOSE) / (CUTIN_ULT_LEN - CUTIN_ULT_CLOSE)) * travel;
+    // the face 42% down the band, so the straw hat fits above it; the bust's
+    // cut edge never shows above the band's bottom
+    Rectangle r = { restCx - face.x * size + dx, fmaxf(h * 0.42f - face.y * size, h - size), size, size };
+    if (squash) {
+        // the swap's one-frame squash, standing on the image's bottom edge
+        r.y += size * 0.03f;
+        r.height = size * 0.97f;
+    }
+    return r;
+}
+void cutinUltEnso(Rectangle bust, Vector2 face, float w, float h, Vector2 *centre, float *radius) {
+    Vector2 c = { bust.x + face.x * bust.width, bust.y + (face.y - 0.03f) * bust.height };
+    float r = fminf(h * 0.40f, fminf(fminf(c.y, h - c.y), fminf(c.x, w - c.x)) - 3.0f);
+    *centre = c;
+    *radius = fmaxf(r, 0.0f);
+}
 float volleyPieceScale(float y, float cruiseY, float pieceSize) {
     float lo = pieceSize > VOLLEY_CRUISE_PX ? VOLLEY_CRUISE_PX / pieceSize : 1.0f;
     return lo + (1.0f - lo) * clamp01((y - cruiseY) / 48.0f);
@@ -239,6 +278,10 @@ typedef struct Side {
     bool hurtPending;
     float hurtWait;
     float noVolley;    // W-332: a surge release carries this side's attack: no volley for this long
+    bool zenSynced;    // W-400: zenActive holds this side's Zen
+    bool zenActive;
+    int ultStarts;
+    int ultShown;      // W-400: the ultimate's frame last drawn (-1: none yet)
     float surgeHold;   // W-332: surge comets are on their way here: a hurt band waits for them
     int lastSeq;
     bool landSynced;   // W-390: lastLand holds this side's landing serial
@@ -257,6 +300,7 @@ static bool g_synced;            // attack counters read since the last reset
 static bool g_cutins = true;
 static bool g_fancy = true;      // speed lines and thread trails (off with particles off)
 static bool g_shake = true;
+static bool g_ended;             // W-400: the round is over: no ultimate cut-in starts
 static float g_prevCountdown, g_prevElapsed;
 static bool g_prevDead;
 static int g_prevMenu = -1;
@@ -272,18 +316,49 @@ void duelFxReset(void) {
         s->noVolley = 0.0f;
         s->surgeHold = 0.0f;
         s->landSynced = false;
+        s->zenSynced = false;
+        s->ultStarts = 0;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) g_proj[i].active = false;
     for (int i = 0; i < MAX_IMPACTS; i++) g_impact[i].active = false;
     g_synced = false;
+    g_ended = false;
 }
-static float bandLength(int kind) { return kind == CUTIN_ATTACK ? CUTIN_ATTACK_LEN : CUTIN_HURT_LEN; }
-static float bandOpenTime(int kind) { return kind == CUTIN_ATTACK ? 0.12f : 0.10f; }
-static float bandCloseStart(int kind) { return kind == CUTIN_ATTACK ? CUTIN_ATTACK_CLOSE : CUTIN_HURT_CLOSE; }
+static float bandLength(int kind) {
+    return kind == CUTIN_ATTACK ? CUTIN_ATTACK_LEN : (kind == CUTIN_ULT ? CUTIN_ULT_LEN : CUTIN_HURT_LEN);
+}
+static float bandOpenTime(int kind) { return kind == CUTIN_ATTACK ? 0.12f : (kind == CUTIN_ULT ? CUTIN_ULT_OPEN : 0.10f); }
+static float bandCloseStart(int kind) {
+    return kind == CUTIN_ATTACK ? CUTIN_ATTACK_CLOSE : (kind == CUTIN_ULT ? CUTIN_ULT_CLOSE : CUTIN_HURT_CLOSE);
+}
+// W-400: the ultimate cut-in is up on this side: it has the slot to itself.
+static bool ultHolds(const Side *s) { return s->band.kind == CUTIN_ULT && s->band.t < CUTIN_ULT_LEN; }
+static void launchPiece(int from, float delay);
 static void bandStart(int side, int kind) {
     Side *s = &g_side[side];
     Band *b = &s->band;
     bool open = b->kind != CUTIN_NONE && b->t < bandLength(b->kind);
+    if (kind != CUTIN_ULT && ultHolds(s)) {
+        // W-400: the ultimate wins; a hurt band plays once it has gone
+        if (kind == CUTIN_HURT) {
+            s->hurtPending = true;
+            s->hurtWait = CUTIN_ULT_LEN - b->t + 0.001f;
+        }
+        return;
+    }
+    if (kind == CUTIN_ULT) {
+        // an attack band it replaces still sends its volley (it may carry the
+        // attack in place of the comet): the pieces not yet out leave now
+        if (open && b->kind == CUTIN_ATTACK && s->noVolley <= 0.0f && b->t < CUTIN_ATTACK_CLOSE)
+            for (int k = 0; s->launched < CUTIN_VOLLEY_COUNT; k++, s->launched++)
+                launchPiece(side, k * CUTIN_VOLLEY_GAP);
+        b->kind = CUTIN_ULT;
+        b->t = 0.0f;
+        b->skipWipe = open;   // a band already up stays open; the bust still slides in
+        s->launched = CUTIN_VOLLEY_COUNT;
+        s->ultShown = -1;
+        return;
+    }
     if (open && b->kind == kind) {
         // already playing: restart the hold, never replay the wipe
         if (b->t >= bandOpenTime(kind)) {
@@ -311,6 +386,7 @@ bool duelFxAttack(int side, int rawAttack, int sent) {
     if (side < 0 || side >= DUEL_SIDES) return false;
     Side *s = &g_side[side];
     if (!canCutin(side) || !cutinAttackTriggered(s->character, rawAttack)) return false;
+    if (ultHolds(s)) return false;   // W-400: the ultimate has the slot; the comet carries this attack
     s->volleyTarget = sent > 0 ? 1 - side : side;
     bandStart(side, CUTIN_ATTACK);
     return s->geom.valid && g_side[s->volleyTarget].geom.valid;
@@ -345,6 +421,8 @@ void duelFxHit(int side, int lines) {
     const Side *a = &g_side[1 - side];
     bool volleyComing = a->band.kind == CUTIN_ATTACK && a->volleyTarget == side && a->noVolley <= 0.0f &&
                         a->band.t < CUTIN_VOLLEY_START + CUTIN_VOLLEY_FLIGHT && a->geom.valid && s->geom.valid;
+    for (int i = 0; i < MAX_PROJECTILES && !volleyComing; i++)   // W-400: a volley flushed by an ultimate
+        volleyComing = g_proj[i].active && g_proj[i].to == side && g_proj[i].from != side;
     if (s->surgeHold > 0.0f) {
         s->hurtPending = true;
         s->hurtWait = s->surgeHold;   // fallback if no comet ever lands
@@ -356,6 +434,7 @@ void duelFxHit(int side, int lines) {
     }
 }
 void duelFxEndBands(void) {
+    g_ended = true;
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         Band *b = &s->band;
@@ -392,6 +471,31 @@ int duelFxPollLandings(const GameState *gs) {
     if (ok) landed |= 2;
     return landed;
 }
+bool duelFxUlt(int side) {
+    if (side < 0 || side >= DUEL_SIDES) return false;
+    Side *s = &g_side[side];
+    if (g_ended || !canCutin(side) || !s->geom.valid || !cutinUltTriggered(s->character)) return false;
+    bandStart(side, CUTIN_ULT);
+    s->ultStarts++;
+    return true;
+}
+bool duelFxZen(int side, bool known, bool active) {
+    if (side < 0 || side >= DUEL_SIDES) return false;
+    Side *s = &g_side[side];
+    if (!known) {
+        s->zenSynced = false;
+        return false;
+    }
+    bool began = s->zenSynced && active && !s->zenActive;
+    s->zenActive = active;
+    s->zenSynced = true;
+    if (began) duelFxUlt(side);
+    return began;
+}
+float duelFxUltSealIn(int side) {
+    if (side < 0 || side >= DUEL_SIDES || g_side[side].band.kind != CUTIN_ULT) return -1.0f;
+    return CUTIN_ULT_SEAL_HIT - g_side[side].band.t;
+}
 void duelFxSurgeRelease(int side) {
     if (side < 0 || side >= DUEL_SIDES) return;
     g_side[side].noVolley = CUTIN_VOLLEY_START + CUTIN_VOLLEY_COUNT * CUTIN_VOLLEY_GAP + 0.2f;
@@ -407,8 +511,6 @@ void duelFxSurgeLanded(int side) {
     }
 }
 // --- poses ----------------------------------------------------------------------
-static float easeOutCubic(float x) { x = clamp01(x); return 1 - powf(1 - x, 3); }
-static float easeInCubic(float x) { x = clamp01(x); return x * x * x; }
 static float easeOutBack(float x) {
     x = clamp01(x);
     const float c1 = 1.20f, c3 = c1 + 1;   // about 10% overshoot
@@ -428,7 +530,7 @@ static float bandOpenFrac(const Band *b) {
 }
 static Pose bandPose(const Band *b, float w, float h, bool outerLeft) {
     Pose p = { 0 };
-    float size = h * 1.38f;
+    float size = h * BAND_POSE_SCALE;
     float restCx = outerLeft ? w * 0.40f : w * 0.60f;
     float out = outerLeft ? -1.0f : 1.0f;            // towards the outer edge
     float travel = w * 0.42f + size * 0.5f + 8.0f;   // fully off the band
@@ -477,7 +579,7 @@ static Vector2 bookPoint(int side) {
     return v;
 }
 static float pieceSize(const DuelGeom *g) { return fminf(34.0f, fmaxf(22.0f, g->slot.height * 0.16f)); }
-static void launchPiece(int from) {
+static void launchPiece(int from, float delay) {
     Side *a = &g_side[from];
     int to = a->volleyTarget;
     if (to < 0 || to >= DUEL_SIDES) return;
@@ -498,6 +600,7 @@ static void launchPiece(int from) {
     p->cum[0] = 0.0f;
     for (int i = 1; i < p->n; i++) p->cum[i] = p->cum[i - 1] + dist(p->pts[i - 1], p->pts[i]);
     p->flight = to == from ? 0.30f : CUTIN_VOLLEY_FLIGHT;
+    p->t = -delay;   // W-400: a flushed volley still leaves one piece at a time
 }
 static Vector2 pieceAt(const Projectile *p, float frac, float *angle) {
     float len = p->cum[p->n - 1], d = clamp01(frac) * len;
@@ -526,7 +629,7 @@ void duelFxAdvance(float dt) {
             if (b->kind == CUTIN_ATTACK) {
                 while (s->launched < CUTIN_VOLLEY_COUNT &&
                        b->t >= CUTIN_VOLLEY_START + s->launched * CUTIN_VOLLEY_GAP && b->t < CUTIN_ATTACK_CLOSE) {
-                    launchPiece(i);
+                    launchPiece(i, 0.0f);
                     s->launched++;
                 }
             }
@@ -619,6 +722,10 @@ void duelFxFrame(GameState *gs, float dt) {
         if (s->geom.valid) s->land = garbageMeterImpact(s->geom.meter, incoming[i], (float)st->BlockSize);
     }
     duelFxPollLandings(gs);   // W-390: the hurt bands, when garbage really lands
+    // W-400: the ultimate cut-ins, when a side's Zen begins (online: the peer's Zen bytes)
+    duelFxZen(0, true, gs->zoneActive);
+    if (bot != NULL) duelFxZen(1, true, bot->zoneActive);
+    else duelFxZen(1, m == multiplayerMenu && gs->remoteZenKnown, gs->remoteZenActive);
     // results: KO and WIN stick until the next match or round
     if (m == gamingMenu) {
         if (gs->dead) {
@@ -658,6 +765,58 @@ static void ensureTarget(Side *s, int w, int h) {
     s->rt = LoadRenderTexture(w, h);
     SetTextureFilter(s->rt.texture, TEXTURE_FILTER_BILINEAR);
 }
+// W-400: the ensō, brushed clockwise round the head from the lower left as
+// one textured stroke along the arc: heavy and bright where the brush lands,
+// thinning to a dry tail, with a gap at the end. `drawn` (0..1) is how far
+// the brush has gone.
+static void ensoVertex(Vector2 c, float r, float k, bool outer, float alpha) {
+    const float start = 2.35f, sweep = 2.0f * (float)M_PI * 0.90f;
+    float a = start + sweep * k;
+    float half = r * (0.13f - 0.085f * k);
+    float rr = outer ? r + half : r - half;
+    rlColor4ub(255, 255, 255, (unsigned char)(255.0f * alpha * (1.0f - 0.55f * k)));
+    rlTexCoord2f(1.0f - 0.6f * k, outer ? 0.0f : 1.0f);   // the brush's streaks run along the arc
+    rlVertex2f(c.x + rr * cosf(a), c.y + rr * sinf(a));
+}
+static void drawEnso(Texture2D trail, Vector2 c, float r, float drawn, float alpha) {
+    if (trail.id == 0 || r <= 4.0f || drawn <= 0.0f) return;
+    const int n = 72;
+    int upTo = (int)(n * clamp01(drawn) + 0.5f);
+    rlSetTexture(trail.id);
+    rlBegin(RL_QUADS);
+    for (int i = 0; i < upTo; i++) {
+        float k0 = (float)i / n, k1 = (float)(i + 1) / n;
+        // raylib's quad order: top-left, bottom-left, bottom-right, top-right
+        ensoVertex(c, r, k0, true, alpha);
+        ensoVertex(c, r, k0, false, alpha);
+        ensoVertex(c, r, k1, false, alpha);
+        ensoVertex(c, r, k1, true, alpha);
+    }
+    rlEnd();
+    rlSetTexture(0);
+}
+static void drawUltBand(Side *s, const CharArtTextures *tex, const CharArtInfo *art, float w, float h) {
+    const Band *b = &s->band;
+    bool outerLeft = s->geom.outerLeft;
+    int f = cutinUltFrame(b->t, art->ultFrames);
+    // the swap to frame 2 squashes the first frame drawn with it, whatever the frame rate
+    bool squash = f == 1 && s->ultShown == 0;
+    s->ultShown = f;
+    Rectangle bust = cutinUltBust(b->t, w, h, outerLeft, art->ultFace, squash);
+    if (g_fancy && b->t >= CUTIN_ULT_FRAME3) {
+        // the ensō's size comes from the bust at rest, so it slides out whole
+        Vector2 c, rc;
+        float r, unused;
+        cutinUltEnso(cutinUltBust(CUTIN_ULT_FRAME3, w, h, outerLeft, art->ultFace, false), art->ultFace, w, h, &rc, &r);
+        cutinUltEnso(bust, art->ultFace, w, h, &c, &unused);
+        drawEnso(tex->trail, c, r, (b->t - CUTIN_ULT_FRAME3) / CUTIN_ULT_ENSO_DRAW, 0.9f);
+    }
+    Texture2D pose = f >= 0 ? tex->cutinUlt[f] : (Texture2D){ 0 };
+    if (pose.id != 0)
+        DrawTexturePro(pose, (Rectangle){ 0, 0, (float)pose.width, (float)pose.height }, bust, (Vector2){ 0, 0 }, 0.0f, WHITE);
+    float flash = cutinUltFlash(b->t, g_fancy);
+    if (flash > 0.0f) DrawRectangle(0, 0, (int)w, (int)h, ColorAlpha(WHITE, flash));
+}
 void duelFxPrerender(const GameState *gs) {
     (void)gs;
     if (!IsWindowReady()) return;
@@ -676,6 +835,11 @@ void duelFxPrerender(const GameState *gs) {
         ClearBackground(BLANK);
         DrawRectangleGradientV(0, 0, w, h, bandColor(s->character, true), bandColor(s->character, false));
         if (g_fancy) drawSpeedLines(s->character, (float)w, (float)h, b->t, s->geom.outerLeft);
+        if (b->kind == CUTIN_ULT) {
+            drawUltBand(s, tex, art, (float)w, (float)h);
+            EndTextureMode();
+            continue;
+        }
         Pose p = bandPose(b, (float)w, (float)h, s->geom.outerLeft);
         Texture2D pose = b->kind == CUTIN_ATTACK ? tex->cutinAttack : tex->cutinHurt;
         if (pose.id != 0) {
@@ -733,7 +897,7 @@ static void drawBandQuad(const Side *s, const Vector2 c[4]) {
 static void drawProjectiles(void) {
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         const Projectile *p = &g_proj[i];
-        if (!p->active || p->n < 2) continue;
+        if (!p->active || p->n < 2 || p->t < 0.0f) continue;
         const CharArtTextures *tex = charArtTextures(p->character);
         if (tex == NULL || tex->projectile.id == 0) continue;
         float u = p->t / p->flight, angle;
@@ -813,6 +977,7 @@ float duelFxBandTime(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[
 int duelFxCharacter(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].character : 0; }
 bool duelFxHurtPending(int side) { return side >= 0 && side < DUEL_SIDES && g_side[side].hurtPending; }
 int duelFxVolleyTarget(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].volleyTarget : -1; }
+int duelFxUltStarts(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].ultStarts : 0; }
 int duelFxProjectiles(void) {
     int n = 0;
     for (int i = 0; i < MAX_PROJECTILES; i++) n += g_proj[i].active;

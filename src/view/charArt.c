@@ -2,6 +2,7 @@
 // include/view/charArt.h).
 #include "view/charArt.h"
 #include "shared/characters.h"
+#include "view/theme.h"
 #include "view/ui.h"
 #include <ctype.h>
 #include <math.h>
@@ -60,12 +61,36 @@ bool charArtParse(const char *text, CharArtInfo *out) {
         else if (strcmp(key, "band_bottom") == 0) out->hasBandColors = out->hasBandColors && parseHex(val, &out->bandBottom);
         else if (strcmp(key, "line_win") == 0) snprintf(out->lineWin, sizeof(out->lineWin), "%s", val);
         else if (strcmp(key, "line_ko") == 0) snprintf(out->lineKo, sizeof(out->lineKo), "%s", val);
+        else if (strcmp(key, "cutin_ult") == 0) {
+            // up to CHAR_ART_ULT_FRAMES file names, separated by spaces
+            out->ultFrames = 0;
+            char buf[256];
+            snprintf(buf, sizeof(buf), "%s", val);
+            for (char *tok = strtok(buf, " \t"); tok != NULL && out->ultFrames < CHAR_ART_ULT_FRAMES;
+                 tok = strtok(NULL, " \t"))
+                copyField(out->cutinUlt[out->ultFrames++], tok);
+        } else if (strcmp(key, "cutin_ult_face") == 0) sscanf(val, "%f %f", &out->ultFace.x, &out->ultFace.y);
+        else if (strcmp(key, "ult_full") == 0) copyField(out->ultFull.file, val);
+        else if (strcmp(key, "ult_full_top") == 0) out->ultFull.top = atoi(val);
+        else if (strcmp(key, "ult_full_feet") == 0) out->ultFull.feet = atoi(val);
     }
+    if (out->ultFrames > 0 && (out->ultFace.x <= 0.0f || out->ultFace.x >= 1.0f || out->ultFace.y <= 0.0f ||
+                               out->ultFace.y >= 1.0f))
+        out->ultFace = (Vector2){ 0.5f, 0.42f };
     const CharArtSheet *s = &out->full;
     if (s->file[0] == '\0' || s->frameW <= 0 || s->frameH <= 0 || s->cols <= 0) return false;
     if (out->full.feet <= out->full.top || out->full.feet > out->full.frameH) {
         out->full.top = 0;
         out->full.feet = out->full.frameH;
+    }
+    // the ultimate's standing pose: one frame the size of the sheet's
+    CharArtSheet *u = &out->ultFull;
+    u->frameW = s->frameW;
+    u->frameH = s->frameH;
+    u->cols = 1;
+    if (u->feet <= u->top || u->feet > u->frameH) {
+        u->top = out->full.top;
+        u->feet = out->full.feet;
     }
     return true;
 }
@@ -110,6 +135,10 @@ bool charArtHasCutins(int characterId) {
     const CharArtInfo *a = charArtInfo(characterId);
     return a != NULL && a->cutinAttack[0] && a->cutinHurt[0] && a->projectile[0];
 }
+bool charArtHasUltCutin(int characterId) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    return charArtHasCutins(characterId) && a->ultFrames > 0;
+}
 Rectangle charArtFrameRect(const CharArtSheet *sheet, int expr) {
     if (sheet == NULL || sheet->cols <= 0 || expr < 0 || expr >= EXPR_COUNT) return (Rectangle){ 0 };
     return (Rectangle){ (float)((expr % sheet->cols) * sheet->frameW), (float)((expr / sheet->cols) * sheet->frameH),
@@ -129,22 +158,29 @@ static Texture2D loadArt(const char *dir, const char *file) {
 // The well watermark, baked once when the art loads: the neutral frame from
 // hat to feet as a white silhouette whose alpha keeps the drawing's light
 // and dark (dark lines show as gaps), so a tint colours it in one draw.
-static Texture2D bakeWatermark(const CharArtInfo *a) {
+// W-400: `ink` bakes it the other way round for paper (dark lines darkest),
+// for the ultimate's pose under Zen's sumi.
+static Texture2D bakeWatermark(const CharArtInfo *a, const CharArtSheet *sheet, int expr, bool ink) {
+    if (sheet->file[0] == '\0') return (Texture2D){ 0 };
     char path[160];
-    snprintf(path, sizeof(path), "%s/%s", a->dir, a->full.file);
+    snprintf(path, sizeof(path), "%s/%s", a->dir, sheet->file);
     if (!FileExists(path)) return (Texture2D){ 0 };
     Image img = LoadImage(path);
     if (img.data == NULL) return (Texture2D){ 0 };
-    Rectangle fr = charArtFrameRect(&a->full, EXPR_NEUTRAL);
-    fr.y += a->full.top;
-    fr.height = (float)(a->full.feet - a->full.top);
+    Rectangle fr = charArtFrameRect(sheet, expr);
+    fr.y += sheet->top;
+    fr.height = (float)(sheet->feet - sheet->top);
+    if (fr.x + fr.width > img.width || fr.y + fr.height > img.height) {
+        UnloadImage(img);
+        return (Texture2D){ 0 };
+    }
     ImageCrop(&img, fr);
     ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
     unsigned char *px = img.data;
     for (int i = 0; i < img.width * img.height; i++) {
         unsigned char *p = px + i * 4;
         float l = (0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]) / 255.0f;
-        float al = p[3] / 255.0f * (0.35f + 0.65f * l);
+        float al = p[3] / 255.0f * (ink ? 0.30f + 0.70f * (1.0f - l) : 0.35f + 0.65f * l);
         p[0] = p[1] = p[2] = 255;
         p[3] = (unsigned char)(al * 255.0f + 0.5f);
     }
@@ -163,7 +199,9 @@ const CharArtTextures *charArtTextures(int characterId) {
         slot->texTried = true;
         CharArtTextures *t = &slot->tex;
         t->full = loadArt(a->dir, a->full.file);
-        t->watermark = bakeWatermark(a);
+        t->watermark = bakeWatermark(a, &a->full, EXPR_NEUTRAL, false);
+        t->ultMark = bakeWatermark(a, &a->ultFull, 0, true);
+        for (int k = 0; k < a->ultFrames; k++) t->cutinUlt[k] = loadArt(a->dir, a->cutinUlt[k]);
         t->cutinAttack = loadArt(a->dir, a->cutinAttack);
         t->cutinHurt = loadArt(a->dir, a->cutinHurt);
         t->projectile = loadArt(a->dir, a->projectile);
@@ -178,9 +216,11 @@ void charArtUnloadAll(void) {
     for (int i = 0; i < CHAR_ART_MAX_ID; i++) {
         ArtSlot *slot = &g_art[i];
         if (slot->texTried) {
-            Texture2D *all[8] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
-                                  &slot->tex.projectile, &slot->tex.trail, &slot->tex.impact, &slot->tex.sparkle };
-            for (int k = 0; k < 8; k++)
+            Texture2D *all[12] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
+                                   &slot->tex.projectile, &slot->tex.trail, &slot->tex.impact, &slot->tex.sparkle,
+                                   &slot->tex.cutinUlt[0], &slot->tex.cutinUlt[1], &slot->tex.cutinUlt[2],
+                                   &slot->tex.ultMark };
+            for (int k = 0; k < 12; k++)
                 if (all[k]->id != 0) UnloadTexture(*all[k]);
         }
         slot->texTried = slot->texLoaded = false;
@@ -270,4 +310,31 @@ void drawWellCharacter(Rectangle well, int characterId, const Settings *s) {
     }
     Color ink = ColorLerp(uiCharacterColor(characterId, WHITE), WHITE, 0.35f);
     DrawTexturePro(m, src, dest, (Vector2){ 0, 0 }, 0.0f, ColorAlpha(ink, WELL_MARK_ALPHA));
+}
+bool wellHasUltMark(const Settings *s, int characterId) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    return wellTint(s, characterId).a > 0 && a != NULL && a->ultFull.file[0] != '\0';
+}
+void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink) {
+    if (ink <= 0.0f || !IsWindowReady() || !wellHasUltMark(s, characterId)) return;
+    const CharArtTextures *tex = charArtTextures(characterId);
+    if (tex == NULL || tex->ultMark.id == 0) return;
+    Texture2D m = tex->ultMark;
+    // fitted like the watermark: most of the well's height, clipped at its sides
+    float k = fminf(well.height * 0.92f / m.height, well.width * 1.30f / m.width);
+    float w = m.width * k, h = m.height * k;
+    Rectangle src = { 0, 0, (float)m.width, (float)m.height };
+    Rectangle dest = { well.x + (well.width - w) / 2, well.y + (well.height - h) / 2, w, h };
+    if (dest.x < well.x) {
+        float cut = (well.x - dest.x) / k;
+        src.x += cut;
+        src.width -= 2 * cut;
+        dest.x = well.x;
+        dest.width = well.width;
+    }
+    // the character's deep band colour, like coloured ink on washi: a grey wash
+    // would vanish under the bloom's lift on the paper, as the red seal does not
+    const CharArtInfo *a = charArtInfo(characterId);
+    Color ink0 = a->hasBandColors ? a->bandTop : themeScale(uiCharacterColor(characterId, WHITE), 0.5f);
+    DrawTexturePro(m, src, dest, (Vector2){ 0, 0 }, 0.0f, ColorAlpha(ink0, WELL_ULT_MARK_ALPHA * fminf(ink, 1.0f)));
 }

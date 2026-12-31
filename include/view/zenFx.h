@@ -59,5 +59,9 @@ int zenFxFragmentBoxes(Rectangle *out, int *sideOut, int max);
 int zenFxFragmentBlocks(void);
 // Tests: the oldest live fragment's age (none outlives FRAG_LIFE_MAX, 0.6 s).
 float zenFxFragmentOldest(void);
+// Tests (W-400): when the activation's 静 seal lands, in seconds after Zen
+// began, and whether it has landed (Ink).
+float zenFxSealLandsAt(int side);
+bool zenFxSealed(int side);
 void zenFxReset(void);
 #endif

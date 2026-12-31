@@ -104,6 +104,7 @@ static void drawBoardFramedInner(Board *board, Settings *settings, Color frame, 
     drawWellCharacter(well, board->character, settings);  // under the grid and the pieces
     // Zen's inked board: paper covers the well, its tint and watermark as it inks in
     if (ink > 0.0f) DrawRectangleRec(well, ColorAlpha(zenFxWellPaper(), ink));
+    if (ink > 0.0f) drawWellUltFigure(well, board->character, settings, ink);   // W-400: his Zen pose
     if (ink > 0.0f) zenFxDrawWellUnder(board, well);   // W-312 ink: the 静 seal's watermark
     for (int i = 1; i < board->xBlocks; i++)
         DrawRectangleRec((Rectangle){ x + i * bs, well.y, 1, well.height }, grid);
