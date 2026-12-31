@@ -1,21 +1,45 @@
 # Yomiya (宵宮)
 
-Shown to players as **Yomiya**. Internally (repo, binary, file names, replay
-magic, storage keys) it is still `tetorisu`; those names stay so saved
-sessions, replays and the deploy keep working. The 4-line clear is a
-"tamaya" (callout **TAMAYA!**, formerly "tetorisu").
+**A 1v1 falling-block duel on a Japanese summer-festival night**, written in C
+with [raylib](https://www.raylib.com/). Play alone, against bots, or online
+against a friend, natively or right in your browser.
 
-A 1v1 falling-block duel in C and raylib, at Puyo Puyo Tetris pace. Play
-alone, against a bot, or online against another player. Pick one of three
-battle-mage characters, two of them with abilities. It runs natively and in
-the browser (WebAssembly).
+▶ **[Play it in the browser](https://timsergelstam.dev/tetorisu/)** (no install)
 
-- Rules and mechanics: [`SPEC.md`](SPEC.md)
-- Bots, the harness and the trainer: [`docs/BOTS.md`](docs/BOTS.md)
-- Debugging and automated play: [`docs/DEBUGGING.md`](docs/DEBUGGING.md)
-- Sound design: [`tools/audio/SFX_DESIGN.md`](tools/audio/SFX_DESIGN.md)
-- Art spec: `design-refs/VISUAL_DIRECTION.md` (outside this repo, in the
-  ProjectSpace folder)
+*Yomiya* is the festival eve before a shrine festival: lanterns, fireworks
+and a full moon over the lake. Clear four lines at once and the crowd shouts
+**TAMAYA!**, the cheer for a big firework.
+
+## Features
+
+- **Fast 1v1 duels** at a brisk pace, held in check by a stamina meter rather
+  than gravity: SRS rotation with 180° kicks, hold, a 5-piece preview,
+  T-spins, back-to-back "lantern" surges, garbage with cancelling, and a
+  festival finale that speeds up long games.
+- **Characters with abilities** (A / S / D):
+  - **Jiawei**, the wandering monk: *Undo* (take back placed pieces),
+    *Forget the Theory* (a passive: 3 random pieces crash onto his own board at the start), and his
+    ultimate *Zen* (12 s where cleared lines sink, then release all at once).
+  - **Lisa**: *Foresight* (outlines a T-spin on your board), *Spike* (1.5x
+    T-spin attack), *Clean Stacking* (resets your board, keeps your queue).
+  - **Blank**: no abilities, pure stacking.
+- **Bots** from beginner to god-mode, with personalities such as the
+  Downstacker and the Perfectionist, and best-of-3/5/7 series.
+- **Online play**: peer-to-peer in the browser (WebRTC) or ENet natively,
+  room codes and invite links, lobby chat, guest play or an account with an
+  ELO leaderboard.
+- **Festival presentation**: character cut-ins, ink and firework effects, a
+  painted menu with its own music, and generated festival sound effects.
+- Replays, a debug overlay, practice cheats (offline only), and a large
+  automated test suite that also runs under ASan/LSan.
+
+The code still uses the working title `tetorisu` for the repo, binary, file
+names and save keys; only the player-facing name changed.
+
+Docs: [`SPEC.md`](SPEC.md) (rules and mechanics),
+[`docs/BOTS.md`](docs/BOTS.md) (bots, harness, trainer),
+[`docs/DEBUGGING.md`](docs/DEBUGGING.md) (debugging and automated play),
+[`tools/audio/SFX_DESIGN.md`](tools/audio/SFX_DESIGN.md) (sound design).
 
 ## Build and run
 
@@ -70,7 +94,7 @@ Without it the game still runs; you can play online as a guest.
 | Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
-Everything except A/S/D can be rebound in Settings → Controls. DAS and ARR
+Everything except the ability keys can be rebound in Settings → Controls. DAS and ARR
 are in Settings → Handling.
 
 In the online lobby just start typing to chat; the room code chip copies an
@@ -108,14 +132,8 @@ To try it locally, serve `web/out/` with any static server and open
 
 ## Deploy
 
-The web build runs on the personal website (sibling repo `PersonalWebsite`,
-served by Cloudflare Pages):
-
-1. `./build.bash && ./test.bash && bash web/build-wasm.sh`
-2. Copy `web/out/*` to `PersonalWebsite/tetorisu/out/`.
-3. Commit in PersonalWebsite on `vibe/personal-site-be8551` and push. Pages
-   redeploys on push. Hard-refresh the site to check it.
-
+The live build is hosted on [timsergelstam.dev/tetorisu](https://timsergelstam.dev/tetorisu/):
+build with `web/build-wasm.sh` and serve `web/out/` from any static host.
 Never commit `data/config.json`.
 
 ## Code layout
