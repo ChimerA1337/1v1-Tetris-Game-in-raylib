@@ -42,7 +42,9 @@ void backgroundsLoad(void) {
     bgCount = valid;
     bgIndex = 0;
 }
+void menuPlateFree(void);
 void backgroundsFree(void) {
+    menuPlateFree();
     if (!bgLoaded) return;
     for (int i = 0; i < bgCount; i++)
         if (bgTex[i].id != 0) UnloadTexture(bgTex[i]);
@@ -270,9 +272,39 @@ static void drawMatchScene(int detail, int w, int h, float t) {
         x += bw + (6.0f + 30.0f * hash01(i * 29u + 1u)) * scale;
     }
 }
+// The menu's painted plate (data/menu/menu_plate.png): loaded on first use,
+// cover-fitted, with everything (lanterns, moon, fireworks) painted in.
+static Texture2D g_menuPlate = { 0 };
+static bool g_menuPlateTried = false;
+static bool drawMenuPlate(int w, int h, float t) {
+    if (!g_menuPlateTried) {
+        g_menuPlateTried = true;
+        if (FileExists("data/menu/menu_plate.png")) g_menuPlate = LoadTexture("data/menu/menu_plate.png");
+        if (g_menuPlate.id != 0) SetTextureFilter(g_menuPlate, TEXTURE_FILTER_BILINEAR);
+    }
+    if (g_menuPlate.id == 0) return false;
+    float pw = (float)g_menuPlate.width, ph = (float)g_menuPlate.height;
+    float s = fmaxf((float)w / pw, (float)h / ph);
+    Rectangle dest = { (w - pw * s) / 2.0f, (h - ph * s) / 2.0f, pw * s, ph * s };
+    DrawTexturePro(g_menuPlate, (Rectangle){ 0, 0, pw, ph }, dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
+    // keep the button column readable over the painting
+    int colW = (int)(620.0f * fmaxf(1.0f, fminf(h / 900.0f, w / 1600.0f)));
+    DrawRectangleGradientH(0, 0, colW, h, ColorAlpha(BLACK, 0.55f), ColorAlpha(BLACK, 0.0f));
+    // the moon (plate 1155,315) breathes a little
+    Vector2 moon = { dest.x + 1155.0f * s, dest.y + 315.0f * s };
+    float breathe = 0.5f + 0.5f * sinf(t * 0.8f);
+    DrawCircleGradient(moon, 190.0f * s, ColorAlpha(THEME_GOLD, 0.05f + 0.05f * breathe), ColorAlpha(THEME_GOLD, 0.0f));
+    return true;
+}
+void menuPlateFree(void) {
+    if (g_menuPlate.id != 0) UnloadTexture(g_menuPlate);
+    g_menuPlate = (Texture2D){ 0 };
+    g_menuPlateTried = false;
+}
 void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
     if (!IsWindowReady()) return;
     int detail = backgroundDetail(settings);
+    if (g_menuScene && drawMenuPlate(w, h, t)) return;
     // W-420: the menu screens get the summer night over the river
     if (g_menuScene) menuSceneDraw(detail, w, h, t);
     else drawMatchScene(detail, w, h, t);
