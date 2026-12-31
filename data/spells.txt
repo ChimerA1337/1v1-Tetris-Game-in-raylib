@@ -19,7 +19,7 @@ sfx=spell_c1_triple.wav
 [spell]
 characterId=1
 event=tetorisu
-spellName=Tetorisu
+spellName=Tamaya!
 rarity=epic
 sfx=spell_c1_tetorisu.wav
 [spell]
@@ -67,7 +67,7 @@ sfx=spell_c2_triple.wav
 [spell]
 characterId=2
 event=tetorisu
-spellName=Tetorisu
+spellName=Tamaya!
 rarity=epic
 sfx=spell_c2_tetorisu.wav
 [spell]

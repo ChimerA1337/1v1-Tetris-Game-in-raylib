@@ -177,7 +177,7 @@ void chatInviteText(const char *code, const char *pageUrl, char *out, size_t cap
     if (out == NULL || cap == 0) return;
     if (code == NULL) code = "";
     if (pageUrl != NULL && pageUrl[0])
-        snprintf(out, cap, "yomiya room %s: %s?room=%s", code, pageUrl, code);
+        snprintf(out, cap, "Yomiya room %s: %s?room=%s", code, pageUrl, code);
     else
         snprintf(out, cap, "%s", code);
 }

@@ -978,7 +978,7 @@ void handleMenus(MenuState *menuState) {
         }
     }
 }
-// "yomiya" in Dela Gothic One with a small lantern crest, above the column.
+// "Yomiya" in Dela Gothic One with a small lantern crest, above the column.
 static void drawMenuLogo(const char *section) {
     float y = MENU_LOGO_Y;
     float cap = uiCapHeight(FACE_DISPLAY, TYPE_LOGO);
@@ -988,7 +988,7 @@ static void drawMenuLogo(const char *section) {
     DrawEllipseV((Vector2){ c.x, c.y + 1 }, 7, 11, ColorAlpha(themeLighten(THEME_VERMILION, 0.4f), 0.6f));
     DrawRectangleRec((Rectangle){ c.x - 7, c.y - 18, 14, 3 }, THEME_INK);
     DrawRectangleRec((Rectangle){ c.x - 7, c.y + 15, 14, 3 }, THEME_INK);
-    uiDrawText(FACE_DISPLAY, "yomiya", (Vector2){ MENU_COL_X + 40, y }, TYPE_LOGO, THEME_CREAM);
+    uiDrawText(FACE_DISPLAY, "Yomiya", (Vector2){ MENU_COL_X + 40, y }, TYPE_LOGO, THEME_CREAM);
     if (section != NULL)
         uiDrawText(FACE_UI_BOLD, section, (Vector2){ MENU_COL_X + 2, MENU_COL_Y - 34 }, TYPE_CAPTION, THEME_GOLD);
 }
@@ -1219,7 +1219,7 @@ void handleLoginMenu(MenuState *menuState) {
     menu->signup->highlight(menu->signup);
     menu->guest->draw(menu->guest);
     menu->guest->highlight(menu->guest);
-    uiDrawText(FACE_DISPLAY, "yomiya online", (Vector2){ 540, 126 }, TYPE_HEADING, THEME_CREAM);
+    uiDrawText(FACE_DISPLAY, "Yomiya online", (Vector2){ 540, 126 }, TYPE_HEADING, THEME_CREAM);
     uiDrawText(FACE_UI, "sign up with email + password (6+ characters)", (Vector2){ 540, 172 }, TYPE_BODY, THEME_MUTED);
     drawTextField(menu->emailRect, "Email", menu->email, menu->activeField == 0);
     drawSecretField(menu->passwordRect, "Password", menu->passwordLen, menu->activeField == 1);
@@ -1965,7 +1965,7 @@ BotMenu *createBotMenu(GameState *gameState) {
     addBotField(menu, i++, "Bumpiness", &w->bumpiness, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "T-spin bonus", &w->tSpin, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "T-slot setup", &w->tSlot, BOTFIELD_DOUBLE, -20, 20, true);
-    addBotField(menu, i++, "Tetorisu bonus", &w->tetorisu, BOTFIELD_DOUBLE, -20, 20, true);
+    addBotField(menu, i++, "Tamaya bonus", &w->tetorisu, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Perfect clear bonus", &w->perfectClear, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Combo focus", &w->combo, BOTFIELD_DOUBLE, -20, 20, true);
     addBotField(menu, i++, "Lookahead (pieces)", &w->lookahead, BOTFIELD_INT, 0, 8, true);

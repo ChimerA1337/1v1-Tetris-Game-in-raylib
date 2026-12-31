@@ -339,7 +339,7 @@ void test_chat_wire_sanitize_and_rate_limit(void) {
     // invites: the code plus a join link on the web, the code alone otherwise
     char inv[256];
     chatInviteText("ABCD", "https://example.org/tetorisu/out/tetorisu.html", inv, sizeof(inv));
-    CHECK(strcmp(inv, "yomiya room ABCD: https://example.org/tetorisu/out/tetorisu.html?room=ABCD") == 0);
+    CHECK(strcmp(inv, "Yomiya room ABCD: https://example.org/tetorisu/out/tetorisu.html?room=ABCD") == 0);
     chatInviteText("ABCD", "", inv, sizeof(inv));
     CHECK(strcmp(inv, "ABCD") == 0);
     chatInviteText("192.168.1.20", NULL, inv, sizeof(inv));

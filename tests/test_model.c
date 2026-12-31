@@ -338,7 +338,7 @@ void test_spin_combines_with_clear_text(void) {
             getBlock(board, x, y)->occupied = true;
     clearLines(gs);
     CHECK(strncmp(gs->actionText, "t-spin", 6) == 0);
-    CHECK(strstr(gs->actionText, "tetorisu") != NULL);
+    CHECK(strstr(gs->actionText, "tamaya") != NULL);
     CHECK(gs->pendingSpinType == -1);
     freeGame(gs);
 }

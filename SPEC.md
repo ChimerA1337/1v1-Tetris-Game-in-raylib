@@ -2,7 +2,8 @@
 
 The player-facing name is **Yomiya** (logo, window and page title, invite
 text). Internal identifiers keep `tetorisu`. The 4-line clear's callout name
-is still "tetorisu" pending a new name.
+is **TAMAYA!** (たまや, the crowd's cheer at a big firework); the clear
+itself is called a "tamaya", formerly "tetorisu".
 
 What the game does today. Update this file in the same commit as any change
 to rules, modes or settings. History is not kept here: commit subjects carry a
@@ -108,7 +109,7 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
 
 | Clear | Lines |
 |---|---|
-| Single / double / triple / tetorisu | 0 / 1 / 2 / 4 |
+| Single / double / triple / tamaya | 0 / 1 / 2 / 4 |
 | T-spin single / double / triple | 2 / 4 / 6 |
 | T-spin mini, and any S/Z/L/J/I spin | same as the plain clear |
 | Perfect clear | 8 flat (replaces the clear's own value) |
@@ -153,11 +154,11 @@ Surge. The research behind it is in `design-refs/DAMAGE_TABLES.md`. Code:
 
 - **Garbage-clear penalty:** a clear that takes at least one garbage row
   sends half. A row is a garbage row if any cell in it is garbage, so one
-  garbage row under three of your own still halves a tetorisu. The order is
+  garbage row under three of your own still halves a tamaya. The order is
   one product, floored once: `floor(base × combo × character × Spike × 0.5)`.
   A perfect clear's value is halved too (8 → 4). So a garbage double sends 0,
-  a garbage tetorisu 2, a garbage T-spin double 2, and with Jiawei's 0.8 a
-  garbage tetorisu 1. The clear is then cancelled 1:1 as usual. It still
+  a garbage tamaya 2, a garbage T-spin double 2, and with Jiawei's 0.8 a
+  garbage tamaya 1. The clear is then cancelled 1:1 as usual. It still
   counts in full for back-to-back and combo. A Surge release is never halved,
   because it is stored charge and not the breaking clear's own attack. The
   big-attack accent (§9) hears the halved value.
@@ -205,7 +206,7 @@ between the rounds of a series. Code: `model/finale.c`.
   (base × combo × character × Spike × garbage penalty × finale, floored
   once), and it also multiplies a surge release and a Zen release.
   - Why compounding: each step feels the same size as the last. Why the
-    cap: at ×3 a tetorisu or a T-spin double already sends 12, so a bigger
+    cap: at ×3 a tamaya or a T-spin double already sends 12, so a bigger
     number would only add noise, and the rising rows end the round anyway.
 - **Rising rows, from 3:00:** both sides get one garbage row at 3:00, then
   another after 10 s, each gap 0.5 s shorter than the last, down to every
@@ -403,7 +404,7 @@ would go; dropping a folder in needs no code change.
 - **Room code chip:** above the chat panel, while in a lobby with a code (and
   for a native host, its address). It never goes away with the host popup.
   The copy button or Ctrl/Cmd+C copies the invite and shows a "copied!" pill
-  for 1.6 s. Web invite: `yomiya room ABCD: <page URL>?room=ABCD`; native:
+  for 1.6 s. Web invite: `Yomiya room ABCD: <page URL>?room=ABCD`; native:
   the code or host name. Opening the page with `?room=ABCD` puts that code in
   the Join prompt on the Online menu.
 - **Match chat:** T (rebindable) opens a slim column at the left edge, with the
@@ -544,7 +545,7 @@ would go; dropping a folder in needs no code change.
   - Every clear gets a callout beside the board ("T-SPIN DOUBLE",
     "PERFECT CLEAR", then "N COMBO" and the spell name).
   - Fireworks burst behind the board, never over the stack: tier 1 for a full
-    TSS, tier 2 for a TSD or tetorisu, tier 3 for a TST or PC. A PC also
+    TSS, tier 2 for a TSD or tamaya, tier 3 for a TST or PC. A PC also
     flares the sky.
   - Sent attacks fly as comets in the sender's colour to the receiver's lantern,
     except when the clear starts an attack cut-in: its volley replaces the comet.
@@ -659,7 +660,7 @@ would go; dropping a folder in needs no code change.
   with lines keep the generic spin sound; plain singles, doubles and triples
   each have their own. A perfect clear adds its own sound on top. Loudness
   rises with the attack: single < double < triple < spin minis and the
-  T-spin single < tetorisu ≈ T-spin double < T-spin triple < perfect clear
+  T-spin single < tamaya ≈ T-spin double < T-spin triple < perfect clear
   (`tools/audio/loudness.py`). All follow SFX volume. In Zen a clear plays
   the zen-line notes instead, and the release its own big sound:
   a glass shatter on the burst, a firework boom when the end seal lands and
@@ -840,7 +841,7 @@ window. The web canvas is fixed at 1600×900.
 |---|---|
 | `data/settings.txt` | `Key=value` lines for every setting, plus `BotDifficulty`, `BotPreset`, `BotRoster`, `BotSeries` (1, 3, 5 or 7; anything else reads as 1). `MusicLevel` is the music volume, 0–100 (default 60); the retired 0–1 `MusicVolume` of the old music is ignored. Missing keys fall back to defaults; unknown or retired keys are ignored. Web: localStorage. |
 | `data/characters.txt` | `[character]` blocks: stats and bot ability policy. Read-only in game. |
-| `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu`, `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
+| `data/spells.txt` | `[spell]` blocks: `characterId`, `event` (`single`, `double`, `triple`, `tetorisu` (the tamaya; key kept), `tspin`, `tspin_mini`, `perfect_clear`, `full_cancel`, `ult`), `spellName`, `rarity` (`common`/`rare`/`epic`/`legendary`), `sfx` (a wav in `data/sounds/`). Lookup falls back `tspin_mini` → `tspin`, then to character 0, then to `*`. |
 | `data/openers/*.txt` | The bots' opener book (format: `design-refs/openers/FORMAT.md`; built by `tools/openers_ship.py`). |
 | `data/weights/sixthree.txt` | Learned weights of the 6-3 Learned bot (`tools/TUNE63.md`). |
 | `data/sounds/*.wav` | Generated sound effects. |

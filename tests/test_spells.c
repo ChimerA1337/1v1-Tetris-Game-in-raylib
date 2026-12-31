@@ -13,7 +13,7 @@ void test_spells_parse_round_trip(void) {
     CHECK(n == 17);
     SpellDef s;
     CHECK(findSpell(CHARACTER_JIAWEI, "tetorisu", &s));
-    CHECK(strcmp(s.spellName, "Tetorisu") == 0);
+    CHECK(strcmp(s.spellName, "Tamaya!") == 0);
     CHECK(strcmp(s.rarity, "epic") == 0);
     CHECK(strcmp(s.sfx, "spell_c1_tetorisu.wav") == 0);
     CHECK(findSpell(CHARACTER_LISA, "ult", &s));
@@ -75,13 +75,13 @@ void test_spell_yell_sets_action_text(void) {
     getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
     applyCharacter(gs, &jw);
     spellYell(gs, "tetorisu");
-    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
+    CHECK(strcmp(gs->actionText, "Tamaya!") == 0);
     CHECK(gs->actionTextRarity == 2);
     spellYell(gs, "mystery");
-    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
+    CHECK(strcmp(gs->actionText, "Tamaya!") == 0);
     gs->characterId = 0;
     spellYell(gs, "tetorisu");
-    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
+    CHECK(strcmp(gs->actionText, "Tamaya!") == 0);
     setActionText(gs, "single");
     CHECK(gs->actionTextRarity == 0);
     freeGameState(gs);
@@ -201,12 +201,12 @@ void test_spell_voices_gate_only_the_voice(void) {
     setActionText(gs, "");
     spellYell(gs, "tetorisu");
     CHECK(spellVoiceRequestCount() == before);        // silent
-    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);   // the callout still shows
+    CHECK(strcmp(gs->actionText, "Tamaya!") == 0);   // the callout still shows
     setSpellVoices(true);
     setActionText(gs, "");
     spellYell(gs, "tetorisu");
     CHECK(spellVoiceRequestCount() == before + 1);    // voiced
-    CHECK(strcmp(gs->actionText, "Tetorisu") == 0);
+    CHECK(strcmp(gs->actionText, "Tamaya!") == 0);
     setSpellVoices(was);
     freeGameState(gs);
 }

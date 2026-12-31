@@ -20,7 +20,7 @@ void test_clear_callout_tiers_and_text(void) {
     c = clearCallout(3, -1, 0, false);
     CHECK(c.tier == 0 && strcmp(c.main, "TRIPLE") == 0);
     c = clearCallout(4, -1, 0, false);
-    CHECK(c.tier == 2 && c.kind == CALLOUT_TETORISU && strcmp(c.main, "TETORISU") == 0);
+    CHECK(c.tier == 2 && c.kind == CALLOUT_TETORISU && strcmp(c.main, "TAMAYA!") == 0);
     c = clearCallout(1, MinoT, 0, false);
     CHECK(c.tier == 1 && c.kind == CALLOUT_TSPIN && strcmp(c.prefix, "T-SPIN") == 0 && strcmp(c.main, "SINGLE") == 0);
     c = clearCallout(2, MinoT, 0, false);
@@ -49,7 +49,7 @@ void test_clear_sets_callout_and_fireworks_follow_particles(void) {
     for (int y = 20; y < 24; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     CHECK(clearLines(gs) == 4);
-    CHECK(strcmp(gs->calloutMain, "TETORISU") == 0);
+    CHECK(strcmp(gs->calloutMain, "TAMAYA!") == 0);
     CHECK(gs->calloutTier == 2);
     CHECK(gs->calloutAge == 0.0f);
     CHECK(pendingFireworkBursts() == 2);
@@ -214,10 +214,10 @@ void test_results_stats_best_clear_and_max_combo(void) {
     for (int y = 20; y < 24; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;
     clearLines(gs);                          // tetorisu, combo 1
-    CHECK(strcmp(gs->bestClearText, "TETORISU") == 0);
+    CHECK(strcmp(gs->bestClearText, "TAMAYA!") == 0);
     for (int x = 0; x < width; x++) getBlock(board, x, 23)->occupied = true;
     clearLines(gs);                          // single, combo 2: not better
-    CHECK(strcmp(gs->bestClearText, "TETORISU") == 0);
+    CHECK(strcmp(gs->bestClearText, "TAMAYA!") == 0);
     CHECK(gs->maxCombo == 2);
     for (int y = 22; y < 24; y++)
         for (int x = 0; x < width; x++) getBlock(board, x, y)->occupied = true;

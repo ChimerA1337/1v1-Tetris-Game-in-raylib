@@ -2,7 +2,8 @@
 
 Shown to players as **Yomiya**. Internally (repo, binary, file names, replay
 magic, storage keys) it is still `tetorisu`; those names stay so saved
-sessions, replays and the deploy keep working.
+sessions, replays and the deploy keep working. The 4-line clear is a
+"tamaya" (callout **TAMAYA!**, formerly "tetorisu").
 
 A 1v1 falling-block duel in C and raylib, at Puyo Puyo Tetris pace. Play
 alone, against a bot, or online against another player. Pick one of three

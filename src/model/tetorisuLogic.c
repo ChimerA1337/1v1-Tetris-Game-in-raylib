@@ -581,7 +581,7 @@ int attackLines(int lineCount, int spinKind, bool perfectClear, int combo, doubl
 // singles/doubles/triples are tier 0 (callout only).
 ClearCallout clearCallout(int lineCount, int spinType, int spinTier, bool perfectClear) {
     ClearCallout c = { "", "", 0, CALLOUT_PLAIN };
-    static const char *const names[5] = { "", "SINGLE", "DOUBLE", "TRIPLE", "TETORISU" };
+    static const char *const names[5] = { "", "SINGLE", "DOUBLE", "TRIPLE", "TAMAYA!" };
     int n = lineCount < 0 ? 0 : (lineCount > 4 ? 4 : lineCount);
     if (perfectClear) {
         snprintf(c.prefix, sizeof(c.prefix), "PERFECT");
@@ -607,7 +607,7 @@ ClearCallout clearCallout(int lineCount, int spinType, int spinTier, bool perfec
     }
     return c;
 }
-// W-273: "T-SPIN DOUBLE", "PERFECT CLEAR", "TETORISU".
+// W-273: "T-SPIN DOUBLE", "PERFECT CLEAR", "TAMAYA!".
 void clearCalloutName(ClearCallout c, char *out, size_t outSize) {
     if (c.prefix[0]) snprintf(out, outSize, "%s %s", c.prefix, c.main);
     else snprintf(out, outSize, "%s", c.main);
@@ -807,7 +807,7 @@ int clearLines(GameState *gameState) {
         gameState->linesToRecieve -= cancel;
         applyBufferTint(board, gameState->settings);
         const char *clearName = lineCount == 1 ? "single" : lineCount == 2 ? "double" :
-                                lineCount == 3 ? "triple" : "tetorisu";
+                                lineCount == 3 ? "triple" : "tamaya";
         char text[48];
         if (gameState->pendingSpinType >= 0) {
             char letter = "iotljsz"[gameState->pendingSpinType];
