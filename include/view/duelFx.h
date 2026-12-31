@@ -31,11 +31,17 @@ bool cutinUltTriggered(int characterId);
 #define CUTIN_HURT_LEN 1.08f
 #define CUTIN_HURT_CLOSE 0.90f
 // W-400: the ultimate cut-in, a limited three-frame animation with hard cuts.
-// The band wipes in over 60 ms while the bust slides in (ease-out); frame 1
-// holds to 210 ms, frame 2 (a one-frame squash, scaleY 0.97) to 360 ms, then
-// frame 3 with a 35 % white flash fading over 80 ms and an ensō brushed
-// behind the head. The 静 seal on the well lands on CUTIN_ULT_SEAL_HIT (zenFx
-// delays its slam to it), the band holds to 0.58 s and is gone at 0.74 s.
+// W-430: it plays big in the middle of the character's own well (the stage,
+// charArtUltStage), not in the side band: the busts ink in over 60 ms on a
+// wash of paper and grow into place (ease-out); frame 1 holds to 210 ms,
+// frame 2 (a one-frame squash, scaleY 0.97) to 360 ms, then frame 3 with a
+// 35 % white flash fading over 80 ms and an ensō brushed round the head. The
+// 静 seal lands on CUTIN_ULT_SEAL_HIT (zenFx delays its slam to it) on the
+// stage's lower right. With an `ult_bust` the face cuts to it at
+// CUTIN_ULT_EYES and its eyes light up. From CUTIN_ULT_CLOSE it settles into
+// the paper: the stage fades out while the inked well's watermark of that face
+// fades in under the stack, done at CUTIN_ULT_LEN. The bust's lower part
+// always fades out; the active piece and the ghost draw over it.
 // Priority: while it plays, an attack band on that side does not start (its
 // comet flies instead) and a hurt band waits for it to end; it replaces an
 // attack or hurt band already up (an attack band's unlaunched volley still
@@ -48,13 +54,26 @@ bool cutinUltTriggered(int characterId);
 #define CUTIN_ULT_FLASH_ALPHA 0.35f
 #define CUTIN_ULT_ENSO_DRAW 0.10f
 #define CUTIN_ULT_SEAL_HIT 0.38f
-#define CUTIN_ULT_CLOSE 0.58f
-#define CUTIN_ULT_LEN 0.74f
+#define CUTIN_ULT_EYES 0.60f
+#define CUTIN_ULT_CLOSE 0.84f
+#define CUTIN_ULT_LEN 1.20f
+// The frame cutinUltStageFrame returns for the ultimate's face (`ult_bust`).
+#define CUTIN_ULT_FRAME_BUST CHAR_ART_ULT_FRAMES
 // Which bust shows at t (0-based, clamped to the frames the character has),
 // or -1 outside the band.
 int cutinUltFrame(float t, int frames);
+// W-430: the same on the stage: from CUTIN_ULT_EYES the face (`ult_bust`,
+// CUTIN_ULT_FRAME_BUST) when the character has one.
+int cutinUltStageFrame(float t, int frames, bool hasBust);
 // The white flash's alpha at t (0 without effects).
 float cutinUltFlash(float t, bool effects);
+// W-430: the stage's opacity at t (inks in, settles out), and how far the face
+// has settled into the inked well's watermark (0 while the stage is up, 1 once
+// it has gone).
+float cutinUltStageAlpha(float t);
+float cutinUltSettle(float t);
+// The ensō round the head on a stage: its centre and radius, inside the stage.
+void cutinUltEnso(Rectangle stage, Vector2 *centre, float *radius);
 // The volley: 5 pieces leave from 350 ms, 60 ms apart; each flies 360 ms, so
 // the last lands at 950 ms.
 #define CUTIN_VOLLEY_START 0.35f
@@ -92,13 +111,6 @@ float volleyCruiseY(const DuelGeom *a, const DuelGeom *b);
 // The piece's draw scale at height y on a path cruising at cruiseY: the cruise
 // size on the lane, full size 48 px below it.
 float volleyPieceScale(float y, float cruiseY, float pieceSize);
-// W-400: the ultimate's bust in a band w x h (band-local), placed by its
-// face (image fractions) and slid in from / out to the outer edge at t;
-// `squash` is the swap to frame 2's one-frame squash (scaleY 0.97, standing
-// on the image's bottom edge).
-Rectangle cutinUltBust(float t, float w, float h, bool outerLeft, Vector2 face, bool squash);
-// The ensō behind the head: its centre and radius (band-local), inside the band.
-void cutinUltEnso(Rectangle bust, Vector2 face, float w, float h, Vector2 *centre, float *radius);
 // The volley's path from the attacker's book (inside its band) to a garbage
 // lantern: out along the band to the attacker's gutter, up, over the top of
 // both boards, down the target's gutter, in along its band row and onto the
@@ -155,6 +167,16 @@ bool duelFxZen(int side, bool known, bool active);
 // W-400: seconds until the ultimate cut-in's seal beat on `side` (negative
 // when none is playing or the beat has passed). zenFx lands the 静 seal on it.
 float duelFxUltSealIn(int side);
+// W-430: the centre cut-in on `side`'s well (zenFx calls it from the board's
+// drawing, over the stack and under the active piece). Nothing when none plays.
+void duelFxDrawUltStage(int side, Rectangle well);
+// W-430: how far `side`'s inked-well face has settled in (cutinUltSettle; 1
+// when no centre cut-in plays), and its eyes' glow pulse (0 with Particles off).
+float duelFxUltSettle(int side);
+float duelFxUltGlow(int side);
+// W-430: `side` shows its ultimate's face (Zen is on and the character has an
+// `ult_bust`): any band it plays meanwhile uses that face.
+bool duelFxMasked(int side);
 // Advances the animations only (the screenshot harness poses them with this).
 void duelFxAdvance(float dt);
 // Renders the open bands into their textures: call outside any texture mode,

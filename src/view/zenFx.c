@@ -21,6 +21,7 @@
 #include "view/meters.h"
 #include "view/zenInk.h"
 #include "view/duelFx.h"
+#include "view/charArt.h"
 #include "shared/settings.h"
 #include "shared/audio.h"
 #include "shared/definitions.h"
@@ -97,6 +98,7 @@ typedef struct {
     ZenBounds bounds;
     bool sealed;               // ink: the 静 seal has landed (its watermark shows)
     float sealAt;              // W-400: when its slam starts (activeAge), so it lands on the cut-in's beat
+    bool painting;             // W-430: its ultimate's face shows on the well (the seal goes on its corner)
     float releaseAge;          // since the last release (large: none)
     int releaseLines, releaseSent;
     float flash;               // the release's white flash, 1..0
@@ -443,6 +445,7 @@ static void computeBounds(int idx, bool present, const bool *presentAll) {
     if (gx < 0) gx = 0;
     s->bounds = (ZenBounds){ { x0, y0, x1 - x0, y1 - y0 }, gx, gTop, true };
 }
+static bool hasPainting(int idx);
 static void onSideFrame(int idx, const ZenInput *in) {
     ZenSide *s = &g_side[idx];
     if (!in->present) {
@@ -462,6 +465,7 @@ static void onSideFrame(int idx, const ZenInput *in) {
         s->active = in->active;
         s->lines = s->shown = in->lines;
         s->ink = in->active ? 1.0f : 0.0f;
+        s->painting = hasPainting(idx);
         s->popAge = -1;
         s->releaseAge = 99;
         s->tierAge = 99;
@@ -480,6 +484,7 @@ static void onSideFrame(int idx, const ZenInput *in) {
         // (duelFxFrame runs first, so the band has already started this frame)
         float hitIn = duelFxUltSealIn(idx);
         s->sealAt = hitIn > SEAL_SLAM ? hitIn - SEAL_SLAM : 0.0f;
+        s->painting = hasPainting(idx);
         if (g_particles)   // ink flicks off the board as it turns
             for (int k = 0; k < 6; k++)
                 spawnDroplets(idx, s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
@@ -556,12 +561,31 @@ static void onSideFrame(int idx, const ZenInput *in) {
     }
     s->active = in->active;
 }
+Rectangle zenSealRect(Rectangle well, bool painting) {
+    if (painting) {
+        // W-430: the painting's seal, on the lower right of the face
+        Rectangle st = charArtUltStage(well);
+        float side = st.width * 0.34f;
+        float cx = st.x + st.width * 0.80f, cy = st.y + st.height * 0.80f;
+        cx = fminf(cx, well.x + well.width - 4.0f - side / 2);
+        cy = fminf(cy, well.y + well.height - 4.0f - side / 2);
+        return (Rectangle){ cx - side / 2, cy - side / 2, side, side };
+    }
+    float side = fminf(well.width * 0.62f, well.height * 0.4f);
+    float cx = well.x + well.width / 2, cy = well.y + well.height * 0.4f;
+    return (Rectangle){ cx - side / 2, cy - side / 2, side, side };
+}
+static Rectangle wellOf(const ZenSide *s);
+// W-430: the character's ultimate face shows on its well: its centre cut-in
+// started with this Zen, or the inked well keeps the face (Character in board).
+static bool hasPainting(int idx) {
+    const ZenSide *s = &g_side[idx];
+    return duelFxBandKind(idx) == CUTIN_ULT ||
+           (g_settings != NULL && charArtHasUltBust(s->character) && wellHasUltMark(g_settings, s->character));
+}
 // The 静 seal's square on a side's well (W-312 ink).
 static Rectangle sealRect(const ZenSide *s) {
-    float wellY = s->rect.y + BUFFER_ROWS * s->bs, wellH = (s->rows - BUFFER_ROWS) * s->bs;
-    float side = fminf(s->rect.width * 0.62f, wellH * 0.4f);
-    float cx = s->rect.x + s->rect.width / 2, cy = wellY + wellH * 0.4f;
-    return (Rectangle){ cx - side / 2, cy - side / 2, side, side };
+    return zenSealRect(wellOf(s), s->painting);
 }
 static Rectangle wellOf(const ZenSide *s) {
     return (Rectangle){ s->rect.x, s->rect.y + BUFFER_ROWS * s->bs, s->rect.width, (s->rows - BUFFER_ROWS) * s->bs };
@@ -1075,6 +1099,15 @@ static void drawSealStamp(const ZenSide *s) {
                          ColorAlpha(THEME_SUMI, 0.16f * alpha));
     }
     drawSeal(c, r.width * scale, rot, alpha);
+}
+void zenFxDrawWellOver(const Board *board, Rectangle well) {
+    int i = sideOfBoard(board);
+    if (i >= 0) duelFxDrawUltStage(i, well);
+}
+float zenFxUltMark(const Board *board, float *glow) {
+    int i = sideOfBoard(board);
+    if (glow != NULL) *glow = i >= 0 ? duelFxUltGlow(i) : 0.0f;
+    return i >= 0 ? duelFxUltSettle(i) : 1.0f;
 }
 void zenFxDrawWellUnder(const Board *board, Rectangle well) {
     (void)well;

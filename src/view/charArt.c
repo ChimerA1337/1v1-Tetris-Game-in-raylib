@@ -4,6 +4,7 @@
 #include "shared/characters.h"
 #include "view/theme.h"
 #include "view/ui.h"
+#include "rlgl.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -73,10 +74,23 @@ bool charArtParse(const char *text, CharArtInfo *out) {
         else if (strcmp(key, "ult_full") == 0) copyField(out->ultFull.file, val);
         else if (strcmp(key, "ult_full_top") == 0) out->ultFull.top = atoi(val);
         else if (strcmp(key, "ult_full_feet") == 0) out->ultFull.feet = atoi(val);
+        else if (strcmp(key, "ult_bust") == 0) copyField(out->ultBust, val);
+        else if (strcmp(key, "ult_bust_face") == 0) sscanf(val, "%f %f", &out->ultBustFace.x, &out->ultBustFace.y);
+        else if (strcmp(key, "ult_bust_eyes") == 0)
+            out->ultBustHasEyes = sscanf(val, "%f %f %f %f", &out->ultBustEyes[0].x, &out->ultBustEyes[0].y,
+                                         &out->ultBustEyes[1].x, &out->ultBustEyes[1].y) == 4;
     }
     if (out->ultFrames > 0 && (out->ultFace.x <= 0.0f || out->ultFace.x >= 1.0f || out->ultFace.y <= 0.0f ||
                                out->ultFace.y >= 1.0f))
         out->ultFace = (Vector2){ 0.5f, 0.42f };
+    if (out->ultBust[0] && (out->ultBustFace.x <= 0.0f || out->ultBustFace.x >= 1.0f || out->ultBustFace.y <= 0.0f ||
+                            out->ultBustFace.y >= 1.0f))
+        out->ultBustFace = (Vector2){ 0.5f, 0.44f };
+    for (int k = 0; k < 2 && out->ultBustHasEyes; k++)
+        if (out->ultBustEyes[k].x <= 0.0f || out->ultBustEyes[k].x >= 1.0f || out->ultBustEyes[k].y <= 0.0f ||
+            out->ultBustEyes[k].y >= 1.0f)
+            out->ultBustHasEyes = false;
+    if (out->ultBust[0] == '\0') out->ultBustHasEyes = false;
     const CharArtSheet *s = &out->full;
     if (s->file[0] == '\0' || s->frameW <= 0 || s->frameH <= 0 || s->cols <= 0) return false;
     if (out->full.feet <= out->full.top || out->full.feet > out->full.frameH) {
@@ -139,6 +153,10 @@ bool charArtHasUltCutin(int characterId) {
     const CharArtInfo *a = charArtInfo(characterId);
     return charArtHasCutins(characterId) && a->ultFrames > 0;
 }
+bool charArtHasUltBust(int characterId) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    return a != NULL && a->ultBust[0] != '\0';
+}
 Rectangle charArtFrameRect(const CharArtSheet *sheet, int expr) {
     if (sheet == NULL || sheet->cols <= 0 || expr < 0 || expr >= EXPR_COUNT) return (Rectangle){ 0 };
     return (Rectangle){ (float)((expr % sheet->cols) * sheet->frameW), (float)((expr / sheet->cols) * sheet->frameH),
@@ -160,16 +178,14 @@ static Texture2D loadArt(const char *dir, const char *file) {
 // and dark (dark lines show as gaps), so a tint colours it in one draw.
 // W-400: `ink` bakes it the other way round for paper (dark lines darkest),
 // for the ultimate's pose under Zen's sumi.
-static Texture2D bakeWatermark(const CharArtInfo *a, const CharArtSheet *sheet, int expr, bool ink) {
-    if (sheet->file[0] == '\0') return (Texture2D){ 0 };
+static Texture2D bakeMark(const char *dir, const char *file, Rectangle fr, bool ink) {
+    if (file[0] == '\0') return (Texture2D){ 0 };
     char path[160];
-    snprintf(path, sizeof(path), "%s/%s", a->dir, sheet->file);
+    snprintf(path, sizeof(path), "%s/%s", dir, file);
     if (!FileExists(path)) return (Texture2D){ 0 };
     Image img = LoadImage(path);
     if (img.data == NULL) return (Texture2D){ 0 };
-    Rectangle fr = charArtFrameRect(sheet, expr);
-    fr.y += sheet->top;
-    fr.height = (float)(sheet->feet - sheet->top);
+    if (fr.width <= 0) fr = (Rectangle){ 0, 0, (float)img.width, (float)img.height };   // the whole image
     if (fr.x + fr.width > img.width || fr.y + fr.height > img.height) {
         UnloadImage(img);
         return (Texture2D){ 0 };
@@ -191,6 +207,13 @@ static Texture2D bakeWatermark(const CharArtInfo *a, const CharArtSheet *sheet, 
     SetTextureFilter(t, t.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR : TEXTURE_FILTER_BILINEAR);
     return t;
 }
+static Texture2D bakeWatermark(const CharArtInfo *a, const CharArtSheet *sheet, int expr, bool ink) {
+    Rectangle fr = charArtFrameRect(sheet, expr);
+    fr.y += sheet->top;
+    fr.height = (float)(sheet->feet - sheet->top);
+    if (fr.width <= 0 || fr.height <= 0) return (Texture2D){ 0 };
+    return bakeMark(a->dir, sheet->file, fr, ink);
+}
 const CharArtTextures *charArtTextures(int characterId) {
     const CharArtInfo *a = charArtInfo(characterId);
     if (a == NULL || !IsWindowReady()) return NULL;
@@ -202,6 +225,8 @@ const CharArtTextures *charArtTextures(int characterId) {
         t->watermark = bakeWatermark(a, &a->full, EXPR_NEUTRAL, false);
         t->ultMark = bakeWatermark(a, &a->ultFull, 0, true);
         for (int k = 0; k < a->ultFrames; k++) t->cutinUlt[k] = loadArt(a->dir, a->cutinUlt[k]);
+        t->ultBust = loadArt(a->dir, a->ultBust);
+        t->ultBustMark = bakeMark(a->dir, a->ultBust, (Rectangle){ 0 }, true);
         t->cutinAttack = loadArt(a->dir, a->cutinAttack);
         t->cutinHurt = loadArt(a->dir, a->cutinHurt);
         t->projectile = loadArt(a->dir, a->projectile);
@@ -216,11 +241,11 @@ void charArtUnloadAll(void) {
     for (int i = 0; i < CHAR_ART_MAX_ID; i++) {
         ArtSlot *slot = &g_art[i];
         if (slot->texTried) {
-            Texture2D *all[12] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
+            Texture2D *all[14] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
                                    &slot->tex.projectile, &slot->tex.trail, &slot->tex.impact, &slot->tex.sparkle,
                                    &slot->tex.cutinUlt[0], &slot->tex.cutinUlt[1], &slot->tex.cutinUlt[2],
-                                   &slot->tex.ultMark };
-            for (int k = 0; k < 12; k++)
+                                   &slot->tex.ultMark, &slot->tex.ultBust, &slot->tex.ultBustMark };
+            for (int k = 0; k < 14; k++)
                 if (all[k]->id != 0) UnloadTexture(*all[k]);
         }
         slot->texTried = slot->texLoaded = false;
@@ -313,12 +338,77 @@ void drawWellCharacter(Rectangle well, int characterId, const Settings *s) {
 }
 bool wellHasUltMark(const Settings *s, int characterId) {
     const CharArtInfo *a = charArtInfo(characterId);
-    return wellTint(s, characterId).a > 0 && a != NULL && a->ultFull.file[0] != '\0';
+    return wellTint(s, characterId).a > 0 && a != NULL && (a->ultFull.file[0] != '\0' || a->ultBust[0] != '\0');
 }
-void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink) {
+Rectangle charArtUltStage(Rectangle well) {
+    if (well.width <= 0.0f || well.height <= 0.0f) return (Rectangle){ 0 };
+    float side = fminf(well.width, well.height * 0.62f);
+    // the face about a third of the way down, above where the stack usually is
+    float y = well.y + well.height * 0.35f - ULT_STAGE_FACE_Y * side;
+    if (y + side > well.y + well.height) y = well.y + well.height - side;
+    if (y < well.y) y = well.y;
+    return (Rectangle){ well.x + (well.width - side) / 2.0f, y, side, side };
+}
+Rectangle charArtUltImage(Rectangle stage, Vector2 face, float scale) {
+    float size = stage.width * scale;
+    return (Rectangle){ stage.x + ULT_STAGE_FACE_X * stage.width - face.x * size,
+                        stage.y + ULT_STAGE_FACE_Y * stage.height - face.y * size, size, size };
+}
+static void fadeVertex(float x, float y, float u, float v, Color c, float a) {
+    rlColor4ub(c.r, c.g, c.b, (unsigned char)(c.a * a));
+    rlTexCoord2f(u, v);
+    rlVertex2f(x, y);
+}
+void charArtDrawFadedBust(Texture2D tex, Rectangle d, Color tint) {
+    if (tex.id == 0 || d.width <= 0.0f || d.height <= 0.0f || tint.a == 0) return;
+    const float f = ULT_STAGE_FADE_FROM;
+    float ym = d.y + d.height * f, x1 = d.x + d.width, y1 = d.y + d.height;
+    rlSetTexture(tex.id);
+    rlBegin(RL_QUADS);
+    // raylib's quad order: top-left, bottom-left, bottom-right, top-right
+    fadeVertex(d.x, d.y, 0.0f, 0.0f, tint, 1.0f);
+    fadeVertex(d.x, ym, 0.0f, f, tint, 1.0f);
+    fadeVertex(x1, ym, 1.0f, f, tint, 1.0f);
+    fadeVertex(x1, d.y, 1.0f, 0.0f, tint, 1.0f);
+    // the lower part, fading to nothing at the cut edge
+    fadeVertex(d.x, ym, 0.0f, f, tint, 1.0f);
+    fadeVertex(d.x, y1, 0.0f, 1.0f, tint, 0.0f);
+    fadeVertex(x1, y1, 1.0f, 1.0f, tint, 0.0f);
+    fadeVertex(x1, ym, 1.0f, f, tint, 1.0f);
+    rlEnd();
+    rlSetTexture(0);
+}
+#define EYE_GLOW ((Color){ 110, 235, 215, 255 })
+void charArtDrawEyeGlow(int characterId, Rectangle dest, float level) {
+    const CharArtInfo *a = charArtInfo(characterId);
+    if (a == NULL || !a->ultBustHasEyes || level <= 0.0f || !IsWindowReady()) return;
+    level = fminf(level, 1.0f);
+    // small: a glint on each eye, not a lamp over the mask
+    float r = dest.width * 0.034f;
+    for (int k = 0; k < 2; k++) {
+        Vector2 p = { dest.x + a->ultBustEyes[k].x * dest.width, dest.y + a->ultBustEyes[k].y * dest.height };
+        DrawCircleGradient(p, r, ColorAlpha(EYE_GLOW, 0.50f * level), ColorAlpha(EYE_GLOW, 0.0f));
+        DrawCircleGradient(p, r * 0.40f, ColorAlpha(WHITE, 0.55f * level), ColorAlpha(WHITE, 0.0f));
+    }
+}
+void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink, float glow) {
     if (ink <= 0.0f || !IsWindowReady() || !wellHasUltMark(s, characterId)) return;
     const CharArtTextures *tex = charArtTextures(characterId);
-    if (tex == NULL || tex->ultMark.id == 0) return;
+    if (tex == NULL) return;
+    // the character's deep band colour, like coloured ink on washi: a grey wash
+    // would vanish under the bloom's lift on the paper, as the red seal does not
+    const CharArtInfo *a = charArtInfo(characterId);
+    Color ink0 = a->hasBandColors ? a->bandTop : themeScale(uiCharacterColor(characterId, WHITE), 0.5f);
+    if (tex->ultBustMark.id != 0) {
+        // W-430: the ultimate's face, where its centre cut-in played
+        // in the band's deeper ink, so the face's lines hold up on the paper
+        Rectangle d = charArtUltImage(charArtUltStage(well), a->ultBustFace, ULT_STAGE_ART_SCALE);
+        Color deep = a->hasBandColors ? ColorLerp(a->bandTop, a->bandBottom, 0.6f) : themeScale(ink0, 0.6f);
+        charArtDrawFadedBust(tex->ultBustMark, d, ColorAlpha(deep, WELL_ULT_BUST_ALPHA * fminf(ink, 1.0f)));
+        charArtDrawEyeGlow(characterId, d, glow * fminf(ink, 1.0f));
+        return;
+    }
+    if (tex->ultMark.id == 0) return;
     Texture2D m = tex->ultMark;
     // fitted like the watermark: most of the well's height, clipped at its sides
     float k = fminf(well.height * 0.92f / m.height, well.width * 1.30f / m.width);
@@ -332,9 +422,5 @@ void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float
         dest.x = well.x;
         dest.width = well.width;
     }
-    // the character's deep band colour, like coloured ink on washi: a grey wash
-    // would vanish under the bloom's lift on the paper, as the red seal does not
-    const CharArtInfo *a = charArtInfo(characterId);
-    Color ink0 = a->hasBandColors ? a->bandTop : themeScale(uiCharacterColor(characterId, WHITE), 0.5f);
     DrawTexturePro(m, src, dest, (Vector2){ 0, 0 }, 0.0f, ColorAlpha(ink0, WELL_ULT_MARK_ALPHA * fminf(ink, 1.0f)));
 }

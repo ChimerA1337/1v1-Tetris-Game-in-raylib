@@ -2,7 +2,7 @@
 """Builds a character's in-game art set from the artist's export folder.
 
     python3 tools/art/prep_character_art.py <export-dir> <name> [--id N] [--launch X Y] [--face X Y]
-                                            [--ult-face X Y]
+                                            [--ult-face X Y] [--ult-bust-face X Y] [--ult-eyes X1 Y1 X2 Y2]
 
 <export-dir> is a design-refs export such as
 design-refs/sprites/lisa-export/ (sheets/ and cutin/ inside). Writes
@@ -19,6 +19,12 @@ as image fractions, --ult-face). The last frame's <name>-<folder>N-full.png
 (1024x1536, the full-body layout) becomes ult-full.png, the standing pose
 while the ultimate lasts (`ult_full`, `ult_full_top`, `ult_full_feet`, read
 from its alpha).
+
+W-430, the face the ultimate keeps: <name>-<folder>-masked-bust.png (a 1024
+square framed like the cut-in busts) becomes ult-bust.png (`ult_bust`,
+`ult_bust_face` from --ult-bust-face, `ult_bust_eyes` from --ult-eyes, where
+its eyes glow). <name>-<folder>-masked-full.png (1024x1536, the full-body
+layout), when present, is the standing pose instead of the last frame's full.
 
 Frame order in the sheet: neutral attack hurt danger ko win, row-major,
 3 columns (the artist's lisa-sheets.json layout). The bust sheet is not
@@ -64,9 +70,9 @@ def resize_sheet(src, src_frame, dst_frame, out):
     return cols, rows
 
 
-def ult_art(export, name, out_dir, face):
+def ult_art(export, name, out_dir, face, bust_face, eyes):
     """W-400: the ultimate cut-in's busts and standing pose, when the export
-    has them; the art.txt lines for them."""
+    has them; W-430: the face it keeps (the masked bust); the art.txt lines."""
     for folder in ULT_FOLDERS:
         d = os.path.join(export, folder)
         busts = []
@@ -75,15 +81,26 @@ def ult_art(export, name, out_dir, face):
             if not os.path.isfile(src):
                 break
             busts.append(src)
-        if not busts:
+        masked = os.path.join(d, f"{name}-{folder}-masked-bust.png")
+        if not busts and not os.path.isfile(masked):
             continue
+        lines = []
         names = []
         for k, src in enumerate(busts, 1):
             Image.open(src).convert("RGBA").resize((CUTIN_SIZE, CUTIN_SIZE), Image.LANCZOS).save(
                 os.path.join(out_dir, f"cutin-ult{k}.png"), optimize=True)
             names.append(f"cutin-ult{k}.png")
-        lines = [f"cutin_ult={' '.join(names)}", f"cutin_ult_face={face}"]
-        full = os.path.join(d, f"{name}-{folder}{len(busts)}-full.png")
+        if names:
+            lines += [f"cutin_ult={' '.join(names)}", f"cutin_ult_face={face}"]
+        if os.path.isfile(masked):
+            Image.open(masked).convert("RGBA").resize((CUTIN_SIZE, CUTIN_SIZE), Image.LANCZOS).save(
+                os.path.join(out_dir, "ult-bust.png"), optimize=True)
+            lines += ["ult_bust=ult-bust.png", f"ult_bust_face={bust_face}"]
+            if eyes:
+                lines.append(f"ult_bust_eyes={eyes}")
+        full = os.path.join(d, f"{name}-{folder}-masked-full.png")
+        if not os.path.isfile(full):
+            full = os.path.join(d, f"{name}-{folder}{len(busts)}-full.png")
         if os.path.isfile(full):
             im = Image.open(full).convert("RGBA")
             box = im.getchannel("A").getbbox()
@@ -104,6 +121,9 @@ def main():
     launch = " ".join(args[args.index("--launch") + 1:args.index("--launch") + 3]) if "--launch" in args else "0.86 0.56"
     face_xy = " ".join(args[args.index("--face") + 1:args.index("--face") + 3]) if "--face" in args else "0.50 0.38"
     ult_face = " ".join(args[args.index("--ult-face") + 1:args.index("--ult-face") + 3]) if "--ult-face" in args else "0.50 0.42"
+    bust_face = (" ".join(args[args.index("--ult-bust-face") + 1:args.index("--ult-bust-face") + 3])
+                 if "--ult-bust-face" in args else "0.50 0.44")
+    eyes = " ".join(args[args.index("--ult-eyes") + 1:args.index("--ult-eyes") + 5]) if "--ult-eyes" in args else ""
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     out_dir = os.path.normpath(os.path.join(root, "data", "art", "characters", name))
     os.makedirs(out_dir, exist_ok=True)
@@ -149,7 +169,7 @@ def main():
         for key, fname in EFFECTS.items():
             shutil.copyfile(os.path.join(cutin, fname), os.path.join(out_dir, fname))
             lines.append(f"{key}={fname}")
-    lines += ult_art(export, name, out_dir, ult_face)
+    lines += ult_art(export, name, out_dir, ult_face, bust_face, eyes)
     # ROUND_END_SPEC D4: the round end's speech-bubble lines
     if name in ROUND_END_LINES:
         win, ko = ROUND_END_LINES[name]

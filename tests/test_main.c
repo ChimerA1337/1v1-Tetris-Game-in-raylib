@@ -305,6 +305,8 @@ void test_ult_cutin_priority(void);
 void test_ult_cutin_and_seal_are_one_beat(void);
 void test_ult_cutin_layout_at_every_resolution(void);
 void test_ult_pose_in_the_inked_well(void);
+void test_ult_masked_face_exactly_while_zen(void);
+void test_ult_fallback_without_ult_art(void);
 void test_char_menu_has_no_editor_elements(void);
 void test_backgrounds_module_and_toggle_round_trip(void);
 void test_key_display_names_nonempty_for_defaults(void);
@@ -681,6 +683,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_ult_cutin_and_seal_are_one_beat);
     RUN_TEST(test_ult_cutin_layout_at_every_resolution);
     RUN_TEST(test_ult_pose_in_the_inked_well);
+    RUN_TEST(test_ult_masked_face_exactly_while_zen);
+    RUN_TEST(test_ult_fallback_without_ult_art);
     RUN_TEST(test_char_menu_has_no_editor_elements);
     RUN_TEST(test_backgrounds_module_and_toggle_round_trip);
     RUN_TEST(test_key_display_names_nonempty_for_defaults);
