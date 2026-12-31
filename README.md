@@ -60,17 +60,18 @@ Without it the game still runs; you can play online as a guest.
 | Action | Default |
 |---|---|
 | Move | ← → |
-| Soft drop / slow drop | ↓ / Shift + ↓ |
+| Soft drop / slow drop | ↓ / Left Shift + ↓ |
 | Hard drop | Space |
 | Rotate left / right / 180° | Z / X / V |
 | Hold | C |
-| Abilities | A / S / D |
+| Abilities 1 / 2 / 3 | A / S / D |
 | Restart (solo) / forfeit (vs bot, online) | hold R for 2 s |
 | Pause | Esc |
 | Chat (in a match) / command line | T / `/` |
 | Debug overlay | F3 |
 
-Everything except A/S/D can be rebound in Settings → Controls. DAS and ARR
+Every key can be rebound in Settings → Controls (a key already in use swaps
+with the other bind). DAS and ARR
 are in Settings → Handling.
 
 In the online lobby just start typing to chat; the room code chip copies an
