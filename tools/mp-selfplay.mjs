@@ -679,6 +679,16 @@ async function scenarioZen(A, B) {
     `host ${la.zen.lines}, joiner sees ${lb.zen.remoteLines}`);
   check('zen: boards agree during Zen', await boardsAgree(A, B, 4000));
   await sleep(900);
+  // W-480: the side band holds his Zen pose on both clients while Zen lasts:
+  // the host's own (side 0) and the joiner's from the Zen bytes (side 1)
+  const ha = await A.state(), hb = await B.state();
+  if (ha.zen.active && hb.zen.remoteActive) {
+    check('zen: the host\'s side band holds his Zen pose', ha.duel.zenBand[0] && !ha.duel.zenBand[1], JSON.stringify(ha.duel));
+    check('zen: the joiner\'s side band holds the host\'s Zen pose', hb.duel.zenBand[1] && !hb.duel.zenBand[0],
+      JSON.stringify(hb.duel));
+  } else {
+    log('zen: the host\'s bot released Zen before the side-band check');
+  }
   await A.shot('zen-host');
   await B.shot('zen-joiner');
   // A's own bot (Jiawei's Zen policy) may release first, e.g. when garbage
@@ -709,6 +719,11 @@ async function scenarioZen(A, B) {
   check('zen: the joiner played the host\'s Zen cut-in once', ub.duel.ult[1] === 1 && ub.duel.ult[0] === 0,
     JSON.stringify(ub.duel));
   await sleep(250);
+  // W-480: and it has closed once Zen is over, on both
+  const closed = async (P, side) => { try { return await P.waitFor(s => !s.duel.zenBand[side], 3000, 'side band closed'); } catch { return P.state(); } };
+  const ea = await closed(A, 0), eb = await closed(B, 1);
+  check('zen: the side band closed when Zen ended', !ea.duel.zenBand[0] && !eb.duel.zenBand[1],
+    JSON.stringify({ host: ea.duel.zenBand, joiner: eb.duel.zenBand }));
   await A.shot('zen-release-host');
   await B.shot('zen-release-joiner');
   check('zen: boards agree after the release', await boardsAgree(A, B, 4000));

@@ -125,6 +125,16 @@ EMSCRIPTEN_KEEPALIVE void tetorisuTestFx(int what) {
     if (what == 4 && gs->botState != NULL) { fakeAttack(gs->botState, 5, 5); return; }
     if (what == 14) { fakeAttack(gs, 4, 4); return; }
     if (what == 24) { fakeAttack(gs, 4, 0); return; }
+    // W-480: 25 / 35: 5 garbage rows land on the player / the bot, as the
+    // landing counter reports it (the hurt band's trigger; the board is untouched)
+    if (what == 25 || what == 35) {
+        GameState *t = what == 35 ? gs->botState : gs;
+        if (t != NULL) {
+            t->garbageLandLines = 5;
+            t->garbageLandSerial++;
+        }
+        return;
+    }
     // 5: the player tops out, 15: the bot does (the match ends either way)
     if (what == 5) { gs->dead = true; return; }
     if (what == 15 && gs->botState != NULL) { gs->botState->dead = true; return; }

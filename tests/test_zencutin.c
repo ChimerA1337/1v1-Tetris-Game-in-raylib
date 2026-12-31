@@ -613,3 +613,332 @@ void test_ult_fallback_without_ult_art(void) {
     endVsBot(gs);
     freeSettings(s);
 }
+// W-480: the Zen side band. When Zen begins the side slot plays the same
+// three frames as the centre cut-in, at the same t, then holds his masked face
+// (with his flute) for exactly as long as Zen lasts, on both sides (the
+// player, the bot, and online the peer from its Zen bytes), and closes when
+// Zen ends.
+void test_zen_band_frames_match_the_centre(void) {
+    // while the centre plays, the band shows the very same bust at every t
+    bool same = true;
+    for (float t = 0.0f; t < CUTIN_ULT_LEN; t += 1.0f / 240.0f)
+        for (int frames = 1; frames <= 3; frames++)
+            for (int bust = 0; bust < 2; bust++)
+                same &= cutinZenBandFrame(t, frames, bust) == cutinUltStageFrame(t, frames, bust);
+    CHECK(same);
+    // the hard cuts on the W-400 beat
+    CHECK(cutinZenBandFrame(0.0f, 3, true) == 0 && cutinZenBandFrame(CUTIN_ULT_FRAME2 - 0.001f, 3, true) == 0);
+    CHECK(cutinZenBandFrame(CUTIN_ULT_FRAME2, 3, true) == 1 && cutinZenBandFrame(CUTIN_ULT_FRAME3 - 0.001f, 3, true) == 1);
+    CHECK(cutinZenBandFrame(CUTIN_ULT_FRAME3, 3, true) == 2 && cutinZenBandFrame(CUTIN_ULT_EYES, 3, true) == CUTIN_ULT_FRAME_BUST);
+    CHECK(fabsf(CUTIN_ULT_FRAME2 - 0.21f) < 1e-5f && fabsf(CUTIN_ULT_FRAME3 - 0.36f) < 1e-5f);
+    // then the last one holds for the rest of Zen: the masked face, or frame 3 without one
+    bool holds = true;
+    for (float t = CUTIN_ULT_LEN; t < ZONE_DURATION + 1.0f; t += 0.25f) {
+        holds &= cutinZenBandFrame(t, 3, true) == CUTIN_ULT_FRAME_BUST;
+        holds &= cutinZenBandFrame(t, 3, false) == 2 && cutinZenBandFrame(t, 1, false) == 0;
+    }
+    CHECK(holds);
+    CHECK(cutinZenBandFrame(-0.01f, 3, true) == -1 && cutinZenBandFrame(1.0f, 0, false) == -1);
+    // the breath: at rest when the centre has gone, never more than its few px,
+    // downward only, none with effects off
+    CHECK(cutinZenBob(0.5f, true) == 0.0f && cutinZenBob(CUTIN_ULT_LEN, true) < 1e-4f);
+    float lo = 1e9f, hi = -1e9f;
+    for (float t = CUTIN_ULT_LEN; t < CUTIN_ULT_LEN + 3.0f * CUTIN_ZEN_BOB_PERIOD; t += 0.01f) {
+        float b = cutinZenBob(t, true);
+        lo = fminf(lo, b);
+        hi = fmaxf(hi, b);
+        CHECK(cutinZenBob(t, false) == 0.0f);
+    }
+    CHECK(lo >= 0.0f && lo < 0.01f && hi <= CUTIN_ZEN_BOB_PX + 1e-4f && hi > CUTIN_ZEN_BOB_PX - 0.01f);
+    CHECK(CUTIN_ZEN_BOB_PX >= 1.0f && CUTIN_ZEN_BOB_PX <= 2.0f && CUTIN_ZEN_BOB_PERIOD >= 3.0f);
+}
+static void endsWithin(GameState *gs, int side, float limit, bool *ok) {
+    float t = 0.0f;
+    while (duelFxZenBand(side) && t < 1.0f) {
+        duelFxFrame(gs, 1.0f / 120.0f);
+        t += 1.0f / 120.0f;
+    }
+    *ok = !duelFxZenBand(side) && duelFxSlotKind(side) == CUTIN_NONE && t <= limit + 0.01f;
+}
+void test_zen_band_holds_exactly_while_zen(void) {
+    GameState *gs = vsBot(CHARACTER_JIAWEI, CHARACTER_JIAWEI);
+    DuelGeom g;
+    CHECK(duelGeom(gs, 0, &g) && duelGeom(gs, 1, &g));
+    CHECK(!duelFxZenBand(0) && !duelFxZenBand(1) && duelFxSlotKind(0) == CUTIN_NONE);
+    gs->abilityCharge = ZEN_COST;
+    CHECK(tryZen(gs));
+    duelFxFrame(gs, 0.0f);
+    // it starts with the centre, on the same clock, and shows its frame
+    CHECK(duelFxZenBand(0) && duelFxBandKind(0) == CUTIN_ULT && duelFxSlotKind(0) == CUTIN_ZEN);
+    CHECK(!duelFxZenBand(1));
+    bool sync = true;
+    while (duelFxBandKind(0) == CUTIN_ULT) {
+        sync &= fabsf(duelFxZenBandTime(0) - duelFxBandTime(0)) < 1e-5f;
+        sync &= duelFxZenBandFrame(0) == cutinUltStageFrame(duelFxBandTime(0), CHAR_ART_ULT_FRAMES, true);
+        duelFxFrame(gs, 1.0f / 120.0f);
+    }
+    CHECK(sync);
+    // then it holds the masked face for as long as Zen lasts
+    bool held = true;
+    for (int k = 0; k < 8 * 60; k++) {
+        duelFxFrame(gs, 1.0f / 60.0f);
+        held &= duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ZEN && duelFxZenBandFrame(0) == CUTIN_ULT_FRAME_BUST;
+    }
+    CHECK(held && gs->zoneActive);
+    // the bot's Zen, meanwhile: its own band, on its side
+    gs->botState->abilityCharge = ZEN_COST;
+    CHECK(tryZen(gs->botState));
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(duelFxZenBand(1) && duelFxSlotKind(1) == CUTIN_ZEN && duelFxZenBandTime(1) < 0.02f);
+    // the player's Zen ends: his band slides out as the other bands close
+    detonateZone(gs);
+    duelFxFrame(gs, 1.0f / 120.0f);
+    bool ok = false;
+    endsWithin(gs, 0, CUTIN_ZEN_OUT, &ok);
+    CHECK(ok && duelFxZenBand(1));
+    frames(gs, 1.0f);
+    CHECK(!duelFxZenBand(0) && duelFxUltStarts(0) == 1);   // and it never comes back by itself
+    detonateZone(gs->botState);
+    duelFxFrame(gs, 1.0f / 120.0f);
+    endsWithin(gs, 1, CUTIN_ZEN_OUT, &ok);
+    CHECK(ok);
+    // a Zen released during the centre cut-in closes the band at once; the centre plays out
+    gs->zoneActive = true;
+    frames(gs, 0.3f);
+    CHECK(duelFxZenBand(0));
+    gs->zoneActive = false;
+    duelFxFrame(gs, 1.0f / 120.0f);
+    endsWithin(gs, 0, CUTIN_ZEN_OUT, &ok);
+    CHECK(ok && duelFxBandKind(0) == CUTIN_ULT);
+    frames(gs, 1.0f);
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxSlotKind(0) == CUTIN_NONE);
+    endVsBot(gs);
+    // online: the peer's band follows its Zen bytes, in and out
+    gs = createGameState();
+    GameState *peer = createGameState();
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->menuState->mpCharMenu->peerChar = CHARACTER_JIAWEI;
+    gs->characterId = CHARACTER_LISA;
+    gs->countdown = 0;
+    gs->settings->CutinsEnabled = 1;
+    peer->characterId = CHARACTER_JIAWEI;
+    duelFxReset();
+    peer->networkState->tick = 5;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 0.0f);
+    bool online = duelGeom(gs, 1, &g);
+    CHECK(online && !duelFxZenBand(1));
+    peer->zoneActive = true;
+    peer->zoneTimer = ZONE_DURATION;
+    held = true;
+    for (int k = 0; k < 4 * 60; k++) {
+        peer->networkState->tick = 6 + k;
+        peerSends(peer, gs);
+        duelFxFrame(gs, 1.0f / 60.0f);
+        held &= duelFxZenBand(1) && duelFxSlotKind(1) == CUTIN_ZEN && !duelFxZenBand(0);
+    }
+    CHECK(held && duelFxZenBandFrame(1) == CUTIN_ULT_FRAME_BUST);
+    peer->zoneActive = false;
+    peer->networkState->tick = 400;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 1.0f / 120.0f);
+    endsWithin(gs, 1, CUTIN_ZEN_OUT, &ok);
+    CHECK(ok);
+    // a packet that loses the Zen bytes never leaves the band stuck
+    peer->zoneActive = true;
+    peer->networkState->tick = 401;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(duelFxZenBand(1));
+    gs->remoteZenKnown = false;
+    duelFxFrame(gs, 1.0f / 120.0f);
+    endsWithin(gs, 1, CUTIN_ZEN_OUT, &ok);
+    CHECK(ok);
+    duelFxReset();
+    freeGameState(peer);
+    freeGameState(gs);
+}
+// The conflict rule: during the centre cut-in the W-400 priority stands; after
+// it an attack or hurt band takes the held slot in place and gives it back at
+// its close. The slot is never empty while Zen is on.
+void test_zen_band_attack_and_hurt_take_the_slot_briefly(void) {
+    GameState *gs = vsBot(CHARACTER_JIAWEI, CHARACTER_LISA);
+    duelFxPollAttacks(gs);
+    gs->zoneActive = true;
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(duelFxZenBand(0));
+    CHECK(!duelFxAttack(0, 8, 8) && duelFxSlotKind(0) == CUTIN_ZEN);   // the activation keeps the slot
+    frames(gs, CUTIN_ULT_LEN + 0.05f);
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && duelFxSlotKind(0) == CUTIN_ZEN);
+    for (int pass = 0; pass < 2; pass++) {
+        int kind = pass == 0 ? CUTIN_ATTACK : CUTIN_HURT;
+        if (pass == 0) CHECK(duelFxAttack(0, 6, 6));
+        else duelFxHit(0, 6);
+        // in place: no new wipe, the pose swaps on the open band
+        CHECK(duelFxSlotKind(0) == kind && duelFxBandTime(0) > 0.05f && duelFxZenBand(0));
+        bool never = true, flew = false;
+        float t = 0.0f, back = -1.0f;
+        while (t < 2.0f) {
+            duelFxFrame(gs, 1.0f / 120.0f);
+            t += 1.0f / 120.0f;
+            never &= duelFxSlotKind(0) != CUTIN_NONE;
+            flew |= duelFxProjectiles() > 0;
+            if (back < 0.0f && duelFxSlotKind(0) == CUTIN_ZEN) back = t;
+        }
+        CHECK(never && duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ZEN);
+        float close = (pass == 0 ? CUTIN_ATTACK_CLOSE : CUTIN_HURT_CLOSE) - 0.08f;
+        CHECK(back > close - 0.02f && back < close + 0.02f);
+        if (pass == 0) CHECK(flew);   // the attack's volley still flies
+    }
+    // the release: Zen ends and its attack band fires in the same frame, either
+    // order: the attack pose swaps onto the open band (no new wipe), then closes
+    for (int order = 0; order < 2; order++) {
+        CHECK(duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ZEN);
+        if (order == 1) CHECK(duelFxAttack(0, 6, 6));
+        gs->zoneActive = false;
+        duelFxFrame(gs, 1.0f / 60.0f);
+        if (order == 0) CHECK(duelFxAttack(0, 6, 6));
+        CHECK(!duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ATTACK && duelFxBandTime(0) > 0.05f);
+        bool up = true;
+        float t = 0.0f;
+        while (duelFxSlotKind(0) != CUTIN_NONE && t < 2.0f) {
+            duelFxFrame(gs, 1.0f / 120.0f);
+            t += 1.0f / 120.0f;
+            up &= duelFxSlotKind(0) == CUTIN_ATTACK || duelFxSlotKind(0) == CUTIN_NONE;
+        }
+        CHECK(up && t > CUTIN_ATTACK_LEN - 0.2f && t < CUTIN_ATTACK_LEN);
+        gs->zoneActive = true;   // the next Zen
+        duelFxFrame(gs, 1.0f / 60.0f);
+        frames(gs, CUTIN_ULT_LEN + 0.05f);
+    }
+    // Zen ends under an attack band: that band closes as usual and takes the slot out
+    CHECK(duelFxAttack(0, 6, 6));
+    frames(gs, 0.2f);
+    gs->zoneActive = false;
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(!duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ATTACK);
+    frames(gs, CUTIN_ATTACK_LEN);
+    CHECK(duelFxSlotKind(0) == CUTIN_NONE && duelFxBandKind(0) == CUTIN_NONE);
+    endVsBot(gs);
+}
+// The round end (W-391) closes the held band with the others, no new one
+// starts after the KO, and a new round starts with an empty slot.
+void test_zen_band_clears_at_round_end(void) {
+    for (int pass = 0; pass < 2; pass++) {
+        GameState *gs = vsBot(CHARACTER_JIAWEI, CHARACTER_JIAWEI);
+        gs->zoneActive = true;
+        gs->botState->zoneActive = true;
+        frames(gs, CUTIN_ULT_LEN + 0.2f);
+        CHECK(duelFxZenBand(0) && duelFxZenBand(1));
+        if (pass == 1) CHECK(duelFxAttack(0, 6, 6) && duelFxSlotKind(0) == CUTIN_ATTACK);
+        gs->botState->dead = true;   // the KO
+        duelFxEndBands();
+        float t = 0.0f;
+        while ((duelFxSlotKind(0) != CUTIN_NONE || duelFxSlotKind(1) != CUTIN_NONE) && t < 2.0f) {
+            duelFxFrame(gs, 1.0f / 120.0f);
+            t += 1.0f / 120.0f;
+        }
+        // Zen is still on in the model: nothing comes back
+        CHECK(t <= (pass == 0 ? CUTIN_ZEN_OUT : CUTIN_ATTACK_LEN - CUTIN_ATTACK_CLOSE) + 0.02f);
+        frames(gs, 1.0f);
+        CHECK(!duelFxZenBand(0) && !duelFxZenBand(1) && duelFxSlotKind(0) == CUTIN_NONE && duelFxSlotKind(1) == CUTIN_NONE);
+        // the next round of the series: an empty slot, and the next Zen plays again
+        gs->zoneActive = gs->botState->zoneActive = false;
+        gs->botState->dead = false;
+        gs->countdown = 3.0f;
+        duelFxFrame(gs, 1.0f / 60.0f);
+        CHECK(!duelFxZenBand(0) && !duelFxZenBand(1));
+        gs->countdown = 0.0f;
+        duelFxFrame(gs, 1.0f / 60.0f);
+        gs->zoneActive = true;
+        duelFxFrame(gs, 1.0f / 60.0f);
+        CHECK(duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ZEN);
+        gs->zoneActive = false;
+        endVsBot(gs);
+    }
+}
+// Fallbacks: no band for a character without the ultimate's art, with cut-ins
+// off, in solo, or where the side has no slot (the centre still plays there);
+// headless drawing is a safe no-op.
+void test_zen_band_fallbacks(void) {
+    int bare[] = { CHARACTER_LISA, CHARACTER_BLANK, 0 };
+    for (int i = 0; i < 3; i++) {
+        GameState *gs = vsBot(bare[i], bare[i]);
+        gs->zoneActive = gs->botState->zoneActive = true;
+        frames(gs, 0.5f);
+        CHECK(!duelFxZenBand(0) && !duelFxZenBand(1) && duelFxZenBandFrame(0) == -1);
+        CHECK(duelFxSlotKind(0) == CUTIN_NONE && duelFxSlotKind(1) == CUTIN_NONE);
+        gs->zoneActive = gs->botState->zoneActive = false;
+        endVsBot(gs);
+    }
+    GameState *gs = vsBot(CHARACTER_JIAWEI, CHARACTER_JIAWEI);
+    gs->settings->CutinsEnabled = 0;
+    duelFxFrame(gs, 0.0f);
+    gs->zoneActive = true;
+    frames(gs, 0.5f);
+    CHECK(!duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_NONE);
+    gs->settings->CutinsEnabled = 1;   // turned on mid-Zen: no late band
+    frames(gs, 0.5f);
+    CHECK(!duelFxZenBand(0));
+    gs->zoneActive = false;
+    frames(gs, 0.1f);
+    // Particles off: the band still plays and holds (no speed lines, flash, ensō, breath or glow)
+    gs->settings->ParticlesEnabled = 0;
+    gs->zoneActive = true;
+    frames(gs, CUTIN_ULT_LEN + 0.5f);
+    CHECK(duelFxZenBand(0) && duelFxSlotKind(0) == CUTIN_ZEN);
+    duelFxPrerender(gs);   // headless: safe
+    duelFxDrawBands(gs);
+    gs->zoneActive = false;
+    endVsBot(gs);
+    // every resolution and block size, vs bot and online: the band comes exactly
+    // where the side has a slot (the centre needs only the well)
+    gs = createGameState();
+    Settings *s = gs->settings;
+    int checked = 0, noSlot = 0;
+    for (int r = 0; r < RESOLUTION_COUNT; r++) {
+        for (int pass = 0; pass < 2; pass++) {
+            for (int screen = 0; screen < 2; screen++) {
+                setDefaultSettings(s);
+                applyResolution(s, r);
+                if (pass == 1) s->BlockSize = 14;
+                rebuildBoardLayouts(gs);
+                gs->countdown = 0;
+                gs->characterId = CHARACTER_JIAWEI;
+                if (screen == 0) {
+                    startVsAiGame(gs);
+                    gs->menuState->whichMenu = gamingMenu;
+                    gs->botState->characterId = CHARACTER_JIAWEI;
+                } else {
+                    gs->menuState->whichMenu = multiplayerMenu;
+                    gs->menuState->mpCharMenu->peerChar = CHARACTER_JIAWEI;
+                    gs->remoteZenKnown = true;
+                    gs->remoteZenActive = false;
+                }
+                s->CutinsEnabled = 1;
+                duelFxReset();
+                duelFxFrame(gs, 0.0f);
+                gs->zoneActive = true;
+                if (screen == 0) gs->botState->zoneActive = true;
+                else gs->remoteZenActive = true;
+                duelFxFrame(gs, 1.0f / 60.0f);
+                for (int side = 0; side < 2; side++) {
+                    DuelGeom g;
+                    bool slot = duelGeom(gs, side, &g);
+                    CHECK(duelFxZenBand(side) == slot && duelFxUltStarts(side) == (g.well.width > 0.0f));
+                    checked++;
+                    noSlot += !slot;
+                }
+                gs->zoneActive = gs->remoteZenActive = false;
+                duelFxReset();
+                if (screen == 0) {
+                    gs->botState->zoneActive = false;
+                    stopVsAiGame(gs);
+                }
+            }
+        }
+    }
+    CHECK(checked >= 4 * RESOLUTION_COUNT * 2);
+    printf("zen band: %d side layouts checked, %d without a slot\n", checked, noSlot);
+    freeGameState(gs);
+}

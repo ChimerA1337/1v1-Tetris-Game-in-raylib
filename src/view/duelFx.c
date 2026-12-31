@@ -37,6 +37,16 @@ int cutinUltStageFrame(float t, int frames, bool hasBust) {
     if (f >= 0 && hasBust && t >= CUTIN_ULT_EYES) return CUTIN_ULT_FRAME_BUST;
     return f;
 }
+int cutinZenBandFrame(float t, int frames, bool hasBust) {
+    if (t < 0.0f || frames <= 0) return -1;
+    // the centre cut-in's frame while it plays, then its last one, held
+    return cutinUltStageFrame(fminf(t, CUTIN_ULT_LEN - 0.001f), frames, hasBust);
+}
+float cutinZenBob(float t, bool effects) {
+    if (!effects || t < CUTIN_ULT_LEN) return 0.0f;
+    // starts at rest when the centre cut-in has gone, so it never jumps
+    return CUTIN_ZEN_BOB_PX * 0.5f * (1.0f - cosf((t - CUTIN_ULT_LEN) * 2.0f * (float)M_PI / CUTIN_ZEN_BOB_PERIOD));
+}
 float cutinUltFlash(float t, bool effects) {
     if (!effects || t < CUTIN_ULT_FRAME3 || t >= CUTIN_ULT_FRAME3 + CUTIN_ULT_FLASH) return 0.0f;
     return CUTIN_ULT_FLASH_ALPHA * (1.0f - (t - CUTIN_ULT_FRAME3) / CUTIN_ULT_FLASH);
@@ -278,6 +288,11 @@ typedef struct Side {
     bool zenActive;
     int ultStarts;
     int ultShown;      // W-400: the ultimate's frame last drawn (-1: none yet)
+    bool zenBand;      // W-480: the side band holds the Zen pose (from Zen's start to the end of its close)
+    float zenT;        // since Zen began (the centre cut-in's t while it plays)
+    float zenOut;      // since Zen ended (the band closing), or -1 while it holds
+    int zenShown;      // the bust last drawn in the band (-1: none yet; a swap squashes)
+    bool zenBack;      // the held pose has just come back from an attack or hurt band
     float surgeHold;   // W-332: surge comets are on their way here: a hurt band waits for them
     int lastSeq;
     bool landSynced;   // W-390: lastLand holds this side's landing serial
@@ -315,6 +330,7 @@ void duelFxReset(void) {
         s->landSynced = false;
         s->zenSynced = false;
         s->ultStarts = 0;
+        s->zenBand = false;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) g_proj[i].active = false;
     for (int i = 0; i < MAX_IMPACTS; i++) g_impact[i].active = false;
@@ -330,6 +346,18 @@ static float bandCloseStart(int kind) {
 }
 // W-400: the ultimate cut-in is up on this side: it has the slot to itself.
 static bool ultHolds(const Side *s) { return s->band.kind == CUTIN_ULT && s->band.t < CUTIN_ULT_LEN; }
+// W-480: the side band holds the Zen pose (not closing).
+static bool zenHeld(const Side *s) { return s->zenBand && s->zenOut < 0.0f; }
+static bool otherBandUp(const Side *s) {
+    return (s->band.kind == CUTIN_ATTACK || s->band.kind == CUTIN_HURT) && s->band.t < bandLength(s->band.kind);
+}
+// Zen ended (or the round did): the held band closes, or an attack or hurt
+// band that has the slot now closes as usual and takes the band out with it.
+static void zenBandEnd(Side *s) {
+    if (!s->zenBand) return;
+    if (otherBandUp(s)) s->zenBand = false;
+    else if (s->zenOut < 0.0f) s->zenOut = 0.0f;
+}
 static void launchPiece(int from, float delay);
 static void bandStart(int side, int kind) {
     Side *s = &g_side[side];
@@ -342,6 +370,13 @@ static void bandStart(int side, int kind) {
             s->hurtWait = CUTIN_ULT_LEN - b->t + 0.001f;
         }
         return;
+    }
+    if (kind != CUTIN_ULT && s->zenBand) {
+        // W-480: the Zen band is open: an attack or hurt band swaps in place.
+        // Zen has just ended (its release's attack band): that band takes the
+        // slot from here and closes as usual.
+        open = true;
+        if (!zenHeld(s)) s->zenBand = false;
     }
     if (kind == CUTIN_ULT) {
         // an attack band it replaces still sends its volley (it may carry the
@@ -435,6 +470,7 @@ void duelFxEndBands(void) {
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         Band *b = &s->band;
+        zenBandEnd(s);   // W-480: before the bands move into their close
         if (b->kind != CUTIN_NONE && b->t < bandCloseStart(b->kind)) b->t = bandCloseStart(b->kind);
         if (b->kind == CUTIN_ATTACK) s->launched = CUTIN_VOLLEY_COUNT;
         s->hurtPending = false;
@@ -475,6 +511,14 @@ bool duelFxUlt(int side) {
     if (g_ended || !canCutin(side) || s->geom.well.width <= 0.0f || !cutinUltTriggered(s->character)) return false;
     bandStart(side, CUTIN_ULT);
     s->ultStarts++;
+    // W-480: and in the side band, which then holds the pose for the whole Zen
+    if (s->geom.valid) {
+        s->zenBand = true;
+        s->zenT = 0.0f;
+        s->zenOut = -1.0f;
+        s->zenShown = -1;
+        s->zenBack = false;
+    }
     return true;
 }
 bool duelFxZen(int side, bool known, bool active) {
@@ -482,9 +526,11 @@ bool duelFxZen(int side, bool known, bool active) {
     Side *s = &g_side[side];
     if (!known) {
         s->zenSynced = false;
+        zenBandEnd(s);   // W-480: never a band held on a Zen nobody can see
         return false;
     }
     bool began = s->zenSynced && active && !s->zenActive;
+    if (!active) zenBandEnd(s);
     s->zenActive = active;
     s->zenSynced = true;
     if (began) duelFxUlt(side);
@@ -642,7 +688,20 @@ void duelFxAdvance(float dt) {
                     s->launched++;
                 }
             }
+            // W-480: an attack or hurt band over the held Zen pose gives it back
+            // at the start of its close instead of closing the band
+            if ((b->kind == CUTIN_ATTACK || b->kind == CUTIN_HURT) && zenHeld(s) && b->t >= bandCloseStart(b->kind)) {
+                *b = (Band){ 0 };
+                s->zenBack = true;
+            }
             if (b->t >= bandLength(b->kind)) *b = (Band){ 0 };
+        }
+        if (s->zenBand) {
+            s->zenT += dt;
+            if (s->zenOut >= 0.0f) {
+                s->zenOut += dt;
+                if (s->zenOut >= CUTIN_ZEN_OUT) s->zenBand = false;
+            }
         }
         if (s->noVolley > 0.0f) s->noVolley -= dt;
         if (s->surgeHold > 0.0f) s->surgeHold -= dt;
@@ -724,6 +783,7 @@ void duelFxFrame(GameState *gs, float dt) {
         if (c != s->character) {
             s->band = (Band){ 0 };
             s->hurtPending = false;
+            s->zenBand = false;
         }
         s->character = c;
         s->present = present;
@@ -849,14 +909,77 @@ void duelFxDrawUltStage(int side, Rectangle well) {
     float flash = cutinUltFlash(t, g_fancy);
     if (flash > 0.0f) DrawCircleGradient(c, st.width * 0.62f, ColorAlpha(WHITE, flash), ColorAlpha(WHITE, 0.0f));
 }
+static int slotKind(const Side *s) {
+    if (otherBandUp(s)) return s->band.kind;
+    return s->zenBand ? CUTIN_ZEN : CUTIN_NONE;
+}
+// W-480 (W-400's band bust): the Zen bust in a w x h band, the face 42 % down
+// so the hat fits above it, sliding in from the outer edge and, once Zen has
+// ended, out again; the bust's cut edge never shows above the band's bottom.
+static Rectangle zenBandBust(const Side *s, Vector2 face, float w, float h, bool squash) {
+    bool outerLeft = s->geom.outerLeft;
+    // a tall, narrow band (a big screen with small blocks) fits the bust to its width
+    float size = fminf(h * BAND_POSE_SCALE, w * 1.30f);
+    float restCx = outerLeft ? w * 0.40f : w * 0.60f;
+    float out = outerLeft ? -1.0f : 1.0f;            // towards the outer edge
+    float travel = w * 0.42f + size * 0.5f + 8.0f;   // fully off the band
+    float dx = out * (1.0f - easeOutCubic(s->zenT / CUTIN_ULT_SLIDE)) * travel;
+    if (s->zenOut >= 0.0f) dx += out * easeInCubic(s->zenOut / CUTIN_ZEN_OUT) * travel;
+    float y = fmaxf(h * 0.42f - face.y * size, h - size) + cutinZenBob(s->zenT, g_fancy);
+    Rectangle r = { restCx - face.x * size + dx, y, size, size };
+    if (squash) {   // a swap's one-frame squash, standing on the image's bottom edge
+        r.y += size * 0.03f;
+        r.height = size * 0.97f;
+    }
+    return r;
+}
+static void drawZenBand(Side *s, const CharArtTextures *tex, const CharArtInfo *art, float w, float h) {
+    float t = s->zenT;
+    bool hasBust = tex->ultBust.id != 0;
+    int f = cutinZenBandFrame(t, art->ultFrames, hasBust);
+    // the same squashes as the centre's, and one when the held pose comes back
+    bool squash = (f == 1 && s->zenShown == 0) ||
+                  (f == CUTIN_ULT_FRAME_BUST && s->zenShown >= 0 && s->zenShown < f) || s->zenBack;
+    s->zenShown = f;
+    s->zenBack = false;
+    bool bust = f == CUTIN_ULT_FRAME_BUST;
+    Vector2 face = bust ? art->ultBustFace : art->ultFace;
+    if (g_fancy && t >= CUTIN_ULT_FRAME3) {
+        // brushed on frame 3 with the centre's; it fades as the centre settles,
+        // to a faint ring behind the held pose. Sized from the bust at rest, so
+        // it slides out whole.
+        Rectangle rest = zenBandBust(&(Side){ .geom = s->geom, .zenT = CUTIN_ULT_SLIDE, .zenOut = -1.0f },
+                                     art->ultFace, w, h, false);
+        Rectangle now = zenBandBust(s, art->ultFace, w, h, false);
+        Vector2 c = { rest.x + art->ultFace.x * rest.width, rest.y + (art->ultFace.y - 0.03f) * rest.height };
+        float r = fminf(h * 0.40f, fminf(fminf(c.y, h - c.y), fminf(c.x, w - c.x)) - 3.0f);
+        c.x += now.x - rest.x;
+        c.y += now.y - rest.y;
+        float a = 0.9f - 0.6f * cutinUltSettle(fminf(t, CUTIN_ULT_LEN));
+        drawEnso(tex->trail, c, fmaxf(r, 0.0f), (t - CUTIN_ULT_FRAME3) / CUTIN_ULT_ENSO_DRAW, a);
+    }
+    Texture2D pose = bust ? tex->ultBust : (f >= 0 ? tex->cutinUlt[f] : (Texture2D){ 0 });
+    Rectangle d = zenBandBust(s, face, w, h, squash);
+    if (pose.id != 0)
+        DrawTexturePro(pose, (Rectangle){ 0, 0, (float)pose.width, (float)pose.height }, d, (Vector2){ 0, 0 }, 0.0f, WHITE);
+    if (bust && g_fancy) {   // the eyes light up with the centre's, then breathe
+        float flare = t < CUTIN_ULT_LEN ? 0.45f * expf(-(t - CUTIN_ULT_EYES) * 7.0f) : 0.0f;
+        float breath = 0.15f * sinf(g_clock * 2.0f * (float)M_PI / 2.4f);   // in step with the well's eyes
+        charArtDrawEyeGlow(s->character, d, fminf(1.0f, 0.55f + flare + breath));
+    }
+    float flash = cutinUltFlash(t, g_fancy);
+    if (flash > 0.0f) DrawRectangle(0, 0, (int)w, (int)h, ColorAlpha(WHITE, flash));
+}
 void duelFxPrerender(const GameState *gs) {
     (void)gs;
     if (!IsWindowReady()) return;
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         const Band *b = &s->band;
-        // W-430: the ultimate plays on the well (duelFxDrawUltStage), not in a band
-        if (b->kind == CUTIN_NONE || b->kind == CUTIN_ULT || !s->geom.valid) continue;
+        // W-430: the ultimate plays on the well (duelFxDrawUltStage); W-480: and
+        // in the side band, which holds it (drawZenBand)
+        int kind = slotKind(s);
+        if (kind == CUTIN_NONE || !s->geom.valid) continue;
         const CharArtTextures *tex = charArtTextures(s->character);
         const CharArtInfo *art = charArtInfo(s->character);
         if (tex == NULL || art == NULL) continue;
@@ -867,6 +990,13 @@ void duelFxPrerender(const GameState *gs) {
         BeginTextureMode(s->rt);
         ClearBackground(BLANK);
         DrawRectangleGradientV(0, 0, w, h, bandColor(s->character, true), bandColor(s->character, false));
+        if (kind == CUTIN_ZEN) {
+            // the speed lines rush in with the activation, then still to the held pose
+            if (g_fancy && s->zenT < CUTIN_ULT_LEN) drawSpeedLines(s->character, (float)w, (float)h, s->zenT, s->geom.outerLeft);
+            drawZenBand(s, tex, art, (float)w, (float)h);
+            EndTextureMode();
+            continue;
+        }
         if (g_fancy) drawSpeedLines(s->character, (float)w, (float)h, b->t, s->geom.outerLeft);
         Pose p = bandPose(b, (float)w, (float)h, s->geom.outerLeft);
         // W-430: while its ultimate lasts, a band shows the ultimate's face
@@ -966,9 +1096,17 @@ void duelFxDrawBands(const GameState *gs) {
     if (!IsWindowReady()) return;
     for (int i = 0; i < DUEL_SIDES; i++) {
         const Side *s = &g_side[i];
-        if (s->band.kind == CUTIN_NONE || s->band.kind == CUTIN_ULT || !s->geom.valid || s->rt.id == 0) continue;
+        int kind = slotKind(s);
+        if (kind == CUTIN_NONE || !s->geom.valid || s->rt.id == 0) continue;
         if (charArtTextures(s->character) == NULL) continue;
-        float open = bandOpenFrac(&s->band);
+        float open;
+        if (kind == CUTIN_ZEN) {   // W-480: wipes open with the activation, shut when Zen ends
+            open = easeOutCubic(s->zenT / CUTIN_ULT_OPEN);
+            if (s->zenOut >= 0.0f) open = fminf(open, 1.0f - easeInCubic(s->zenOut / CUTIN_ZEN_OUT));
+        } else {
+            // over the held Zen band the slot stays open; the held pose cuts back at its close
+            open = zenHeld(s) ? 1.0f : bandOpenFrac(&s->band);
+        }
         if (open <= 0.001f) continue;
         Vector2 c[4];
         cutinBandShape(s->geom.slot, s->geom.outerLeft, open, c);
@@ -1009,6 +1147,15 @@ int duelFxCharacter(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[s
 bool duelFxHurtPending(int side) { return side >= 0 && side < DUEL_SIDES && g_side[side].hurtPending; }
 int duelFxVolleyTarget(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].volleyTarget : -1; }
 int duelFxUltStarts(int side) { return side >= 0 && side < DUEL_SIDES ? g_side[side].ultStarts : 0; }
+bool duelFxZenBand(int side) { return side >= 0 && side < DUEL_SIDES && g_side[side].zenBand; }
+float duelFxZenBandTime(int side) { return duelFxZenBand(side) ? g_side[side].zenT : 0.0f; }
+int duelFxZenBandFrame(int side) {
+    if (!duelFxZenBand(side)) return -1;
+    const Side *s = &g_side[side];
+    const CharArtInfo *a = charArtInfo(s->character);
+    return a != NULL ? cutinZenBandFrame(s->zenT, a->ultFrames, charArtHasUltBust(s->character)) : -1;
+}
+int duelFxSlotKind(int side) { return side >= 0 && side < DUEL_SIDES ? slotKind(&g_side[side]) : CUTIN_NONE; }
 int duelFxProjectiles(void) {
     int n = 0;
     for (int i = 0; i < MAX_PROJECTILES; i++) n += g_proj[i].active;
