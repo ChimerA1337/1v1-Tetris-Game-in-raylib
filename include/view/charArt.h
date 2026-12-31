@@ -107,13 +107,6 @@ Rectangle charArtFrameRect(const CharArtSheet *sheet, int expr);
 // NULL headless or without art.
 const CharArtTextures *charArtTextures(int characterId);
 void charArtUnloadAll(void);
-// W-420: the menu scene's cast. The neutral frame, hat to feet, as a white
-// silhouette (alpha only) with the drawing's magic effects cut away. The CPU
-// half works headless (false, out zeroed, when the sheet is missing or bad);
-// the texture is baked once and freed by charArtUnloadAll (id 0 headless or
-// without art).
-bool charArtSilhouetteImage(const CharArtInfo *a, Image *out);
-Texture2D charArtSilhouette(int characterId);
 // Draws the full body standing in box: hat to feet scaled to box.height (or
 // narrower if the frame would not fit box.width), feet on the box's bottom
 // edge, centred. Returns the frame's destination rect (zero without art).

@@ -17,8 +17,6 @@ typedef struct ArtSlot {
     bool texTried;
     bool texLoaded;
     CharArtTextures tex;
-    bool silTried;        // W-420: the menu scene's silhouette
-    Texture2D silhouette;
 } ArtSlot;
 static ArtSlot g_art[CHAR_ART_MAX_ID];
 static void copyField(char *dst, const char *src) {
@@ -239,145 +237,9 @@ const CharArtTextures *charArtTextures(int characterId) {
     }
     return slot->texLoaded ? &slot->tex : NULL;
 }
-// W-420: the menu scene's cast silhouette, from the neutral frame's alpha.
-// The drawings carry opaque magic (Lisa's wisps, Jiawei's swirls) that would
-// read as blobs in a silhouette, so the mask is opened: eroded by r (thin
-// strands vanish), the largest blob kept (the body), grown back by r+1 inside
-// the drawing; then the legs (the bottom 30 %, thinner than 2r) are regrown
-// from the body through the drawing. The edges keep the drawing's alpha.
-static void rangeFilter(unsigned char *dst, const unsigned char *src, unsigned char *tmp, int w, int h, int r, bool grow) {
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            unsigned char v = grow ? 0 : 1;
-            for (int k = -r; k <= r; k++) {
-                int xx = x + k;
-                unsigned char p = xx >= 0 && xx < w ? src[y * w + xx] : 0;
-                if (grow ? p : !p) { v = grow ? 1 : 0; break; }
-            }
-            tmp[y * w + x] = v;
-        }
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            unsigned char v = grow ? 0 : 1;
-            for (int k = -r; k <= r; k++) {
-                int yy = y + k;
-                unsigned char p = yy >= 0 && yy < h ? tmp[yy * w + x] : 0;
-                if (grow ? p : !p) { v = grow ? 1 : 0; break; }
-            }
-            dst[y * w + x] = v;
-        }
-}
-// Flood fill from every set pixel of `seed` (at rows >= y0) through `through`,
-// marking into seed. stack holds w*h ints.
-static void floodFrom(unsigned char *seed, const unsigned char *through, int *stack, int w, int h, int y0) {
-    int sp = 0;
-    for (int i = y0 * w; i < w * h; i++)
-        if (seed[i]) stack[sp++] = i;
-    while (sp > 0) {
-        int i = stack[--sp], x = i % w, y = i / w;
-        const int nb[4] = { x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > y0 ? i - w : -1, y < h - 1 ? i + w : -1 };
-        for (int k = 0; k < 4; k++)
-            if (nb[k] >= 0 && through[nb[k]] && !seed[nb[k]]) {
-                seed[nb[k]] = 1;
-                stack[sp++] = nb[k];
-            }
-    }
-}
-bool charArtSilhouetteImage(const CharArtInfo *a, Image *out) {
-    *out = (Image){ 0 };
-    if (a == NULL || a->full.file[0] == '\0' || a->full.feet <= a->full.top) return false;
-    char path[160];
-    snprintf(path, sizeof(path), "%s/%s", a->dir, a->full.file);
-    if (!FileExists(path)) return false;
-    Image img = LoadImage(path);
-    if (img.data == NULL) return false;
-    Rectangle fr = charArtFrameRect(&a->full, EXPR_NEUTRAL);
-    fr.y += a->full.top;
-    fr.height = (float)(a->full.feet - a->full.top);
-    if (fr.width <= 0 || fr.x + fr.width > img.width || fr.y + fr.height > img.height) {
-        UnloadImage(img);
-        return false;
-    }
-    ImageCrop(&img, fr);
-    ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-    int w = img.width, h = img.height, n = w * h;
-    unsigned char *buf = calloc((size_t)n, 4);
-    int *stack = malloc(sizeof(int) * (size_t)n);
-    if (buf == NULL || stack == NULL) {
-        free(buf);
-        free(stack);
-        UnloadImage(img);
-        return false;
-    }
-    unsigned char *mask = buf, *tmp = buf + n, *core = buf + 2 * n, *body = buf + 3 * n;
-    unsigned char *px = img.data;
-    for (int i = 0; i < n; i++) mask[i] = px[i * 4 + 3] >= 128;
-    int r = h / 64 > 2 ? h / 64 : 2;
-    rangeFilter(core, mask, tmp, w, h, r, false);
-    // the largest blob of the eroded mask (labels in body: 0 none, 1 seen)
-    int bestStart = -1, bestSize = 0;
-    memset(body, 0, (size_t)n);
-    for (int i = 0; i < n; i++) {
-        if (!core[i] || body[i]) continue;
-        int sp = 0, size = 0;
-        stack[sp++] = i;
-        body[i] = 1;
-        while (sp > 0) {
-            int j = stack[--sp], x = j % w;
-            size++;
-            const int nb[4] = { x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w };
-            for (int k = 0; k < 4; k++)
-                if (nb[k] >= 0 && nb[k] < n && core[nb[k]] && !body[nb[k]]) {
-                    body[nb[k]] = 1;
-                    stack[sp++] = nb[k];
-                }
-        }
-        if (size > bestSize) { bestSize = size; bestStart = i; }
-    }
-    memset(body, 0, (size_t)n);
-    if (bestStart >= 0) {
-        body[bestStart] = 1;
-        floodFrom(body, core, stack, w, h, 0);
-    }
-    rangeFilter(core, body, tmp, w, h, r + 1, true);
-    for (int i = 0; i < n; i++) core[i] = core[i] && mask[i];
-    floodFrom(core, mask, stack, w, h, h * 7 / 10);
-    rangeFilter(body, core, tmp, w, h, 1, true);   // one pixel more, for the drawing's soft edge
-    for (int i = 0; i < n; i++) {
-        unsigned char al = body[i] ? px[i * 4 + 3] : 0;
-        px[i * 4 + 0] = px[i * 4 + 1] = px[i * 4 + 2] = 255;
-        px[i * 4 + 3] = al;
-    }
-    free(buf);
-    free(stack);
-    *out = img;
-    return bestSize > 0;
-}
-Texture2D charArtSilhouette(int characterId) {
-    const CharArtInfo *a = charArtInfo(characterId);
-    if (a == NULL || !IsWindowReady()) return (Texture2D){ 0 };
-    ArtSlot *slot = &g_art[characterId];
-    if (!slot->silTried) {
-        slot->silTried = true;
-        Image img;
-        if (charArtSilhouetteImage(a, &img)) {
-            slot->silhouette = LoadTextureFromImage(img);
-            if (slot->silhouette.id != 0) {
-                GenTextureMipmaps(&slot->silhouette);
-                SetTextureFilter(slot->silhouette, slot->silhouette.mipmaps > 1 ? TEXTURE_FILTER_TRILINEAR
-                                                                                 : TEXTURE_FILTER_BILINEAR);
-            }
-        }
-        if (img.data != NULL) UnloadImage(img);
-    }
-    return slot->silhouette;
-}
 void charArtUnloadAll(void) {
     for (int i = 0; i < CHAR_ART_MAX_ID; i++) {
         ArtSlot *slot = &g_art[i];
-        if (slot->silhouette.id != 0) UnloadTexture(slot->silhouette);
-        slot->silhouette = (Texture2D){ 0 };
-        slot->silTried = false;
         if (slot->texTried) {
             Texture2D *all[14] = { &slot->tex.watermark, &slot->tex.full, &slot->tex.cutinAttack, &slot->tex.cutinHurt,
                                    &slot->tex.projectile, &slot->tex.trail, &slot->tex.impact, &slot->tex.sparkle,
