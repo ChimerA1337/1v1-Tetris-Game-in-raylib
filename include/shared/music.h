@@ -38,5 +38,11 @@ void musicLoad(void);
 void musicUnload(void);
 void musicFrame(int whichMenu, float level, float dt);
 const MusicFader *musicFader(void);
+// W-420: where the menu theme is in its loop (seconds, 0..87.8), or -1 when it
+// is not audibly playing: level 0, not streaming (the fade gap, a match), no
+// audio device or file, or the browser still holding the audio suspended. The
+// menu scene's moments follow it. The pure rule: musicPlayingPosition.
+float musicPositionSeconds(void);
+float musicPlayingPosition(bool loaded, bool streaming, bool live, bool playing, float played);
 int musicStartCount(void);   // START + RESTART commands so far (tests)
 #endif

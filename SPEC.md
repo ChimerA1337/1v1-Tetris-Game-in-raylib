@@ -524,7 +524,46 @@ would go; dropping a folder in needs no code change.
 
 - **Festival Night** look (spec: `design-refs/VISUAL_DIRECTION.md`):
   - Indigo sky, lantern strings and a roofline behind every screen, drawn
-    procedurally. The Backgrounds setting turns the scene on.
+    procedurally. The Backgrounds setting turns the scene on. A custom
+    `data/backgrounds/*.png` replaces it on every screen.
+  - **Menu background** (W-420, `src/view/menuScene.c`, spec:
+    `design-refs/MENU_SCENE_SPEC.md`): every menu screen shows "Summer night
+    over the river"; the match screens keep the plain stars and roofline.
+    - Back to front: the sky and stars with 7 hidden piece constellations
+      (I O T S Z J L, steady stars, no lines); a cream moon with a stepped gold
+      halo; three ink-navy clouds drifting left at 4 px/s; fireworks; sky
+      lanterns rising from behind the town; a dark hill with a vermilion torii,
+      a stairway of warm dots and stall glows; the town (the roofline raised to
+      a base at y 770, its windows lit at every detail level, plus a lit ground
+      floor: a placeholder until the town is redesigned, drawn on its own in
+      `drawMenuTown`); the river (drifting streaks, the moon's broken column,
+      window reflections, floating paper lanterns); the near bank; the cast
+      (every character with art, from the alpha of its `full.png` neutral
+      frame with the magic effects cut away, filled near-black, a 1.5 px rim
+      on the top/left lit by the last firework); fireflies.
+    - Layout at 1600x900. Heights scale by h/900 like the roofline; the scene
+      (design x 600-1600) is anchored to the right edge and scaled by
+      k = min(h/900, (w - calm)/1040), so on narrow screens it shrinks right of
+      the buttons. Nothing animated is left of the calm line,
+      560 x max(1, min(h/900, w/1600)) px, except the star twinkle and the
+      river's drift.
+    - Moments take turns on an 87.771 s schedule, one loop of `menu.ogg`:
+      5.5 shooting star (from a constellation), 10.97 gold firework, 17.0 four
+      sky lanterns rise as a tetromino, 32.91 vermilion + jade fireworks,
+      39.0 rooftop line clear (a row of 10-14 windows across neighbouring
+      houses lights one by one, flashes white and goes dark together), 54.86 a
+      firework shaped like a piece (the piece moves on through the 7 each loop),
+      61.0 shooting star, 66.0 line clear on the floor above, 76.80 finale
+      (gold, vermilion, jade). The clock is the theme's playback position while
+      it is audibly playing (`musicPositionSeconds`), else GetTime with the same
+      period; switching from the music carries on where it was, and the track
+      restarting after a match jumps back to 0.
+    - Graphics preset: Minimal is a still scene (no moments, nothing moves),
+      Low adds the ambience (twinkle, river, clouds, sky and floating lanterns,
+      fireflies, the cast's sway), Medium and High add the moments.
+    - Everything is a pure function of the two clocks and fixed hashed seeds:
+      no allocation per frame, no particle state. The silhouettes are baked
+      once per character and freed with the other character art.
   - A quiet dark well with a faint grid. Soft-bevel pieces in fixed guideline
     colours (`include/view/theme.h`). Slate, hatched garbage.
   - Fonts: Dela Gothic One for display text, Zen Maru Gothic for the UI.

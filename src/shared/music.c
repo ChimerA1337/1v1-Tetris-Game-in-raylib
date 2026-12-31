@@ -74,6 +74,7 @@ static Music g_music;
 static bool g_musicLoaded = false;
 static MusicFader g_fader;
 static int g_starts = 0;
+static bool g_outputLive = false;
 void musicLoad(void) {
     if (g_musicLoaded || !IsAudioDeviceReady() || !FileExists(MUSIC_FILE)) return;
     g_music = LoadMusicStream(MUSIC_FILE);
@@ -95,6 +96,7 @@ void musicFrame(int whichMenu, float level, float dt) {
 #else
     bool live = true;
 #endif
+    g_outputLive = live;
     if (dt > 0.1f) dt = 0.1f;   // a long load frame never skips a whole fade
     MusicCmd cmd = musicFaderStep(&g_fader, whichMenu, level, dt, live);
     if (cmd == MUSIC_CMD_START || cmd == MUSIC_CMD_RESTART) g_starts++;
@@ -115,6 +117,15 @@ void musicFrame(int whichMenu, float level, float dt) {
     if (!g_fader.streaming) return;
     SetMusicVolume(g_music, musicFaderGain(&g_fader, level));
     UpdateMusicStream(g_music);
+}
+float musicPlayingPosition(bool loaded, bool streaming, bool live, bool playing, float played) {
+    if (!loaded || !streaming || !live || !playing || !(played >= 0.0f) || isinf(played)) return -1.0f;
+    return played;
+}
+float musicPositionSeconds(void) {
+    bool playing = g_musicLoaded && g_fader.streaming && IsMusicStreamPlaying(g_music);
+    return musicPlayingPosition(g_musicLoaded, g_fader.streaming, g_outputLive, playing,
+                                playing ? GetMusicTimePlayed(g_music) : -1.0f);
 }
 const MusicFader *musicFader(void) { return &g_fader; }
 int musicStartCount(void) { return g_starts; }

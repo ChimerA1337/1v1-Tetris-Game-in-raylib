@@ -32,6 +32,14 @@ float festivalHeat(void);
 void festivalAvoidReset(void);
 void festivalAvoid(Rectangle r);
 void drawFestivalSky(int w, int h);
+// W-420: the menu screens draw the summer-night scene (view/menuScene.h) in
+// place of the match screens' stars and roofline; main.c sets it each frame.
+void festivalSetMenuScene(bool on);
+bool festivalMenuScene(void);
+// Shared with the menu scene.
+float festivalHash01(unsigned i);
+void festivalDrawStars(int w, int h, float t, int detail);
+void festivalDrawLantern(const FestivalLantern *l, int detail, float t, int seed, float alpha);
 // Lanterns are skipped on screens whose titles sit in the top strip.
 void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns);
 // Sky always; festival scene (or a custom PNG) when BackgroundsEnabled.

@@ -11,6 +11,12 @@ void test_music_level_zero_streams_nothing(void);
 void test_music_setting_default_round_trip_and_clamp(void);
 void test_music_settings_row(void);
 void test_music_asset_decodes(void);
+void test_menuscene_schedule_and_wrap(void);
+void test_menuscene_clock_follows_music_or_falls_back(void);
+void test_menuscene_detail_gating(void);
+void test_menuscene_left_column_stays_calm(void);
+void test_menuscene_layout_every_resolution(void);
+void test_menuscene_cast_silhouettes(void);
 void test_char_art_manifest_and_frame_rects(void);
 void test_fuse_counts_down_and_locks(void);
 void test_fuse_lock_ignores_the_stamina_refusal(void);
@@ -929,5 +935,11 @@ int main(int argc, char **argv) {
     RUN_TEST(test_music_setting_default_round_trip_and_clamp);
     RUN_TEST(test_music_settings_row);
     RUN_TEST(test_music_asset_decodes);
+    RUN_TEST(test_menuscene_schedule_and_wrap);
+    RUN_TEST(test_menuscene_clock_follows_music_or_falls_back);
+    RUN_TEST(test_menuscene_detail_gating);
+    RUN_TEST(test_menuscene_left_column_stays_calm);
+    RUN_TEST(test_menuscene_layout_every_resolution);
+    RUN_TEST(test_menuscene_cast_silhouettes);
     TEST_SUMMARY();
 }
