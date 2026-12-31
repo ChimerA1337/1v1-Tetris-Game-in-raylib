@@ -750,6 +750,7 @@ int clearLines(GameState *gameState) {
         // (zenBankFullRows), sent later by the release.
         int cancel;
         int clearAttack = 0;
+        int clearSent = 0;   // W-491: big_attack voice
         if (gameState->zoneActive) {
             cancel = zenCancel;
         } else {
@@ -790,6 +791,7 @@ int clearLines(GameState *gameState) {
             gameState->abilityCharge += raw;
             gameState->attackTotal += raw;
             clearAttack = raw;
+            clearSent = sent;
             if (garbageRows > 0) {
                 gameState->garbageClears++;
                 gameState->garbageClearAttack += attack;
@@ -842,7 +844,12 @@ int clearLines(GameState *gameState) {
         setActionText(gameState, text);
         if (characterHasAbilities(gameState->characterId)) {
             bool tspin = gameState->pendingSpinType >= 0;
-            spellYell(gameState, spellEventForClear(lineCount, tspin, gameState->spinTier == 1, perfectClear));
+            const char *event = spellEventForClear(lineCount, tspin, gameState->spinTier == 1, perfectClear);
+            // W-491: a clear sending 5+ lines swaps in the big_attack voice (the
+            // callout stays); TAMAYA and perfect clear keep their own lines.
+            bool ownLine = strcmp(event, "tetorisu") == 0 || strcmp(event, "perfect_clear") == 0;
+            const char *voice = clearSent > BIG_ATTACK_LINES && !ownLine ? "big_attack" : NULL;
+            spellYellVoice(gameState, event, voice);   // minis fall back to the tspin row
             if (fullCancel) spellYell(gameState, "full_cancel");
         }
         spawnClearBurst(gameState, lineCount, perfectClear);

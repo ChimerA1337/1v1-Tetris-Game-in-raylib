@@ -3,6 +3,7 @@
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include "shared/audio.h"
+#include "raylib.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -96,11 +97,143 @@ int spellRarityIndex(const char *rarity) {
     if (strcmp(rarity, "legendary") == 0) return 3;
     return 0;
 }
+// W-490: `sfx=` may list variants ("a.wav,b.wav,c.wav"). Each play picks one
+// at random, never the same one twice in a row for that list. Returns the
+// variant count and copies the pick into out ("" when the list is empty).
+#define SPELL_VARIANT_MAX 8
+#define SPELL_LAST_SLOTS 32
+static struct { unsigned hash; int last; } g_lastVariant[SPELL_LAST_SLOTS];
+static unsigned spellListHash(const char *s) {
+    unsigned h = 2166136261u;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+int spellVariantCount(const char *list) {
+    if (list == NULL) return 0;
+    int n = 0;
+    const char *p = list;
+    while (*p && n < SPELL_VARIANT_MAX) {
+        while (*p == ',' || *p == ' ') p++;
+        if (!*p) break;
+        n++;
+        while (*p && *p != ',') p++;
+    }
+    return n;
+}
+static void spellVariantAt(const char *list, int index, char *out, size_t cap) {
+    out[0] = '\0';
+    int i = 0;
+    const char *p = list;
+    while (*p) {
+        while (*p == ',' || *p == ' ') p++;
+        if (!*p) break;
+        const char *s = p;
+        while (*p && *p != ',') p++;
+        const char *e = p;
+        while (e > s && e[-1] == ' ') e--;
+        if (i++ == index) {
+            size_t n = (size_t)(e - s);
+            if (n >= cap) n = cap - 1;
+            memcpy(out, s, n);
+            out[n] = '\0';
+            return;
+        }
+    }
+}
+int spellPickVariant(const char *list, char *out, size_t cap) {
+    if (out == NULL || cap == 0) return 0;
+    out[0] = '\0';
+    int n = spellVariantCount(list);
+    if (n == 0) return 0;
+    unsigned h = spellListHash(list);
+    int slot = (int)(h % SPELL_LAST_SLOTS);
+    int last = g_lastVariant[slot].hash == h ? g_lastVariant[slot].last : -1;
+    int pick = GetRandomValue(0, n - 1);
+    if (n > 1 && pick == last) pick = (pick + 1 + GetRandomValue(0, n - 2)) % n;
+    g_lastVariant[slot].hash = h;
+    g_lastVariant[slot].last = pick;
+    spellVariantAt(list, pick, out, cap);
+    return n;
+}
+// W-491: numbered drop-ins. An sfx entry "x.wav" plays from x_1.wav..x_8.wav
+// when any of those exist in data/sounds, else from x.wav itself. The result
+// is cached per list, so new numbered files only need a rebuild, no code.
+#define SPELL_POOL_SLOTS 32
+static struct { unsigned hash; bool used; char pool[SPELL_SFX_LEN]; } g_pools[SPELL_POOL_SLOTS];
+static void spellAppend(char *out, size_t cap, const char *name) {
+    size_t len = strlen(out), n = strlen(name);
+    if (len + n + 2 > cap) return;
+    if (len > 0) out[len++] = ',';
+    memcpy(out + len, name, n + 1);
+}
+static void spellExpandEntry(const char *entry, char *out, size_t cap) {
+    char stem[SPELL_SFX_LEN];
+    snprintf(stem, sizeof(stem), "%s", entry);
+    size_t n = strlen(stem);
+    if (n > 4 && strcmp(stem + n - 4, ".wav") == 0) stem[n - 4] = '\0';
+    bool any = false;
+    for (int i = 1; i <= SPELL_VARIANT_MAX; i++) {
+        char name[SPELL_SFX_LEN + 8], path[SPELL_SFX_LEN + 24];
+        snprintf(name, sizeof(name), "%s_%d.wav", stem, i);
+        snprintf(path, sizeof(path), "data/sounds/%s", name);
+        if (FileExists(path)) { spellAppend(out, cap, name); any = true; }
+    }
+    if (!any) {
+        char path[SPELL_SFX_LEN + 16];
+        snprintf(path, sizeof(path), "data/sounds/%s", entry);
+        if (FileExists(path)) spellAppend(out, cap, entry);
+    }
+}
+const char *spellVoicePool(const char *list) {
+    if (list == NULL || list[0] == '\0') return "";
+    unsigned h = spellListHash(list);
+    int slot = (int)(h % SPELL_POOL_SLOTS);
+    if (g_pools[slot].used && g_pools[slot].hash == h) return g_pools[slot].pool;
+    char *out = g_pools[slot].pool;
+    out[0] = '\0';
+    int count = spellVariantCount(list);
+    for (int i = 0; i < count; i++) {
+        char entry[SPELL_SFX_LEN];
+        spellVariantAt(list, i, entry, sizeof(entry));
+        spellExpandEntry(entry, out, SPELL_SFX_LEN);
+    }
+    g_pools[slot].hash = h;
+    g_pools[slot].used = true;
+    return out;
+}
+static bool spellPlayPool(const char *list) {
+    const char *pool = spellVoicePool(list);
+    if (pool[0] == '\0') return false;
+    char file[SPELL_SFX_LEN];
+    if (spellPickVariant(pool, file, sizeof(file)) == 0) return false;
+    playSpellSfx(file);
+    return true;
+}
+// The sfx list for an event: its spells.txt row, else spell_c<id>_<event>.wav
+static void spellEventSfx(int characterId, const char *event, char *out, size_t cap) {
+    SpellDef spell;
+    if (findSpell(characterId, event, &spell) && spell.sfx[0] != '\0')
+        snprintf(out, cap, "%s", spell.sfx);
+    else
+        snprintf(out, cap, "spell_c%d_%s.wav", characterId, event);
+}
 void spellYell(GameState *gameState, const char *event) {
+    spellYellVoice(gameState, event, NULL);
+}
+void spellYellVoice(GameState *gameState, const char *event, const char *voiceEvent) {
     if (gameState == NULL || !characterHasAbilities(gameState->characterId) || event == NULL) return;
     SpellDef spell;
     if (!findSpell(gameState->characterId, event, &spell)) return;
     setActionText(gameState, spell.spellName);
     gameState->actionTextRarity = spellRarityIndex(spell.rarity);
-    if (spellVoicesOn()) playSpellSfx(spell.sfx);  // W-275: voice only; the callout above always shows
+    if (!spellVoicesOn()) return;  // W-275: voice only; the callout above always shows
+    if (voiceEvent != NULL && spellVoiceLine(gameState, voiceEvent)) return;  // W-491: e.g. big_attack
+    spellPlayPool(spell.sfx);
+}
+bool spellVoiceLine(GameState *gameState, const char *event) {
+    if (gameState == NULL || event == NULL || !characterHasAbilities(gameState->characterId)) return false;
+    if (!spellVoicesOn()) return false;
+    char list[SPELL_SFX_LEN];
+    spellEventSfx(gameState->characterId, event, list, sizeof(list));
+    return spellPlayPool(list);
 }

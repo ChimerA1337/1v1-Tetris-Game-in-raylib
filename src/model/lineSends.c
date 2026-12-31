@@ -11,6 +11,7 @@
 #include "shared/settings.h"
 #include "view/block.h"
 #include "shared/audio.h"
+#include "shared/spells.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
@@ -36,6 +37,9 @@ void recieveLines(GameState *gameState) {
     if (total > 0) {   // W-390: the hurt cut-in fires on this, not on the queueing
         gameState->garbageLandSerial++;
         gameState->garbageLandLines = total;
+        // W-491: voice-only hurt line, at most one per HURT_VOICE_COOLDOWN
+        if (gameState->hurtVoiceTimer <= 0 && spellVoiceLine(gameState, "hurt"))
+            gameState->hurtVoiceTimer = HURT_VOICE_COOLDOWN;
     }
     liftActiveMino(gameState, total);
     playSfx(SFX_GARBAGE);

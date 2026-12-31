@@ -2490,3 +2490,30 @@ void test_no_stamina_knock(void) {
     CHECK(sfxRequestCount(SFX_NO_STAMINA) == knocks + 2);
     freeGame(gs);
 }
+// W-491: landed garbage plays Lisa's hurt voice, at most once per cooldown
+void test_hurt_voice_on_garbage_land_with_cooldown(void) {
+    GameState *gs = makeGame();
+    resetGame(gs);
+    CharacterDef lisa;
+    getPredefinedCharacter(CHARACTER_LISA, &lisa);
+    applyCharacter(gs, &lisa);
+    bool was = spellVoicesOn();
+    setSpellVoices(true);
+    gs->hurtVoiceTimer = 0;
+    int before = spellVoiceRequestCount();
+    gs->linesToRecieve = 1;
+    recieveLines(gs);
+    CHECK(spellVoiceRequestCount() == before + 1);
+    CHECK(gs->hurtVoiceTimer > 0);
+    gs->linesToRecieve = 1;
+    recieveLines(gs);                                  // inside the cooldown: silent
+    CHECK(spellVoiceRequestCount() == before + 1);
+    recieveLines(gs);                                  // nothing landed: silent
+    CHECK(spellVoiceRequestCount() == before + 1);
+    tickCharacterAbilities(gs, HURT_VOICE_COOLDOWN + 0.1f);
+    gs->linesToRecieve = 1;
+    recieveLines(gs);
+    CHECK(spellVoiceRequestCount() == before + 2);
+    setSpellVoices(was);
+    freeGame(gs);
+}

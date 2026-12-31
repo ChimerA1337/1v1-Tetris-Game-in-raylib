@@ -7,6 +7,8 @@
 #include "model/gameState.h"
 #include "model/tetorisuLogic.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdbool.h>
 void test_spells_parse_round_trip(void) {
     SpellDef table[MAX_SPELLS];
     int n = loadSpells(table, MAX_SPELLS);
@@ -207,6 +209,73 @@ void test_spell_voices_gate_only_the_voice(void) {
     spellYell(gs, "tetorisu");
     CHECK(spellVoiceRequestCount() == before + 1);    // voiced
     CHECK(strcmp(gs->actionText, "Tamaya!") == 0);
+    setSpellVoices(was);
+    freeGameState(gs);
+}
+
+// W-490: an sfx= comma list picks a random variant, never the same twice in a row
+void test_spell_voice_variants(void) {
+    const char *list = "a.wav, b.wav,c.wav";
+    CHECK(spellVariantCount(list) == 3);
+    CHECK(spellVariantCount("solo.wav") == 1);
+    CHECK(spellVariantCount("") == 0 && spellVariantCount(NULL) == 0);
+    char out[64], prev[64] = "";
+    int seen[3] = { 0 };
+    bool repeat = false;
+    for (int i = 0; i < 300; i++) {
+        CHECK(spellPickVariant(list, out, sizeof(out)) == 3);
+        if (strcmp(out, prev) == 0) repeat = true;
+        if (strcmp(out, "a.wav") == 0) seen[0]++;
+        else if (strcmp(out, "b.wav") == 0) seen[1]++;
+        else if (strcmp(out, "c.wav") == 0) seen[2]++;
+        else CHECK(false);
+        snprintf(prev, sizeof(prev), "%s", out);
+    }
+    CHECK(!repeat);
+    CHECK(seen[0] > 0 && seen[1] > 0 && seen[2] > 0);
+    // a single file always plays itself; an empty list gives ""
+    CHECK(spellPickVariant("solo.wav", out, sizeof(out)) == 1 && strcmp(out, "solo.wav") == 0);
+    CHECK(spellPickVariant("solo.wav", out, sizeof(out)) == 1 && strcmp(out, "solo.wav") == 0);
+    CHECK(spellPickVariant("", out, sizeof(out)) == 0 && out[0] == '\0');
+    // Lisa's TAMAYA row names spell_c2_tetorisu.wav; the numbered drop-ins win
+    SpellDef s;
+    CHECK(findSpell(CHARACTER_LISA, "tetorisu", &s));
+    CHECK(strcmp(spellVoicePool(s.sfx), "spell_c2_tetorisu_1.wav,spell_c2_tetorisu_2.wav,spell_c2_tetorisu_3.wav") == 0);
+    // no numbered files: the plain file plays; neither on disk: nothing
+    CHECK(strcmp(spellVoicePool("spell_c1_tetorisu.wav"), "spell_c1_tetorisu.wav") == 0);
+    CHECK(strcmp(spellVoicePool("spell_c9_nothing.wav"), "") == 0);
+    CHECK(spellVariantCount(spellVoicePool("spell_c2_hurt.wav")) >= 2);
+}
+
+// W-491: voice-only lines (hurt, big_attack): no callout, gated by the toggle
+void test_spell_voice_lines(void) {
+    GameState *gs = createGameState();
+    CharacterDef lisa;
+    getPredefinedCharacter(CHARACTER_LISA, &lisa);
+    applyCharacter(gs, &lisa);
+    bool was = spellVoicesOn();
+    setSpellVoices(true);
+    setActionText(gs, "keep");
+    int before = spellVoiceRequestCount();
+    CHECK(spellVoiceLine(gs, "hurt"));
+    CHECK(spellVoiceLine(gs, "big_attack"));
+    CHECK(spellVoiceRequestCount() == before + 2);
+    CHECK(strcmp(gs->actionText, "keep") == 0);            // never a callout
+    CHECK(!spellVoiceLine(gs, "no_such_event"));
+    CHECK(spellVoiceRequestCount() == before + 2);
+    // big_attack swaps the voice, the T-Spin callout stays
+    spellYellVoice(gs, "tspin", "big_attack");
+    CHECK(strcmp(gs->actionText, "T-Spin") == 0);
+    CHECK(spellVoiceRequestCount() == before + 3);
+    setSpellVoices(false);
+    CHECK(!spellVoiceLine(gs, "hurt"));
+    CHECK(spellVoiceRequestCount() == before + 3);
+    setSpellVoices(true);
+    // Jiawei has no hurt files: nothing plays
+    CharacterDef jw;
+    getPredefinedCharacter(CHARACTER_JIAWEI, &jw);
+    applyCharacter(gs, &jw);
+    CHECK(!spellVoiceLine(gs, "hurt"));
     setSpellVoices(was);
     freeGameState(gs);
 }

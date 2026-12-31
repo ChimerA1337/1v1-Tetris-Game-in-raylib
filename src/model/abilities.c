@@ -85,6 +85,7 @@ void tickCharacterAbilities(GameState *gameState, float dt) {
         if (gameState->clearFxTimer <= 0) { gameState->clearFxTimer = 0; gameState->clearFxCount = 0; }
     }
     if (gameState->noStaminaSfxTimer > 0) gameState->noStaminaSfxTimer -= dt;
+    if (gameState->hurtVoiceTimer > 0) gameState->hurtVoiceTimer -= dt;
     if (gameState->holdFxTimer > 0) {
         gameState->holdFxTimer -= dt;
         if (gameState->holdFxTimer < 0) gameState->holdFxTimer = 0;

@@ -93,7 +93,7 @@ characterId=2
 event=ability
 spellName=Ability
 rarity=epic
-sfx=spell_c2_tspin.wav
+sfx=spell_c2_ability.wav
 [spell]
 characterId=2
 event=ult
