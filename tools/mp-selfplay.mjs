@@ -663,6 +663,9 @@ async function scenarioZen(A, B) {
   const zen = what => A.eval(`Module.ccall('tetorisuTestZen', null, ['number'], [${what}])`);
   const before = await B.state();
   check('zen: the joiner knows the host is not in Zen', before.zen.remoteKnown && !before.zen.remoteActive, JSON.stringify(before.zen));
+  // the host's release count so far: its autoplayer (Jiawei) may have used Zen
+  // in the earlier matches, and the count is never reset
+  const hostBefore = await A.state();
   await zen(1);
   const sa = await A.waitFor(s => s.zen.active, 5000, 'zen: host in Zen');
   const sb = await B.waitFor(s => s.zen.remoteActive, 5000, 'zen: joiner sees the host in Zen');
@@ -688,14 +691,22 @@ async function scenarioZen(A, B) {
   } else {
     log('zen: the host\'s bot released Zen itself before the harness did');
     ra = pre;
-    check('zen: the release clears every zen line', ra.zen.releases === 1 && ra.zen.released >= la.zen.lines,
-      `releases ${ra.zen.releases}, released ${ra.zen.released}, banked ${la.zen.lines}+`);
+    check('zen: the release clears every zen line',
+      ra.zen.releases === hostBefore.zen.releases + 1 && ra.zen.released >= la.zen.lines,
+      `releases ${hostBefore.zen.releases} -> ${ra.zen.releases}, released ${ra.zen.released}, banked ${la.zen.lines}+`);
   }
   check('zen: the release is one attack of round(lines x 0.8)',
     ra.zen.releaseSent === Math.round(ra.zen.released * 0.8) && ra.zen.releaseSent > 0,
     `${ra.zen.released} lines -> ${ra.zen.releaseSent}`);
   const rb = await B.waitFor(s => !s.zen.remoteActive, 5000, 'zen: joiner sees the release');
   check('zen: the joiner sees the host leave Zen', !rb.zen.remoteActive);
+  // W-400: Jiawei's Zen cut-in played once on each client: the host's own
+  // band, and the joiner's from the Zen bytes (the opponent's side). Read
+  // after the release so the polling never shifts the Zen timing above.
+  const ua = await A.state(), ub = await B.state();
+  check('zen: the host played his Zen cut-in once', ua.duel.ult[0] === 1 && ua.duel.ult[1] === 0, JSON.stringify(ua.duel));
+  check('zen: the joiner played the host\'s Zen cut-in once', ub.duel.ult[1] === 1 && ub.duel.ult[0] === 0,
+    JSON.stringify(ub.duel));
   await sleep(250);
   await A.shot('zen-release-host');
   await B.shot('zen-release-joiner');

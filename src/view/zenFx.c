@@ -20,6 +20,7 @@
 #include "view/particles.h"
 #include "view/meters.h"
 #include "view/zenInk.h"
+#include "view/duelFx.h"
 #include "shared/settings.h"
 #include "shared/audio.h"
 #include "shared/definitions.h"
@@ -95,6 +96,7 @@ typedef struct {
     int throwCount;
     ZenBounds bounds;
     bool sealed;               // ink: the 静 seal has landed (its watermark shows)
+    float sealAt;              // W-400: when its slam starts (activeAge), so it lands on the cut-in's beat
     float releaseAge;          // since the last release (large: none)
     int releaseLines, releaseSent;
     float flash;               // the release's white flash, 1..0
@@ -474,6 +476,10 @@ static void onSideFrame(int idx, const ZenInput *in) {
         s->tierAge = 99;
         s->releaseAge = 99;
         s->sealed = false;
+        // W-400: with his ultimate cut-in up, the seal lands on its frame-3 beat
+        // (duelFxFrame runs first, so the band has already started this frame)
+        float hitIn = duelFxUltSealIn(idx);
+        s->sealAt = hitIn > SEAL_SLAM ? hitIn - SEAL_SLAM : 0.0f;
         if (g_particles)   // ink flicks off the board as it turns
             for (int k = 0; k < 6; k++)
                 spawnDroplets(idx, s->rect.x, s->rect.y + s->rect.height * frange(0.25f, 0.95f), s->rect.width, 4, 300.0f);
@@ -597,7 +603,7 @@ static void advanceSide(int idx, float dt) {
     s->counterPop += dt;
     s->releaseAge += dt;
     // W-312 ink: the 静 seal lands on the well, the hanko on the total
-    if (g_ink && s->active && prevActive < SEAL_SLAM && s->activeAge >= SEAL_SLAM) {
+    if (g_ink && s->active && prevActive - s->sealAt < SEAL_SLAM && s->activeAge - s->sealAt >= SEAL_SLAM) {
         s->sealed = true;
         playZenStampSfx(0.6f);   // W-316: the seal's thump, softer at the start
         if (g_shake) shakeScreen(2.5f);
@@ -737,6 +743,8 @@ int zenFxFragmentBoxes(Rectangle *out, int *sideOut, int max) {
     }
     return n;
 }
+float zenFxSealLandsAt(int side) { return side >= 0 && side < ZENFX_SIDES ? g_side[side].sealAt + SEAL_SLAM : 0.0f; }
+bool zenFxSealed(int side) { return side >= 0 && side < ZENFX_SIDES && g_side[side].sealed; }
 int zenFxShownLines(int side) { return side >= 0 && side < ZENFX_SIDES ? g_side[side].shown : 0; }
 
 // ---- the board hooks -----------------------------------------------------
@@ -1045,8 +1053,8 @@ static void drawSeal(Vector2 c, float side, float rot, float alpha) {
 // holds and fades to the watermark (drawn under the stack by zenFxDrawWellUnder).
 static void drawSealStamp(const ZenSide *s) {
     if (!g_ink || !s->active) return;
-    float t = s->activeAge;
-    if (t >= SEAL_HOLD + SEAL_FADE) return;
+    float t = s->activeAge - s->sealAt;
+    if (t < 0.0f || t >= SEAL_HOLD + SEAL_FADE) return;
     Rectangle r = sealRect(s);
     float scale = 1.0f, rot = -6.0f, alpha = 1.0f;
     if (t < SEAL_SLAM) {

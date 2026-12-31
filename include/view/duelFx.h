@@ -18,15 +18,43 @@
 // cancelled attack never lands, and the finale's rising rows never count).
 #define CUTIN_ATTACK_LINES 4
 #define CUTIN_HURT_LINES 4
-enum { CUTIN_NONE = 0, CUTIN_ATTACK, CUTIN_HURT };
+enum { CUTIN_NONE = 0, CUTIN_ATTACK, CUTIN_HURT, CUTIN_ULT };
 bool cutinAttackTriggered(int characterId, int rawAttack);
 bool cutinHurtTriggered(int characterId, int linesHit);
+// W-400 ULT: the ultimate cut-in, when the character's ultimate starts
+// (Jiawei: Zen, his D). Needs its busts (art.txt `cutin_ult`).
+bool cutinUltTriggered(int characterId);
 // Timeline (seconds from the trigger), CUTIN_SPEC: the attack band holds to
 // 1.10 s and is gone at 1.28 s; the hurt band holds to 0.90 s, gone at 1.08 s.
 #define CUTIN_ATTACK_LEN 1.28f
 #define CUTIN_ATTACK_CLOSE 1.10f
 #define CUTIN_HURT_LEN 1.08f
 #define CUTIN_HURT_CLOSE 0.90f
+// W-400: the ultimate cut-in, a limited three-frame animation with hard cuts.
+// The band wipes in over 60 ms while the bust slides in (ease-out); frame 1
+// holds to 210 ms, frame 2 (a one-frame squash, scaleY 0.97) to 360 ms, then
+// frame 3 with a 35 % white flash fading over 80 ms and an ensō brushed
+// behind the head. The 静 seal on the well lands on CUTIN_ULT_SEAL_HIT (zenFx
+// delays its slam to it), the band holds to 0.58 s and is gone at 0.74 s.
+// Priority: while it plays, an attack band on that side does not start (its
+// comet flies instead) and a hurt band waits for it to end; it replaces an
+// attack or hurt band already up (an attack band's unlaunched volley still
+// flies). Purely visual: Zen starts at once, as before.
+#define CUTIN_ULT_OPEN 0.06f
+#define CUTIN_ULT_SLIDE 0.14f
+#define CUTIN_ULT_FRAME2 0.21f
+#define CUTIN_ULT_FRAME3 0.36f
+#define CUTIN_ULT_FLASH 0.08f
+#define CUTIN_ULT_FLASH_ALPHA 0.35f
+#define CUTIN_ULT_ENSO_DRAW 0.10f
+#define CUTIN_ULT_SEAL_HIT 0.38f
+#define CUTIN_ULT_CLOSE 0.58f
+#define CUTIN_ULT_LEN 0.74f
+// Which bust shows at t (0-based, clamped to the frames the character has),
+// or -1 outside the band.
+int cutinUltFrame(float t, int frames);
+// The white flash's alpha at t (0 without effects).
+float cutinUltFlash(float t, bool effects);
 // The volley: 5 pieces leave from 350 ms, 60 ms apart; each flies 360 ms, so
 // the last lands at 950 ms.
 #define CUTIN_VOLLEY_START 0.35f
@@ -64,6 +92,13 @@ float volleyCruiseY(const DuelGeom *a, const DuelGeom *b);
 // The piece's draw scale at height y on a path cruising at cruiseY: the cruise
 // size on the lane, full size 48 px below it.
 float volleyPieceScale(float y, float cruiseY, float pieceSize);
+// W-400: the ultimate's bust in a band w x h (band-local), placed by its
+// face (image fractions) and slid in from / out to the outer edge at t;
+// `squash` is the swap to frame 2's one-frame squash (scaleY 0.97, standing
+// on the image's bottom edge).
+Rectangle cutinUltBust(float t, float w, float h, bool outerLeft, Vector2 face, bool squash);
+// The ensō behind the head: its centre and radius (band-local), inside the band.
+void cutinUltEnso(Rectangle bust, Vector2 face, float w, float h, Vector2 *centre, float *radius);
 // The volley's path from the attacker's book (inside its band) to a garbage
 // lantern: out along the band to the attacker's gutter, up, over the top of
 // both boards, down the target's gutter, in along its band row and onto the
@@ -110,6 +145,16 @@ void duelFxSurgeRelease(int side);
 // no more volley pieces leave and no hurt band waits.
 void duelFxEndBands(void);
 void duelFxSurgeLanded(int side);
+// W-400: `side` started its ultimate (Zen): its ultimate cut-in plays when the
+// character has the art and cut-ins are on. True when the band started.
+bool duelFxUlt(int side);
+// W-400: one side's Zen as last seen (local and bot: zoneActive; online: the
+// peer's Zen bytes). The first call after a reset, or after `known` was
+// false, only reads it. True when Zen began: duelFxUlt(side).
+bool duelFxZen(int side, bool known, bool active);
+// W-400: seconds until the ultimate cut-in's seal beat on `side` (negative
+// when none is playing or the beat has passed). zenFx lands the 静 seal on it.
+float duelFxUltSealIn(int side);
 // Advances the animations only (the screenshot harness poses them with this).
 void duelFxAdvance(float dt);
 // Renders the open bands into their textures: call outside any texture mode,
@@ -129,6 +174,7 @@ int duelFxProjectiles(void);
 int duelFxImpacts(void);            // impact sparkles showing on the lanterns
 bool duelFxHurtPending(int side);
 int duelFxVolleyTarget(int side);   // where the last volley of `side` flies, or -1
+int duelFxUltStarts(int side);      // W-400: ultimate cut-ins started on `side` since the last reset
 // Copies the flight path of the first piece in the air; returns its point count.
 int duelFxProjectilePath(Vector2 *out, int maxOut);
 #endif

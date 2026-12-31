@@ -571,7 +571,8 @@ would go; dropping a folder in needs no code change.
     outline. The other side keeps its coloured pieces and dark well. Online,
     the opponent's client sees this through the state packet's Zen bytes (§8).
   - On activation the board pops forward (about 8 %, 0.55 s) and its cells
-    flash white, then ink in over about half a second.
+    flash white, then ink in over about half a second. Jiawei's Zen cut-in
+    plays in his band slot at the same time (W-400, see Cut-in bands below).
   - Each banked row is thrown down: a bright strip slams onto the zen lines
     (0.17 s, rows 35 ms apart), splashes ink and gives a small shake.
   - The zen lines show as a dark indigo slab with a big "N LINES" counter.
@@ -605,7 +606,10 @@ would go; dropping a folder in needs no code change.
     Ink (`src/view/zenInk.c`) is Jiawei's own look and swaps three things:
     - Activation: a 静 seal (seal red #C8382E, a rough hand-stamped square
       border, uneven ink) slams onto his well, 1.4x to 1x with a slight turn
-      in 150 ms, with a small shake. It holds, then fades over 0.5 s to a 15 %
+      in 150 ms, with a small shake. With his Zen cut-in up (W-400) the slam
+      waits so the seal lands at 0.38 s, on the cut-in's frame-3 beat, with
+      its stamp thump: one beat, not two. Without the cut-in (cut-ins off, no
+      room for the band) it lands at 0.15 s as before. It holds, then fades over 0.5 s to a 15 %
       watermark under the stack for the rest of Zen. It replaces the small
       "zen" label. The glyph comes from Dela Gothic One (subset with U+9759);
       the seal and the hanko are baked once on the CPU into textures.
@@ -697,6 +701,10 @@ would go; dropping a folder in needs no code change.
   - Settings: Graphics → Character in board (on by default) turns both off.
   - On a board inked by Zen the paper covers the wash and the watermark as it
     inks in; they return as it fades. The other side's well keeps its own.
+  - W-400: on that paper, a character with an `ult_full` pose (Jiawei's Zen
+    pose: hat, fox mask, shakuhachi) shows it as a faint watermark in its deep
+    band colour (24 %, fading with the ink), under the 静 seal's watermark and
+    the stack. Same gate: Character in board.
 - **Cut-in bands** (spec: `design-refs/CUTIN_SPEC.md`), vs bot and online,
   for characters with cut-in art (both poses and a projectile):
   - Attack (1.28 s, closes from 1.10 s, the spec's 1100 ms hold): a line clear
@@ -731,6 +739,30 @@ would go; dropping a folder in needs no code change.
   - Settings: Graphics → Character cut-ins turns them off. Particles off (as in
     the Minimal preset) drops the speed lines and trails; screen shake off
     drops the band shakes.
+  - **Ultimate cut-in** (W-400, `cutin_ult` in art.txt; Jiawei's Zen
+    activation): when a side's Zen begins, for the local player, the bot and
+    the online opponent (from its state packet's Zen bytes, §8; no protocol
+    change), once per activation. A limited three-frame animation with hard
+    cuts, no crossfades, in the same jade band and slot as his attack band:
+    - 0-60 ms the band wipes in; the bust slides in from the outer edge
+      (ease-out, 140 ms), placed by `cutin_ult_face` so his straw hat fits.
+    - Frame 1 (mask on the side of his head, reaching for the hat) to 210 ms;
+      frame 2 (hat coming up, mask coming down) to 360 ms, squashed to 97 %
+      height for the first frame drawn after the swap.
+    - 360 ms frame 3 (hat on, fox mask down, shakuhachi raised): a 35 % white
+      flash over the band fading in 80 ms, and an ensō brushed round his head
+      in 100 ms (his trail sprite drawn along the circle, heavy to a dry tail).
+      380 ms: the 静 seal lands on his well (Ink style, above).
+    - Holds to 0.58 s, slides out and is gone at 0.74 s.
+    - Priority: while it plays, an attack band of that side does not start
+      (its comet flies instead) and a hurt band waits until it has gone. It
+      replaces an attack or hurt band already up; an attack band's volley
+      pieces not yet out leave at once, 60 ms apart. The round end closes it
+      like the others and no new one starts after the KO.
+    - Purely visual: Zen starts at once, as before. Character cut-ins off: none.
+      Particles off: no flash, ensō or speed lines. A character without
+      `cutin_ult` (Lisa, Blank) never plays one. A tall, narrow slot fits the
+      bust to its width, standing on the band's bottom.
 
 - **Round end** (vs bot and online; W-391, `view/roundEnd.c`, design
   `ROUND_END_SPEC.md` "The last firework"). One beat from the KO, on the
@@ -794,7 +826,7 @@ window. The web canvas is fixed at 1600×900.
 | `data/sounds/*.wav` | Generated sound effects. |
 | `data/shaders/*.fs` | Bloom blur and grade passes (`*_es.fs` for the web). |
 | `data/fonts/` | Subset OFL fonts and their licences (`tools/subset_fonts.sh`). |
-| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours, the effect sprites and the round end's bubble lines (`line_win`, `line_ko`). Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. |
+| `data/art/characters/<name>/` | A character's art, built by `tools/art/prep_character_art.py` from an export folder. `art.txt` names the full-body sheet (`full`, `full_frame`, `full_cols`, hat and feet lines `full_top` / `full_feet`), the cut-in poses, launch and face points, band colours, the effect sprites and the round end's bubble lines (`line_win`, `line_ko`). Sheets are 3×2 grids, row-major: neutral, attack, hurt, danger, ko, win. Optional (W-400): `cutin_ult` (1-3 bust files, space-separated, the ultimate cut-in's frames), `cutin_ult_face` (the face in them, image fractions; default 0.50 0.42), `ult_full` / `ult_full_top` / `ult_full_feet` (the standing ultimate pose, one frame the size of `full_frame`). The tool writes them when the export has an `ult/` or `zen/` folder with `<name>-<folder>N-bust.png` and `-full.png`. |
 | `data/art/fx/roundend-*.png` | The round end's KO hanko, WIN tenugui, confetti and medallions (from `design-refs/sprites/roundend/`). |
 | `data/config.json` | Supabase URL and publishable key. Gitignored, never committed. |
 | `data/session.txt` | The saved login session (native). Gitignored. |
