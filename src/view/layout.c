@@ -77,7 +77,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case mainMenu:
             count = addButton(out, count, maxElements, menu->mainMenu->exit, "main: quit");
             count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X + 40, MENU_LOGO_Y - 8, MENU_BTN_W - 40, 60 },
-                                "main: logo", "tetorisu", TYPE_LOGO, FACE_DISPLAY);
+                                "main: logo", "yomiya", TYPE_LOGO, FACE_DISPLAY);
             count = addExtendButton(out, count, maxElements, menu->mainMenu->solo, "main: solo");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->online, "main: online");
             count = addExtendButton(out, count, maxElements, menu->mainMenu->settings, "main: settings");
@@ -90,7 +90,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
         case soloMenu:
             count = addButton(out, count, maxElements, menu->soloMenu->exit, "solo: back");
             count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X + 40, MENU_LOGO_Y - 8, MENU_BTN_W - 40, 60 },
-                                "solo: logo", "tetorisu", TYPE_LOGO, FACE_DISPLAY);
+                                "solo: logo", "yomiya", TYPE_LOGO, FACE_DISPLAY);
             count = addFaceText(out, count, maxElements, (Rectangle){ MENU_COL_X, MENU_COL_Y - 36, 120, 20 },
                                 "solo: section", "SOLO", TYPE_CAPTION, FACE_UI_BOLD);
             count = addExtendButton(out, count, maxElements, menu->soloMenu->justMe, "solo: just me");
@@ -134,7 +134,7 @@ int collectLayoutElements(GameState *gameState, LayoutElement *out, int maxEleme
             count = addButton(out, count, maxElements, menu->loginMenu->login, "login: login");
             count = addButton(out, count, maxElements, menu->loginMenu->signup, "login: sign up");
             count = addButton(out, count, maxElements, menu->loginMenu->guest, "login: guest");
-            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 126, 440, 40 }, "login: title", "tetorisu online", 36.0f);
+            count = addTextElement(out, count, maxElements, (Rectangle){ 540, 126, 440, 40 }, "login: title", "yomiya online", 36.0f);
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 172, 520, 22 }, "login: subtitle", "sign up with email + password (6+ characters)", 18.0f);
             count = addTextElement(out, count, maxElements, (Rectangle){ 540, 200, 120, 20 }, "login: email label", "Email", 18.0f);
             count = addElement(out, count, maxElements, menu->loginMenu->emailRect, "login: email field");

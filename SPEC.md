@@ -1,4 +1,8 @@
-# tetorisu: game spec
+# Yomiya (internally tetorisu): game spec
+
+The player-facing name is **Yomiya** (logo, window and page title, invite
+text). Internal identifiers keep `tetorisu`. The 4-line clear's callout name
+is still "tetorisu" pending a new name.
 
 What the game does today. Update this file in the same commit as any change
 to rules, modes or settings. History is not kept here: commit subjects carry a
@@ -399,7 +403,7 @@ would go; dropping a folder in needs no code change.
 - **Room code chip:** above the chat panel, while in a lobby with a code (and
   for a native host, its address). It never goes away with the host popup.
   The copy button or Ctrl/Cmd+C copies the invite and shows a "copied!" pill
-  for 1.6 s. Web invite: `tetorisu room ABCD: <page URL>?room=ABCD`; native:
+  for 1.6 s. Web invite: `yomiya room ABCD: <page URL>?room=ABCD`; native:
   the code or host name. Opening the page with `?room=ABCD` puts that code in
   the Join prompt on the Online menu.
 - **Match chat:** T (rebindable) opens a slim column at the left edge, with the

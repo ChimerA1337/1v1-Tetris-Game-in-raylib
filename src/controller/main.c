@@ -756,7 +756,7 @@ int main(void) {
 #endif
     Settings *settings = gameState->settings;
     g_settings = settings;
-    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "tetorisu");
+    InitWindow(settings->ScreenWidth, settings->ScreenHeight, "Yomiya");
     backgroundsLoad();
     apInit();
     selfplayInit();
