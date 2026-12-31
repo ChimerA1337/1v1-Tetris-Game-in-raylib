@@ -32,8 +32,9 @@ bool cutinUltTriggered(int characterId);
 #define CUTIN_HURT_CLOSE 0.90f
 // W-400: the ultimate cut-in, a limited three-frame animation with hard cuts.
 // W-430: it plays big in the middle of the character's own well (the stage,
-// charArtUltStage), not in the side band: the busts ink in over 60 ms on a
-// wash of paper and grow into place (ease-out); frame 1 holds to 210 ms,
+// charArtUltStage; W-480: and in the side band too, below): the busts ink in
+// over 60 ms on a wash of paper and grow into place (ease-out); frame 1 holds
+// to 210 ms,
 // frame 2 (a one-frame squash, scaleY 0.97) to 360 ms, then frame 3 with a
 // 35 % white flash fading over 80 ms and an ensō brushed round the head. The
 // 静 seal lands on CUTIN_ULT_SEAL_HIT (zenFx delays its slam to it) on the
@@ -74,6 +75,34 @@ float cutinUltStageAlpha(float t);
 float cutinUltSettle(float t);
 // The ensō round the head on a stage: its centre and radius, inside the stage.
 void cutinUltEnso(Rectangle stage, Vector2 *centre, float *radius);
+// W-480: the side band plays the ultimate too, and then holds it. When Zen
+// begins (duelFxUlt), the character's side band wipes open in its slot like
+// the attack and hurt bands, the bust slides in, and the same frames cut at the
+// same t as the centre cut-in (cutinZenBandFrame matches cutinUltStageFrame
+// while the centre plays: frame 1, 2 at CUTIN_ULT_FRAME2, 3 at
+// CUTIN_ULT_FRAME3 with the flash and the ensō, the masked face at
+// CUTIN_ULT_EYES). Then, instead of sliding out, it holds the last of them
+// (the masked face, else frame 3) for as long as Zen lasts: a slow downward
+// breath of CUTIN_ZEN_BOB_PX every CUTIN_ZEN_BOB_PERIOD and the eyes' jade
+// pulse (both off with Particles off). When Zen ends the bust slides out and
+// the band wipes shut over CUTIN_ZEN_OUT, as the other bands close.
+// Conflicts: during the centre cut-in the W-400 priority stands (an attack
+// band does not start, a hurt band waits). After it, an attack or hurt band
+// takes the held slot in place (no wipe; it shows the masked face) and, at the
+// start of its close, the held pose cuts back (a one-frame squash): the slot is
+// never empty while Zen is on. If Zen ends under such a band, that band closes
+// as usual.
+#define CUTIN_ZEN_OUT 0.18f
+#define CUTIN_ZEN_BOB_PX 1.5f
+#define CUTIN_ZEN_BOB_PERIOD 4.2f
+// What the slot shows besides CUTIN_ATTACK / CUTIN_HURT: the held Zen band.
+#define CUTIN_ZEN 4
+// The bust the side band shows at t since Zen began: the centre cut-in's
+// frame while it plays, then its last (held for the rest of Zen); -1 before.
+int cutinZenBandFrame(float t, int frames, bool hasBust);
+// The held bust's breath at t (0..CUTIN_ZEN_BOB_PX, downward only, so the
+// bust's cut edge never shows above the band's bottom); 0 without effects.
+float cutinZenBob(float t, bool effects);
 // The volley: 5 pieces leave from 350 ms, 60 ms apart; each flies 360 ms, so
 // the last lands at 950 ms.
 #define CUTIN_VOLLEY_START 0.35f
@@ -197,6 +226,14 @@ int duelFxImpacts(void);            // impact sparkles showing on the lanterns
 bool duelFxHurtPending(int side);
 int duelFxVolleyTarget(int side);   // where the last volley of `side` flies, or -1
 int duelFxUltStarts(int side);      // W-400: ultimate cut-ins started on `side` since the last reset
+// W-480: the held Zen side band: whether it shows (from Zen's start to the
+// end of its close), its time since Zen began, the bust it shows now
+// (cutinZenBandFrame), and what the slot shows (CUTIN_ATTACK, CUTIN_HURT,
+// CUTIN_ZEN or CUTIN_NONE).
+bool duelFxZenBand(int side);
+float duelFxZenBandTime(int side);
+int duelFxZenBandFrame(int side);
+int duelFxSlotKind(int side);
 // Copies the flight path of the first piece in the air; returns its point count.
 int duelFxProjectilePath(Vector2 *out, int maxOut);
 #endif

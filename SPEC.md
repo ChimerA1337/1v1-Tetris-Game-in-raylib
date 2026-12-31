@@ -628,7 +628,8 @@ would go; dropping a folder in needs no code change.
     flash white, then ink in over about half a second. Jiawei's Zen cut-in
     plays big in the middle of his own well at the same time (W-430, see
     Ultimate cut-in below), and his masked face stays in the inked well for
-    the rest of Zen.
+    the rest of Zen. W-480: the same animation also plays in his side band,
+    which then holds him with his flute until Zen ends.
   - Each banked row is thrown down: a bright strip slams onto the zen lines
     (0.17 s, rows 35 ms apart), splashes ink and gives a small shake.
   - The zen lines show as a dark indigo slab with a big "N LINES" counter.
@@ -763,7 +764,7 @@ would go; dropping a folder in needs no code change.
   appears in a match only in its cut-in bands, as a watermark in its well,
   and (W-430) in its ultimate's centre cut-in on its well. While Jiawei's Zen
   is on, every place his face shows uses his masked `ult_bust`: the inked
-  well, and any band he plays meanwhile (a hurt band, without the stars'
+  well, his held Zen band (W-480), and any band he plays meanwhile (a hurt band, without the stars'
   usual face spot: they use `ult_bust_face`). The round end's KO and win
   poses are poses, not faces, and stay as they are.
   The full body is on the char-select duel card and beside the results card.
@@ -833,7 +834,8 @@ would go; dropping a folder in needs no code change.
     for the local player, the bot and the online opponent (from its state
     packet's Zen bytes, §8; no protocol change), once per activation. A
     limited animation with hard cuts, no crossfades, played big on that
-    side's own well, not in the band slot (so it is never doubled):
+    side's own well (W-480: and in the side band as well, on the same clock;
+    see the held Zen band below):
     - The stage (`charArtUltStage`): a square as wide as the well (at most
       62 % of its height), centred across it, the face spot 44 % down it and
       35 % down the well, always inside the well. Each frame is drawn 1.22x
@@ -866,6 +868,45 @@ would go; dropping a folder in needs no code change.
       off: no flash, ensō or eye glow. A character without `cutin_ult` (Lisa,
       Blank) never plays one; one without `ult_bust` holds frame 3 to the end
       and its well falls back to `ult_full`, or to nothing.
+  - **Held Zen band** (W-480, `drawZenBand`): when the ultimate cut-in starts,
+    the side band opens in that side's slot too, in the attack and hurt
+    bands' frame: the jade band wipes open (60 ms) with its speed lines, the
+    bust slides in from the outer edge (140 ms, ease-out), face 42 % down
+    the band so the hat fits.
+    - Its frames cut at the same t as the centre's (`cutinZenBandFrame`, the
+      centre's `cutinUltStageFrame` while that plays): frame 1, frame 2 at
+      210 ms (a one-frame squash), frame 3 at 360 ms with a 35 % white flash
+      over the band and an ensō brushed round his head, the masked face at
+      600 ms with its eyes lighting up. The 静 seal lands once, on the well
+      (Ink style), never in the band.
+    - Then it holds, instead of sliding out: the masked face (straw hat, fox
+      mask, shakuhachi up), or frame 3 for a character without an
+      `ult_bust`, for exactly as long as Zen lasts. The speed lines stop when
+      the centre has settled (1.20 s), and the ensō fades to a faint ring
+      behind him. Held, it breathes: the bust sinks 1.5 px and back every
+      4.2 s (downward only, so its cut edge never shows), and the eyes'
+      jade glint pulses in step with the well's face (2.4 s). Both off with
+      Particles off.
+    - When Zen ends (the release, the timer, D) the bust slides out and the
+      band wipes shut in 0.18 s, as the other bands close. Online it follows
+      the peer's Zen bytes (no protocol change); a packet without them
+      closes it too.
+    - Other bands during Zen: while the centre cut-in plays, the priority
+      above stands (no attack band, a hurt band waits). After it, an attack
+      or hurt band of that side takes the open band in place (no new wipe;
+      it shows the masked face, the attack's volley still flies), and at the
+      start of its close the held pose cuts back with a one-frame squash: the
+      slot is never empty while Zen is on. If Zen ends under such a band, that
+      band closes as usual and takes the slot with it. The release's own
+      attack band (4+ raw lines) lands on the band in the same way: his attack
+      pose cuts onto the open band (no new wipe) and closes it as usual. Chosen over hiding
+      those bands: a big attack or a big hit during Zen still reads at a
+      glance, and the held pose returns at once.
+    - The round end (W-391) closes it with the other bands at the KO; no new
+      one starts after it, and a new round or series round starts empty.
+    - Gates: Character cut-ins (off: no band; turning them on mid-Zen does
+      not start one), a side without a slot shows only the centre, Particles
+      as above. Lisa, Blank and none never have one.
 
 - **Round end** (vs bot and online; W-391, `view/roundEnd.c`, design
   `ROUND_END_SPEC.md` "The last firework"). One beat from the KO, on the
