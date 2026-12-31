@@ -115,12 +115,13 @@ node tools/mp-selfplay.mjs --only accounts      # sign-up / login checks, one br
   results faces, bands, band times, pieces in flight, `impacts` showing and
   each side's volley `target`) and click targets for the solo, bot-preset and
   character-select buttons.
-- Menu scene (W-420): `tetorisuTestMenuScene(ms)` pins the scene's clocks at
-  `ms` into the 87.771 s schedule (-1 lets them run), and
+- Menu background (W-420, W-470): `tetorisuTestMenuScene(ms)` pins the
+  overlays' clocks at `ms` into the 87.771 s loop (-1 lets them run), and
   `tetorisuTestMenuSceneSetup(preset, w, h)` sets the graphics preset (0-3,
-  -1 keeps it) and the canvas size (0 keeps it). On the main menu: 5950 a
-  shooting star, 11800 the gold firework, 19500 the lantern formation, 48260
-  the line clear's flash, 55900 the tetromino firework, 77950 the finale.
+  -1 keeps it) and the canvas size (0 keeps it). On the main menu: 1200 a
+  gold chrysanthemum at full bloom, 4514 a katamono (L), 38850 a katamono
+  (I), 25000 quiet (nothing in the air), 2100 + n x 100 a shell climbing and
+  bursting (for frame strips).
 
 ## Bots
 

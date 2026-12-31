@@ -536,44 +536,50 @@ would go; dropping a folder in needs no code change.
   - Indigo sky, lantern strings and a roofline behind every screen, drawn
     procedurally. The Backgrounds setting turns the scene on. A custom
     `data/backgrounds/*.png` replaces it on every screen.
-  - **Menu background** (W-420, `src/view/menuScene.c`, spec:
-    `design-refs/MENU_SCENE_SPEC.md`): every menu screen shows "Summer night
-    over the river"; the match screens keep the plain stars and roofline.
-    - Back to front: the sky and stars with 7 hidden piece constellations
-      (I O T S Z J L, steady stars, no lines); a cream moon with a stepped gold
-      halo; three ink-navy clouds drifting left at 4 px/s; fireworks; sky
-      lanterns rising from behind the town; a dark hill with a vermilion torii,
-      a stairway of warm dots and stall glows; the town (the roofline raised to
-      a base at y 770, its windows lit at every detail level, plus a lit ground
-      floor: a placeholder until the town is redesigned, drawn on its own in
-      `drawMenuTown`); the river (drifting streaks, the moon's broken column,
-      window reflections, floating paper lanterns); the near bank; the cast
-      (every character with art, from the alpha of its `full.png` neutral
-      frame with the magic effects cut away, filled near-black, a 1.5 px rim
-      on the top/left lit by the last firework); fireflies.
-    - Layout at 1600x900. Heights scale by h/900 like the roofline; the scene
-      (design x 600-1600) is anchored to the right edge and scaled by
-      k = min(h/900, (w - calm)/1040), so on narrow screens it shrinks right of
-      the buttons. Nothing animated is left of the calm line,
-      560 x max(1, min(h/900, w/1600)) px, except the star twinkle and the
-      river's drift.
-    - Moments take turns on an 87.771 s schedule, one loop of `menu.ogg`:
-      5.5 shooting star (from a constellation), 10.97 gold firework, 17.0 four
-      sky lanterns rise as a tetromino, 32.91 vermilion + jade fireworks,
-      39.0 rooftop line clear (a row of 10-14 windows across neighbouring
-      houses lights one by one, flashes white and goes dark together), 54.86 a
-      firework shaped like a piece (the piece moves on through the 7 each loop),
-      61.0 shooting star, 66.0 line clear on the floor above, 76.80 finale
-      (gold, vermilion, jade). The clock is the theme's playback position while
-      it is audibly playing (`musicPositionSeconds`), else GetTime with the same
-      period; switching from the music carries on where it was, and the track
-      restarting after a match jumps back to 0.
-    - Graphics preset: Minimal is a still scene (no moments, nothing moves),
-      Low adds the ambience (twinkle, river, clouds, sky and floating lanterns,
-      fireflies, the cast's sway), Medium and High add the moments.
-    - Everything is a pure function of the two clocks and fixed hashed seeds:
-      no allocation per frame, no particle state. The silhouettes are baked
-      once per character and freed with the other character art.
+  - **Menu background** (W-450, W-470: `src/view/backgrounds.c`,
+    `src/view/menuFx.c`): every menu screen shows the painted plate
+    `data/menu/menu_plate.png` (2000x1125, a room looking out over a lake to
+    the shrine peak and the moon, four fireworks painted in), cover-fitted;
+    the match screens keep the plain stars and roofline (also the fallback if
+    the plate is missing). Code overlays bring it to life; everything is
+    placed in plate pixels and mapped through the same cover-fit, so it stays
+    locked to the painting at every size and aspect.
+    - Back to front: the moon's glow breathing; the water (clipped to the lake
+      outline, then the plate's railing, dock, inn and bushes redrawn over it
+      from a cut-out made once at load, so nothing lands on them): drifting
+      shimmer streaks, the floating lanterns' light shivering under them,
+      sparkles and glints on the moon's glitter path, and every code firework
+      mirrored round the far shore (y 700), squashed to a third, faint and
+      rippling; cloud wisps (slate, moonlit rims) drifting left through the
+      sky right of the painted T, S and I, thinning to a veil over the moon
+      and the gold burst; the painted fireworks twinkle (sparks along their
+      rays and trails) and breathe; the floating lanterns flicker; the code
+      fireworks; low mist bands over the mountains' foot and the far shore.
+      Last, the dark shade behind the button column.
+    - Code fireworks: round chrysanthemums (60-70 streaking rays, dotted
+      tails) and peonies (fat stars) in gold, red, green, blue, white and
+      purple, with a faint rising trail, a core flash, gravity droop, a glitter
+      fade and a glow on the sky round them; about 1 in 5 is a katamono with a
+      tetromino glowing in the middle in its piece colour (never two in a row).
+      Eight measured open-sky spots (round the moon, over the mountains),
+      clear of the eaves' lanterns, the fūrin and the painted bursts; bursts in
+      a row never share a spot. One every 2-3 beats (1.4-2.1 s) on the menu
+      theme's beat (87.5 BPM, 128 beats a loop), a quick double half a beat
+      later now and then, a short lull every ten or so. The clock is the
+      theme's playback position while it plays (`musicPositionSeconds`), else
+      GetTime with the same 87.771 s period; bursts carry on across the loop
+      seam.
+    - Nothing animated sits left of the calm line, 560 x max(1, min(h/900,
+      w/1600)) px (the buttons), except the faint start of the mist; a burst
+      takes the next spot that fits right of it, wholly on screen if it can.
+    - Graphics preset: Minimal is the plate alone, Low adds the water
+      shimmer, the lantern flicker and the mist, Medium and High add
+      everything.
+    - Pure functions of the clocks over fixed tables and hashed seeds: no
+      allocation per frame, no particle state. The soft dot, the cloud wisps,
+      the mist and the cut-out are made once when the plate loads and freed
+      with it. The painted fireworks are one table (`PAINTED` in
+      `menuFx.c`), to delete for a plate without them.
   - A quiet dark well with a faint grid. Soft-bevel pieces in fixed guideline
     colours (`include/view/theme.h`). Slate, hatched garbage.
   - Fonts: Dela Gothic One for display text, Zen Maru Gothic for the UI.

@@ -1,6 +1,6 @@
 #include "view/backgrounds.h"
 #include "view/theme.h"
-#include "view/menuScene.h"
+#include "view/menuFx.h"
 #include <math.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -272,31 +272,32 @@ static void drawMatchScene(int detail, int w, int h, float t) {
         x += bw + (6.0f + 30.0f * hash01(i * 29u + 1u)) * scale;
     }
 }
-// The menu's painted plate (data/menu/menu_plate.png): loaded on first use,
-// cover-fitted, with everything (lanterns, moon, fireworks) painted in.
+// The menu's painted plate (data/menu/menu_plate.png, W-450): loaded on first
+// use, cover-fitted; the overlays (W-470, menuFx.c) move over it.
 static Texture2D g_menuPlate = { 0 };
 static bool g_menuPlateTried = false;
-static bool drawMenuPlate(int w, int h, float t) {
+static bool drawMenuPlate(int detail, int w, int h) {
     if (!g_menuPlateTried) {
         g_menuPlateTried = true;
-        if (FileExists("data/menu/menu_plate.png")) g_menuPlate = LoadTexture("data/menu/menu_plate.png");
-        if (g_menuPlate.id != 0) SetTextureFilter(g_menuPlate, TEXTURE_FILTER_BILINEAR);
+        Image img = FileExists("data/menu/menu_plate.png") ? LoadImage("data/menu/menu_plate.png") : (Image){ 0 };
+        if (img.data != NULL) {
+            g_menuPlate = LoadTextureFromImage(img);
+            if (g_menuPlate.id != 0) {
+                SetTextureFilter(g_menuPlate, TEXTURE_FILTER_BILINEAR);
+                menuFxLoad(&img);
+            }
+            UnloadImage(img);
+        }
     }
     if (g_menuPlate.id == 0) return false;
-    float pw = (float)g_menuPlate.width, ph = (float)g_menuPlate.height;
-    float s = fmaxf((float)w / pw, (float)h / ph);
-    Rectangle dest = { (w - pw * s) / 2.0f, (h - ph * s) / 2.0f, pw * s, ph * s };
-    DrawTexturePro(g_menuPlate, (Rectangle){ 0, 0, pw, ph }, dest, (Vector2){ 0, 0 }, 0.0f, WHITE);
-    // keep the button column readable over the painting
-    int colW = (int)(620.0f * fmaxf(1.0f, fminf(h / 900.0f, w / 1600.0f)));
-    DrawRectangleGradientH(0, 0, colW, h, ColorAlpha(BLACK, 0.55f), ColorAlpha(BLACK, 0.0f));
-    // the moon (plate 1155,315) breathes a little
-    Vector2 moon = { dest.x + 1155.0f * s, dest.y + 315.0f * s };
-    float breathe = 0.5f + 0.5f * sinf(t * 0.8f);
-    DrawCircleGradient(moon, 190.0f * s, ColorAlpha(THEME_GOLD, 0.05f + 0.05f * breathe), ColorAlpha(THEME_GOLD, 0.0f));
+    MenuFxView v = menuFxView(w, h);
+    DrawTexturePro(g_menuPlate, (Rectangle){ 0, 0, (float)g_menuPlate.width, (float)g_menuPlate.height },
+                   menuFxScreenRect(&v, (Rectangle){ 0, 0, MENUFX_PLATE_W, MENUFX_PLATE_H }), (Vector2){ 0, 0 }, 0.0f, WHITE);
+    menuFxDraw(detail, &v);
     return true;
 }
 void menuPlateFree(void) {
+    menuFxFree();
     if (g_menuPlate.id != 0) UnloadTexture(g_menuPlate);
     g_menuPlate = (Texture2D){ 0 };
     g_menuPlateTried = false;
@@ -304,10 +305,8 @@ void menuPlateFree(void) {
 void drawFestivalBackground(const Settings *settings, int w, int h, float t, bool lanterns) {
     if (!IsWindowReady()) return;
     int detail = backgroundDetail(settings);
-    if (g_menuScene && drawMenuPlate(w, h, t)) return;
-    // W-420: the menu screens get the summer night over the river
-    if (g_menuScene) menuSceneDraw(detail, w, h, t);
-    else drawMatchScene(detail, w, h, t);
+    if (g_menuScene && drawMenuPlate(detail, w, h)) return;
+    drawMatchScene(detail, w, h, t);
     if (!lanterns) return;
     // lantern strings
     LanternString strings[FESTIVAL_MAX_STRINGS];
