@@ -357,7 +357,7 @@ would go; dropping a folder in needs no code change.
       plays (§9 Round end) and a round chip between the boards (ROUND n,
       the score, one pip per needed win, "next round in N", led by "you
       forfeited" after a hold-R forfeit) shows until the next round starts
-      at 3.2 s.
+      at 5 s.
     - Each round then restarts both boards as an online round does: fresh
       boards, stats, garbage and B2B, the 3-2-1 countdown, round-start effects
       (Forget the Theory, all Undo charges), the base damage and defence
@@ -367,7 +367,7 @@ would go; dropping a folder in needs no code change.
     - The first side to the needed wins (2 / 3 / 4) takes the series: the
       card turns VICTORY / DEFEAT with the last round's strip and Rematch
       (Enter, the same settings, 0-0) and Menu (Esc) under it. It stays until
-      one is chosen. The final card grows out of the chip at 2.4 s; the
+      one is chosen. The final card grows out of the chip at 4 s; the
       single game's results card is not used in a series.
     - Esc during a round or between rounds pauses (the score card's clock
       stops too); Quit to menu abandons the series, and the next vs-bot match
@@ -386,7 +386,7 @@ would go; dropping a folder in needs no code change.
 - **Match end:**
   - Vs bot and online: the round end (§9) plays on the boards; nothing greys
     out or dims. Solo: the KO hanko lands on the board (no grey, no ring).
-  - Solo after 0.45 s, vs bot (Single) after 1.6 s, a results card slides up
+  - Solo after 0.45 s, vs bot (Single) after 4 s, a results card slides up
     with time, PPS, APM, sent, max combo and best clear, plus Rematch (Enter)
     and Menu (Esc). When the player lost vs the bot, the KO hanko moves onto
     the card's top edge. The clear callout is hidden while the card shows.
@@ -496,10 +496,10 @@ would go; dropping a folder in needs no code change.
     click wins, and the choice locks once a round starts.
   - When a side tops out, the host decides the round and broadcasts the score.
     A double or repeated KO counts once.
-  - Between rounds the round end and its chip (§9) play for 3.2 s
+  - Between rounds the round end and its chip (§9) play for 5 s
     (`SERIES_SCORE_HOLD`), then the host starts the next round; both clients
     run the beat from the series phase clock, so nothing new is sent. The
-    final result card grows out of the chip at 2.4 s and shows until 5 s,
+    final result card grows out of the chip at 4 s and shows until 8 s,
     then both return to the lobby.
   - Ability charge carries ×0.9 into the next round; cooldowns carry as they are.
 - **Leaving:**
@@ -879,14 +879,14 @@ would go; dropping a folder in needs no code change.
     (Jiawei "Breathe." / "…Again.", others "Yes!" / "Aww…"; a forfeit's
     loser says "Next time!"). A character without art gets a medallion.
   - Fireworks behind the winner at 1.06, 1.5 and 2.1 s (and the final round
-    of a series at 2.4 s); confetti rains on the banner.
+    of a series at 4 s); confetti rains on the banner.
   - "Character in board" off: no poses, medallions or bubbles. Reduced
     effects: no particles (plain launch), Minimal: no banner breeze.
   - Series between rounds: the 280×150 round chip in the gap between the
     boards (the nearest free spot to the spec's, smaller if it must be) from
-    1.15 s; the beat fades out from 2.95 s; the next round at 3.2 s. Final
-    round: the VICTORY / DEFEAT card grows out of the chip at 2.4 s.
-  - Single game vs bot: the results card at 1.6 s; the hanko presses onto
+    1.15 s; the beat fades out from 4.75 s; the next round at 5 s. Final
+    round: the VICTORY / DEFEAT card grows out of the chip at 4 s.
+  - Single game vs bot: the results card at 4 s; the hanko presses onto
     it when the player lost. Solo keeps its card at 0.45 s.
   - Sounds: `roundend_don`, `_launch`, `_burst`, `_sweep`, `_ko`, `_stamp`,
     `_win`, `_pop` (`tools/audio/gen_festival.py`); each plays once.

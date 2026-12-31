@@ -16,7 +16,7 @@
 //     (mirrored on the right board), a tenugui banner drops in on cords.
 //   - Speech bubbles from art.txt (line_win / line_ko), sounds, fireworks.
 //   - Between series rounds a small round chip sits between the boards; the
-//     next round starts at SERIES_SCORE_HOLD (3.2 s).
+//     next round starts at SERIES_SCORE_HOLD (5 s).
 // Purely visual: it draws the boards' cells from a copy taken at the KO frame
 // and never touches the model (resetGame clears it for the next round). Every
 // motion is a function of the beat clock, so pause holds it and a resize
@@ -39,10 +39,10 @@
 #define ROUND_END_BANNER_AT 1.06f
 #define ROUND_END_WIN_BUBBLE_AT 1.18f
 #define ROUND_END_CHIP_AT 1.15f       // series: the round chip slides in
-#define ROUND_END_CARD_AT 1.60f       // a single game: the results card slides up
-#define ROUND_END_FINAL_CARD_AT 2.40f // a series' last round: the chip grows into VICTORY / DEFEAT
-#define ROUND_END_EXIT_AT 2.95f       // series: everything fades out by SERIES_SCORE_HOLD
-#define ROUND_END_RAIN_END 8.0f       // the confetti rain stops (single / final)
+#define ROUND_END_CARD_AT 4.00f       // a single game: the results card slides up
+#define ROUND_END_FINAL_CARD_AT 4.00f // a series' last round: the chip grows into VICTORY / DEFEAT
+#define ROUND_END_EXIT_AT 4.75f       // series: everything fades out by SERIES_SCORE_HOLD
+#define ROUND_END_RAIN_END 10.0f      // the confetti rain stops (single / final)
 _Static_assert(ROUND_END_EXIT_AT + 0.25f <= SERIES_SCORE_HOLD + 1e-4f, "the exit fade ends with the hold");
 _Static_assert(ROUND_END_FINAL_CARD_AT < SERIES_FINAL_HOLD - 2.0f, "the final card still shows for a while online");
 typedef struct RoundEndView {

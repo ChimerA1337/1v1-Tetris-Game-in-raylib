@@ -45,7 +45,7 @@ void test_series_bo3_round_flow(void) {
     CHECK(seriesDecided(&s));
     CHECK(s.phase == MATCH_SERIES_OVER);
     CHECK(seriesLeader(&s) == SERIES_SIDE_HOST);
-    CHECK(seriesTick(&s, 4.9f) == SERIES_STEP_NONE);
+    CHECK(seriesTick(&s, SERIES_FINAL_HOLD - 0.1f) == SERIES_STEP_NONE);
     CHECK(seriesTick(&s, 0.2f) == SERIES_STEP_TO_LOBBY);
     CHECK(s.phase == MATCH_IDLE);
     CHECK(seriesTick(&s, 10.0f) == SERIES_STEP_NONE);  // fires once
@@ -527,7 +527,7 @@ void test_score_card_text(void) {
     Color self = scoreCardDigitColor(n, true), peer = scoreCardDigitColor(n, false);
     CHECK(peer.r == THEME_GOLD.r && peer.g == THEME_GOLD.g && peer.b == THEME_GOLD.b);  // the leader is gold
     CHECK(!(self.r == THEME_GOLD.r && self.g == THEME_GOLD.g));
-    n->series.phaseTime = 1.2f;
+    n->series.phaseTime = SERIES_SCORE_HOLD - 1.8f;
     scoreCardFooter(n, buf, sizeof(buf));
     CHECK(strcmp(buf, "next round in 2") == 0);
     n->series.wins[SERIES_SIDE_CLIENT] = 2;
@@ -683,7 +683,7 @@ void test_loopback_hold_forfeit_counts_for_the_opponent(void) {
     CHECK(strcmp(scoreCardForfeitNote(hn), "opponent forfeited") == 0);
     CHECK(strcmp(scoreCardForfeitNote(jn), "you forfeited") == 0);
     char buf[64];
-    hn->series.phaseTime = 1.2f;
+    hn->series.phaseTime = SERIES_SCORE_HOLD - 1.8f;
     scoreCardFooter(hn, buf, sizeof(buf));
     CHECK(strcmp(buf, "opponent forfeited  \u00B7  next round in 2") == 0);
     // no forfeit outside a live round; a second report for the round is ignored
