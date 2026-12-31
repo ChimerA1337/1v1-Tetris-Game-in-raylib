@@ -39,6 +39,17 @@ Color zenFxWellPaper(void);
 // W-312 ink: drawn right after the paper well, under the grid and the stack:
 // the 静 seal's watermark once it has been stamped.
 void zenFxDrawWellUnder(const Board *board, Rectangle well);
+// W-430: the board's side's centre ultimate cut-in (duelFxDrawUltStage), drawn
+// over the stack and under the active piece, inside the board's pop.
+void zenFxDrawWellOver(const Board *board, Rectangle well);
+// W-430: how much of the inked well's ultimate face shows now (it settles in
+// as the centre cut-in leaves; 1 with none), and its eyes' glow into *glow.
+float zenFxUltMark(const Board *board, float *glow);
+// W-430: the 静 seal's square on a well. On a character's "painting" (its
+// ultimate's face shows on the stage: the centre cut-in or the inked well's
+// face) it is the painting's seal, on the stage's lower right; otherwise big
+// in the middle, 40 % down (W-312). Always inside the well.
+Rectangle zenSealRect(Rectangle well, bool painting);
 // W-312 ink: the seal replaces the small "zen" action text on activation.
 bool zenFxHidesActionText(const GameState *gameState);
 // One cell: true when Zen drew it (inked board, a zen line, or the pop).

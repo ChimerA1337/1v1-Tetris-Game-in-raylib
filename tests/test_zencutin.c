@@ -2,6 +2,8 @@
 // three-frame timing, the trigger for both sides (vs bot and online), the
 // setting gates, its priority over the other bands, the 静 seal landing on
 // its beat, the layout at every resolution, and his Zen pose in the well.
+// W-430: it plays in the middle of his own well, and his masked face (the
+// `ult_bust`) stays for exactly as long as Zen lasts, on both sides.
 #include "test.h"
 #include "view/charArt.h"
 #include "view/duelFx.h"
@@ -50,12 +52,19 @@ void test_ult_cutin_art_and_manifest(void) {
     CHECK(pngDims(path, &w, &h) && w == a->full.frameW && h == a->full.frameH);
     CHECK(a->ultFull.top >= 0 && a->ultFull.feet > a->ultFull.top && a->ultFull.feet <= a->ultFull.frameH);
     CHECK(abs(a->ultFull.feet - a->full.feet) <= 2);   // the same feet line as his other poses
+    // W-430: the masked face, framed and shrunk like the other busts, eyes on the mask
+    CHECK(charArtHasUltBust(CHARACTER_JIAWEI));
+    snprintf(path, sizeof(path), "%s/%s", a->dir, a->ultBust);
+    CHECK(pngDims(path, &w, &h) && w == h && w > 0 && w <= 512);
+    CHECK(a->ultBustFace.x > 0.4f && a->ultBustFace.x < 0.6f && a->ultBustFace.y > 0.3f && a->ultBustFace.y < 0.6f);
+    CHECK(a->ultBustHasEyes && a->ultBustEyes[0].x < a->ultBustFace.x && a->ultBustEyes[1].x > a->ultBustFace.x);
+    for (int k = 0; k < 2; k++) CHECK(fabsf(a->ultBustEyes[k].y - a->ultBustFace.y) < 0.08f);
     // Lisa (cut-ins, no ultimate), Blank and none: no ultimate cut-in
     int none[] = { CHARACTER_LISA, CHARACTER_BLANK, 0, -1, CHAR_ART_MAX_ID + 2 };
     for (int i = 0; i < 5; i++) {
-        CHECK(!charArtHasUltCutin(none[i]) && !cutinUltTriggered(none[i]));
+        CHECK(!charArtHasUltCutin(none[i]) && !cutinUltTriggered(none[i]) && !charArtHasUltBust(none[i]));
         const CharArtInfo *o = charArtInfo(none[i]);
-        CHECK(o == NULL || (o->ultFrames == 0 && o->ultFull.file[0] == '\0'));
+        CHECK(o == NULL || (o->ultFrames == 0 && o->ultFull.file[0] == '\0' && o->ultBust[0] == '\0'));
     }
     CHECK(charArtHasCutins(CHARACTER_LISA));
 }
@@ -77,9 +86,23 @@ void test_ult_cutin_parse(void) {
     CHECK(charArtParse(text, &info));
     CHECK(info.ultFrames == 1 && fabsf(info.ultFace.x - 0.5f) < 1e-5f && fabsf(info.ultFace.y - 0.42f) < 1e-5f);
     CHECK(info.ultFull.top == 2 && info.ultFull.feet == 18);
+    // W-430: the masked face, its face spot and its eyes
+    snprintf(text, sizeof(text), "%sult_bust=m.png\nult_bust_face=0.45 0.40\nult_bust_eyes=0.4 0.4 0.6 0.41\n", base);
+    CHECK(charArtParse(text, &info));
+    CHECK(strcmp(info.ultBust, "m.png") == 0 && fabsf(info.ultBustFace.x - 0.45f) < 1e-5f);
+    CHECK(info.ultBustHasEyes && fabsf(info.ultBustEyes[1].x - 0.6f) < 1e-5f && fabsf(info.ultBustEyes[1].y - 0.41f) < 1e-5f);
+    // no face: the default; three numbers or one off the image: no eyes
+    snprintf(text, sizeof(text), "%sult_bust=m.png\nult_bust_eyes=0.4 0.4 0.6\n", base);
+    CHECK(charArtParse(text, &info));
+    CHECK(fabsf(info.ultBustFace.x - 0.5f) < 1e-5f && fabsf(info.ultBustFace.y - 0.44f) < 1e-5f && !info.ultBustHasEyes);
+    snprintf(text, sizeof(text), "%sult_bust=m.png\nult_bust_eyes=0.4 0.4 1.6 0.4\n", base);
+    CHECK(charArtParse(text, &info) && !info.ultBustHasEyes);
+    // eyes without a bust mean nothing
+    snprintf(text, sizeof(text), "%sult_bust_eyes=0.4 0.4 0.6 0.4\n", base);
+    CHECK(charArtParse(text, &info) && !info.ultBustHasEyes && info.ultBust[0] == '\0');
     // no keys: no ultimate
     CHECK(charArtParse(base, &info));
-    CHECK(info.ultFrames == 0 && info.ultFull.file[0] == '\0');
+    CHECK(info.ultFrames == 0 && info.ultFull.file[0] == '\0' && info.ultBust[0] == '\0');
 }
 void test_ult_cutin_frame_timing(void) {
     // hard cuts: frame 1 to 210 ms, frame 2 to 360 ms, frame 3 to the end
@@ -105,12 +128,26 @@ void test_ult_cutin_frame_timing(void) {
     CHECK(fabsf(cutinUltFlash(CUTIN_ULT_FRAME3 + 0.04f, true) - 0.175f) < 1e-3f);
     CHECK(cutinUltFlash(CUTIN_ULT_FRAME3 + CUTIN_ULT_FLASH, true) == 0.0f);
     CHECK(cutinUltFlash(CUTIN_ULT_FRAME3, false) == 0.0f);
-    // the squash stands on the image's bottom edge at 97 %
-    Vector2 face = { 0.5f, 0.42f };
-    Rectangle r = cutinUltBust(0.25f, 500, 200, true, face, false);
-    Rectangle q = cutinUltBust(0.25f, 500, 200, true, face, true);
-    CHECK(fabsf(q.height - r.height * 0.97f) < 0.01f && fabsf((q.y + q.height) - (r.y + r.height)) < 0.01f);
-    CHECK(q.width == r.width && q.x == r.x);
+    // W-430 on the stage: from the eyes beat the masked face (with one), frame 3 without
+    CHECK(CUTIN_ULT_SEAL_HIT < CUTIN_ULT_EYES && CUTIN_ULT_EYES < CUTIN_ULT_CLOSE);
+    CHECK(cutinUltStageFrame(0.10f, 3, true) == 0 && cutinUltStageFrame(0.30f, 3, true) == 1);
+    CHECK(cutinUltStageFrame(CUTIN_ULT_EYES - 0.001f, 3, true) == 2);
+    CHECK(cutinUltStageFrame(CUTIN_ULT_EYES, 3, true) == CUTIN_ULT_FRAME_BUST);
+    CHECK(cutinUltStageFrame(CUTIN_ULT_LEN - 0.001f, 3, true) == CUTIN_ULT_FRAME_BUST);
+    CHECK(cutinUltStageFrame(CUTIN_ULT_EYES, 3, false) == 2 && cutinUltStageFrame(CUTIN_ULT_LEN, 3, true) == -1);
+    // it inks in over 60 ms, holds, then settles into the well's watermark by the end
+    CHECK(cutinUltStageAlpha(0.0f) == 0.0f && fabsf(cutinUltStageAlpha(CUTIN_ULT_OPEN) - 1.0f) < 1e-5f);
+    CHECK(fabsf(cutinUltStageAlpha(CUTIN_ULT_CLOSE) - 1.0f) < 1e-5f && cutinUltStageAlpha(CUTIN_ULT_LEN) == 0.0f);
+    CHECK(cutinUltSettle(0.2f) == 0.0f && cutinUltSettle(CUTIN_ULT_CLOSE) == 0.0f && cutinUltSettle(CUTIN_ULT_LEN) == 1.0f);
+    float prevA = 1.0f, prevS = 0.0f;
+    bool fades = true;
+    for (float t = CUTIN_ULT_CLOSE; t <= CUTIN_ULT_LEN; t += 0.01f) {
+        fades &= cutinUltStageAlpha(t) <= prevA + 1e-5f && cutinUltSettle(t) >= prevS - 1e-5f;
+        fades &= fabsf(cutinUltStageAlpha(t) + cutinUltSettle(t) - 1.0f) < 1e-4f;   // one hands over to the other
+        prevA = cutinUltStageAlpha(t);
+        prevS = cutinUltSettle(t);
+    }
+    CHECK(fades);
 }
 static GameState *vsBot(int me, int bot) {
     GameState *gs = createGameState();
@@ -317,7 +354,7 @@ void test_ult_cutin_priority(void) {
     CHECK(duelFxBandKind(0) == CUTIN_ULT);
     duelFxEndBands();
     CHECK(duelFxBandTime(0) >= CUTIN_ULT_CLOSE);
-    frames(gs, 0.3f);
+    frames(gs, CUTIN_ULT_LEN - CUTIN_ULT_CLOSE + 0.05f);
     CHECK(duelFxBandKind(0) == CUTIN_NONE);
     gs->zoneActive = false;
     frames(gs, 0.1f);
@@ -361,13 +398,15 @@ void test_ult_cutin_and_seal_are_one_beat(void) {
         endVsBot(gs);
     }
 }
-static bool circleInside(Vector2 c, float r, float w, float h) {
-    return r > 0.0f && c.x - r >= -0.01f && c.y - r >= -0.01f && c.x + r <= w + 0.01f && c.y + r <= h + 0.01f;
+static bool rectInside(Rectangle r, Rectangle in) {
+    return r.width > 0.0f && r.x >= in.x - 0.01f && r.y >= in.y - 0.01f && r.x + r.width <= in.x + in.width + 0.01f &&
+           r.y + r.height <= in.y + in.height + 0.01f;
 }
-// At every resolution and block size, both sides, vs bot and online: the
-// band is its slot (inside the screen, checked by the cut-in layout test),
-// the bust slides in from past the band's outer edge and out again, its face
-// and the ensō stay inside the band.
+// W-430: at every resolution and block size, both sides, vs bot and online
+// (with or without room for the band's slot): the stage is inside the well and
+// about its width, every frame's face lands on the stage's face spot, the
+// ensō stays inside the stage, and the painting's 静 seal sits inside the well
+// on the stage's lower right, clear of the face.
 void test_ult_cutin_layout_at_every_resolution(void) {
     GameState *gs = createGameState();
     Settings *s = gs->settings;
@@ -393,29 +432,36 @@ void test_ult_cutin_layout_at_every_resolution(void) {
                 }
                 for (int side = 0; side < 2; side++) {
                     DuelGeom g;
-                    if (!duelGeom(gs, side, &g)) continue;
-                    float w = g.slot.width, h = g.slot.height;
-                    bool ok = g.slot.x >= 0 && g.slot.y >= 0 && g.slot.x + w <= s->ScreenWidth + 0.01f &&
-                              g.slot.y + h <= s->ScreenHeight + 0.01f;
-                    Rectangle in0 = cutinUltBust(0.0f, w, h, g.outerLeft, a->ultFace, false);
-                    Rectangle out = cutinUltBust(CUTIN_ULT_LEN, w, h, g.outerLeft, a->ultFace, false);
-                    // off the band at both ends, on the outer side
-                    ok &= g.outerLeft ? in0.x + in0.width <= 0.0f && out.x + out.width <= 0.0f
-                                      : in0.x >= w && out.x >= w;
-                    for (float t = CUTIN_ULT_SLIDE; t <= CUTIN_ULT_CLOSE; t += 0.04f) {
-                        Rectangle b = cutinUltBust(t, w, h, g.outerLeft, a->ultFace, false);
-                        Vector2 f = { b.x + a->ultFace.x * b.width, b.y + a->ultFace.y * b.height };
-                        ok &= f.x > 0.0f && f.x < w && f.y > 0.0f && f.y < h;
-                        // the bust fills the band: its cut bottom edge sits at or under the band's
-                        ok &= b.y + b.height >= h - 0.01f;
-                        Vector2 c;
-                        float rad;
-                        cutinUltEnso(b, a->ultFace, w, h, &c, &rad);
-                        ok &= circleInside(c, rad, w, h) && rad >= fminf(w, h) * 0.2f;
-                    }
+                    duelGeom(gs, side, &g);
+                    if (g.well.width <= 0.0f) continue;
+                    Rectangle well = g.well;
+                    Rectangle st = charArtUltStage(well);
+                    bool ok = rectInside(st, well) && st.width >= well.width * 0.85f;
+                    // centred across the well, the face in its upper half
+                    ok &= fabsf((st.x + st.width / 2) - (well.x + well.width / 2)) < 0.5f;
+                    Vector2 spot = { st.x + ULT_STAGE_FACE_X * st.width, st.y + ULT_STAGE_FACE_Y * st.height };
+                    ok &= spot.y > well.y && spot.y < well.y + well.height * 0.5f;
+                    Vector2 faces[2] = { a->ultFace, a->ultBustFace };
+                    for (int k = 0; k < 2; k++)
+                        for (float grow = 0.92f * ULT_STAGE_ART_SCALE; grow <= ULT_STAGE_ART_SCALE + 1e-4f; grow += 0.04f) {
+                            Rectangle im = charArtUltImage(st, faces[k], grow);
+                            Vector2 f = { im.x + faces[k].x * im.width, im.y + faces[k].y * im.height };
+                            ok &= fabsf(f.x - spot.x) < 0.01f && fabsf(f.y - spot.y) < 0.01f;
+                            ok &= im.x + im.width * 0.25f >= well.x && im.x + im.width * 0.75f <= well.x + well.width;
+                        }
+                    Vector2 c;
+                    float rad;
+                    cutinUltEnso(st, &c, &rad);
+                    float half = rad * 0.13f;   // the brush's widest
+                    ok &= rad >= st.width * 0.3f && rectInside((Rectangle){ c.x - rad - half, c.y - rad - half,
+                                                                            2 * (rad + half), 2 * (rad + half) }, st);
+                    Rectangle seal = zenSealRect(well, true);
+                    ok &= rectInside(seal, well) && !CheckCollisionPointRec(spot, seal);
+                    ok &= seal.x + seal.width / 2 > spot.x && seal.y + seal.height / 2 > spot.y;
+                    ok &= rectInside(zenSealRect(well, false), well);
                     if (!ok)
-                        printf("[ult %dx%d bs%d screen %d side %d] slot %.0f,%.0f %.0fx%.0f\n", s->ScreenWidth,
-                               s->ScreenHeight, s->BlockSize, screen, side, g.slot.x, g.slot.y, w, h);
+                        printf("[ult %dx%d bs%d screen %d side %d] well %.0f,%.0f %.0fx%.0f\n", s->ScreenWidth,
+                               s->ScreenHeight, s->BlockSize, screen, side, well.x, well.y, well.width, well.height);
                     CHECK(ok);
                     checked++;
                 }
@@ -435,7 +481,135 @@ void test_ult_pose_in_the_inked_well(void) {
     s->CharacterInBoard = 0;
     CHECK(!wellHasUltMark(s, CHARACTER_JIAWEI));
     s->CharacterInBoard = 1;
-    drawWellUltFigure((Rectangle){ 0, 0, 300, 600 }, CHARACTER_JIAWEI, s, 1.0f);   // headless: safe
-    drawWellUltFigure((Rectangle){ 0, 0, 300, 600 }, CHARACTER_BLANK, s, 1.0f);
+    drawWellUltFigure((Rectangle){ 0, 0, 300, 600 }, CHARACTER_JIAWEI, s, 1.0f, 0.5f);   // headless: safe
+    drawWellUltFigure((Rectangle){ 0, 0, 300, 600 }, CHARACTER_BLANK, s, 1.0f, 0.5f);
+    charArtDrawEyeGlow(CHARACTER_JIAWEI, (Rectangle){ 0, 0, 300, 300 }, 1.0f);
+    charArtDrawFadedBust((Texture2D){ 0 }, (Rectangle){ 0, 0, 300, 300 }, WHITE);
+    duelFxDrawUltStage(0, (Rectangle){ 0, 0, 300, 600 });
+    freeSettings(s);
+}
+// W-430: his masked face shows for exactly as long as Zen lasts, on both
+// sides (the player, the bot, and online the peer from its Zen bytes): in any
+// band meanwhile, and in the inked well, where it settles in as the centre
+// cut-in leaves and goes with the ink when Zen ends. Never for a character
+// without the art.
+static void both(GameState *gs, float seconds) {
+    for (float t = 0.0f; t < seconds; t += 1.0f / 60.0f) {
+        duelFxFrame(gs, 1.0f / 60.0f);
+        zenFxFrame(gs, 1.0f / 60.0f);
+    }
+}
+void test_ult_masked_face_exactly_while_zen(void) {
+    GameState *gs = vsBot(CHARACTER_JIAWEI, CHARACTER_JIAWEI);
+    gs->settings->ZenStyle = ZEN_STYLE_INK;
+    zenFxReset();
+    zenFxFrame(gs, 0.0f);
+    Board *mine = gs->boards->leftBoard, *bots = gs->botState->boards->leftBoard;
+    CHECK(!duelFxMasked(0) && !duelFxMasked(1));
+    CHECK(fabsf(zenFxUltMark(mine, NULL) - 1.0f) < 1e-5f && zenFxInk(0) == 0.0f);
+    gs->abilityCharge = ZEN_COST;
+    CHECK(tryZen(gs));
+    both(gs, 1.0f / 60.0f);
+    CHECK(duelFxMasked(0) && !duelFxMasked(1));
+    // the centre cut-in is up: the well's face waits under it, then settles in
+    CHECK(duelFxBandKind(0) == CUTIN_ULT && zenFxUltMark(mine, NULL) < 0.01f);
+    both(gs, CUTIN_ULT_LEN + 0.1f);
+    CHECK(duelFxBandKind(0) == CUTIN_NONE && fabsf(zenFxUltMark(mine, NULL) - 1.0f) < 1e-5f && zenFxInk(0) > 0.95f);
+    bool held = true;
+    for (int k = 0; k < 6 * 60 && gs->zoneActive; k++) {   // the face stays while Zen lasts
+        both(gs, 1.0f / 60.0f);
+        held &= duelFxMasked(0) == gs->zoneActive;
+    }
+    CHECK(held);
+    // the bot's Zen, meanwhile: its side only
+    gs->botState->characterId = CHARACTER_JIAWEI;
+    gs->botState->abilityCharge = ZEN_COST;
+    CHECK(tryZen(gs->botState));
+    both(gs, 1.0f / 60.0f);
+    CHECK(duelFxMasked(1) && duelFxBandKind(1) == CUTIN_ULT && zenFxUltMark(bots, NULL) < 0.01f);
+    // the player's Zen ends: the face goes at once from the bands, with the ink from the well
+    detonateZone(gs);
+    both(gs, 1.0f / 60.0f);
+    CHECK(!gs->zoneActive && !duelFxMasked(0) && duelFxMasked(1));
+    both(gs, 2.0f);
+    CHECK(zenFxInk(0) == 0.0f && zenFxInk(1) > 0.95f);
+    detonateZone(gs->botState);
+    both(gs, 1.0f / 60.0f);
+    CHECK(!duelFxMasked(1));
+    zenFxReset();
+    endVsBot(gs);
+    // the glow is the eyes' breath, off with Particles off
+    gs = vsBot(CHARACTER_JIAWEI, CHARACTER_LISA);
+    float glow = -1.0f;
+    zenFxFrame(gs, 0.0f);
+    zenFxUltMark(gs->boards->leftBoard, &glow);
+    CHECK(glow > 0.2f && glow < 0.6f);
+    gs->settings->ParticlesEnabled = 0;
+    duelFxFrame(gs, 1.0f / 60.0f);
+    zenFxUltMark(gs->boards->leftBoard, &glow);
+    CHECK(glow == 0.0f);
+    zenFxReset();
+    endVsBot(gs);
+    // Lisa and Blank in Zen-like states never wear a face that is not theirs
+    int bare[] = { CHARACTER_LISA, CHARACTER_BLANK, 0 };
+    for (int i = 0; i < 3; i++) {
+        gs = vsBot(bare[i], bare[i]);
+        gs->zoneActive = true;
+        gs->botState->zoneActive = true;
+        frames(gs, 0.2f);
+        CHECK(!duelFxMasked(0) && !duelFxMasked(1));
+        gs->zoneActive = gs->botState->zoneActive = false;
+        endVsBot(gs);
+    }
+    // online: the peer's face follows its Zen bytes
+    gs = createGameState();
+    GameState *peer = createGameState();
+    gs->menuState->whichMenu = multiplayerMenu;
+    gs->menuState->mpCharMenu->peerChar = CHARACTER_JIAWEI;
+    gs->characterId = CHARACTER_LISA;
+    gs->countdown = 0;
+    gs->settings->CutinsEnabled = 1;
+    peer->characterId = CHARACTER_JIAWEI;
+    duelFxReset();
+    peer->networkState->tick = 5;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 0.0f);
+    CHECK(!duelFxMasked(1));
+    peer->zoneActive = true;
+    peer->zoneTimer = ZONE_DURATION;
+    peer->networkState->tick = 6;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(duelFxMasked(1) && !duelFxMasked(0));
+    peer->zoneActive = false;
+    peer->networkState->tick = 7;
+    peerSends(peer, gs);
+    duelFxFrame(gs, 1.0f / 60.0f);
+    CHECK(!duelFxMasked(1));
+    duelFxReset();
+    freeGameState(peer);
+    freeGameState(gs);
+}
+// W-430: a character with cut-in frames but no masked face keeps frame 3 to
+// the end of the stage, and its well falls back to the standing pose; one
+// with neither keeps the seal big in the middle of the well.
+void test_ult_fallback_without_ult_art(void) {
+    CHECK(cutinUltStageFrame(CUTIN_ULT_CLOSE + 0.1f, 3, false) == 2);
+    CHECK(cutinUltStageFrame(CUTIN_ULT_CLOSE + 0.1f, 1, false) == 0);
+    Settings *s = createSettingsStruct();
+    setDefaultSettings(s);
+    CHECK(!wellHasUltMark(s, CHARACTER_LISA) && !charArtHasUltBust(CHARACTER_LISA));
+    Rectangle well = { 100, 200, 300, 600 };
+    Rectangle mid = zenSealRect(well, false);
+    CHECK(fabsf(mid.x + mid.width / 2 - 250.0f) < 0.5f && fabsf(mid.y + mid.height / 2 - (200.0f + 600.0f * 0.4f)) < 0.5f);
+    Rectangle corner = zenSealRect(well, true);
+    CHECK(corner.width < mid.width && corner.x + corner.width / 2 > 250.0f);
+    // the bands never use a face a character lacks
+    GameState *gs = vsBot(CHARACTER_LISA, CHARACTER_JIAWEI);
+    gs->zoneActive = true;
+    frames(gs, 0.1f);
+    CHECK(!duelFxMasked(0));
+    gs->zoneActive = false;
+    endVsBot(gs);
     freeSettings(s);
 }

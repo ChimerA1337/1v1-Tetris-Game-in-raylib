@@ -54,12 +54,22 @@ typedef struct CharArtInfo {
     char cutinUlt[CHAR_ART_ULT_FRAMES][CHAR_ART_FILE];
     Vector2 ultFace;
     CharArtSheet ultFull;
+    // W-430: the face the ultimate keeps while it lasts (`ult_bust`, a bust
+    // framed like the cut-in busts; Jiawei: hat on, fox mask down), placed by
+    // `ult_bust_face` (image fractions, default 0.50 0.44). `ult_bust_eyes`
+    // (x1 y1 x2 y2, fractions) are where its eyes glow; none: no glow.
+    char ultBust[CHAR_ART_FILE];
+    Vector2 ultBustFace;
+    bool ultBustHasEyes;
+    Vector2 ultBustEyes[2];
 } CharArtInfo;
 typedef struct CharArtTextures {
     Texture2D watermark;   // the neutral frame, hat to feet, baked to a white silhouette (alpha only)
     Texture2D full, cutinAttack, cutinHurt, projectile, trail, impact, sparkle;
     Texture2D cutinUlt[CHAR_ART_ULT_FRAMES];   // W-400 (id 0 when the character has none)
     Texture2D ultMark;     // W-400: ult_full, hat to feet, baked to an ink silhouette (alpha only)
+    Texture2D ultBust;     // W-430: the ultimate's face (id 0 when the character has none)
+    Texture2D ultBustMark; // W-430: ult_bust baked to an ink silhouette, for the inked well
 } CharArtTextures;
 // Parses a manifest's text into out (dir left empty). False when the sheet
 // is missing or malformed.
@@ -71,6 +81,26 @@ bool charArtHasSprites(int characterId);
 bool charArtHasCutins(int characterId);
 // W-400: the ultimate cut-in needs its busts (and the band's other art).
 bool charArtHasUltCutin(int characterId);
+// W-430: the character has a face for while its ultimate lasts (`ult_bust`).
+bool charArtHasUltBust(int characterId);
+// W-430: the ultimate's stage on a well: a square about the well's width,
+// centred across it with the face a little above the middle, always inside
+// the well. The centre cut-in plays there and the inked well keeps the face
+// there afterwards (the 静 seal lands on its lower right).
+Rectangle charArtUltStage(Rectangle well);
+// Where an image whose face sits at `face` (image fractions) goes on a stage,
+// `scale` times its size, so every frame's face lands on the same spot.
+Rectangle charArtUltImage(Rectangle stage, Vector2 face, float scale);
+#define ULT_STAGE_FACE_X 0.50f   // the stage's face spot, fractions of the stage
+#define ULT_STAGE_FACE_Y 0.44f
+// A bust is drawn this many stage widths across: its margins are mostly
+// empty, so the hat and shoulders fill the well (the overhang is clipped).
+#define ULT_STAGE_ART_SCALE 1.22f
+// The bust's lower part fades out (no hard cut across the well) from here down.
+#define ULT_STAGE_FADE_FROM 0.70f
+// Draws a bust texture into dest with its lower part fading out (from
+// ULT_STAGE_FADE_FROM), tinted.
+void charArtDrawFadedBust(Texture2D tex, Rectangle dest, Color tint);
 // Source rect of a face in a sheet (row-major, sheet->cols columns).
 Rectangle charArtFrameRect(const CharArtSheet *sheet, int expr);
 // GPU textures, loaded on first use once a window exists (mipmapped, trilinear);
@@ -113,8 +143,15 @@ void drawWellCharacter(Rectangle well, int characterId, const Settings *s);
 // W-400: while the character's ultimate (Zen) inks its well, its standing
 // pose (`ult_full`) as a faint ink watermark on the paper in the band's deep
 // colour, at `ink` (0..1) of WELL_ULT_MARK_ALPHA. Same gate as the watermark
-// (Character in board).
+// (Character in board). W-430: a character with an `ult_bust` shows that
+// face instead, larger, on the ultimate's stage (charArtUltStage) at
+// WELL_ULT_BUST_ALPHA, its eyes glowing softly when `glow` > 0 (0..1, the
+// pulse; 0 with Particles off).
 #define WELL_ULT_MARK_ALPHA 0.24f
+#define WELL_ULT_BUST_ALPHA 0.52f
 bool wellHasUltMark(const Settings *s, int characterId);
-void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink);
+void drawWellUltFigure(Rectangle well, int characterId, const Settings *s, float ink, float glow);
+// W-430: a soft jade glow on a bust's eyes (dest: where the bust is drawn),
+// `level` 0..1. Normal blending: it has to show on white paper and a white mask.
+void charArtDrawEyeGlow(int characterId, Rectangle dest, float level);
 #endif

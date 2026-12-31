@@ -10,6 +10,7 @@
 #include "view/theme.h"
 #include "view/ui.h"
 #include "view/particles.h"
+#include "view/zenFx.h"
 #include "shared/definitions.h"
 #include "shared/settings.h"
 #include "net/network.h"
@@ -30,6 +31,11 @@ int cutinUltFrame(float t, int frames) {
     if (t < 0.0f || t >= CUTIN_ULT_LEN || frames <= 0) return -1;
     int f = t < CUTIN_ULT_FRAME2 ? 0 : (t < CUTIN_ULT_FRAME3 ? 1 : 2);
     return f < frames ? f : frames - 1;
+}
+int cutinUltStageFrame(float t, int frames, bool hasBust) {
+    int f = cutinUltFrame(t, frames);
+    if (f >= 0 && hasBust && t >= CUTIN_ULT_EYES) return CUTIN_ULT_FRAME_BUST;
+    return f;
 }
 float cutinUltFlash(float t, bool effects) {
     if (!effects || t < CUTIN_ULT_FRAME3 || t >= CUTIN_ULT_FRAME3 + CUTIN_ULT_FLASH) return 0.0f;
@@ -142,29 +148,19 @@ static float clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 static float easeOutCubic(float x) { x = clamp01(x); return 1 - powf(1 - x, 3); }
 static float easeInCubic(float x) { x = clamp01(x); return x * x * x; }
 #define BAND_POSE_SCALE 1.38f   // a pose is drawn this many band heights tall
-Rectangle cutinUltBust(float t, float w, float h, bool outerLeft, Vector2 face, bool squash) {
-    // a tall, narrow band (a big screen with small blocks) fits the bust to its width
-    float size = fminf(h * BAND_POSE_SCALE, w * 1.30f);
-    float restCx = outerLeft ? w * 0.40f : w * 0.60f;
-    float out = outerLeft ? -1.0f : 1.0f;            // towards the outer edge
-    float travel = w * 0.42f + size * 0.5f + 8.0f;   // fully off the band
-    float dx = out * (1.0f - easeOutCubic(t / CUTIN_ULT_SLIDE)) * travel;
-    if (t > CUTIN_ULT_CLOSE) dx += out * easeInCubic((t - CUTIN_ULT_CLOSE) / (CUTIN_ULT_LEN - CUTIN_ULT_CLOSE)) * travel;
-    // the face 42% down the band, so the straw hat fits above it; the bust's
-    // cut edge never shows above the band's bottom
-    Rectangle r = { restCx - face.x * size + dx, fmaxf(h * 0.42f - face.y * size, h - size), size, size };
-    if (squash) {
-        // the swap's one-frame squash, standing on the image's bottom edge
-        r.y += size * 0.03f;
-        r.height = size * 0.97f;
-    }
-    return r;
+static float smooth01(float x) { x = clamp01(x); return x * x * (3.0f - 2.0f * x); }
+float cutinUltStageAlpha(float t) {
+    if (t < 0.0f || t >= CUTIN_ULT_LEN) return 0.0f;
+    return clamp01(t / CUTIN_ULT_OPEN) * (1.0f - cutinUltSettle(t));
 }
-void cutinUltEnso(Rectangle bust, Vector2 face, float w, float h, Vector2 *centre, float *radius) {
-    Vector2 c = { bust.x + face.x * bust.width, bust.y + (face.y - 0.03f) * bust.height };
-    float r = fminf(h * 0.40f, fminf(fminf(c.y, h - c.y), fminf(c.x, w - c.x)) - 3.0f);
-    *centre = c;
-    *radius = fmaxf(r, 0.0f);
+float cutinUltSettle(float t) {
+    if (t < CUTIN_ULT_CLOSE) return t < 0.0f ? 1.0f : 0.0f;
+    return smooth01((t - CUTIN_ULT_CLOSE) / (CUTIN_ULT_LEN - CUTIN_ULT_CLOSE));
+}
+void cutinUltEnso(Rectangle stage, Vector2 *centre, float *radius) {
+    // round the head, a little above the face spot; the stroke stays inside the stage
+    *centre = (Vector2){ stage.x + ULT_STAGE_FACE_X * stage.width, stage.y + (ULT_STAGE_FACE_Y - 0.03f) * stage.height };
+    *radius = stage.width * 0.355f;
 }
 float volleyPieceScale(float y, float cruiseY, float pieceSize) {
     float lo = pieceSize > VOLLEY_CRUISE_PX ? VOLLEY_CRUISE_PX / pieceSize : 1.0f;
@@ -301,6 +297,7 @@ static bool g_cutins = true;
 static bool g_fancy = true;      // speed lines and thread trails (off with particles off)
 static bool g_shake = true;
 static bool g_ended;             // W-400: the round is over: no ultimate cut-in starts
+static float g_clock;            // W-430: the eye glow's pulse
 static float g_prevCountdown, g_prevElapsed;
 static bool g_prevDead;
 static int g_prevMenu = -1;
@@ -474,7 +471,8 @@ int duelFxPollLandings(const GameState *gs) {
 bool duelFxUlt(int side) {
     if (side < 0 || side >= DUEL_SIDES) return false;
     Side *s = &g_side[side];
-    if (g_ended || !canCutin(side) || !s->geom.valid || !cutinUltTriggered(s->character)) return false;
+    // W-430: it plays on the well, so it needs the board, not the band's slot
+    if (g_ended || !canCutin(side) || s->geom.well.width <= 0.0f || !cutinUltTriggered(s->character)) return false;
     bandStart(side, CUTIN_ULT);
     s->ultStarts++;
     return true;
@@ -496,6 +494,16 @@ float duelFxUltSealIn(int side) {
     if (side < 0 || side >= DUEL_SIDES || g_side[side].band.kind != CUTIN_ULT) return -1.0f;
     return CUTIN_ULT_SEAL_HIT - g_side[side].band.t;
 }
+float duelFxUltSettle(int side) {
+    if (side < 0 || side >= DUEL_SIDES || g_side[side].band.kind != CUTIN_ULT) return 1.0f;
+    return cutinUltSettle(g_side[side].band.t);
+}
+float duelFxUltGlow(int side) {
+    if (side < 0 || side >= DUEL_SIDES || !g_fancy) return 0.0f;
+    return 0.40f + 0.15f * sinf(g_clock * 2.0f * (float)M_PI / 2.4f);   // a slow breath
+}
+static bool sideMasked(const Side *s) { return s->zenSynced && s->zenActive && charArtHasUltBust(s->character); }
+bool duelFxMasked(int side) { return side >= 0 && side < DUEL_SIDES && sideMasked(&g_side[side]); }
 void duelFxSurgeRelease(int side) {
     if (side < 0 || side >= DUEL_SIDES) return;
     g_side[side].noVolley = CUTIN_VOLLEY_START + CUTIN_VOLLEY_COUNT * CUTIN_VOLLEY_GAP + 0.2f;
@@ -620,6 +628,7 @@ static void spawnImpact(int character, Vector2 pos, float size) {
         }
 }
 void duelFxAdvance(float dt) {
+    g_clock = fmodf(g_clock + dt, 240.0f);
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         Band *b = &s->band;
@@ -795,27 +804,50 @@ static void drawEnso(Texture2D trail, Vector2 c, float r, float drawn, float alp
     rlEnd();
     rlSetTexture(0);
 }
-static void drawUltBand(Side *s, const CharArtTextures *tex, const CharArtInfo *art, float w, float h) {
+void duelFxDrawUltStage(int side, Rectangle well) {
+    if (side < 0 || side >= DUEL_SIDES || !IsWindowReady()) return;
+    Side *s = &g_side[side];
     const Band *b = &s->band;
-    bool outerLeft = s->geom.outerLeft;
-    int f = cutinUltFrame(b->t, art->ultFrames);
-    // the swap to frame 2 squashes the first frame drawn with it, whatever the frame rate
-    bool squash = f == 1 && s->ultShown == 0;
+    if (b->kind != CUTIN_ULT) return;
+    float t = b->t, alpha = cutinUltStageAlpha(t);
+    const CharArtTextures *tex = charArtTextures(s->character);
+    const CharArtInfo *art = charArtInfo(s->character);
+    if (alpha <= 0.003f || tex == NULL || art == NULL) return;
+    Rectangle st = charArtUltStage(well);
+    if (st.width <= 0.0f) return;
+    int f = cutinUltStageFrame(t, art->ultFrames, tex->ultBust.id != 0);
+    // a swap squashes the first frame drawn with it, whatever the frame rate
+    bool squash = (f == 1 && s->ultShown == 0) || (f == CUTIN_ULT_FRAME_BUST && s->ultShown >= 0 && s->ultShown < f);
     s->ultShown = f;
-    Rectangle bust = cutinUltBust(b->t, w, h, outerLeft, art->ultFace, squash);
-    if (g_fancy && b->t >= CUTIN_ULT_FRAME3) {
-        // the ensō's size comes from the bust at rest, so it slides out whole
-        Vector2 c, rc;
-        float r, unused;
-        cutinUltEnso(cutinUltBust(CUTIN_ULT_FRAME3, w, h, outerLeft, art->ultFace, false), art->ultFace, w, h, &rc, &r);
-        cutinUltEnso(bust, art->ultFace, w, h, &c, &unused);
-        drawEnso(tex->trail, c, r, (b->t - CUTIN_ULT_FRAME3) / CUTIN_ULT_ENSO_DRAW, 0.9f);
+    Vector2 c = { st.x + ULT_STAGE_FACE_X * st.width, st.y + ULT_STAGE_FACE_Y * st.height };
+    // a wash of the well's paper behind him: the stack quiets behind the moment
+    Color paper = zenFxWellPaper();
+    DrawCircleGradient(c, st.width * 0.62f, ColorAlpha(paper, 0.92f * alpha), ColorAlpha(paper, 0.0f));
+    if (g_fancy && t >= CUTIN_ULT_FRAME3) {
+        Vector2 ec;
+        float er;
+        cutinUltEnso(st, &ec, &er);
+        drawEnso(tex->trail, ec, er, (t - CUTIN_ULT_FRAME3) / CUTIN_ULT_ENSO_DRAW, 0.9f * alpha);
     }
-    Texture2D pose = f >= 0 ? tex->cutinUlt[f] : (Texture2D){ 0 };
-    if (pose.id != 0)
-        DrawTexturePro(pose, (Rectangle){ 0, 0, (float)pose.width, (float)pose.height }, bust, (Vector2){ 0, 0 }, 0.0f, WHITE);
-    float flash = cutinUltFlash(b->t, g_fancy);
-    if (flash > 0.0f) DrawRectangle(0, 0, (int)w, (int)h, ColorAlpha(WHITE, flash));
+    bool bust = f == CUTIN_ULT_FRAME_BUST;
+    Texture2D pose = bust ? tex->ultBust : (f >= 0 ? tex->cutinUlt[f] : (Texture2D){ 0 });
+    // inks in a touch small and grows into place round the face
+    float grow = ULT_STAGE_ART_SCALE * (0.92f + 0.08f * easeOutCubic(t / CUTIN_ULT_SLIDE));
+    Rectangle d = charArtUltImage(st, bust ? art->ultBustFace : art->ultFace, grow);
+    if (squash) {   // standing on the image's bottom edge
+        d.y += d.height * 0.03f;
+        d.height *= 0.97f;
+    }
+    // the frames' swirls run past the well's sides: clip them to it
+    BeginScissorMode((int)well.x, (int)well.y, (int)ceilf(well.width), (int)ceilf(well.height));
+    charArtDrawFadedBust(pose, d, ColorAlpha(WHITE, alpha));
+    EndScissorMode();
+    if (bust && g_fancy) {   // the eyes light up, then breathe
+        float lit = 0.55f + 0.45f * expf(-(t - CUTIN_ULT_EYES) * 7.0f);
+        charArtDrawEyeGlow(s->character, d, lit * alpha);
+    }
+    float flash = cutinUltFlash(t, g_fancy);
+    if (flash > 0.0f) DrawCircleGradient(c, st.width * 0.62f, ColorAlpha(WHITE, flash), ColorAlpha(WHITE, 0.0f));
 }
 void duelFxPrerender(const GameState *gs) {
     (void)gs;
@@ -823,7 +855,8 @@ void duelFxPrerender(const GameState *gs) {
     for (int i = 0; i < DUEL_SIDES; i++) {
         Side *s = &g_side[i];
         const Band *b = &s->band;
-        if (b->kind == CUTIN_NONE || !s->geom.valid) continue;
+        // W-430: the ultimate plays on the well (duelFxDrawUltStage), not in a band
+        if (b->kind == CUTIN_NONE || b->kind == CUTIN_ULT || !s->geom.valid) continue;
         const CharArtTextures *tex = charArtTextures(s->character);
         const CharArtInfo *art = charArtInfo(s->character);
         if (tex == NULL || art == NULL) continue;
@@ -835,20 +868,18 @@ void duelFxPrerender(const GameState *gs) {
         ClearBackground(BLANK);
         DrawRectangleGradientV(0, 0, w, h, bandColor(s->character, true), bandColor(s->character, false));
         if (g_fancy) drawSpeedLines(s->character, (float)w, (float)h, b->t, s->geom.outerLeft);
-        if (b->kind == CUTIN_ULT) {
-            drawUltBand(s, tex, art, (float)w, (float)h);
-            EndTextureMode();
-            continue;
-        }
         Pose p = bandPose(b, (float)w, (float)h, s->geom.outerLeft);
-        Texture2D pose = b->kind == CUTIN_ATTACK ? tex->cutinAttack : tex->cutinHurt;
+        // W-430: while its ultimate lasts, a band shows the ultimate's face
+        bool masked = sideMasked(s) && tex->ultBust.id != 0;
+        Texture2D pose = masked ? tex->ultBust : (b->kind == CUTIN_ATTACK ? tex->cutinAttack : tex->cutinHurt);
+        Vector2 faceAt = masked ? art->ultBustFace : art->face;
         if (pose.id != 0) {
             Rectangle dst = { p.dest.x + p.dest.width / 2, p.dest.y + p.dest.height / 2, p.dest.width, p.dest.height };
             DrawTexturePro(pose, (Rectangle){ 0, 0, (float)pose.width, (float)pose.height }, dst,
                            (Vector2){ p.dest.width / 2, p.dest.height / 2 }, p.rotation, WHITE);
         }
         // a glint on the book while the volley leaves
-        if (b->kind == CUTIN_ATTACK && g_fancy && tex->sparkle.id != 0 && b->t > 0.30f && b->t < CUTIN_ATTACK_CLOSE) {
+        if (b->kind == CUTIN_ATTACK && !masked && g_fancy && tex->sparkle.id != 0 && b->t > 0.30f && b->t < CUTIN_ATTACK_CLOSE) {
             float tw = 0.5f + 0.5f * sinf(b->t * 18.0f);
             float sz = h * 0.16f * (0.7f + 0.3f * tw);
             Vector2 c = { p.dest.x + art->launch.x * p.dest.width, p.dest.y + (art->launch.y - 0.08f) * p.dest.height };
@@ -858,7 +889,7 @@ void duelFxPrerender(const GameState *gs) {
         if (b->kind == CUTIN_HURT && tex->impact.id != 0) {
             // three stars over the face, 50 ms apart: 0.3 -> 1.0, +60 degrees, fading out
             static const float off[3][2] = { { -0.17f, -0.13f }, { 0.10f, -0.03f }, { -0.30f, 0.13f } };
-            Vector2 face = { p.dest.x + art->face.x * p.dest.width, p.dest.y + art->face.y * p.dest.height };
+            Vector2 face = { p.dest.x + faceAt.x * p.dest.width, p.dest.y + faceAt.y * p.dest.height };
             for (int k = 0; k < 3; k++) {
                 float st = b->t - (0.08f + 0.05f * k);
                 const float life = 0.30f;
@@ -935,7 +966,7 @@ void duelFxDrawBands(const GameState *gs) {
     if (!IsWindowReady()) return;
     for (int i = 0; i < DUEL_SIDES; i++) {
         const Side *s = &g_side[i];
-        if (s->band.kind == CUTIN_NONE || !s->geom.valid || s->rt.id == 0) continue;
+        if (s->band.kind == CUTIN_NONE || s->band.kind == CUTIN_ULT || !s->geom.valid || s->rt.id == 0) continue;
         if (charArtTextures(s->character) == NULL) continue;
         float open = bandOpenFrac(&s->band);
         if (open <= 0.001f) continue;
