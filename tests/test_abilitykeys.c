@@ -309,6 +309,16 @@ void test_bind_swap_on_conflict(void) {
     CHECK(menu->bindFlash[a1] > 0 && menu->bindFlash[a1] < BIND_SWAP_FLASH);
     settingsBindFlashStep(menu, BIND_SWAP_FLASH);
     CHECK(menu->bindFlash[a1] == 0 && menu->bindFlash[rl] == 0);
+    // the screenshot pose: a swap's flash starts that old and holds
+    settingsBindFlashPose(300);
+    CHECK(settingsBindKey(menu, &s->Ability1, KEY_A) == 1);   // back: Rotate left gets Z again
+    CHECK(s->Ability1 == KEY_A && s->RotateLeft == KEY_Z);
+    CHECK(menu->bindFlash[a1] > BIND_SWAP_FLASH - 0.31f && menu->bindFlash[a1] < BIND_SWAP_FLASH - 0.29f);
+    settingsBindFlashStep(menu, 5.0f);
+    CHECK(menu->bindFlash[a1] > 0 && menu->bindFlash[rl] > 0);
+    settingsBindFlashPose(-1);
+    settingsBindFlashStep(menu, 5.0f);
+    CHECK(menu->bindFlash[a1] == 0 && menu->bindFlash[rl] == 0);
     // not only abilities: Hard drop takes C from Hold
     CHECK(settingsBindKey(menu, &s->HardDrop, KEY_C) == 1);
     CHECK(s->HardDrop == KEY_C && s->Hold == KEY_SPACE);
@@ -381,19 +391,34 @@ void test_ability_labels_show_bound_key(void) {
         const char *n = keyDisplayName(k);
         CHECK(n != NULL && n[0] != '\0');
     }
-    // single letters keep the old caption size; any name fits the box corner
-    CHECK(abilityKeyLabelSize("A", 52 - 16) == TYPE_CAPTION);
-    float rooms[] = { 52 - 16, 52 - 10, abilityKeyLabelRoom(52, 52 - 6 - uiTextWidth(FACE_UI_BOLD, "3", 12.0f)) };
+    // in the ability bar (also Jiawei's A box, up to its undo count) and on the
+    // character cards: a letter keeps its old spot and size; any name fits
+    // inside the box, and one wider than a letter stays above the icon
+    Rectangle box = { 100, 200, 52, 52 };
+    Rectangle icon = abilityIconBounds(box);
+    float undoX = 52 - 6 - uiTextWidth(FACE_UI_BOLD, "3", 12.0f);
+    float size;
+    Rectangle a = abilityKeyLabelRect(box, "A", ABILITY_KEY_INSET_BAR, 0, &size);
+    CHECK(a.x == box.x + 8 && a.y == box.y + 7 && size == TYPE_CAPTION);
+    a = abilityKeyLabelRect(box, "A", ABILITY_KEY_INSET_CARD, 0, &size);
+    CHECK(a.x == box.x + 5 && a.y == box.y + 4 && size == TYPE_CAPTION);
     for (int k = 1; k <= KEY_KB_MENU; k++) {
         s->Ability1 = k;
         const char *n = abilityKeyLabel(s, 0);
         CHECK(n != NULL && n[0] != '\0');
         if (strncmp(n, "Key ", 4) == 0) continue;   // unnamed codes: no real key sends them
-        for (int r = 0; r < 3; r++) {
-            float size = abilityKeyLabelSize(n, rooms[r]);
+        for (int j = 0; j < 3; j++) {
+            Vector2 inset = j == 2 ? ABILITY_KEY_INSET_CARD : ABILITY_KEY_INSET_BAR;
+            float limit = j == 1 ? undoX : 0;
+            Rectangle lr = abilityKeyLabelRect(box, n, inset, limit, &size);
             CHECK(size >= ABILITY_KEY_MIN_SIZE && size <= TYPE_CAPTION);
-            if (uiTextWidth(FACE_UI_BOLD, n, size) > rooms[r] + 0.5f) printf("[ability key] %s too wide for %.0f\n", n, rooms[r]);
-            CHECK(uiTextWidth(FACE_UI_BOLD, n, size) <= rooms[r] + 0.5f);
+            CHECK(lr.x >= box.x + 2 && lr.y >= box.y + 2);
+            float right = limit > 0 ? box.x + limit - 3 : box.x + box.width - inset.x;
+            if (lr.x + lr.width > right + 0.5f) printf("[ability key] %s too wide (%d)\n", n, j);
+            CHECK(lr.x + lr.width <= right + 0.5f);
+            bool overIcon = lr.x + lr.width > box.x + box.width / 2 - 6;
+            if (overIcon && lr.y + lr.height > icon.y - 0.5f) printf("[ability key] %s over the icon (%d)\n", n, j);
+            if (overIcon) CHECK(lr.y + lr.height <= icon.y - 0.5f);
         }
     }
     freeSettings(s);

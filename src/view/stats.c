@@ -223,8 +223,21 @@ const char *abilityKeyLabel(const Settings *settings, int slot) {
 float abilityKeyLabelSize(const char *label, float maxW) {
     return uiFitSize(FACE_UI_BOLD, label, maxW, TYPE_CAPTION, ABILITY_KEY_MIN_SIZE);
 }
-float abilityKeyLabelRoom(float boxW, float rightLimit) {
-    return rightLimit > 0 ? rightLimit - 8 - 3 : boxW - 16;
+Rectangle abilityKeyLabelRect(Rectangle box, const char *label, Vector2 inset, float rightLimit, float *sizeOut) {
+    float room = (rightLimit > 0 ? rightLimit - 3 : box.width - inset.x) - inset.x;
+    float size = abilityKeyLabelSize(label, room);
+    float x = box.x + inset.x, y = box.y + inset.y + (TYPE_CAPTION - size) / 2;
+    float w = uiTextWidth(FACE_UI_BOLD, label, size);
+    if (x + w > box.x + box.width / 2 - 6) {
+        // a name wider than a letter reaches over the icon's top: it sits
+        // higher, small enough to stay clear of the icon
+        y = box.y + fminf(inset.y, 4.0f);
+        float iconTop = abilityIconBounds(box).y;
+        while (size > ABILITY_KEY_MIN_SIZE && y + uiCapHeight(FACE_UI_BOLD, size) > iconTop - 1) size -= 0.5f;
+        w = uiTextWidth(FACE_UI_BOLD, label, size);
+    }
+    if (sizeOut != NULL) *sizeOut = size;
+    return (Rectangle){ x, y, w, uiCapHeight(FACE_UI_BOLD, size) };
 }
 void drawAbilityBar(GameState *gameState) {
     if (!characterHasAbilities(gameState->characterId)) return;
@@ -267,14 +280,15 @@ void drawAbilityBar(GameState *gameState) {
             uiPanel(uiInset(r, 2, 2), 8.0f, ColorAlpha(identity, ga), BLANK, 0.0f);
         }
         const char *key = abilityKeyLabel(settings, i);
-        float room = box - 16;
+        float limit = 0;
         if (jiawei && i == 0) {   // clear of the undo count in the top-right corner
             Rectangle label, pips[UNDO_CHARGES];
             undoCounterLayout(r, undoCharges(gameState), &label, pips);
-            room = abilityKeyLabelRoom(box, label.x - r.x);
+            limit = label.x - r.x;
         }
-        float ks = abilityKeyLabelSize(key, room);
-        uiDrawText(FACE_UI_BOLD, key, (Vector2){ r.x + 8, r.y + 7 + (TYPE_CAPTION - ks) / 2 }, ks, ready ? THEME_CREAM : THEME_MUTED);
+        float ks;
+        Rectangle kr = abilityKeyLabelRect(r, key, ABILITY_KEY_INSET_BAR, limit, &ks);
+        uiDrawText(FACE_UI_BOLD, key, (Vector2){ kr.x, kr.y }, ks, ready ? THEME_CREAM : THEME_MUTED);
         drawAbilityIcon(gameState->characterId, i, (Vector2){ r.x + box / 2, r.y + box / 2 + 4 }, box * 0.30f);
         if (!ready) {
             Rectangle shade = uiInset(r, 2, 2);

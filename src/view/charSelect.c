@@ -167,8 +167,9 @@ static void layoutCard(CardPass *k, const CharacterDef *c, Rectangle r, bool sel
         if (k->draw) {
             uiPanel(box, 10, THEME_WELL_FADE, THEME_PANEL_LINE, 1.5f);
             const char *key = abilityKeyLabel(k->settings, slot);
-            float ks = abilityKeyLabelSize(key, ICON_BOX - 10);
-            uiDrawText(FACE_UI_BOLD, key, (Vector2){ box.x + 5, box.y + 4 + (TYPE_CAPTION - ks) / 2 }, ks, THEME_MUTED);
+            float ks;
+            Rectangle kr = abilityKeyLabelRect(box, key, ABILITY_KEY_INSET_CARD, 0, &ks);
+            uiDrawText(FACE_UI_BOLD, key, (Vector2){ kr.x, kr.y }, ks, THEME_MUTED);
             drawAbilityIcon(c->characterId, slot, (Vector2){ box.x + ICON_BOX / 2, box.y + ICON_BOX / 2 + 4 },
                             ICON_BOX * 0.30f);
         }

@@ -2541,7 +2541,14 @@ void promptBindingListen(MenuState *menuState) {
     uiDrawTextCentered(FACE_UI, "Esc  cancel", (Rectangle){ rec.x, rec.y + rec.height - 36, rec.width, 14 }, TYPE_CAPTION, THEME_MUTED);
     bindListenInput(menuState);
 }
+// < 0: the flashes run; otherwise a swap's flash starts this old and holds
+// (tetorisuTestFxFreeze: the headless browser draws a few frames a second)
+static float g_bindFlashPose = -1.0f;
+void settingsBindFlashPose(int ms) {
+    g_bindFlashPose = ms < 0 ? -1.0f : fminf(ms / 1000.0f, BIND_SWAP_FLASH * 0.95f);
+}
 void settingsBindFlashStep(SettingsMenu *menu, float dt) {
+    if (g_bindFlashPose >= 0) return;
     for (int i = 0; i < menu->fieldCount; i++)
         if (menu->bindFlash[i] > 0) menu->bindFlash[i] = fmaxf(0.0f, menu->bindFlash[i] - dt);
 }
@@ -2556,10 +2563,10 @@ int settingsBindKey(SettingsMenu *menu, int *target, int key) {
             SettingField *f = &menu->fields[i];
             if (f->type != SETTING_KEY || f->target == target || *(int *)f->target != key) continue;
             *(int *)f->target = old;
-            menu->bindFlash[i] = BIND_SWAP_FLASH;
+            menu->bindFlash[i] = BIND_SWAP_FLASH - fmaxf(g_bindFlashPose, 0.0f);
             swapped++;
         }
-        if (swapped > 0 && self >= 0) menu->bindFlash[self] = BIND_SWAP_FLASH;
+        if (swapped > 0 && self >= 0) menu->bindFlash[self] = BIND_SWAP_FLASH - fmaxf(g_bindFlashPose, 0.0f);
     }
     *target = key;
     return swapped;

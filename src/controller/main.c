@@ -225,6 +225,7 @@ EMSCRIPTEN_KEEPALIVE int tetorisuTestUndo(int n) {
 // browser draws a few frames a second); ms < 0 lets them run again.
 EMSCRIPTEN_KEEPALIVE void tetorisuTestFxFreeze(int ms) {
     GameState *gs = g_gameState;
+    settingsBindFlashPose(ms);   // W-460: a key swap's row flash
     if (ms < 0) { particlesFreeze(false); return; }
     particlesFreeze(false);
     for (int t = 0; t < ms; t += 16) {

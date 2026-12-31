@@ -238,6 +238,8 @@ typedef struct SettingsMenu {
 // rows flash. Returns how many rows were swapped (0: the key was free).
 int settingsBindKey(SettingsMenu *menu, int *target, int key);
 void settingsBindFlashStep(SettingsMenu *menu, float dt);   // runs the flashes down
+// Screenshot hook: ms >= 0 starts every later swap flash ms old and holds it; < 0 lets them run.
+void settingsBindFlashPose(int ms);
 // W-460: the open tab's rows are at least this tall (a long tab packs tighter)
 #define SETTINGS_ROW_H_MIN 28.0f
 typedef struct GamingMenu {
